@@ -257,8 +257,8 @@ func BuildBootstrapScript(cfg BootstrapConfig, nonce string) (string, error) {
 		`:if ([:len [/ip/address/find address=$mbA interface=$mbI]]=0) do={/ip/address/add address=$mbA interface=$mbI}`,
 		`:global mbF [/certificate/find name=$mbC]`,
 		`:if ([:len $mbF]=0) do={/certificate/add name=$mbC common-name=$mbC key-size=prime256v1 key-usage=digital-signature,key-agreement,tls-server}`,
-		`:if ([:len [/certificate/get [/certificate/find name=$mbC] fingerprint]]=0) do={/certificate/sign [/certificate/find name=$mbC]}`,
-		`:for i from=1 to=20 do={:if ([:len [/certificate/get [/certificate/find name=$mbC] fingerprint]]=0) do={:delay 500ms}}`,
+		`:if ([:len [/certificate/find where name=$mbC and fingerprint~"."]]=0) do={/certificate/sign $mbC}`,
+		`:for i from=1 to=20 do={:if ([:len [/certificate/find where name=$mbC and fingerprint~"."]]=0) do={:delay 500ms}}`,
 		`/ip/service/set www-ssl certificate=$mbC disabled=no`,
 	}
 	if cfg.EnableAPISSL {

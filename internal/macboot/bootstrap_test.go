@@ -199,6 +199,7 @@ type fakeMACTelnetServer struct {
 	mu         sync.Mutex
 	addrSet    bool
 	certSet    bool
+	certSigned bool
 	sslOn      bool
 	addrAdds   int
 	certAdds   int
@@ -404,6 +405,12 @@ func (s *fakeMACTelnetServer) execFakeCmd(cmd string) string {
 			s.certAdds++
 		}
 		return cmd
+	case strings.Contains(cmd, "/certificate/sign"):
+		// An unsigned template has no fingerprint property to read with get.
+		if s.certSet && strings.Contains(cmd, `/certificate/find where name=$mbC and fingerprint~"."`) {
+			s.certSigned = true
+		}
+		return cmd
 	case strings.Contains(cmd, "/ip/service/set"):
 		s.sslOn = true
 		return cmd
@@ -412,6 +419,9 @@ func (s *fakeMACTelnetServer) execFakeCmd(cmd string) string {
 	case strings.Contains(cmd, `===MACBOOT-" . "END-`):
 		return cmd + "\r\n===MACBOOT-END-" + s.vars["mbN"] + "==="
 	case strings.Contains(cmd, `"fingerprint="`):
+		if !s.certSigned {
+			return cmd + "\r\nfingerprint="
+		}
 		return cmd + "\r\nfingerprint=" + s.certFP
 	case strings.Contains(cmd, `"address="`):
 		return cmd + "\r\naddress=" + s.vars["mbA"]
