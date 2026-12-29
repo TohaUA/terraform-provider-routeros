@@ -537,12 +537,14 @@ func resourceIPFirewallFilterUpdate(ctx context.Context, resSchema map[string]*s
 
 	// A property update may have succeeded. Read it back and leave the unconfirmed
 	// order pending, even when enforce_order is off and refresh skips ordering.
-	orderFailure := func(err error) diag.Diagnostics {
-		diags := diag.FromErr(err)
+	orderPending := func(diags diag.Diagnostics) diag.Diagnostics {
 		if setErr := d.Set(KeyPlaceBefore, ""); setErr != nil {
 			diags = append(diags, diag.FromErr(setErr)...)
 		}
 		return append(diags, resourceIPFirewallFilterRead(ctx, resSchema, d, m)...)
+	}
+	orderFailure := func(err error) diag.Diagnostics {
+		return orderPending(diag.FromErr(err))
 	}
 
 	if hasNonOrderChange || !hasOrderChange {
@@ -550,6 +552,11 @@ func resourceIPFirewallFilterUpdate(ctx context.Context, resSchema map[string]*s
 		// Copy via schemaWithSkipFields so resSchema stays concurrency-safe.
 		diags := ResourceUpdate(ctx, schemaWithSkipFields(resSchema, KeyPlaceBefore, "enforce_order"), d, m)
 		if diags.HasError() {
+			if checkOrder {
+				// The write may have been rejected or applied with a lost reply.
+				// Read back what the router holds and keep the order change pending.
+				return orderPending(diags)
+			}
 			return diags
 		}
 		if checkOrder {

@@ -40,6 +40,8 @@ type mockFirewallTableClient struct {
 
 	tableReadErr     error
 	afterUpdate      func()
+	updateErr        error
+	lostReply        bool
 	moveErr          error
 	partialMoveNoOp  bool
 	failAfterMoveGet bool
@@ -98,6 +100,9 @@ func (c *mockFirewallTableClient) SendRequest(method crudMethod, u *URL, item Mi
 
 	case crudUpdate:
 		c.updates = append(c.updates, maps.Clone(item))
+		if c.updateErr != nil && !c.lostReply {
+			return c.updateErr
+		}
 		var targetID string
 		if c.transport == TransportREST {
 			const prefix = "/ip/firewall/filter/"
@@ -121,6 +126,9 @@ func (c *mockFirewallTableClient) SendRequest(method crudMethod, u *URL, item Mi
 				c.rules[i] = updated
 				if c.afterUpdate != nil {
 					c.afterUpdate()
+				}
+				if c.updateErr != nil {
+					return c.updateErr
 				}
 				*result.(*MikrotikItem) = maps.Clone(updated)
 				return nil
@@ -465,6 +473,40 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 				"place_before": anchor, "enforce_order": enforce,
 			}
 			return client, state, cfg
+		}
+
+		for _, tc := range []struct {
+			name, comment string
+			lostReply     bool
+			wantUpdates   int
+		}{
+			{"rejected", "old", false, 2},
+			{"lost_reply", "new", true, 1},
+		} {
+			t.Run(tName+"/mixed_update_error/"+tc.name, func(t *testing.T) {
+				client, state, cfg := mixedUpdate("*88", "*99", false)
+				client.updateErr = errors.New("update failed")
+				client.lostReply = tc.lostReply
+				diff, err := res.Diff(ctx, state, terraform.NewResourceConfigRaw(cfg), client)
+				if err != nil {
+					t.Fatal(err)
+				}
+				after, diags := res.Apply(ctx, state, diff, client)
+				assertDiagHasError(t, diags, "update failed")
+				if after == nil || after.Attributes["place_before"] != "" || after.Attributes["comment"] != tc.comment || len(client.moves) != 0 {
+					t.Fatalf("expected unresolved order and comment %q, got %+v, moves %v", tc.comment, after, client.moves)
+				}
+				client.updateErr = nil
+				retry, err := res.Diff(ctx, after, terraform.NewResourceConfigRaw(cfg), client)
+				if err != nil || retry == nil || retry.Attributes["place_before"] == nil {
+					t.Fatalf("missing order retry: %v, %v", retry, err)
+				}
+				applied, diags := res.Apply(ctx, after, retry, client)
+				if diags.HasError() || len(client.updates) != tc.wantUpdates || len(client.moves) != 1 || client.rules[0][".id"] != "*1" || client.rules[0]["comment"] != "new" {
+					t.Fatalf("retry: %v updates=%v moves=%v rules=%v", diags, client.updates, client.moves, client.rules)
+				}
+				assertEmptyPlan(t, applied, cfg, client)
+			})
 		}
 
 		for _, tc := range []struct {
