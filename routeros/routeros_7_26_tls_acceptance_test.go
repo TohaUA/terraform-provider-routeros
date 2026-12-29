@@ -337,9 +337,9 @@ resource "routeros_system_certificate" "curve" {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/certificate", "routeros_system_certificate"),
-				Steps:             steps,
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/certificate", "routeros_system_certificate"),
+				Steps:                    steps,
 			})
 		})
 	}
