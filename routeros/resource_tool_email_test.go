@@ -19,7 +19,8 @@ func TestAccToolEmailTest_basic(t *testing.T) {
 					testSetTransportEnv(t, name)
 				},
 				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
-				CheckDestroy:             testCheckResourceDestroy("/tool/e-mail", "routeros_email"),
+				// No destroy check: the e-mail settings are a single menu that cannot be
+				// removed, and destroying the resource only drops it from state.
 				Steps: []resource.TestStep{
 					{
 						Config: testAccToolEmailConfig("password", 1),

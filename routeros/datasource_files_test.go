@@ -22,6 +22,8 @@ func TestAccDatasourceFilesTest_basic(t *testing.T) {
 						Config: testAccDatasourceFilesConfig(),
 						Check: resource.ComposeTestCheckFunc(
 							testResourcePrimaryInstanceId(testDatasourceFiles),
+							// A row created in the same configuration must come back.
+							resource.TestCheckTypeSetElemNestedAttrs(testDatasourceFiles, "files.*", map[string]string{"name": "tf-ds-fixture.txt"}),
 						),
 					},
 				},
@@ -34,6 +36,13 @@ func TestAccDatasourceFilesTest_basic(t *testing.T) {
 func testAccDatasourceFilesConfig() string {
 	return providerConfig + `
 
-data "routeros_files" "files" {}
+resource "routeros_file" "ds_fixture" {
+  name     = "tf-ds-fixture.txt"
+  contents = "tf-ds-fixture"
+}
+
+data "routeros_files" "files" {
+  depends_on = [routeros_file.ds_fixture]
+}
 `
 }
