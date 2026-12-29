@@ -17,8 +17,8 @@ func TestAccInterfaceIPIPTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/interface/ipip", "routeros_interface_ipip"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/interface/ipip", "routeros_interface_ipip"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccInterfaceIPIPConfig(),

@@ -18,8 +18,8 @@ func TestAccIpv6NdPrefixTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ipv6/nd/prefix", "routeros_ipv6_nd_prefix"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ipv6/nd/prefix", "routeros_ipv6_nd_prefix"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIpv6NdPrefixConfig(),

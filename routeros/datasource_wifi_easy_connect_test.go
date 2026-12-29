@@ -13,7 +13,7 @@ const testDatasourceWiFiEasyConnect = "data.routeros_wifi_easy_connect.test"
 func TestAccDatasourceWiFiEasyConnectTest_basic(t *testing.T) {
 	t.Run("QR Code", func(t *testing.T) {
 		resource.Test(t, resource.TestCase{
-			ProviderFactories: testAccProviderFactories,
+			ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 			Steps: []resource.TestStep{
 				{
 					Config: testAccDatasourceWiFiEasyConnectConfig(),

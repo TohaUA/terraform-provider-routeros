@@ -18,8 +18,8 @@ func TestAccCapsManRatesTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/caps-man/rates", "routeros_capsman_rates"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/caps-man/rates", "routeros_capsman_rates"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccCapsManRatesConfig(),

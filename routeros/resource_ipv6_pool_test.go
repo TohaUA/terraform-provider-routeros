@@ -18,8 +18,8 @@ func TestAccIpv6PoolTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ipv6/pool", "routeros_ipv6_pool"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ipv6/pool", "routeros_ipv6_pool"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIpv6PoolConfig(),

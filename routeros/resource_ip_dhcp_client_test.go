@@ -16,8 +16,8 @@ func TestAccIpDhcpClientTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ip/dhcp-client", "routeros_ip_dhcp_client"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ip/dhcp-client", "routeros_ip_dhcp_client"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIpDhcpClientConfig(),

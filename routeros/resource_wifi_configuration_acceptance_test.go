@@ -22,7 +22,7 @@ resource "routeros_wifi_configuration" "test" {
 `, distance)
 			}
 			resource.Test(t, resource.TestCase{
-				PreCheck: func() { testSetTransportEnv(t, transport) }, ProviderFactories: testAccProviderFactories,
+				PreCheck: func() { testSetTransportEnv(t, transport) }, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				CheckDestroy: testCheckResourceDestroy("/interface/wifi/configuration", "routeros_wifi_configuration"),
 				Steps: []resource.TestStep{
 					{Config: config("0.1"), Check: resource.ComposeTestCheckFunc(

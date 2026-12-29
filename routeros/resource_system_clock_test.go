@@ -18,8 +18,8 @@ func TestAccSystemClockTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				Steps:             makeSteps(name),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				Steps:                    makeSteps(name),
 			})
 
 		})

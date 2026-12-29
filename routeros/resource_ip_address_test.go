@@ -16,8 +16,8 @@ func TestAccInterfaceIPAddressTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ip/address", "routeros_ip_address"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ip/address", "routeros_ip_address"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccInterfaceIPAddressConfig(),

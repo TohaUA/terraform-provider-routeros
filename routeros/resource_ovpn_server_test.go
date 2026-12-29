@@ -19,7 +19,7 @@ func TestAccOpenVPNServerTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				CheckDestroy: resource.ComposeTestCheckFunc(
 					testCheckResourceDestroy("/interface/ovpn-server/server", "routeros_ovpn_server"),
 					testCheckResourceDestroy("/interface/ovpn-server", "routeros_interface_ovpn_server"),

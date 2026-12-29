@@ -17,8 +17,8 @@ func TestAccInterfaceGreTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/interface/gre", "routeros_interface_gre"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/interface/gre", "routeros_interface_gre"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccInterfaceGreConfig(),

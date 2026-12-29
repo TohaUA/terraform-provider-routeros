@@ -196,8 +196,8 @@ func TestAccIpArpTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ip/arp", "routeros_ip_arp"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ip/arp", "routeros_ip_arp"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIpArpConfigInitial(),

@@ -18,8 +18,8 @@ func TestAccUserTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/user", "routeros_system_user"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/user", "routeros_system_user"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccUserConfig("secret", 1),

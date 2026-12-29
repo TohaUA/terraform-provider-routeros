@@ -20,8 +20,8 @@ func TestAccIpIpsecIdentityTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ip/ipsec/identity", "routeros_ip_ipsec_identity"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ip/ipsec/identity", "routeros_ip_ipsec_identity"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIpIpsecIdentityConfig("secret", 1),

@@ -16,8 +16,8 @@ func TestAccInterfacePPPoEClientTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/interface/pppoe-client", "routeros_interface_pppoe_client"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/interface/pppoe-client", "routeros_interface_pppoe_client"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccInterfacePPPoEClientConfig(),

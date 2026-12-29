@@ -16,8 +16,8 @@ func TestAccInterfaceListTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/interface/list", "routeros_interface_list"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/interface/list", "routeros_interface_list"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccInterfaceListConfig(),

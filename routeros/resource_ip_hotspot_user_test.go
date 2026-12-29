@@ -18,8 +18,8 @@ func TestAccIpHotspotUserTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ip/hotspot/user", "routeros_ip_hotspot_user"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ip/hotspot/user", "routeros_ip_hotspot_user"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIpHotspotUserConfig(),

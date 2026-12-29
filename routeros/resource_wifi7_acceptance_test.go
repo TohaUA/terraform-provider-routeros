@@ -66,7 +66,7 @@ data "routeros_interface_wifi_monitor" "mld" {
 `, group, puncturing, puncturing, distance)
 			}
 			resource.Test(t, resource.TestCase{
-				PreCheck: func() { testSetTransportEnv(t, transport) }, ProviderFactories: testAccProviderFactories,
+				PreCheck: func() { testSetTransportEnv(t, transport) }, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				CheckDestroy: resource.ComposeTestCheckFunc(testCheckResourceDestroy("/interface/wifi", "routeros_wifi"), testCheckResourceDestroy("/interface/wifi/network/radio", "routeros_interface_wifi_network_radio")),
 				Steps: []resource.TestStep{
 					{Config: config("tf-acc-wifi7-group", "yes", "0.1"), Check: resource.ComposeTestCheckFunc(
@@ -123,7 +123,7 @@ resource "routeros_wifi_cap" "test" {
   mld_datapath = ""
 }
 `
-			resource.Test(t, resource.TestCase{PreCheck: func() { testSetTransportEnv(t, transport) }, ProviderFactories: testAccProviderFactories, Steps: []resource.TestStep{
+			resource.Test(t, resource.TestCase{PreCheck: func() { testSetTransportEnv(t, transport) }, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories, Steps: []resource.TestStep{
 				{Config: config(true), Check: resource.TestCheckResourceAttr("routeros_wifi_cap.test", "mld_static", "true")},
 				{Config: config(false), Check: resource.TestCheckResourceAttr("routeros_wifi_cap.test", "mld_static", "false")},
 				{ResourceName: "routeros_wifi_cap.test", ImportState: true, ImportStateVerify: true},
