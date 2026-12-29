@@ -12,7 +12,7 @@ func TestAccResourceWireGuardKeys_basic(t *testing.T) {
 	// t.Parallel()
 	t.Run("WG keys", func(t *testing.T) {
 		resource.Test(t, resource.TestCase{
-			ProviderFactories: testAccProviderFactories,
+			ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 			Steps: []resource.TestStep{
 				{
 					Config: testAccResourceWireGuardKeysConfig(),

@@ -16,8 +16,8 @@ func TestAccIpDhcpServerNetworkTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ip/dhcp-server/network", "routeros_ip_dhcp_server_network"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ip/dhcp-server/network", "routeros_ip_dhcp_server_network"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIpDhcpServerNetworkConfig(),

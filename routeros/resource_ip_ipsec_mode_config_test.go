@@ -18,8 +18,8 @@ func TestAccIpIpsecModeConfigTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ip/ipsec/mode-config", "routeros_ip_ipsec_mode_config"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ip/ipsec/mode-config", "routeros_ip_ipsec_mode_config"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIpIpsecModeConfigConfig("example.com"),

@@ -11,12 +11,14 @@ const testDatasourceX509 = "data.routeros_x509.cert"
 func TestAccDatasourceX509Test_basic(t *testing.T) {
 	t.Run("X509", func(t *testing.T) {
 		resource.Test(t, resource.TestCase{
-			ProviderFactories: testAccProviderFactories,
+			ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 			Steps: []resource.TestStep{
 				{
 					Config: testAccDatasourceX509Config(),
 					Check: resource.ComposeTestCheckFunc(
 						testResourcePrimaryInstanceId(testDatasourceX509),
+						resource.TestCheckResourceAttr(testDatasourceX509, "common_name", "External Certificate"),
+						resource.TestCheckResourceAttr(testDatasourceX509, "serial_number", "34bb30b3bd41e732"),
 					),
 				},
 			},

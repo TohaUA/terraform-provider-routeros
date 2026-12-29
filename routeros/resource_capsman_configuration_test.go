@@ -18,8 +18,8 @@ func TestAccCapsManConfigurationTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/caps-man/configuration", "routeros_capsman_configuration"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/caps-man/configuration", "routeros_capsman_configuration"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccCapsManConfigurationConfig(0),

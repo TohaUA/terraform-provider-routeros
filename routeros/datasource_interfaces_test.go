@@ -16,12 +16,14 @@ func TestAccDatasourceInterfacesTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				Steps: []resource.TestStep{
 					{
 						Config: testAccDatasourceInterfacesConfig(),
 						Check: resource.ComposeTestCheckFunc(
 							testResourcePrimaryInstanceId(testDatasourceInterfaces),
+							// Every test router has its first Ethernet port.
+							resource.TestCheckTypeSetElemNestedAttrs(testDatasourceInterfaces, "interfaces.*", map[string]string{"name": "ether1"}),
 						),
 					},
 				},

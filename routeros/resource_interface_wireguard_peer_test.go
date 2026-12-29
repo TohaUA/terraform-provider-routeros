@@ -20,8 +20,8 @@ func TestAccInterfaceWireguardPeerTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/interface/wireguard/peers", "routeros_interface_wireguard_peer"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/interface/wireguard/peers", "routeros_interface_wireguard_peer"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccInterfaceWireguardPeerConfig("AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=", 1),

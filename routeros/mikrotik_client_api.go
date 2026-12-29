@@ -2,9 +2,12 @@ package routeros
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
+
+	"github.com/go-routeros/routeros/v3"
 )
 
 type ApiClient struct {
@@ -13,9 +16,32 @@ type ApiClient struct {
 	Username  string
 	Password  string
 	Version   string
+	Build     string
 	Transport TransportType
 	extra     *ExtraParams
 	pool      *apiPool
+	// requestCtx limits the requests of a client made by withContext, instead of the timeout of the pool.
+	requestCtx context.Context
+}
+
+func (c *ApiClient) withContext(ctx context.Context) Client {
+	bound := *c
+	bound.ctx, bound.requestCtx = ctx, ctx
+
+	return &bound
+}
+
+// apiInterrupted tells whether the router ended a command that was already running, which is category 2 of an error reply:
+// https://manual.mikrotik.com/docs/developer-guides/api/
+func apiInterrupted(err error) bool {
+	var deviceErr *routeros.DeviceError
+	return errors.As(err, &deviceErr) && deviceErr.Sentence != nil && deviceErr.Sentence.Map["category"] == "2"
+}
+
+func (c *ApiClient) dropConnections() { c.pool.expire() }
+
+func (c *ApiClient) GetRouterOSBuild() string {
+	return c.Build
 }
 
 func (c *ApiClient) GetRouterOSVersion() string {
@@ -69,16 +95,27 @@ func (c *ApiClient) SendRequest(method crudMethod, url *URL, item MikrotikItem, 
 		ColorizedDebug(c.ctx, "request body:  "+strings.Join(redactAPIWords(cmd), " "))
 	}
 
-	session, err := c.pool.acquire()
-	if err != nil {
-		return err
+	ctx := c.requestCtx
+	if ctx == nil {
+		ctx = context.Background()
 	}
 
-	resp, err := session.run(cmd, c.pool.timeout)
-	c.pool.release(session, sessionUsable(err))
+	session, err := c.pool.acquireContext(ctx)
+	if err != nil {
+		return &commandError{text: err.Error(), state: commandNotSent, cause: err}
+	}
+
+	resp, usable, err := session.runContext(ctx, cmd, c.pool.timeout)
+	c.pool.release(session, usable)
 	if err != nil {
 		if privateBody {
-			return fmt.Errorf("RouterOS command %s failed", url.Path)
+			state, interrupted := commandUnknown, apiInterrupted(err)
+			if sessionUsable(err) && !interrupted {
+				state = commandRejected
+			}
+			return &commandError{
+				text: fmt.Sprintf("RouterOS command %s failed", url.Path), state: state, cause: err, replied: interrupted,
+			}
 		}
 		return err
 	}

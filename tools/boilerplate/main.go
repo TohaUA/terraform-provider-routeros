@@ -258,8 +258,8 @@ func TestAcc{{.GoResourceName}}Test_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/{{.ResourcePath}}", "{{.ResourceName}}"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/{{.ResourcePath}}", "{{.ResourceName}}"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAcc{{.GoResourceName}}Config({{- if .System }}""{{end}}),
@@ -311,7 +311,7 @@ func TestAccDatasource{{.GoResourceName}}Test_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				Steps: []resource.TestStep{
 					{
 						Config: testAccDatasource{{.GoResourceName}}Config(),

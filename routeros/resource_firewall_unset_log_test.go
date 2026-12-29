@@ -245,8 +245,8 @@ func TestAccIPFirewallNatUnsetAndLog(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ip/firewall/nat", "routeros_ip_firewall_nat"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ip/firewall/nat", "routeros_ip_firewall_nat"),
 				Steps: []resource.TestStep{
 					{
 						Config: providerConfig + `

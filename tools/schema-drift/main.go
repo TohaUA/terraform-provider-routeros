@@ -111,12 +111,12 @@ func run(schemaFile, inspectFile, resources, statusFields, mdOut, jsonOut string
 		return 1, err
 	}
 	report.Device = client.Base
-	version, err := client.Version()
+	build, version, err := client.Build()
 	if err != nil {
 		return 1, fmt.Errorf("reading /system/resource: %w", err)
 	}
-	report.RouterOS = version
-	log.Printf("device %s runs RouterOS %s; comparing %d menus", client.Base, version, len(selected))
+	report.RouterOS, report.RouterOSBuild = version, build
+	log.Printf("device %s runs RouterOS %s; comparing %d menus", client.Base, build, len(selected))
 
 	var extraStatus []string
 	if statusFields != "" {

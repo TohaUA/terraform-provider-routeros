@@ -15,9 +15,30 @@ Keep `source = "terraform-routeros/routeros"` when using fork binaries from GitH
 
 ## Compatibility
 
-The provider accepts **RouterOS 7.25 and later**. Acceptance CI targets **7.25.2** over native API
+The provider accepts **RouterOS 7.25 and later**. Acceptance CI targets **7.25.3** over native API
 and REST. Individual resources may also require a specific RouterOS version, package, or hardware.
 [Coverage and migration guide](guides/routeros_7_25.md)
+
+The provider uses Terraform plugin **protocol 6.0** and expects **Terraform 1.11 or later**, the
+version that introduced the write-only arguments its resources accept. Terraform adds other
+provider features in these versions:
+
+| Feature | Terraform version |
+| --- | --- |
+| Provider functions | 1.8 |
+| Ephemeral resources | 1.10 |
+| Resource identity | 1.12 |
+| List resources (`terraform query`) and actions | 1.14 |
+
+This provider offers these functions, ephemeral resources and actions, and none of the other features in the table yet:
+
+- [`parse_duration`](functions/parse_duration.md), [`format_duration`](functions/format_duration.md) and
+  [`normalize_mac`](functions/normalize_mac.md) functions
+- [`routeros_wireguard_keys`](ephemeral-resources/wireguard_keys.md) ephemeral resource
+- [`routeros_export`](actions/export.md), [`routeros_system_backup_save`](actions/system_backup_save.md),
+  [`routeros_system_certificate_sign`](actions/system_certificate_sign.md),
+  [`routeros_system_package_update_install`](actions/system_package_update_install.md) and
+  [`routeros_system_reboot`](actions/system_reboot.md) actions. The last two interrupt service.
 
 ## Getting started
 

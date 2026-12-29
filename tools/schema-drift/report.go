@@ -13,6 +13,7 @@ type Report struct {
 	GeneratedAt    time.Time     `json:"generated_at"`
 	Device         string        `json:"device"`
 	RouterOS       string        `json:"routeros"`
+	RouterOSBuild  string        `json:"routeros_build,omitempty"`
 	SchemaSource   string        `json:"schema_source"`
 	InspectSource  string        `json:"inspect_source,omitempty"`
 	Menus          []*Comparison `json:"menus"`              // one entry per selected schema of a menu, compared or skipped
@@ -106,7 +107,11 @@ func (r *Report) WriteMarkdown(w io.Writer) error {
 	b := &strings.Builder{}
 	s := r.Summary
 	fmt.Fprintf(b, "# RouterOS schema drift\n\n")
-	fmt.Fprintf(b, "- Device: `%s` running RouterOS **%s**\n", r.Device, r.RouterOS)
+	build := r.RouterOSBuild
+	if build == "" {
+		build = r.RouterOS
+	}
+	fmt.Fprintf(b, "- Device: `%s` running RouterOS **%s**\n", r.Device, build)
 	fmt.Fprintf(b, "- Provider schema: %s\n", r.SchemaSource)
 	if r.InspectSource != "" {
 		fmt.Fprintf(b, "- Writability oracle: %s\n", r.InspectSource)

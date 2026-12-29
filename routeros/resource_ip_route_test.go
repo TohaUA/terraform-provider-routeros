@@ -16,8 +16,8 @@ func TestAccIpRouteTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ip/route", "routeros_ip_route"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ip/route", "routeros_ip_route"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIpRouteConfig(),

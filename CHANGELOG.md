@@ -1,3 +1,82 @@
+## [2.19.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.18.0...v2.19.0) (2026-12-29)
+
+### Features
+
+* **framework:** add provider functions and ephemeral WireGuard keys ([#131](https://github.com/TohaUA/terraform-provider-routeros/issues/131)) ([31de51d](https://github.com/TohaUA/terraform-provider-routeros/commit/31de51d90fdc93a4f000c690b5e6287e2a415e07)), closes [#111](https://github.com/TohaUA/terraform-provider-routeros/issues/111)
+
+## [2.18.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.17.0...v2.18.0) (2026-12-29)
+
+### Features
+
+* **framework:** serve Protocol v6 through terraform-plugin-mux ([#123](https://github.com/TohaUA/terraform-provider-routeros/issues/123)) ([d3b636e](https://github.com/TohaUA/terraform-provider-routeros/commit/d3b636ea02fe33cc97bbde3d1cbc1067864debdd)), closes [#110](https://github.com/TohaUA/terraform-provider-routeros/issues/110)
+
+## [2.17.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.16.0...v2.17.0) (2026-12-29)
+
+### Features
+
+* **routeros:** accept secp256r1 as a certificate key_size ([#133](https://github.com/TohaUA/terraform-provider-routeros/issues/133)) ([28cce95](https://github.com/TohaUA/terraform-provider-routeros/commit/28cce95518cd3eadbcbba9ebb866113b03181e03))
+
+## [2.16.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.15.0...v2.16.0) (2026-12-29)
+
+### Features
+
+* **routeros:** add tls_version to routeros_tool_fetch ([#132](https://github.com/TohaUA/terraform-provider-routeros/issues/132)) ([616374d](https://github.com/TohaUA/terraform-provider-routeros/commit/616374d951c1b115a7655f9217be623ed39ebe00))
+
+## [2.15.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.14.0...v2.15.0) (2026-12-29)
+
+### Features
+
+* **routeros:** add tls_version to routeros_tool_email ([#126](https://github.com/TohaUA/terraform-provider-routeros/issues/126)) ([d4820fc](https://github.com/TohaUA/terraform-provider-routeros/commit/d4820fc2d7c5f454837126d8e64f55ff6b7d731d))
+
+## [2.14.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.13.0...v2.14.0) (2026-12-29)
+
+### Features
+
+* **routeros:** accept the RouterOS 7.26 tls_version choices ([#125](https://github.com/TohaUA/terraform-provider-routeros/issues/125)) ([a46af6d](https://github.com/TohaUA/terraform-provider-routeros/commit/a46af6d89a64d4929edc271b87d5adba1621019d))
+
+## [2.13.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.12.0...v2.13.0) (2026-12-29)
+
+### Features
+
+* **routeros:** validate versioned writes and action arguments ([#122](https://github.com/TohaUA/terraform-provider-routeros/issues/122)) ([5233cb5](https://github.com/TohaUA/terraform-provider-routeros/commit/5233cb5d4d0fd48e0dcb6e46cbf082856d9461ed))
+* **schema:** pin the RouterOS 7.26 inventory and generate its catalog ([#121](https://github.com/TohaUA/terraform-provider-routeros/issues/121)) ([7631a13](https://github.com/TohaUA/terraform-provider-routeros/commit/7631a134b1f43f0c15ea8468f703e763f34bb2e2))
+
+## [2.12.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.11.2...v2.12.0) (2026-12-29)
+
+### Features
+
+* **client:** retain exact RouterOS build alongside numeric version ([#120](https://github.com/TohaUA/terraform-provider-routeros/issues/120)) ([39411b3](https://github.com/TohaUA/terraform-provider-routeros/commit/39411b38409874eb1081acbb961c0debdf4f6701))
+
+## [2.11.2](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.11.1...v2.11.2) (2026-12-29)
+
+### Bug Fixes
+
+* **firewall:** validate rule ordering before property updates ([#116](https://github.com/TohaUA/terraform-provider-routeros/issues/116)) ([7102bf9](https://github.com/TohaUA/terraform-provider-routeros/commit/7102bf941664ab651f37a423ba75f024bab1e205))
+
+## [2.11.1](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.11.0...v2.11.1) (2026-12-29)
+
+### Bug Fixes
+
+* **deps:** bump Go to 1.27.5 and golang.org/x/net to v0.64.0 ([#117](https://github.com/TohaUA/terraform-provider-routeros/issues/117)) ([32c7ebd](https://github.com/TohaUA/terraform-provider-routeros/commit/32c7ebd709f6839dd818ff6f87e089e47a42d67c))
+
+## [2.11.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.10.0...v2.11.0) (2026-11-27)
+
+### Features
+
+* **firewall:** detect and reconcile rule order drift ([#108](https://github.com/TohaUA/terraform-provider-routeros/issues/108)) ([3b7f7bf](https://github.com/TohaUA/terraform-provider-routeros/commit/3b7f7bfcc5bdc80aab8cdf7352f012b02a3e3687)), closes [#95](https://github.com/TohaUA/terraform-provider-routeros/issues/95)
+
+## [2.10.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.9.0...v2.10.0) (2026-11-27)
+
+### Features
+
+* **guards:** add management lockout guards for ip_service and mac_winbox ([#109](https://github.com/TohaUA/terraform-provider-routeros/issues/109)) ([a515af0](https://github.com/TohaUA/terraform-provider-routeros/commit/a515af0d95cc2b831f3955a45d6cbbbd11e86c03)), closes [#96](https://github.com/TohaUA/terraform-provider-routeros/issues/96)
+
+## [2.9.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.8.0...v2.9.0) (2026-11-27)
+
+### Features
+
+* **datasources:** add routeros_ip_neighbor and routeros_interface_bridge_host ([#107](https://github.com/TohaUA/terraform-provider-routeros/issues/107)) ([77c24f3](https://github.com/TohaUA/terraform-provider-routeros/commit/77c24f3e9e0e4db4e8da39d7886f5080026b0f16)), closes [#101](https://github.com/TohaUA/terraform-provider-routeros/issues/101)
+
 ## [2.8.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.7.0...v2.8.0) (2026-11-27)
 
 ### Features

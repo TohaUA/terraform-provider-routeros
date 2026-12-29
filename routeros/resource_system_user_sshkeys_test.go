@@ -21,8 +21,8 @@ func TestUserSshKeyTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/user/ssh-keys", "routeros_system_user_sshkeys"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/user/ssh-keys", "routeros_system_user_sshkeys"),
 				Steps: []resource.TestStep{
 					{
 						Config: testUserSshKeyConfig(),
@@ -92,8 +92,8 @@ resource "routeros_system_user_sshkeys" "test_info" {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/user/ssh-keys", "routeros_system_user_sshkeys"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/user/ssh-keys", "routeros_system_user_sshkeys"),
 				Steps: []resource.TestStep{
 					{
 						Config: cfg("laptop-key"),

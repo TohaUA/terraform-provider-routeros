@@ -16,7 +16,7 @@ func TestAccDatasourceIPv6FirewallTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				Steps: []resource.TestStep{
 					{
 						Config: testAccDatasourceIPv6FirewallConfig(),

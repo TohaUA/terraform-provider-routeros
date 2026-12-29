@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptrace"
 	"reflect"
 	"strings"
 )
@@ -17,9 +18,36 @@ type RestClient struct {
 	Username  string
 	Password  string
 	Version   string
+	Build     string
 	Transport TransportType
 	extra     *ExtraParams
 	*http.Client
+	// requestCtx limits the requests of a client made by withContext, instead of the timeout of the HTTP client.
+	requestCtx context.Context
+}
+
+func (c *RestClient) withContext(ctx context.Context) Client {
+	bound, httpClient := *c, *c.Client
+	httpClient.Timeout = 0
+	bound.ctx, bound.requestCtx, bound.Client = ctx, ctx, &httpClient
+
+	return &bound
+}
+
+func (c *RestClient) dropConnections() { c.CloseIdleConnections() }
+
+// restSessionClosed is the detail of the 400 reply to a request that was still running when the router ended it, after
+// 60 seconds. https://manual.mikrotik.com/docs/developer-guides/rest-api/
+const restSessionClosed = "Session closed"
+
+// restNotPermitted tells whether an error reply means that the user lacks a policy. RouterOS answers this with HTTP 500,
+// although it did not run the command. The same page lists both details.
+func restNotPermitted(detail string) bool {
+	return strings.Contains(detail, "not enough permissions (9)") || strings.Contains(detail, "not allowed (9)")
+}
+
+func (c *RestClient) GetRouterOSBuild() string {
+	return c.Build
 }
 
 func (c *RestClient) GetRouterOSVersion() string {
@@ -80,7 +108,17 @@ func (c *RestClient) SendRequest(method crudMethod, url *URL, item MikrotikItem,
 	requestUrl := c.HostURL + "/rest" + url.GetRestURL()
 	ColorizedDebug(c.ctx, restMethodName[method]+" request URL:  "+redactURL(requestUrl))
 
-	req, err := http.NewRequest(restMethodName[method], requestUrl, data)
+	ctx := c.requestCtx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	// Without a connection, the command cannot have reached the router.
+	state := commandNotSent
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+		GotConn: func(httptrace.GotConnInfo) { state = commandUnknown },
+	})
+
+	req, err := http.NewRequestWithContext(ctx, restMethodName[method], requestUrl, data)
 	if err != nil {
 		return err
 	}
@@ -90,17 +128,33 @@ func (c *RestClient) SendRequest(method crudMethod, url *URL, item MikrotikItem,
 
 	res, err := c.Do(req)
 	if err != nil {
-		return err
+		return &commandError{text: err.Error(), state: state, cause: err}
 	}
 
 	defer func() { _ = res.Body.Close() }()
 
-	body, _ := io.ReadAll(res.Body)
+	body, readErr := io.ReadAll(res.Body)
+	if readErr != nil && c.requestCtx != nil {
+		return readErr
+	}
 
 	if res.StatusCode < http.StatusOK || res.StatusCode >= http.StatusBadRequest {
 		var errRes errorResponse
 		if privateBody {
-			return fmt.Errorf("RouterOS command %s failed with HTTP %d", url.Path, res.StatusCode)
+			cmdErr := &commandError{
+				text:    fmt.Sprintf("RouterOS command %s failed with HTTP %d", url.Path, res.StatusCode),
+				state:   commandRejected,
+				cause:   fmt.Errorf("HTTP %d", res.StatusCode),
+				replied: true,
+			}
+			if json.Unmarshal(body, &errRes) == nil && errRes.Message+errRes.Detail != "" {
+				cmdErr.cause = fmt.Errorf("HTTP %d: %s: %s", res.StatusCode, errRes.Message, errRes.Detail)
+			}
+			serverError := res.StatusCode >= http.StatusInternalServerError && !restNotPermitted(errRes.Detail)
+			if serverError || errRes.Detail == restSessionClosed {
+				cmdErr.state = commandUnknown
+			}
+			return cmdErr
 		}
 
 		ColorizedDebug(c.ctx, fmt.Sprintf("error response body:\n%s", redactJSON(body)))

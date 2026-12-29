@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
 const testDatasourceRoutingBgpSessionEmpty = "data.routeros_routing_bgp_session.empty"
@@ -50,6 +52,43 @@ func TestDatasourceRoutingBgpSessionUnit(t *testing.T) {
 			sessions := d.Get("sessions").([]interface{})
 			if len(sessions) != 0 {
 				t.Fatalf("expected 0 sessions, got %d", len(sessions))
+			}
+		})
+
+		t.Run(name+"/compare_with_router", func(t *testing.T) {
+			raw := MikrotikItem{".id": "*1", "name": "peer-1", "remote.as": "65552", "local.address": "192.0.2.1", "local.as": "65551"}
+			row := map[string]interface{}{"id": "*1", "name": "peer-1", "remote_as": 65552, "local_address": "192.0.2.1", "local_as": 65551}
+			if err := compareBgpSession(raw, row); err != nil {
+				t.Fatal(err)
+			}
+			for field, wrong := range map[string]interface{}{"name": "other", "remote_as": 65551, "local_address": "192.0.2.9", "local_as": 0} {
+				bad := map[string]interface{}{}
+				for k, v := range row {
+					bad[k] = v
+				}
+				bad[field] = wrong
+				if err := compareBgpSession(raw, bad); err == nil {
+					t.Fatalf("accepted wrong %s", field)
+				}
+			}
+		})
+
+		t.Run(name+"/fixture_peer", func(t *testing.T) {
+			client := &mockBgpSessionClient{transport: transport, rows: []MikrotikItem{
+				{".id": "*1", "local.address": "192.0.2.9", "remote.address": "192.0.2.2", "remote.as": "65552"},
+				{".id": "*2", "local.address": "192.0.2.1", "remote.address": "192.0.2.9", "remote.as": "65551"},
+			}}
+			if found, err := readBgpFixture(client); err != nil || found {
+				t.Fatalf("foreign address pair: found=%t err=%v", found, err)
+			}
+			for _, peer := range []MikrotikItem{
+				{".id": "*2", "local.address": "192.0.2.1", "remote.address": "192.0.2.2", "remote.as": "65552", "local.as": "65551"},
+				{".id": "*2", "local.address": "192.0.2.2", "remote.address": "192.0.2.1", "remote.as": "0", "local.as": "0"},
+			} {
+				client.rows[1] = peer
+				if found, err := readBgpFixture(client); err != nil || !found {
+					t.Fatalf("second row %v: found=%t err=%v", peer, found, err)
+				}
 			}
 		})
 
@@ -115,17 +154,19 @@ func TestDatasourceRoutingBgpSessionUnit(t *testing.T) {
 func TestAccDatasourceRoutingBgpSession_basic(t *testing.T) {
 	for _, name := range testNames {
 		t.Run(name, func(t *testing.T) {
+			var noSessions bool
 			resource.Test(t, resource.TestCase{
 				PreCheck: func() {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				Steps: []resource.TestStep{
 					{
 						Config: testAccDatasourceRoutingBgpSessionEmptyConfig(),
 						Check: resource.ComposeTestCheckFunc(
 							testResourcePrimaryInstanceId(testDatasourceRoutingBgpSessionEmpty),
+							testAccCheckBuild(t, name, nil),
 							resource.TestCheckResourceAttr(testDatasourceRoutingBgpSessionEmpty, "sessions.#", "0"),
 						),
 					},
@@ -133,10 +174,45 @@ func TestAccDatasourceRoutingBgpSession_basic(t *testing.T) {
 						Config: testAccDatasourceRoutingBgpSessionLiveConfig(),
 						Check: resource.ComposeTestCheckFunc(
 							testResourcePrimaryInstanceId(testDatasourceRoutingBgpSessionAll),
+							testAccCheckBuild(t, name, func(client Client, _ *terraform.State) error {
+								// A session that changes between the two reads is
+								// retried; only a mismatch that persists fails.
+								deadline := time.Now().Add(30 * time.Second)
+								for {
+									found, err := readBgpFixture(client)
+									if found && err == nil {
+										return nil
+									}
+									if time.Now().After(deadline) {
+										if err != nil {
+											return err
+										}
+										break
+									}
+									time.Sleep(time.Second)
+								}
+								// Only skip an independently confirmed empty router table.
+								var rows []MikrotikItem
+								if err := client.SendRequest(crudRead, &URL{Path: "/routing/bgp/session"}, nil, &rows); err != nil {
+									return err
+								}
+								if len(rows) != 0 {
+									// A session may have appeared after the last poll.
+									if found, err := readBgpFixture(client); err != nil || found {
+										return err
+									}
+									return fmt.Errorf("no BGP session between 192.0.2.1 and 192.0.2.2 within 30s; router reported %v", rows)
+								}
+								noSessions = true
+								return nil
+							}),
 						),
 					},
 				},
 			})
+			if noSessions && !t.Failed() {
+				t.Skip("router reported no BGP sessions after 30s with the single-router fixture")
+			}
 		})
 	}
 }
@@ -215,4 +291,57 @@ data "routeros_routing_bgp_session" "all" {
   depends_on = [routeros_routing_bgp_connection.a, routeros_routing_bgp_connection.b]
 }
 `
+}
+
+func readBgpFixture(client Client) (bool, error) {
+	ds := DatasourceRoutingBgpSession()
+	d := ds.TestResourceData()
+	if diags := ds.ReadContext(context.Background(), d, client); diags.HasError() {
+		return false, fmt.Errorf("read BGP sessions: %v", diags)
+	}
+	for _, entry := range d.Get("sessions").([]interface{}) {
+		row := entry.(map[string]interface{})
+		// The fixture peers one router with itself, which does not establish
+		// reliably, so the session is recognised by its address pair and not
+		// by a negotiated AS.
+		if (row["local_address"] == "192.0.2.1" && row["remote_address"] == "192.0.2.2") ||
+			(row["local_address"] == "192.0.2.2" && row["remote_address"] == "192.0.2.1") {
+			return true, checkBgpSessionAgainstRouter(client, row)
+		}
+	}
+	return false, nil
+}
+
+// checkBgpSessionAgainstRouter compares a decoded session with the row the
+// router reports for the same .id. Fields that change while a session comes
+// up (established, uptime, prefix count) are left out.
+func checkBgpSessionAgainstRouter(client Client, row map[string]interface{}) error {
+	var raws []MikrotikItem
+	if err := client.SendRequest(crudRead, &URL{Path: "/routing/bgp/session"}, nil, &raws); err != nil {
+		return err
+	}
+	for _, raw := range raws {
+		if raw[".id"] == row["id"] && raw["remote.address"] == row["remote_address"] {
+			return compareBgpSession(raw, row)
+		}
+	}
+	return fmt.Errorf("router no longer reports BGP session id %q to %v", row["id"], row["remote_address"])
+}
+
+func compareBgpSession(raw MikrotikItem, row map[string]interface{}) error {
+	for key, field := range map[string]string{
+		"name":          "name",
+		"remote.as":     "remote_as",
+		"local.address": "local_address",
+		"local.as":      "local_as",
+	} {
+		want := raw[key]
+		if _, isInt := row[field].(int); isInt && want == "" {
+			want = "0"
+		}
+		if got := fmt.Sprint(row[field]); got != want {
+			return fmt.Errorf("BGP session %q: %s = %q, router reported %q", raw[".id"], field, got, want)
+		}
+	}
+	return nil
 }

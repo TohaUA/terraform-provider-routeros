@@ -196,7 +196,7 @@ func ResourceOpenVPNServer() *schema.Resource {
 			Optional:     true,
 			Default:      "any",
 			Description:  "Specifies which TLS versions to allow.",
-			ValidateFunc: validation.StringInSlice([]string{"any", "only-1.2"}, false),
+			ValidateFunc: validateTLSVersion(),
 		},
 		"tun_server_ipv6": {
 			Type:     schema.TypeString,
@@ -213,6 +213,7 @@ func ResourceOpenVPNServer() *schema.Resource {
 		ReadContext:   DefaultRead(resSchema),
 		UpdateContext: DefaultUpdate(resSchema),
 		DeleteContext: DefaultDelete(resSchema),
+		CustomizeDiff: tlsVersionCustomizeDiff,
 
 		Importer: &schema.ResourceImporter{
 			StateContext: ImportStateCustomContext(resSchema),

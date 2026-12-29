@@ -1,0 +1,5551 @@
+{
+  "version": "7.26",
+  "baseline": "7.25",
+  "source": "https://manual.mikrotik.com/cli-compare.json",
+  "sha256": "4e838e295b6de460dad9ea4d666bd5a596e959235dd71a1d28285d5c8639ad4f",
+  "delta": {
+    "changedCommands": [
+      {
+        "path": "certificate",
+        "added": {
+          "params": [
+            "pem"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "certificate/import",
+        "added": {
+          "params": [
+            "pem"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "container",
+        "added": {
+          "params": [
+            "labels",
+            "image-labels",
+            "check-update-result"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "interface/bonding",
+        "added": {
+          "params": [
+            "lacp-strict",
+            "esi"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "interface/bridge",
+        "added": {
+          "params": [
+            "hello-time",
+            "dhcp-snooping-vlan-ids",
+            "dhcp-snooping-option82-policy"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "interface/bridge/monitor",
+        "added": {
+          "params": [
+            "topology-changes",
+            "last-topology-change",
+            "max-age",
+            "hello-time",
+            "forward-delay"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "interface/bridge/msti/monitor",
+        "added": {
+          "params": [
+            "topology-changes",
+            "last-topology-change"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "interface/bridge/port",
+        "added": {
+          "params": [
+            "trusted-ipsg",
+            "host-moves"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "interface/bridge/port/monitor",
+        "added": {
+          "params": [
+            "host-moves"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "interface/dot1x/client",
+        "added": {
+          "params": [
+            "check-certificate"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "interface/ethernet",
+        "added": {
+          "params": [
+            "ploam-password",
+            "loid",
+            "loid-password",
+            "vendor-id",
+            "serial-number",
+            "equipment-id",
+            "registration-id",
+            "sw-version",
+            "hw-version",
+            "omcc-version"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [
+            "bandwidth"
+          ],
+          "flags": []
+        }
+      },
+      {
+        "path": "interface/ethernet/pon",
+        "added": {
+          "params": [
+            "ploam-password",
+            "loid",
+            "loid-password",
+            "vendor-id",
+            "serial-number",
+            "equipment-id",
+            "registration-id",
+            "sw-version",
+            "hw-version",
+            "omcc-version"
+          ],
+          "flags": [
+            "X"
+          ]
+        },
+        "removed": {
+          "params": [
+            "status",
+            "olt-max-mtu"
+          ],
+          "flags": []
+        }
+      },
+      {
+        "path": "interface/ethernet/switch/port-isolation",
+        "added": {
+          "params": [
+            "current-forwarding-override"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "interface/ethernet/switch/qos/monitor",
+        "added": {
+          "params": [
+            "multicast-packet-drop"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "interface/ethernet/switch/qos/port",
+        "added": {
+          "params": [
+            "cut-through",
+            "egress-rate-queue0-actual",
+            "egress-rate-queue1-actual",
+            "egress-rate-queue2-actual",
+            "egress-rate-queue3-actual",
+            "egress-rate-queue4-actual",
+            "egress-rate-queue5-actual",
+            "egress-rate-queue6-actual",
+            "egress-rate-queue7-actual"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "interface/ethernet/switch/qos/settings",
+        "added": {
+          "params": [
+            "cut-through",
+            "cut-through-pcp"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "interface/ethernet/switch/rule",
+        "added": {
+          "params": [
+            "cpu-high-priority"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "interface/lte",
+        "added": {
+          "params": [
+            "apn-profile"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "interface/pwr-line",
+        "added": {
+          "params": [],
+          "flags": []
+        },
+        "removed": {
+          "params": [
+            "bandwidth"
+          ],
+          "flags": []
+        }
+      },
+      {
+        "path": "interface/vrrp",
+        "added": {
+          "params": [],
+          "flags": [
+            "H"
+          ]
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "interface/wifi",
+        "added": {
+          "params": [
+            "datapath.batman-adv"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [
+            "test.sigmadut-params",
+            "test.sigmadut-extra-params"
+          ],
+          "flags": []
+        }
+      },
+      {
+        "path": "interface/wifi/configuration",
+        "added": {
+          "params": [
+            "datapath.batman-adv"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "interface/wifi/datapath",
+        "added": {
+          "params": [
+            "batman-adv"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "interface/wifi/network",
+        "added": {
+          "params": [
+            "datapath.batman-adv"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "interface/wifi/radio/settings",
+        "added": {
+          "params": [
+            "default-country"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "iot/lora",
+        "added": {
+          "params": [
+            "ftime-mode"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "ip/dhcp-client",
+        "added": {
+          "params": [
+            "cmr-address"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "ip/dhcp-server/network",
+        "added": {
+          "params": [
+            "cmr-none",
+            "cmr-server"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "ip/ipsec/mode-config",
+        "added": {
+          "params": [
+            "address6",
+            "address6-pool"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "ip/neighbor/discovery-settings",
+        "added": {
+          "params": [
+            "cdp-version"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "ip/traffic-flow/ipfix",
+        "added": {
+          "params": [
+            "nat-src-address6",
+            "nat-dst-address6"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "ipv6/dhcp-server",
+        "added": {
+          "params": [
+            "dns-none"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "ipv6/pool",
+        "added": {
+          "params": [
+            "address-lists"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "mpls/ldp",
+        "added": {
+          "params": [
+            "tcp-md5-key"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "mpls/ldp/neighbor",
+        "added": {
+          "params": [
+            "tcp-md5-key"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "radius/monitor",
+        "added": {
+          "params": [
+            "challenges",
+            "accounting-responses",
+            "other-replies"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "routing/route",
+        "added": {
+          "params": [
+            "rpki-aspa"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "routing/stats/memory",
+        "added": {
+          "params": [
+            "reserved",
+            "free",
+            "fragmentation"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [
+            "unused",
+            "object-size",
+            "objects",
+            "unused-objects",
+            "pages",
+            "page-slack",
+            "page-cell-count"
+          ],
+          "flags": []
+        }
+      },
+      {
+        "path": "system/package/update",
+        "added": {
+          "params": [
+            "vrf"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "system/resource/hardware",
+        "added": {
+          "params": [
+            "overcurrent"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "system/resource/irq/rps",
+        "added": {
+          "params": [
+            "interface"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [
+            "name"
+          ],
+          "flags": []
+        }
+      },
+      {
+        "path": "task",
+        "added": {
+          "params": [],
+          "flags": []
+        },
+        "removed": {
+          "params": [
+            "term-pid"
+          ],
+          "flags": []
+        }
+      },
+      {
+        "path": "task/terminate",
+        "added": {
+          "params": [],
+          "flags": []
+        },
+        "removed": {
+          "params": [
+            "id"
+          ],
+          "flags": []
+        }
+      },
+      {
+        "path": "tool/e-mail",
+        "added": {
+          "params": [
+            "tls-version"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "tool/e-mail/send",
+        "added": {
+          "params": [
+            "tls-version"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "tool/fetch",
+        "added": {
+          "params": [
+            "tls-version"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "tool/netwatch",
+        "added": {
+          "params": [
+            "thr-fail-count",
+            "http-host",
+            "http-path",
+            "sni",
+            "thr-resolve-time",
+            "resolve-time"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "tr069-client",
+        "added": {
+          "params": [
+            "vrf"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      },
+      {
+        "path": "user-manager/user/group",
+        "added": {
+          "params": [
+            "allowed-auth-methods",
+            "offered-eap-methods"
+          ],
+          "flags": []
+        },
+        "removed": {
+          "params": [],
+          "flags": []
+        }
+      }
+    ],
+    "addedCommands": [
+      "app/check-update",
+      "app/settings/remove-certificate",
+      "cmr",
+      "cmr/alert",
+      "cmr/alert/show-devices",
+      "cmr/alert/test",
+      "cmr/client",
+      "cmr/client/forget",
+      "cmr/client/pair",
+      "cmr/client/push-button",
+      "cmr/device",
+      "cmr/device/apptraffic",
+      "cmr/device/dashboard",
+      "cmr/device/pair",
+      "cmr/device/reboot",
+      "cmr/device/run-script",
+      "cmr/device/upgrade",
+      "cmr/device/wifi-logs",
+      "cmr/layout",
+      "cmr/layout/add-devices",
+      "cmr/layout/link",
+      "cmr/layout/node",
+      "cmr/layout/rebuild-links",
+      "cmr/push-button",
+      "cmr/upgrade",
+      "cmr/upgrade/job",
+      "cmr/upgrade/job/run-next",
+      "cmr/upgrade/job/show-devices",
+      "cmr/upgrade/show-devices",
+      "cmr/upgrade/trigger",
+      "cmr/upgrade/version-check",
+      "cmr/vlan",
+      "cmr/wifi",
+      "cmr/wifi/radio",
+      "container/check-update",
+      "interface/ethernet/pon/monitor",
+      "interface/ethernet/switch/qos/reset-counters",
+      "interface/macsec/reset-counters",
+      "interface/wifi/dashboard/settings",
+      "interface/wifi/dashboard/show",
+      "interface/wifi/dashboard/show-clients",
+      "interface/wifi/dashboard/show-logs",
+      "interface/wifi/easymesh",
+      "interface/wifi/easymesh/bss",
+      "interface/wifi/easymesh/dpp-trigger",
+      "interface/wifi/easymesh/sta",
+      "interface/wifi/easymesh/topology",
+      "interface/wifi/easymesh/wps-push-button",
+      "interface/wifi/meshpoint-paths",
+      "routing/bgp/evpn/esi",
+      "system/dashboard/settings",
+      "system/dashboard/show",
+      "system/resource/hardware/power-cycle",
+      "system/resource/hardware/power-reset",
+      "system/resource/hardware/reset-overcurrent",
+      "tool/apptraffic",
+      "tool/apptraffic/stats",
+      "tool/apptraffic/stats/categories",
+      "tool/apptraffic/stats/clear"
+    ],
+    "removedCommands": [
+      "iot/lora/send",
+      "tr069-client/reset-tr069-config"
+    ]
+  },
+  "menus": {
+    "app/check-update": {
+      "owner": "Apps",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/app/check-update/",
+      "sha256": "d5fb14dbf25d22aeb7d53ec2d6950cbb4a7f71ca74391576cf5eb77640808ea0",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "check-certificate",
+          "type": "bool",
+          "readonly": false
+        }
+      ]
+    },
+    "app/settings/remove-certificate": {
+      "owner": "Apps",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/app/settings/remove-certificate/",
+      "sha256": "c0e72f7f6672463427631a3a4d8bd398c116ac5e113016b139f44798b4fa5dc6",
+      "flags": {},
+      "fields": []
+    },
+    "certificate": {
+      "owner": "TLS",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_system_certificate",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/certificate/",
+      "sha256": "5accdff4dfedcae9ccbbf45871e232bdf39632d76ba1d605cd14ae9fa834e1e7",
+      "flags": {
+        "K": "private-key",
+        "L": "crl",
+        "C": "smart-card-key",
+        "A": "authority",
+        "I": "issued",
+        "R": "revoked",
+        "E": "expired",
+        "T": "trusted",
+        "a": "acme-managed",
+        "D": "dynamic"
+      },
+      "fields": [
+        {
+          "wire": "pem",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "key-size",
+          "type": "enum (secp256r1 | prime256v1 | secp384r1 | secp521r1 | 1024 | 1536 | 2048 | 4096 | 8192) { 1024:1024, 1536:1536, 2048:2048, 4096:4096, 8192:8192 }",
+          "readonly": false,
+          "enum": [
+            "secp256r1",
+            "prime256v1",
+            "secp384r1",
+            "secp521r1",
+            "1024",
+            "1536",
+            "2048",
+            "4096",
+            "8192"
+          ],
+          "default": "2048"
+        }
+      ]
+    },
+    "certificate/import": {
+      "owner": "TLS",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/certificate/import/",
+      "sha256": "470315cada233c48b44f6282356bf84587976812ca698c7a222b375bea801b36",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "pem",
+          "type": "string",
+          "readonly": false
+        }
+      ]
+    },
+    "cmr": {
+      "owner": "CMR base",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/",
+      "sha256": "d8578814a46675bad0bd8e26183c7c242c88a4f1b856dbdfaf84114ff43cd8df",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "enabled",
+          "type": "enum (yes | no)",
+          "readonly": false,
+          "enum": [
+            "yes",
+            "no"
+          ],
+          "default": "no"
+        },
+        {
+          "wire": "local-id",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "pairing-requirement",
+          "type": "enum (none | password | confirm)",
+          "readonly": false,
+          "enum": [
+            "none",
+            "password",
+            "confirm"
+          ]
+        },
+        {
+          "wire": "packages-directory",
+          "type": "file",
+          "readonly": false
+        },
+        {
+          "wire": "packages-cache-type",
+          "type": "enum (directory | memory)",
+          "readonly": false,
+          "enum": [
+            "directory",
+            "memory"
+          ]
+        },
+        {
+          "wire": "packages-cache-limit",
+          "type": "num",
+          "readonly": false
+        },
+        {
+          "wire": "upgrade-check-interval",
+          "type": "time",
+          "readonly": false,
+          "default": "10h"
+        },
+        {
+          "wire": "track-topology",
+          "type": "bool",
+          "readonly": false,
+          "default": "yes"
+        },
+        {
+          "wire": "fetch-comments",
+          "type": "bool",
+          "readonly": false,
+          "default": "yes"
+        },
+        {
+          "wire": "controller-addresses",
+          "type": "multi { array-id, address: address (flags=46D) }",
+          "readonly": false
+        },
+        {
+          "wire": "apptraffic-devices",
+          "type": "object",
+          "readonly": false,
+          "default": "gateway"
+        },
+        {
+          "wire": "auto-labels",
+          "type": "alt { auto-labels: enum (none | all) { none:0, all:0xffff } , auto-labels: ubit (version, architecture, model, board-name, identity, address, ssid) }",
+          "readonly": false,
+          "default": "all"
+        },
+        {
+          "wire": "self-client-id",
+          "type": "string",
+          "readonly": true
+        }
+      ]
+    },
+    "cmr/alert": {
+      "owner": "CMR base",
+      "handling": "resource",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/alert/",
+      "sha256": "d594f635812fe7191355640d9004e5228641de2a312430956bc23cfee0d4be3c",
+      "flags": {
+        "X": "disabled"
+      },
+      "fields": [
+        {
+          "wire": "name",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "labels",
+          "type": "object",
+          "readonly": false
+        },
+        {
+          "wire": "connected",
+          "type": "bool",
+          "readonly": false,
+          "default": "no"
+        },
+        {
+          "wire": "cpu-above",
+          "type": "num",
+          "readonly": false,
+          "default": "unset"
+        },
+        {
+          "wire": "cpu-below",
+          "type": "num",
+          "readonly": false,
+          "default": "unset"
+        },
+        {
+          "wire": "hdd-above",
+          "type": "num",
+          "readonly": false,
+          "default": "unset"
+        },
+        {
+          "wire": "hdd-below",
+          "type": "num",
+          "readonly": false,
+          "default": "unset"
+        },
+        {
+          "wire": "mem-above",
+          "type": "num",
+          "readonly": false,
+          "default": "unset"
+        },
+        {
+          "wire": "mem-below",
+          "type": "num",
+          "readonly": false,
+          "default": "unset"
+        },
+        {
+          "wire": "health-above",
+          "type": "num",
+          "readonly": false,
+          "default": "unset"
+        },
+        {
+          "wire": "health-below",
+          "type": "num",
+          "readonly": false,
+          "default": "unset"
+        },
+        {
+          "wire": "health-value",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "interface-change",
+          "type": "alt { change: enum (any) , change: ubit (running, not-running, added, removed) }",
+          "readonly": false,
+          "default": "any"
+        },
+        {
+          "wire": "interface-type",
+          "type": "alt { type: enum (any) , type: ubit (ethernet, wifi, bridge) }",
+          "readonly": false,
+          "default": "any"
+        },
+        {
+          "wire": "upgrade-available",
+          "type": "bool",
+          "readonly": false,
+          "default": "no"
+        },
+        {
+          "wire": "disconnected-more-than",
+          "type": "time",
+          "readonly": false,
+          "default": "unset"
+        },
+        {
+          "wire": "upgrade-job-done",
+          "type": "alt { cond: enum (yes) , cond: ubit (success, fail) }",
+          "readonly": false,
+          "default": "yes"
+        },
+        {
+          "wire": "upgrade-done",
+          "type": "alt { cond: enum (yes) , cond: ubit (success, fail) }",
+          "readonly": false,
+          "default": "yes"
+        },
+        {
+          "wire": "unpaired-device-connected",
+          "type": "bool",
+          "readonly": false,
+          "default": "no"
+        },
+        {
+          "wire": "rebooted",
+          "type": "bool",
+          "readonly": false,
+          "default": "no"
+        },
+        {
+          "wire": "log-topics",
+          "type": "multi { array-id, array-id, topic: super { ! , topic: enum } }",
+          "readonly": false
+        },
+        {
+          "wire": "log-regex",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "action.log",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "action.log-topics",
+          "type": "multi { array-id, topic: enum }",
+          "readonly": false
+        },
+        {
+          "wire": "action.log-prefix",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "action.script",
+          "type": "enum",
+          "readonly": false
+        },
+        {
+          "wire": "action.script-vars",
+          "type": "multi { array-id, script-var: string }",
+          "readonly": false
+        },
+        {
+          "wire": "action.http-url",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "action.http-method",
+          "type": "enum (get | post | put | delete | head | patch)",
+          "readonly": false,
+          "enum": [
+            "get",
+            "post",
+            "put",
+            "delete",
+            "head",
+            "patch"
+          ]
+        },
+        {
+          "wire": "action.http-body",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "action.http-headers",
+          "type": "multi { header: string }",
+          "readonly": false
+        },
+        {
+          "wire": "reset-on-disconnect",
+          "type": "enum (yes | no) { yes:0, no:-1 }",
+          "readonly": false,
+          "enum": [
+            "yes",
+            "no"
+          ],
+          "default": "no"
+        },
+        {
+          "wire": "severity",
+          "type": "enum (critical | high | medium | low)",
+          "readonly": false,
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low"
+          ],
+          "default": "medium"
+        },
+        {
+          "wire": "category",
+          "type": "multi { array-id, category: enum }",
+          "readonly": false
+        },
+        {
+          "wire": "devices",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "devices-on",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "fired",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "action-failures",
+          "type": "num",
+          "readonly": true
+        }
+      ]
+    },
+    "cmr/alert/show-devices": {
+      "owner": "CMR reads",
+      "handling": "read",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/alert/show-devices/",
+      "sha256": "2a74a1d352a7fa28b051a69d633afa5fceb8b1de98ae5dd8e3c260d578dfe530",
+      "flags": {
+        "p": "remote-pending",
+        "I": "inactive",
+        "S": "stale",
+        "L": "controller",
+        "C": "connected",
+        "U": "upgrade-available"
+      },
+      "fields": [
+        {
+          "wire": "on-only",
+          "type": "bool",
+          "readonly": false
+        }
+      ]
+    },
+    "cmr/alert/test": {
+      "owner": "CMR actions",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/alert/test/",
+      "sha256": "13edd85081d58abdaa846893f4c0b3e58e1392a317c6798e00fd8f82166c87d8",
+      "flags": {},
+      "fields": []
+    },
+    "cmr/client": {
+      "owner": "CMR base",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/client/",
+      "sha256": "368f4a77f2182d084925d7cfe80f4f12e938264fc00969c8dfeac0c934d6b7a3",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "enabled",
+          "type": "enum (yes | no)",
+          "readonly": false,
+          "enum": [
+            "yes",
+            "no"
+          ],
+          "default": "no"
+        },
+        {
+          "wire": "peer-id",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "local-id",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "pairing-requirement",
+          "type": "enum (none | password | confirm)",
+          "readonly": false,
+          "enum": [
+            "none",
+            "password",
+            "confirm"
+          ],
+          "default": "password"
+        },
+        {
+          "wire": "controller-addresses",
+          "type": "multi { array-id, address: address (flags=46Dv) }",
+          "readonly": false
+        },
+        {
+          "wire": "vrf",
+          "type": "enum",
+          "readonly": false
+        },
+        {
+          "wire": "status",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "controller-identity",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "controller-address",
+          "type": "address (flags=46iv)",
+          "readonly": true
+        },
+        {
+          "wire": "pairing-status",
+          "type": "multi { array-id, status: string }",
+          "readonly": true
+        },
+        {
+          "wire": "saved-addresses",
+          "type": "multi { array-id, address: address (flags=46v) }",
+          "readonly": true
+        }
+      ]
+    },
+    "cmr/client/forget": {
+      "owner": "CMR actions",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/client/forget/",
+      "sha256": "68ff02ea6e88ab1f5a78463a1922fa5b827dbe5e429d7271f8228f02f3959760",
+      "flags": {},
+      "fields": []
+    },
+    "cmr/client/pair": {
+      "owner": "CMR actions",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/client/pair/",
+      "sha256": "3566eab7ba08e5fb801ac8b40beb20e16ac52fd2195c51a83a8e9470407952bc",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "username",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "password",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "address",
+          "type": "address (flags=46v)",
+          "readonly": true
+        },
+        {
+          "wire": "status",
+          "type": "string",
+          "readonly": true
+        }
+      ]
+    },
+    "cmr/client/push-button": {
+      "owner": "CMR actions",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/client/push-button/",
+      "sha256": "1507b226b1ece5ab53cc9c3e0a2298036b24065a5d670268481c362a3129577d",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "interface",
+          "type": "multi { array-id, interface: iface_enum }",
+          "readonly": false
+        },
+        {
+          "wire": "state",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "error",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "peer",
+          "type": "multi { array-id, mac: macAddr }",
+          "readonly": true
+        },
+        {
+          "wire": "peer-id",
+          "type": "string",
+          "readonly": true
+        }
+      ]
+    },
+    "cmr/device": {
+      "owner": "CMR base",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/device/",
+      "sha256": "3a3e607aabe971160181a99d8b3cdf2aee0da00fef9a419ee3fd15ad088c9cd4",
+      "flags": {
+        "P": "pending",
+        "p": "remote-pending",
+        "I": "inactive",
+        "S": "stale",
+        "L": "controller",
+        "C": "connected",
+        "U": "upgrade-available"
+      },
+      "fields": [
+        {
+          "wire": "ids",
+          "type": "object { ids: super { his-id: string , [our-id] [ /string] } }",
+          "readonly": false
+        },
+        {
+          "wire": "pairing-requirement",
+          "type": "enum (none | password | confirm)",
+          "readonly": false,
+          "enum": [
+            "none",
+            "password",
+            "confirm"
+          ]
+        },
+        {
+          "wire": "labels",
+          "type": "multi { array-id, label: enum }",
+          "readonly": false
+        },
+        {
+          "wire": "port-labels",
+          "type": "object { port-and-labels: super { port: string , [labels] :multi { array-id, label: string } } }",
+          "readonly": false
+        },
+        {
+          "wire": "identity",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "peer",
+          "type": "enum",
+          "readonly": true
+        },
+        {
+          "wire": "board",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "version",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "minimum-version",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "allowed-versions",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "address",
+          "type": "address (flags=46)",
+          "readonly": true
+        },
+        {
+          "wire": "auto-labels",
+          "type": "multi { array-id, label: string }",
+          "readonly": true
+        },
+        {
+          "wire": "packages",
+          "type": "multi { array-id, label: string }",
+          "readonly": true
+        },
+        {
+          "wire": "state",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "upgrade-rule",
+          "type": "enum",
+          "readonly": true
+        },
+        {
+          "wire": "channel",
+          "type": "alt",
+          "readonly": true
+        },
+        {
+          "wire": "available-version",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "connected-time",
+          "type": "time",
+          "readonly": true
+        },
+        {
+          "wire": "uptime",
+          "type": "time",
+          "readonly": true
+        },
+        {
+          "wire": "disconnected-since",
+          "type": "date",
+          "readonly": true
+        },
+        {
+          "wire": "alerts",
+          "type": "super { on: num , [all] /num , [critical] num , [high] /num , [medium] /num , [low] /num }",
+          "readonly": true
+        },
+        {
+          "wire": "serial",
+          "type": "string",
+          "readonly": true
+        }
+      ]
+    },
+    "cmr/device/apptraffic": {
+      "owner": "CMR reads",
+      "handling": "read",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/device/apptraffic/",
+      "sha256": "bde83dc8af47f45c675134e40dde367eaee64dddd743d5eb52eb757684cd270a",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "labels",
+          "type": "object",
+          "readonly": false
+        }
+      ]
+    },
+    "cmr/device/dashboard": {
+      "owner": "CMR reads",
+      "handling": "read",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/device/dashboard/",
+      "sha256": "2a29310f79d8bb8af61ab6de552135e8267f75c53998b1f2eda270decb430606",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "labels",
+          "type": "object",
+          "readonly": false
+        }
+      ]
+    },
+    "cmr/device/pair": {
+      "owner": "CMR actions",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/device/pair/",
+      "sha256": "0ef093ded67f5e1662c73906590bee38aa8f8c89887dc87c776391b028db076e",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "labels",
+          "type": "object",
+          "readonly": false
+        },
+        {
+          "wire": "username",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "password",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "device",
+          "type": "enum",
+          "readonly": true
+        },
+        {
+          "wire": "status",
+          "type": "string",
+          "readonly": true
+        }
+      ]
+    },
+    "cmr/device/reboot": {
+      "owner": "CMR actions",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/device/reboot/",
+      "sha256": "3f3fbfd99fe217263ab5b43bfd596c2ff1ac81df377b53cf06dd212ac58cc015",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "labels",
+          "type": "object",
+          "readonly": false
+        }
+      ]
+    },
+    "cmr/device/run-script": {
+      "owner": "CMR actions",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/device/run-script/",
+      "sha256": "309c9aa289b83bf4830d00914a1ff00b79f9f51d0e7e49150025b3cbd3a0a230",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "script",
+          "type": "alt { script: string }",
+          "readonly": false
+        },
+        {
+          "wire": "labels",
+          "type": "object",
+          "readonly": false
+        },
+        {
+          "wire": "order",
+          "type": "object",
+          "readonly": false
+        },
+        {
+          "wire": "strategy",
+          "type": "enum ()",
+          "readonly": false
+        },
+        {
+          "wire": "fail-policy",
+          "type": "enum ()",
+          "readonly": false
+        },
+        {
+          "wire": "timeout",
+          "type": "time",
+          "readonly": false
+        },
+        {
+          "wire": "device",
+          "type": "enum",
+          "readonly": true
+        },
+        {
+          "wire": "status",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "output",
+          "type": "string",
+          "readonly": true
+        }
+      ]
+    },
+    "cmr/device/upgrade": {
+      "owner": "CMR actions",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/device/upgrade/",
+      "sha256": "d1e36efa3fb1bd172fb156f7d6f6d48212ca81169fdb07e5f5a1f1f999d224d1",
+      "flags": {
+        "L": "controller"
+      },
+      "fields": [
+        {
+          "wire": "labels",
+          "type": "object",
+          "readonly": false
+        },
+        {
+          "wire": "order",
+          "type": "object",
+          "readonly": false
+        },
+        {
+          "wire": "channel",
+          "type": "alt",
+          "readonly": false
+        },
+        {
+          "wire": "schedule-time",
+          "type": "super { time: date , [day] [ @enum (sun | mon | tue | wed | thu | fri | sat) { sun:1, mon:2, tue:3, wed:4, thu:5, fri:6, sat:7 }] }",
+          "readonly": false
+        },
+        {
+          "wire": "strategy",
+          "type": "enum (parallel | sequential)",
+          "readonly": false,
+          "enum": [
+            "parallel",
+            "sequential"
+          ],
+          "default": "parallel"
+        },
+        {
+          "wire": "fail-policy",
+          "type": "enum (continue | stop | continue-order)",
+          "readonly": false,
+          "enum": [
+            "continue",
+            "stop",
+            "continue-order"
+          ],
+          "default": "stop"
+        },
+        {
+          "wire": "packages",
+          "type": "multi { package: string }",
+          "readonly": false
+        }
+      ]
+    },
+    "cmr/device/wifi-logs": {
+      "owner": "CMR reads",
+      "handling": "read",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/device/wifi-logs/",
+      "sha256": "67be191e3857181719b104cff109166b205e4ad976b9c1bd7450f88d5f3f5caa",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "labels",
+          "type": "object",
+          "readonly": false
+        },
+        {
+          "wire": "address",
+          "type": "macAddr",
+          "readonly": false
+        },
+        {
+          "wire": "bssid",
+          "type": "macAddr",
+          "readonly": false
+        },
+        {
+          "wire": "time",
+          "type": "time",
+          "readonly": false
+        },
+        {
+          "wire": "time-start",
+          "type": "date",
+          "readonly": false
+        },
+        {
+          "wire": "time-end",
+          "type": "date",
+          "readonly": false
+        },
+        {
+          "wire": "event",
+          "type": "enum (connected | disconnected | failed)",
+          "readonly": false,
+          "enum": [
+            "connected",
+            "disconnected",
+            "failed"
+          ]
+        }
+      ]
+    },
+    "cmr/layout": {
+      "owner": "CMR base",
+      "handling": "resource",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/layout/",
+      "sha256": "1842d58d0cea6bc26571f1281dbbc1e6f1d0764a612b0f65a3c8ae44d80f9048",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "name",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "scale",
+          "type": "num",
+          "readonly": false,
+          "default": "100"
+        },
+        {
+          "wire": "file",
+          "type": "string",
+          "readonly": false
+        }
+      ]
+    },
+    "cmr/layout/add-devices": {
+      "owner": "CMR actions",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/layout/add-devices/",
+      "sha256": "395d4fd0e13cbe5d96838c64ba531be279332554f9fe1d9b901aee3f79243c74",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "labels",
+          "type": "object",
+          "readonly": false
+        },
+        {
+          "wire": "devices",
+          "type": "multi { array-id, device: enum }",
+          "readonly": false
+        }
+      ]
+    },
+    "cmr/layout/link": {
+      "owner": "CMR base",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/layout/link/",
+      "sha256": "296b9f31b2287f0b22a860cb430dabaf2a9d94ff53654661f1892dacb6f5355e",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "layout",
+          "type": "enum",
+          "readonly": false
+        },
+        {
+          "wire": "node1",
+          "type": "enum",
+          "readonly": false
+        },
+        {
+          "wire": "node2",
+          "type": "enum",
+          "readonly": false
+        },
+        {
+          "wire": "links",
+          "type": "multi { array-id, array-id, link: super { port1: object , [port2] --object } }",
+          "readonly": true
+        }
+      ]
+    },
+    "cmr/layout/node": {
+      "owner": "CMR base",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/layout/node/",
+      "sha256": "66e542f193f7fd9c11b988349245a9a96f132a92327c631565a26b6188ee99be",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "name",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "layout",
+          "type": "enum",
+          "readonly": false
+        },
+        {
+          "wire": "device",
+          "type": "enum",
+          "readonly": false
+        },
+        {
+          "wire": "target-layout",
+          "type": "enum",
+          "readonly": false
+        },
+        {
+          "wire": "x",
+          "type": "num",
+          "readonly": false
+        },
+        {
+          "wire": "y",
+          "type": "num",
+          "readonly": false
+        }
+      ]
+    },
+    "cmr/layout/rebuild-links": {
+      "owner": "CMR actions",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/layout/rebuild-links/",
+      "sha256": "884603f78d3269e0d7016f5566d3b8b573b0cac2708854768d73273d554df734",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "labels",
+          "type": "object",
+          "readonly": false
+        },
+        {
+          "wire": "devices",
+          "type": "multi { array-id, device: enum }",
+          "readonly": false
+        }
+      ]
+    },
+    "cmr/push-button": {
+      "owner": "CMR actions",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/push-button/",
+      "sha256": "8f2781b771f364b43e9799e86f8a4d152be86e0e824cabddf9336989f427843a",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "interface",
+          "type": "multi { array-id, interface: iface_enum }",
+          "readonly": false,
+          "default": "all"
+        },
+        {
+          "wire": "state",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "error",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "peer",
+          "type": "multi { array-id, mac: macAddr }",
+          "readonly": true
+        },
+        {
+          "wire": "peer-id",
+          "type": "string",
+          "readonly": true
+        }
+      ]
+    },
+    "cmr/upgrade": {
+      "owner": "CMR base",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/upgrade/",
+      "sha256": "16f4360cb7c90675c57f4e7d594ec593743fdd068f83c07e1f302c5f07820738",
+      "flags": {
+        "X": "disabled",
+        "D": "dynamic"
+      },
+      "fields": [
+        {
+          "wire": "name",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "labels",
+          "type": "object",
+          "readonly": false,
+          "default": "all"
+        },
+        {
+          "wire": "order",
+          "type": "object",
+          "readonly": false
+        },
+        {
+          "wire": "channel",
+          "type": "alt",
+          "readonly": false
+        },
+        {
+          "wire": "schedule-time",
+          "type": "multi { array-id, array-id, time: super { time: date , [day] [ @enum (sun | mon | tue | wed | thu | fri | sat) { sun:1, mon:2, tue:3, wed:4, thu:5, fri:6, sat:7 }] } }",
+          "readonly": false
+        },
+        {
+          "wire": "strategy",
+          "type": "enum ()",
+          "readonly": false,
+          "default": "parallel"
+        },
+        {
+          "wire": "fail-policy",
+          "type": "enum ()",
+          "readonly": false,
+          "default": "stop"
+        }
+      ]
+    },
+    "cmr/upgrade/job": {
+      "owner": "CMR base",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/upgrade/job/",
+      "sha256": "cb28f525c59ce4df6ec733680b9bf6a6ff48d672a8764802541a44ea8710e6f2",
+      "flags": {
+        "X": "disabled",
+        "R": "rule"
+      },
+      "fields": [
+        {
+          "wire": "labels",
+          "type": "object",
+          "readonly": true
+        },
+        {
+          "wire": "order",
+          "type": "object",
+          "readonly": true
+        },
+        {
+          "wire": "channel",
+          "type": "alt",
+          "readonly": true
+        },
+        {
+          "wire": "strategy",
+          "type": "enum ()",
+          "readonly": true
+        },
+        {
+          "wire": "fail-policy",
+          "type": "enum ()",
+          "readonly": true
+        },
+        {
+          "wire": "schedule-time",
+          "type": "date",
+          "readonly": true
+        },
+        {
+          "wire": "starts-in",
+          "type": "time",
+          "readonly": true
+        },
+        {
+          "wire": "start-time",
+          "type": "date",
+          "readonly": true
+        },
+        {
+          "wire": "end-time",
+          "type": "date",
+          "readonly": true
+        },
+        {
+          "wire": "state",
+          "type": "enum (scheduled | queued | waiting devices | queued (busy) | version check | processing | done | cancelled)",
+          "readonly": true,
+          "enum": [
+            "scheduled",
+            "queued",
+            "waiting devices",
+            "queued (busy)",
+            "version check",
+            "processing",
+            "done",
+            "cancelled"
+          ]
+        },
+        {
+          "wire": "success",
+          "type": "composite { success: num , total: num }",
+          "readonly": true
+        },
+        {
+          "wire": "run-time",
+          "type": "time",
+          "readonly": true
+        },
+        {
+          "wire": "packages",
+          "type": "multi { package: string }",
+          "readonly": true
+        }
+      ]
+    },
+    "cmr/upgrade/job/run-next": {
+      "owner": "CMR actions",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/upgrade/job/run-next/",
+      "sha256": "622617511bc715a105b4879901276dd2c20e25b927c4e59b3cb48001e1b7b534",
+      "flags": {},
+      "fields": []
+    },
+    "cmr/upgrade/job/show-devices": {
+      "owner": "CMR reads",
+      "handling": "read",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/upgrade/job/show-devices/",
+      "sha256": "d585a29147690f01d423099faba636c57db8f870432fd498fc9273bb6286441a",
+      "flags": {
+        "L": "controller"
+      },
+      "fields": []
+    },
+    "cmr/upgrade/show-devices": {
+      "owner": "CMR reads",
+      "handling": "read",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/upgrade/show-devices/",
+      "sha256": "2cab8e8057366f84e88a836d1f086a0564c03f14fb013bd09e74eeb67e263a1f",
+      "flags": {
+        "p": "remote-pending",
+        "I": "inactive",
+        "S": "stale",
+        "L": "controller",
+        "C": "connected",
+        "U": "upgrade-available"
+      },
+      "fields": [
+        {
+          "wire": "only-upgradable",
+          "type": "bool",
+          "readonly": false
+        }
+      ]
+    },
+    "cmr/upgrade/trigger": {
+      "owner": "CMR actions",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/upgrade/trigger/",
+      "sha256": "22eb1050797adc71a33ece867c4bf7c8d02c2f529edaa5dc30cbbffee280e8fa",
+      "flags": {},
+      "fields": []
+    },
+    "cmr/upgrade/version-check": {
+      "owner": "CMR reads",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/upgrade/version-check/",
+      "sha256": "bd6ce27e3d07660b035ad75ff0abdfa87c12525ce06756c7512387caf853340a",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "channel",
+          "type": "alt",
+          "readonly": true
+        },
+        {
+          "wire": "version",
+          "type": "string",
+          "readonly": true
+        }
+      ]
+    },
+    "cmr/vlan": {
+      "owner": "CMR base",
+      "handling": "resource",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/vlan/",
+      "sha256": "9a59f95cc35b5487e616d2771c859aac41c9df1571149f9b9b0081365af0e993",
+      "flags": {
+        "X": "disabled"
+      },
+      "fields": [
+        {
+          "wire": "labels",
+          "type": "object",
+          "readonly": false
+        },
+        {
+          "wire": "port-labels",
+          "type": "object",
+          "readonly": false
+        },
+        {
+          "wire": "vlan-ids",
+          "type": "multi { vlan-range: range [1 .. 4094] }",
+          "readonly": false
+        },
+        {
+          "wire": "role",
+          "type": "enum (access | trunk)",
+          "readonly": false,
+          "enum": [
+            "access",
+            "trunk"
+          ],
+          "default": "access"
+        }
+      ]
+    },
+    "cmr/wifi": {
+      "owner": "CMR base",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/wifi/",
+      "sha256": "44c48bdee251652c9fd57daf0d855ac2d6e9326fcd186a1f87b2539a2c56099e",
+      "flags": {
+        "X": "disabled"
+      },
+      "fields": [
+        {
+          "wire": "labels",
+          "type": "object",
+          "readonly": false
+        },
+        {
+          "wire": "vlan-id",
+          "type": "num",
+          "readonly": false,
+          "default": "none"
+        },
+        {
+          "wire": "mlo",
+          "type": "bool",
+          "readonly": false
+        },
+        {
+          "wire": "ssid",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "mode",
+          "type": "enum (ap | station | station-bridge | station-pseudobridge)",
+          "readonly": false,
+          "enum": [
+            "ap",
+            "station",
+            "station-bridge",
+            "station-pseudobridge"
+          ]
+        },
+        {
+          "wire": "hide-ssid",
+          "type": "bool",
+          "readonly": false
+        },
+        {
+          "wire": "beacon-interval",
+          "type": "time",
+          "readonly": false
+        },
+        {
+          "wire": "dtim-period",
+          "type": "num",
+          "readonly": false
+        },
+        {
+          "wire": "multicast-enhance",
+          "type": "enum (disabled | enabled) { disabled:0, enabled:1 }",
+          "readonly": false,
+          "enum": [
+            "disabled",
+            "enabled"
+          ]
+        },
+        {
+          "wire": "qos-classifier",
+          "type": "enum (priority | dscp-high-3-bits) { priority:0, dscp-high-3-bits:1 }",
+          "readonly": false,
+          "enum": [
+            "priority",
+            "dscp-high-3-bits"
+          ]
+        },
+        {
+          "wire": "station-roaming",
+          "type": "bool",
+          "readonly": false
+        },
+        {
+          "wire": "max-clients",
+          "type": "num",
+          "readonly": false
+        },
+        {
+          "wire": "hw-protection-mode",
+          "type": "enum (none | rts-cts | cts-to-self)",
+          "readonly": false,
+          "enum": [
+            "none",
+            "rts-cts",
+            "cts-to-self"
+          ]
+        },
+        {
+          "wire": "security.encryption",
+          "type": "ubit (tkip, ccmp, gcmp, ccmp-256, gcmp-256)",
+          "readonly": false
+        },
+        {
+          "wire": "security.group-encryption",
+          "type": "enum (tkip | ccmp | gcmp | ccmp-256 | gcmp-256)",
+          "readonly": false,
+          "enum": [
+            "tkip",
+            "ccmp",
+            "gcmp",
+            "ccmp-256",
+            "gcmp-256"
+          ]
+        },
+        {
+          "wire": "security.group-key-update",
+          "type": "time",
+          "readonly": false
+        },
+        {
+          "wire": "security.passphrase",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "security.multi-passphrase-group",
+          "type": "enum",
+          "readonly": false
+        },
+        {
+          "wire": "security.disable-pmkid",
+          "type": "bool",
+          "readonly": false
+        },
+        {
+          "wire": "security.management-protection",
+          "type": "enum (disabled | allowed | required)",
+          "readonly": false,
+          "enum": [
+            "disabled",
+            "allowed",
+            "required"
+          ]
+        },
+        {
+          "wire": "security.beacon-protection",
+          "type": "enum (disabled | enabled)",
+          "readonly": false,
+          "enum": [
+            "disabled",
+            "enabled"
+          ]
+        },
+        {
+          "wire": "security.management-encryption",
+          "type": "enum (cmac | gmac | cmac-256 | gmac-256)",
+          "readonly": false,
+          "enum": [
+            "cmac",
+            "gmac",
+            "cmac-256",
+            "gmac-256"
+          ]
+        },
+        {
+          "wire": "security.wps",
+          "type": "enum (disable | push-button)",
+          "readonly": false,
+          "enum": [
+            "disable",
+            "push-button"
+          ]
+        },
+        {
+          "wire": "security.dh-groups",
+          "type": "ubit (19, 20, 21)",
+          "readonly": false
+        },
+        {
+          "wire": "security.sae-anti-clogging-threshold",
+          "type": "num",
+          "readonly": false
+        },
+        {
+          "wire": "security.sae-max-failure-rate",
+          "type": "num",
+          "readonly": false
+        },
+        {
+          "wire": "security.sae-pwe",
+          "type": "enum (hunting-and-pecking | hash-to-element | both)",
+          "readonly": false,
+          "enum": [
+            "hunting-and-pecking",
+            "hash-to-element",
+            "both"
+          ]
+        },
+        {
+          "wire": "security.owe-transition-interface",
+          "type": "iface_enum { auto }",
+          "readonly": false
+        },
+        {
+          "wire": "security.eap-methods",
+          "type": "multi { array-id, method: enum (tls | ttls | peap) { tls:13, ttls:21, peap:25 } }",
+          "readonly": false
+        },
+        {
+          "wire": "security.eap-certificate-mode",
+          "type": "enum (verify-certificate | dont-verify-certificate | no-certificates | verify-certificate-with-crl)",
+          "readonly": false,
+          "enum": [
+            "verify-certificate",
+            "dont-verify-certificate",
+            "no-certificates",
+            "verify-certificate-with-crl"
+          ]
+        },
+        {
+          "wire": "security.eap-tls-certificate",
+          "type": "enum",
+          "readonly": false
+        },
+        {
+          "wire": "security.eap-username",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "security.eap-anonymous-identity",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "security.eap-password",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "security.eap-accounting",
+          "type": "bool",
+          "readonly": false
+        },
+        {
+          "wire": "security.ft",
+          "type": "bool",
+          "readonly": false
+        },
+        {
+          "wire": "security.ft-mobility-domain",
+          "type": "num",
+          "readonly": false
+        },
+        {
+          "wire": "security.ft-over-ds",
+          "type": "bool",
+          "readonly": false
+        },
+        {
+          "wire": "security.ft-reassociation-deadline",
+          "type": "time",
+          "readonly": false
+        },
+        {
+          "wire": "security.ft-nas-identifier",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "security.ft-r0-key-lifetime",
+          "type": "time",
+          "readonly": false
+        },
+        {
+          "wire": "security.ft-preserve-vlanid",
+          "type": "bool",
+          "readonly": false
+        },
+        {
+          "wire": "security.connect-group",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "security.connect-priority",
+          "type": "super { connect-accept-priority: num , [connect-hold-priority] /num }",
+          "readonly": false
+        },
+        {
+          "wire": "security.authentication-types",
+          "type": "ubit (wpa-psk, wpa2-psk, wpa2-psk-sha2, wpa-eap, wpa2-eap, wpa3-psk, wpa3-psk-gd, owe, wpa3-eap, wpa3-eap-192)",
+          "readonly": false
+        }
+      ]
+    },
+    "cmr/wifi/radio": {
+      "owner": "CMR base",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/cmr/wifi/radio/",
+      "sha256": "efb5f0d27893f3bfbb537f31684cbfd4bc2bf243e12cb7aed2ec369dcfeb24e5",
+      "flags": {
+        "X": "disabled"
+      },
+      "fields": [
+        {
+          "wire": "labels",
+          "type": "object",
+          "readonly": false
+        },
+        {
+          "wire": "configuration.country",
+          "type": "enum",
+          "readonly": false
+        },
+        {
+          "wire": "configuration.chains",
+          "type": "ubit (0, 1, 2, 3, 4, 5, 6, 7)",
+          "readonly": false
+        },
+        {
+          "wire": "configuration.tx-chains",
+          "type": "ubit ()",
+          "readonly": false
+        },
+        {
+          "wire": "configuration.tx-power",
+          "type": "num",
+          "readonly": false
+        },
+        {
+          "wire": "configuration.antenna-gain",
+          "type": "num",
+          "readonly": false
+        },
+        {
+          "wire": "configuration.distance",
+          "type": "num",
+          "readonly": false
+        },
+        {
+          "wire": "configuration.installation",
+          "type": "enum (outdoor | indoor)",
+          "readonly": false,
+          "enum": [
+            "outdoor",
+            "indoor"
+          ]
+        },
+        {
+          "wire": "security.authentication-types",
+          "type": "ubit (wpa-psk, wpa2-psk, wpa2-psk-sha2, wpa-eap, wpa2-eap, wpa3-psk, wpa3-psk-gd, owe, wpa3-eap, wpa3-eap-192)",
+          "readonly": false
+        },
+        {
+          "wire": "channel.frequency",
+          "type": "object",
+          "readonly": false
+        },
+        {
+          "wire": "channel.secondary-frequency",
+          "type": "multi { array-id, secondary-frequency: alt { secondary-frequency-disable: enum (disabled) , secondary-frequency-num: num } }",
+          "readonly": false
+        },
+        {
+          "wire": "channel.band",
+          "type": "enum (60ghz-ad | 5ghz-a | 5ghz-n | 5ghz-ac | 5ghz-ax | 5ghz-be | 2ghz-g | 2ghz-n | 2ghz-ax | 2ghz-be | s1ghz-ah | 6ghz-ax | 6ghz-be)",
+          "readonly": false,
+          "enum": [
+            "60ghz-ad",
+            "5ghz-a",
+            "5ghz-n",
+            "5ghz-ac",
+            "5ghz-ax",
+            "5ghz-be",
+            "2ghz-g",
+            "2ghz-n",
+            "2ghz-ax",
+            "2ghz-be",
+            "s1ghz-ah",
+            "6ghz-ax",
+            "6ghz-be"
+          ]
+        },
+        {
+          "wire": "channel.width",
+          "type": "enum (20mhz | 20/40mhz | 20/40mhz-Ce | 20/40mhz-eC | 20/40/80mhz | 20/40/80+80mhz | 20/40/80/160mhz | 20/40/80/160/320mhz | 1mhz | 1/2mhz | 1/2/4mhz | 1/2/4/8mhz | 1080mhz | 2160mhz)",
+          "readonly": false,
+          "enum": [
+            "20mhz",
+            "20/40mhz",
+            "20/40mhz-Ce",
+            "20/40mhz-eC",
+            "20/40/80mhz",
+            "20/40/80+80mhz",
+            "20/40/80/160mhz",
+            "20/40/80/160/320mhz",
+            "1mhz",
+            "1/2mhz",
+            "1/2/4mhz",
+            "1/2/4/8mhz",
+            "1080mhz",
+            "2160mhz"
+          ]
+        },
+        {
+          "wire": "channel.skip-dfs-channels",
+          "type": "enum (disabled | all | 10min-cac)",
+          "readonly": false,
+          "enum": [
+            "disabled",
+            "all",
+            "10min-cac"
+          ]
+        },
+        {
+          "wire": "channel.deprioritize-unii-3-4",
+          "type": "bool",
+          "readonly": false
+        },
+        {
+          "wire": "channel.reselect-interval",
+          "type": "super { reselect-interval-min: time [1 .. 60*60*24*300] , [reselect-interval-max] ..time [1 .. 60*60*24*300] }",
+          "readonly": false
+        },
+        {
+          "wire": "channel.reselect-time",
+          "type": "super { reselect-time-min: date , [reselect-time-max] ..date }",
+          "readonly": false
+        },
+        {
+          "wire": "channel.preamble-puncturing",
+          "type": "alt { preamble-puncturing: enum (yes | no) { yes:-1, no:0 } }",
+          "readonly": false,
+          "enum": [
+            "yes",
+            "no"
+          ]
+        },
+        {
+          "wire": "channel.afc",
+          "type": "bool",
+          "readonly": false
+        }
+      ]
+    },
+    "container": {
+      "owner": "Apps",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_container",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/container/",
+      "sha256": "dc0fb4c96833838e6f67b7620df1168ae1eb2a32bb19c35b9d810bedb47cf848",
+      "flags": {
+        "S": "stopped",
+        "N": "starting",
+        "R": "running",
+        "T": "stopping",
+        "E": "downloading/extracting",
+        "D": "dynamic",
+        "F": "download/extract failed",
+        "C": "starting-with-healthcheck",
+        "H": "healthy",
+        "U": "unhealthy"
+      },
+      "fields": [
+        {
+          "wire": "labels",
+          "type": "object { key-and-value: composite { key: string , value: string } }",
+          "readonly": false
+        },
+        {
+          "wire": "image-labels",
+          "type": "object { key-and-value: composite { key: string , value: string } }",
+          "readonly": true
+        },
+        {
+          "wire": "check-update-result",
+          "type": "enum (none | checking | up-to-date | update-available)",
+          "readonly": true,
+          "enum": [
+            "none",
+            "checking",
+            "up-to-date",
+            "update-available"
+          ]
+        }
+      ]
+    },
+    "container/check-update": {
+      "owner": "Apps",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/container/check-update/",
+      "sha256": "175977e5d129684343a31a8e4c94c7958cdbcaf1ea3ae70a07ad61684499b15c",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "check-certificate",
+          "type": "bool",
+          "readonly": false
+        }
+      ]
+    },
+    "interface/bonding": {
+      "owner": "Bridge",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_interface_bonding",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/bonding/",
+      "sha256": "d7a90b6b2f7cc50459193fef24e26487aabc7801d671715d7115e368596e2435",
+      "flags": {
+        "X": "disabled",
+        "R": "running"
+      },
+      "fields": [
+        {
+          "wire": "lacp-strict",
+          "type": "bool",
+          "readonly": false,
+          "default": "no"
+        },
+        {
+          "wire": "esi",
+          "type": "object { esi-value: super { byte0: string , [byte1] :string , [byte2] :string , [byte3] :string , [byte4] :string , [byte5] :string , [byte6] :string , [byte7] :string , [byte8] :string , [byte9] :string } }",
+          "readonly": false
+        }
+      ]
+    },
+    "interface/bridge": {
+      "owner": "Bridge",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_interface_bridge",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/bridge/",
+      "sha256": "24d6b5bbe4bee3e6a0635fea3008adf147cd9bb09c930313675f2bbfa8f34f01",
+      "flags": {
+        "Y": "managed",
+        "D": "dynamic",
+        "X": "disabled",
+        "R": "running"
+      },
+      "fields": [
+        {
+          "wire": "hello-time",
+          "type": "time",
+          "readonly": false,
+          "default": "2s"
+        },
+        {
+          "wire": "dhcp-snooping-vlan-ids",
+          "type": "multi { vlan-id-range: range [1 .. 4094] }",
+          "readonly": false,
+          "default": "1-4094"
+        },
+        {
+          "wire": "dhcp-snooping-option82-policy",
+          "type": "enum (drop | keep | replace)",
+          "readonly": false,
+          "enum": [
+            "drop",
+            "keep",
+            "replace"
+          ],
+          "default": "drop"
+        },
+        {
+          "wire": "mlag-lacp-fallback",
+          "type": "bool",
+          "readonly": false,
+          "default": "no"
+        }
+      ]
+    },
+    "interface/bridge/monitor": {
+      "owner": "Bridge",
+      "handling": "read",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/bridge/monitor/",
+      "sha256": "ad0aa7964694af95feadd560fc73c11ef483cd2428e56ab68ea3187eef027852",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "topology-changes",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "last-topology-change",
+          "type": "time",
+          "readonly": true
+        },
+        {
+          "wire": "max-age",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "hello-time",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "forward-delay",
+          "type": "num",
+          "readonly": true
+        }
+      ]
+    },
+    "interface/bridge/msti/monitor": {
+      "owner": "Bridge",
+      "handling": "read",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/bridge/msti/monitor/",
+      "sha256": "c57209501cfffd0393683e5a6383f80b651cbad0ba2d65fee18c3dd6034383ae",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "topology-changes",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "last-topology-change",
+          "type": "time",
+          "readonly": true
+        }
+      ]
+    },
+    "interface/bridge/port": {
+      "owner": "Bridge",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_interface_bridge_port",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/bridge/port/",
+      "sha256": "52eb96681074f691b90c2a49265a5d4e7516e62e989a7a36984e036d4553badb",
+      "flags": {
+        "X": "disabled",
+        "I": "inactive",
+        "D": "dynamic",
+        "H": "hw-offload",
+        "Y": "managed"
+      },
+      "fields": [
+        {
+          "wire": "trusted-ipsg",
+          "type": "bool",
+          "readonly": false,
+          "default": "no"
+        },
+        {
+          "wire": "host-moves",
+          "type": "num",
+          "readonly": true
+        }
+      ]
+    },
+    "interface/bridge/port/monitor": {
+      "owner": "Bridge",
+      "handling": "read",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/bridge/port/monitor/",
+      "sha256": "5d90e40d547bd1ac8dc829670aabab6eb58073f87bb9df294a6d16f7a60b7d86",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "host-moves",
+          "type": "num",
+          "readonly": true
+        }
+      ]
+    },
+    "interface/dot1x/client": {
+      "owner": "Network",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_interface_dot1x_client",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/dot1x/client/",
+      "sha256": "610a4c3908653d3ade5976b19f9a341a6df736f79f0a1910be1d131838993e1d",
+      "flags": {
+        "I": "inactive",
+        "X": "disabled"
+      },
+      "fields": [
+        {
+          "wire": "check-certificate",
+          "type": "enum (no | yes | yes-without-crl)",
+          "readonly": false,
+          "enum": [
+            "no",
+            "yes",
+            "yes-without-crl"
+          ],
+          "default": "yes"
+        }
+      ]
+    },
+    "interface/ethernet": {
+      "owner": "Ports",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_interface_ethernet",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/",
+      "sha256": "b8f97a159c7c1dae64f71ce4b1fe79fe62d52752d19f8c2405cff55fa79262a5",
+      "flags": {
+        "X": "disabled",
+        "R": "running",
+        "S": "slave"
+      },
+      "fields": [
+        {
+          "wire": "ploam-password",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "loid",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "loid-password",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "vendor-id",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "serial-number",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "equipment-id",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "registration-id",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "sw-version",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "hw-version",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "omcc-version",
+          "type": "enum (v1.0 | v1.1 | v1.2 | v1.3 | v1.4 | v1.5 | v1.6 | v1.0-ext | v1.1-ext | v1.2-ext | v1.3-ext | v1.4-ext | v1.5-ext)",
+          "readonly": false,
+          "enum": [
+            "v1.0",
+            "v1.1",
+            "v1.2",
+            "v1.3",
+            "v1.4",
+            "v1.5",
+            "v1.6",
+            "v1.0-ext",
+            "v1.1-ext",
+            "v1.2-ext",
+            "v1.3-ext",
+            "v1.4-ext",
+            "v1.5-ext"
+          ]
+        }
+      ],
+      "baseline": {
+        "url": "https://manual.mikrotik.com/docs/7.25/cli-reference/interface/ethernet/",
+        "sha256": "9d16f19b13b6135dd26c42e16a3b21eb51d74f41199535cac00357fe9d390e6d",
+        "flags": {
+          "X": "disabled",
+          "R": "running",
+          "S": "slave"
+        },
+        "fields": [
+          {
+            "wire": "bandwidth",
+            "type": "composite { rx: alt { rx: enum (unlimited | 64k | 128k | 256k | 512k | 1M | 2M | 4M | 5M | 8M | 10M) { unlimited:0, 64k:64, 128k:128, 256k:256, 512k:512, 1M:1000, 2M:2000, 4M:4000, 5M:5000, 8M:8000, 10M:10000 } , rx: num } , tx: alt { tx: enum (unlimited | 64k | 128k | 256k | 512k | 1M | 2M | 4M | 5M | 8M | 10M) { unlimited:0, 64k:64, 128k:128, 256k:256, 512k:512, 1M:1000, 2M:2000, 4M:4000, 5M:5000, 8M:8000, 10M:10000 } , tx: num } }",
+            "readonly": false
+          }
+        ]
+      }
+    },
+    "interface/ethernet/pon": {
+      "owner": "Ports",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_interface_ethernet_pon",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/pon/",
+      "sha256": "2aab3053e1f88efd0ee7c30360330b9808cc6605ea50e5805781979d54f65135",
+      "flags": {
+        "X": "disabled"
+      },
+      "fields": [
+        {
+          "wire": "ploam-password",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "loid",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "loid-password",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "vendor-id",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "serial-number",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "equipment-id",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "registration-id",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "sw-version",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "hw-version",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "omcc-version",
+          "type": "enum (v1.0 | v1.1 | v1.2 | v1.3 | v1.4 | v1.5 | v1.6 | v1.0-ext | v1.1-ext | v1.2-ext | v1.3-ext | v1.4-ext | v1.5-ext)",
+          "readonly": false,
+          "enum": [
+            "v1.0",
+            "v1.1",
+            "v1.2",
+            "v1.3",
+            "v1.4",
+            "v1.5",
+            "v1.6",
+            "v1.0-ext",
+            "v1.1-ext",
+            "v1.2-ext",
+            "v1.3-ext",
+            "v1.4-ext",
+            "v1.5-ext"
+          ]
+        }
+      ],
+      "baseline": {
+        "url": "https://manual.mikrotik.com/docs/7.25/cli-reference/interface/ethernet/pon/",
+        "sha256": "d1fa89bba51e31f44210404cbb5da9dbcff400acaa72766716f778823fe72ad5",
+        "flags": {},
+        "fields": [
+          {
+            "wire": "status",
+            "type": "string",
+            "readonly": false
+          },
+          {
+            "wire": "olt-max-mtu",
+            "type": "num",
+            "readonly": false
+          }
+        ]
+      }
+    },
+    "interface/ethernet/pon/monitor": {
+      "owner": "Ports",
+      "handling": "read",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/pon/monitor/",
+      "sha256": "996addba6f98e88b67b5548a3dcbf2ef90681f31fed9a31bbac07e8181d2e1d3",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "name",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "status",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "olt-max-mtu",
+          "type": "num",
+          "readonly": true
+        }
+      ]
+    },
+    "interface/ethernet/switch/port-isolation": {
+      "owner": "Switch",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_interface_ethernet_switch_port_isolation",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/port-isolation/",
+      "sha256": "f2554b85708b9bc8219b6e2a0800447c4a8b8ea302880bccaae38320f4e480c9",
+      "flags": {
+        "X": "disabled",
+        "D": "dynamic",
+        "I": "invalid"
+      },
+      "fields": [
+        {
+          "wire": "current-forwarding-override",
+          "type": "multi { array-id, port: enum }",
+          "readonly": true
+        }
+      ]
+    },
+    "interface/ethernet/switch/qos/monitor": {
+      "owner": "Switch",
+      "handling": "read",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/qos/monitor/",
+      "sha256": "ef944d91c25000f42fa6906841ec829a7bf2056bdaa133276d32bf3413e3faf9",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "multicast-packet-drop",
+          "type": "num",
+          "readonly": true
+        }
+      ]
+    },
+    "interface/ethernet/switch/qos/port": {
+      "owner": "Switch",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/qos/port/",
+      "sha256": "bcff1ae764522c968905cdf25edddf51c64f95bb8dab30418b3a7524682ae234",
+      "flags": {
+        "I": "invalid",
+        "R": "running"
+      },
+      "fields": [
+        {
+          "wire": "cut-through",
+          "type": "enum (auto | tagged-only | all | disabled) { auto:0, tagged-only:1, all:2, disabled:3 }",
+          "readonly": false,
+          "enum": [
+            "auto",
+            "tagged-only",
+            "all",
+            "disabled"
+          ]
+        },
+        {
+          "wire": "egress-rate-queue0-actual",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "egress-rate-queue1-actual",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "egress-rate-queue2-actual",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "egress-rate-queue3-actual",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "egress-rate-queue4-actual",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "egress-rate-queue5-actual",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "egress-rate-queue6-actual",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "egress-rate-queue7-actual",
+          "type": "num",
+          "readonly": true
+        }
+      ]
+    },
+    "interface/ethernet/switch/qos/reset-counters": {
+      "owner": "Switch",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/qos/reset-counters/",
+      "sha256": "4b8a461ed75398e1688de44390a1f36a6e2e079f85f3b7947ee49b89b01703b4",
+      "flags": {},
+      "fields": []
+    },
+    "interface/ethernet/switch/qos/settings": {
+      "owner": "Switch",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/qos/settings/",
+      "sha256": "975f19f38b4223069b2039f74c93916952454fe197c059e173f3256828fabb64",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "cut-through",
+          "type": "bool",
+          "readonly": false
+        },
+        {
+          "wire": "cut-through-pcp",
+          "type": "multi { array-id, pcp: num [ .. 7] }",
+          "readonly": false
+        }
+      ]
+    },
+    "interface/ethernet/switch/rule": {
+      "owner": "Switch",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_interface_ethernet_switch_rule",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/rule/",
+      "sha256": "41718fadcc62a3edb6d8b5714775d9726b5f4d4499fa188f1f925d30ed43413e",
+      "flags": {
+        "X": "disabled",
+        "I": "invalid",
+        "D": "dynamic"
+      },
+      "fields": [
+        {
+          "wire": "cpu-high-priority",
+          "type": "bool",
+          "readonly": false,
+          "default": "no"
+        }
+      ]
+    },
+    "interface/lte": {
+      "owner": "Network",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_interface_lte",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/lte/",
+      "sha256": "8d86fe1c94e245b6aa53d20128f826c8990becf8778ea0bdd5c4ebb47d8ca77d",
+      "flags": {
+        "X": "disabled",
+        "R": "running",
+        "I": "inactive"
+      },
+      "fields": [
+        {
+          "wire": "apn-profile",
+          "type": "enum",
+          "readonly": false
+        }
+      ]
+    },
+    "interface/macsec/reset-counters": {
+      "owner": "Switch",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/macsec/reset-counters/",
+      "sha256": "ad6bdef2727f74f26937d8d66fbef84896820861942bdd87e2a93b2f60bce445",
+      "flags": {},
+      "fields": []
+    },
+    "interface/ovpn-client": {
+      "owner": "TLS",
+      "handling": "resource",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_interface_ovpn_client",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/ovpn-client/",
+      "sha256": "d8eec0b577ecede4fe875422e7ac9979413f4ad517a0f4c5566a615ad40728da",
+      "flags": {
+        "X": "disabled",
+        "R": "running",
+        "H": "hw-crypto",
+        "Ta": "tls-auth",
+        "Tc": "tls-crypt"
+      },
+      "fields": [
+        {
+          "wire": "tls-version",
+          "type": "enum (any | only-1.2 | only-1.3 | min-1.2 | min-1.3) { any:0, only-1.2:2, only-1.3:3, min-1.2:4, min-1.3:5 }",
+          "readonly": false,
+          "enum": [
+            "any",
+            "only-1.2",
+            "only-1.3",
+            "min-1.2",
+            "min-1.3"
+          ]
+        }
+      ]
+    },
+    "interface/ovpn-server/server": {
+      "owner": "TLS",
+      "handling": "resource",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_ovpn_server",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/ovpn-server/server/",
+      "sha256": "6a35b996bcbdfd088a5c196491855e0623d56eac2e2e9c0b6349733144067631",
+      "flags": {
+        "I": "inactive",
+        "X": "disabled"
+      },
+      "fields": [
+        {
+          "wire": "tls-version",
+          "type": "enum (any | only-1.2 | only-1.3 | min-1.2 | min-1.3) { any:0, only-1.2:2, only-1.3:3, min-1.2:4, min-1.3:5 }",
+          "readonly": false,
+          "enum": [
+            "any",
+            "only-1.2",
+            "only-1.3",
+            "min-1.2",
+            "min-1.3"
+          ]
+        }
+      ]
+    },
+    "interface/pwr-line": {
+      "owner": "Ports",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_interface_pwr_line",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/pwr-line/",
+      "sha256": "177a1aa403ad31744248cad2fa5e6fd19620c79ef6b198ea1d43a44e8df6fd19",
+      "flags": {
+        "X": "disabled",
+        "R": "running",
+        "S": "slave"
+      },
+      "fields": [],
+      "baseline": {
+        "url": "https://manual.mikrotik.com/docs/7.25/cli-reference/interface/pwr-line/",
+        "sha256": "e5a0cb76c7de45347839e5bb59063eecc170411a90357c6cfdd0723c4b93a88d",
+        "flags": {
+          "X": "disabled",
+          "R": "running",
+          "S": "slave"
+        },
+        "fields": [
+          {
+            "wire": "bandwidth",
+            "type": "composite { rx: alt { rx: enum (unlimited | 64k | 128k | 256k | 512k | 1M | 2M | 4M | 5M | 8M | 10M) { unlimited:0, 64k:64, 128k:128, 256k:256, 512k:512, 1M:1000, 2M:2000, 4M:4000, 5M:5000, 8M:8000, 10M:10000 } , rx: num } , tx: alt { tx: enum (unlimited | 64k | 128k | 256k | 512k | 1M | 2M | 4M | 5M | 8M | 10M) { unlimited:0, 64k:64, 128k:128, 256k:256, 512k:512, 1M:1000, 2M:2000, 4M:4000, 5M:5000, 8M:8000, 10M:10000 } , tx: num } }",
+            "readonly": false
+          }
+        ]
+      }
+    },
+    "interface/sstp-client": {
+      "owner": "TLS",
+      "handling": "resource",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_interface_sstp_client",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/sstp-client/",
+      "sha256": "693025c333c6cfd599ad5e5ac6a6cb6504d53ef7f10b5ad0f67b6dcb7c6587fa",
+      "flags": {
+        "X": "disabled",
+        "R": "running",
+        "H": "hw-crypto"
+      },
+      "fields": [
+        {
+          "wire": "tls-version",
+          "type": "enum (any | only-1.2 | only-1.3 | min-1.2 | min-1.3) { any:0, only-1.2:2 }",
+          "readonly": false,
+          "enum": [
+            "any",
+            "only-1.2",
+            "only-1.3",
+            "min-1.2",
+            "min-1.3"
+          ]
+        }
+      ]
+    },
+    "interface/sstp-server/server": {
+      "owner": "TLS",
+      "handling": "resource",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_interface_sstp_server",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/sstp-server/server/",
+      "sha256": "6d3d0b64eaa6f75c2321c09b493c60620abc018b7492683db4291b81cf7b7cd0",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "tls-version",
+          "type": "enum (any | only-1.2 | only-1.3 | min-1.2 | min-1.3) { any:0, only-1.2:2 }",
+          "readonly": false,
+          "enum": [
+            "any",
+            "only-1.2",
+            "only-1.3",
+            "min-1.2",
+            "min-1.3"
+          ]
+        }
+      ]
+    },
+    "interface/vrrp": {
+      "owner": "Bridge",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_interface_vrrp",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/vrrp/",
+      "sha256": "8bedd1a48aa23c6f164b4cb36452cff23648e80295bba50de8772d231063d104",
+      "flags": {
+        "X": "disabled",
+        "I": "invalid",
+        "G": "grp-authority",
+        "g": "grp-member",
+        "R": "running",
+        "H": "hw-offloaded",
+        "M": "master",
+        "B": "backup",
+        "F": "failure"
+      },
+      "fields": []
+    },
+    "interface/wifi": {
+      "owner": "WiFi",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_wifi",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/wifi/",
+      "sha256": "109e36033b883c02182784922a0803d7bf2a7f023d144887ec0d3a877d5c8f67",
+      "flags": {
+        "M": "master",
+        "D": "dynamic",
+        "N": "network",
+        "B": "bound",
+        "X": "disabled",
+        "I": "inactive",
+        "R": "running"
+      },
+      "fields": [
+        {
+          "wire": "datapath.batman-adv",
+          "type": "iface_enum { none }",
+          "readonly": false
+        }
+      ],
+      "baseline": {
+        "url": "https://manual.mikrotik.com/docs/7.25/cli-reference/interface/wifi/",
+        "sha256": "742124fdf77848081cb97467af4b487465fb92526a7dedb46596fb10a3c7c69d",
+        "flags": {
+          "M": "master",
+          "D": "dynamic",
+          "N": "network",
+          "B": "bound",
+          "X": "disabled",
+          "I": "inactive",
+          "R": "running"
+        },
+        "fields": [
+          {
+            "wire": "test.sigmadut-params",
+            "type": "string",
+            "readonly": false
+          },
+          {
+            "wire": "test.sigmadut-extra-params",
+            "type": "string",
+            "readonly": false
+          }
+        ]
+      }
+    },
+    "interface/wifi/configuration": {
+      "owner": "WiFi",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_wifi_configuration",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/wifi/configuration/",
+      "sha256": "48afac0dac2fa1540c6dd70801012aa982e201823fcfc81b81882b7401766e6c",
+      "flags": {
+        "X": "disabled"
+      },
+      "fields": [
+        {
+          "wire": "datapath.batman-adv",
+          "type": "iface_enum { none }",
+          "readonly": false
+        }
+      ]
+    },
+    "interface/wifi/dashboard/settings": {
+      "owner": "WiFi",
+      "handling": "resource",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/wifi/dashboard/settings/",
+      "sha256": "4e4e4e988b78afa1f41c79810ddc35eb7374ad3de3d174e770153a7f21d8af23",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "wifi-log-bytes",
+          "type": "num",
+          "readonly": false
+        },
+        {
+          "wire": "wifi-log-time",
+          "type": "time",
+          "readonly": false
+        }
+      ]
+    },
+    "interface/wifi/dashboard/show": {
+      "owner": "WiFi",
+      "handling": "read",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/wifi/dashboard/show/",
+      "sha256": "a1dddc961ac994b072dd281669bf1a4ffe234612be372630c3fa9a1a6b129561",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "interface",
+          "type": "multi { array-id, interface: iface_enum }",
+          "readonly": false
+        },
+        {
+          "wire": "ifaces",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "aps-total",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "aps-run",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "slaveaps-total",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "aps-2g",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "aps-5g",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "aps-6g",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "aps-be",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "aps-ax",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "aps-ac",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "aps-n",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "aps-ofdm",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "stas-total",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "stas-2ghz",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "stas-5ghz",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "stas-6ghz",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "stas-open",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "stas-wpa",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "stas-wpa2",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "stas-wpa3",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "stas-eap",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "stas-ft",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "stas-be",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "stas-ax",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "stas-ac",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "stas-n",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "stas-ofdm",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bw-total-down",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bw-total-up",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "ap-freqs",
+          "type": "multi { array-id, array-id, array-id, range: super { start: num , [end] -num , [value] :num } }",
+          "readonly": true
+        },
+        {
+          "wire": "sta-freqs",
+          "type": "multi { array-id, array-id, array-id, range: super { start: num , [end] -num , [value] :num } }",
+          "readonly": true
+        }
+      ]
+    },
+    "interface/wifi/dashboard/show-clients": {
+      "owner": "WiFi",
+      "handling": "read",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/wifi/dashboard/show-clients/",
+      "sha256": "51d77c447c808886342a009b64f764d5c9ce325c153a78b5441d28f724129b92",
+      "flags": {
+        "A": "active"
+      },
+      "fields": [
+        {
+          "wire": "interface",
+          "type": "multi { array-id, interface: iface_enum }",
+          "readonly": false
+        },
+        {
+          "wire": "address",
+          "type": "macAddr",
+          "readonly": false
+        },
+        {
+          "wire": "bssid",
+          "type": "macAddr",
+          "readonly": false
+        },
+        {
+          "wire": "time",
+          "type": "time",
+          "readonly": false
+        },
+        {
+          "wire": "time-start",
+          "type": "date",
+          "readonly": false
+        },
+        {
+          "wire": "time-end",
+          "type": "date",
+          "readonly": false
+        },
+        {
+          "wire": "event",
+          "type": "enum (connected | disconnected | failed)",
+          "readonly": false,
+          "enum": [
+            "connected",
+            "disconnected",
+            "failed"
+          ]
+        },
+        {
+          "wire": "address",
+          "type": "macAddr",
+          "readonly": true
+        },
+        {
+          "wire": "dhcp-address",
+          "type": "address",
+          "readonly": true
+        },
+        {
+          "wire": "dhcp-hostname",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "last-ap",
+          "type": "macAddr",
+          "readonly": true
+        },
+        {
+          "wire": "conn",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "disconn",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "fail",
+          "type": "num",
+          "readonly": true
+        }
+      ]
+    },
+    "interface/wifi/dashboard/show-logs": {
+      "owner": "WiFi",
+      "handling": "read",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/wifi/dashboard/show-logs/",
+      "sha256": "cc05d2e362e0cffd11e95eeb5fd6084a9809d28e2b6e7c9ccaaaab4d21eb31fe",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "interface",
+          "type": "multi { array-id, interface: iface_enum }",
+          "readonly": false
+        },
+        {
+          "wire": "address",
+          "type": "macAddr",
+          "readonly": false
+        },
+        {
+          "wire": "bssid",
+          "type": "macAddr",
+          "readonly": false
+        },
+        {
+          "wire": "time",
+          "type": "time",
+          "readonly": false
+        },
+        {
+          "wire": "time-start",
+          "type": "date",
+          "readonly": false
+        },
+        {
+          "wire": "time-end",
+          "type": "date",
+          "readonly": false
+        },
+        {
+          "wire": "event",
+          "type": "enum (connected | disconnected | failed)",
+          "readonly": false,
+          "enum": [
+            "connected",
+            "disconnected",
+            "failed"
+          ]
+        },
+        {
+          "wire": "time",
+          "type": "date",
+          "readonly": true
+        },
+        {
+          "wire": "address",
+          "type": "macAddr",
+          "readonly": true
+        },
+        {
+          "wire": "event",
+          "type": "enum (connected | disconnected | failed)",
+          "readonly": true,
+          "enum": [
+            "connected",
+            "disconnected",
+            "failed"
+          ]
+        },
+        {
+          "wire": "bssid",
+          "type": "macAddr",
+          "readonly": true
+        },
+        {
+          "wire": "signal",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "auth-type",
+          "type": "enum (wpa2-eap | wpa2-psk | ft-eap | ft-wpa2-psk | wpa3-eap | wpa2-psk-sha2 | wpa3-psk | wpa3-psk-gd | ft-wpa3-psk | ft-wpa3-psk-gd | wpa3-eap-192 | ft-wpa3-eap-192 | owe | wpa-eap | wpa-psk | dpp)",
+          "readonly": true,
+          "enum": [
+            "wpa2-eap",
+            "wpa2-psk",
+            "ft-eap",
+            "ft-wpa2-psk",
+            "wpa3-eap",
+            "wpa2-psk-sha2",
+            "wpa3-psk",
+            "wpa3-psk-gd",
+            "ft-wpa3-psk",
+            "ft-wpa3-psk-gd",
+            "wpa3-eap-192",
+            "ft-wpa3-eap-192",
+            "owe",
+            "wpa-eap",
+            "wpa-psk",
+            "dpp"
+          ]
+        },
+        {
+          "wire": "tx-bytes",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "rx-bytes",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "reason",
+          "type": "string",
+          "readonly": true
+        }
+      ]
+    },
+    "interface/wifi/datapath": {
+      "owner": "WiFi",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_wifi_datapath",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/wifi/datapath/",
+      "sha256": "3d6baa35786aad27b1304fc0b95aebab4e3ea9432d78133083e9865a0fb37433",
+      "flags": {
+        "X": "disabled"
+      },
+      "fields": [
+        {
+          "wire": "batman-adv",
+          "type": "iface_enum { none }",
+          "readonly": false
+        }
+      ]
+    },
+    "interface/wifi/easymesh": {
+      "owner": "WiFi",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/wifi/easymesh/",
+      "sha256": "1e5049ef5be8edbd3aa5eb0d37ef83fac8274ef02185292015f0abea641a1d2c",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "enabled",
+          "type": "enum (yes | no)",
+          "readonly": false,
+          "enum": [
+            "yes",
+            "no"
+          ]
+        },
+        {
+          "wire": "role",
+          "type": "enum (agent | controller | controller-and-agent)",
+          "readonly": false,
+          "enum": [
+            "agent",
+            "controller",
+            "controller-and-agent"
+          ]
+        },
+        {
+          "wire": "bridge",
+          "type": "iface_enum",
+          "readonly": false
+        },
+        {
+          "wire": "bhaul-configuration",
+          "type": "enum",
+          "readonly": false
+        },
+        {
+          "wire": "fhaul-configurations",
+          "type": "multi { array-id, fhaul-configuration: enum }",
+          "readonly": false
+        },
+        {
+          "wire": "dpp-onboarding",
+          "type": "bool",
+          "readonly": false
+        },
+        {
+          "wire": "bhaul-ssid",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "bhaul-passphrase",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "bhaul-authentication-types",
+          "type": "ubit (wpa-psk, wpa2-psk, wpa-eap, wpa2-eap, wpa3-psk, wpa3-eap)",
+          "readonly": true
+        },
+        {
+          "wire": "bhaul-encryption",
+          "type": "ubit (tkip, ccmp, gcmp, ccmp-256, gcmp-256)",
+          "readonly": true
+        },
+        {
+          "wire": "agent-state",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "decrypt-failure-counter",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "decrypt-failure-counter-threshold",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "dpp-pmkid",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "dpp-connector",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "dpp-ppkey",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "dpp-priv-proto-key",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "dpp-csign",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "network",
+          "type": "string",
+          "readonly": true
+        }
+      ]
+    },
+    "interface/wifi/easymesh/bss": {
+      "owner": "WiFi",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/wifi/easymesh/bss/",
+      "sha256": "1e6a584019450300e750aee90c46499f8d53839c015c1a57530646191de11308",
+      "flags": {
+        "A": "active"
+      },
+      "fields": [
+        {
+          "wire": "almac",
+          "type": "macAddr",
+          "readonly": true
+        },
+        {
+          "wire": "radio-mac",
+          "type": "macAddr",
+          "readonly": true
+        },
+        {
+          "wire": "bssid",
+          "type": "macAddr",
+          "readonly": true
+        },
+        {
+          "wire": "ssid",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "fronthaul",
+          "type": "bool",
+          "readonly": true
+        },
+        {
+          "wire": "backhaul",
+          "type": "bool",
+          "readonly": true
+        },
+        {
+          "wire": "utilization",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "branch-utilization",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "sta-count",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "opclass",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "primary-chan",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "ieee-chan",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "width",
+          "type": "enum ()",
+          "readonly": true
+        },
+        {
+          "wire": "uptime",
+          "type": "time",
+          "readonly": true
+        }
+      ]
+    },
+    "interface/wifi/easymesh/dpp-trigger": {
+      "owner": "WiFi",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/wifi/easymesh/dpp-trigger/",
+      "sha256": "538827c456d128bac0013bd66ed03a90c254db557d093d2fb69db0e32113e1e4",
+      "flags": {},
+      "fields": []
+    },
+    "interface/wifi/easymesh/sta": {
+      "owner": "WiFi",
+      "handling": "read",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/wifi/easymesh/sta/",
+      "sha256": "b62047d176a00827fc606806521ca6b688ae61bb1a2258ddc76f71c7f7208928",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "almac",
+          "type": "macAddr",
+          "readonly": true
+        },
+        {
+          "wire": "bssid",
+          "type": "macAddr",
+          "readonly": true
+        },
+        {
+          "wire": "ssid",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "mac-address",
+          "type": "macAddr",
+          "readonly": true
+        },
+        {
+          "wire": "uptime",
+          "type": "time",
+          "readonly": true
+        },
+        {
+          "wire": "last-activity",
+          "type": "time",
+          "readonly": true
+        },
+        {
+          "wire": "signal",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "backhaul",
+          "type": "bool",
+          "readonly": true
+        },
+        {
+          "wire": "tx-rate",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "rx-rate",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "tx-bits-per-second",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "rx-bits-per-second",
+          "type": "num",
+          "readonly": true
+        }
+      ]
+    },
+    "interface/wifi/easymesh/topology": {
+      "owner": "WiFi",
+      "handling": "read",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/wifi/easymesh/topology/",
+      "sha256": "289ad87b58c00a96f3878500adf5810fb214c2ce34067cb315ffcfd0d674afdc",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "almac",
+          "type": "macAddr",
+          "readonly": true
+        }
+      ]
+    },
+    "interface/wifi/easymesh/wps-push-button": {
+      "owner": "WiFi",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/wifi/easymesh/wps-push-button/",
+      "sha256": "457c3f459cda04e1ab1b10f8c93b8c3a7ac35f82d0f3f4eb83a4253c2961d900",
+      "flags": {},
+      "fields": []
+    },
+    "interface/wifi/meshpoint-paths": {
+      "owner": "WiFi",
+      "handling": "read",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/wifi/meshpoint-paths/",
+      "sha256": "dd9e5df2f05f5763b501b57dab47424cc3ea79c79c1ced813328d3136967806d",
+      "flags": {
+        "A": "active",
+        "P": "resolving",
+        "V": "sn-valid",
+        "F": "fixed",
+        "R": "resolved"
+      },
+      "fields": [
+        {
+          "wire": "destination",
+          "type": "macAddr",
+          "readonly": true
+        },
+        {
+          "wire": "next-hop",
+          "type": "macAddr",
+          "readonly": true
+        },
+        {
+          "wire": "hops",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "metric",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "packets-queued",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "sn",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "expiration",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "discovery-timeout",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "discovery-retries",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "path-changes",
+          "type": "num",
+          "readonly": true
+        }
+      ]
+    },
+    "interface/wifi/network": {
+      "owner": "WiFi",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_interface_wifi_network",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/wifi/network/",
+      "sha256": "9cf5c6b064d4a3b3d0a0ad1e2a193b734ece1d8502b54083a0b0edb78b0a2613",
+      "flags": {
+        "Y": "managed",
+        "X": "disabled"
+      },
+      "fields": [
+        {
+          "wire": "datapath.batman-adv",
+          "type": "iface_enum { none }",
+          "readonly": false
+        }
+      ]
+    },
+    "interface/wifi/radio/settings": {
+      "owner": "WiFi",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_interface_wifi_radio_settings",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/interface/wifi/radio/settings/",
+      "sha256": "97eca30e085fe0eeeb27a80fc5ec8161de20b4f62454a24c846dc6e3a50e2f5a",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "default-country",
+          "type": "enum",
+          "readonly": false
+        }
+      ]
+    },
+    "iot/lora": {
+      "owner": "Routing",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/iot/lora/",
+      "sha256": "30b6e8c0bc8800aa102b716e9120724f21d3ba8dcdc6900cd9b3dfa79d73419c",
+      "flags": {
+        "X": "disabled"
+      },
+      "fields": [
+        {
+          "wire": "ftime-mode",
+          "type": "enum (disabled | high-capacity | all-sf)",
+          "readonly": false,
+          "enum": [
+            "disabled",
+            "high-capacity",
+            "all-sf"
+          ]
+        }
+      ]
+    },
+    "iot/lora/send": {
+      "owner": "Routing",
+      "handling": "audit",
+      "status": "pending",
+      "baseline": {
+        "url": "https://manual.mikrotik.com/docs/7.25/cli-reference/iot/lora/send/",
+        "sha256": "0e77e7d65c13aed3c7c099e1d17955a7d073a99cb78a74005a150095a9a378ad",
+        "flags": {},
+        "fields": [
+          {
+            "wire": "device-id",
+            "type": "num",
+            "readonly": false
+          },
+          {
+            "wire": "payload",
+            "type": "string",
+            "readonly": false
+          },
+          {
+            "wire": "power",
+            "type": "num",
+            "readonly": false
+          },
+          {
+            "wire": "frequency",
+            "type": "num",
+            "readonly": false
+          },
+          {
+            "wire": "bandwidth",
+            "type": "enum (125kHz | 250kHz | 500kHz) { 125kHz:125, 250kHz:250, 500kHz:500 }",
+            "readonly": false,
+            "enum": [
+              "125kHz",
+              "250kHz",
+              "500kHz"
+            ]
+          },
+          {
+            "wire": "spread-factor",
+            "type": "enum (SF7 | SF8 | SF9 | SF10 | SF11 | SF12 | MULTI) { SF7:0x02, SF8:0x04, SF9:0x08, SF10:0x10, SF11:0x21, SF12:0x40, MULTI:0x7E }",
+            "readonly": false,
+            "enum": [
+              "SF7",
+              "SF8",
+              "SF9",
+              "SF10",
+              "SF11",
+              "SF12",
+              "MULTI"
+            ]
+          },
+          {
+            "wire": "modulation",
+            "type": "enum (MOD_CW | MOD_LORA | MOD_FSK) { MOD_CW:0x08, MOD_LORA:0x10, MOD_FSK:0x20 }",
+            "readonly": false,
+            "enum": [
+              "MOD_CW",
+              "MOD_LORA",
+              "MOD_FSK"
+            ]
+          },
+          {
+            "wire": "preamble",
+            "type": "num",
+            "readonly": false
+          },
+          {
+            "wire": "inverted",
+            "type": "bool",
+            "readonly": false
+          }
+        ]
+      }
+    },
+    "ip/dhcp-client": {
+      "owner": "Network",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_ip_dhcp_client",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-client/",
+      "sha256": "c817dfbe8b0725ced190a12026506ccea4178673babf9389be6e9b87cd5702e1",
+      "flags": {
+        "X": "disabled",
+        "I": "invalid",
+        "D": "dynamic"
+      },
+      "fields": [
+        {
+          "wire": "cmr-address",
+          "type": "ipAddr",
+          "readonly": true
+        }
+      ]
+    },
+    "ip/dhcp-server/network": {
+      "owner": "Network",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_ip_dhcp_server_network",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/network/",
+      "sha256": "30f0d4ba31eee9185d3ff8614a216cecd95a59ba6f020e24f9da338b6bf9e412",
+      "flags": {
+        "D": "dynamic"
+      },
+      "fields": [
+        {
+          "wire": "cmr-none",
+          "type": "bool",
+          "readonly": false
+        },
+        {
+          "wire": "cmr-server",
+          "type": "ipAddr",
+          "readonly": false
+        }
+      ]
+    },
+    "ip/ipsec/mode-config": {
+      "owner": "Network",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_ip_ipsec_mode_config",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/ip/ipsec/mode-config/",
+      "sha256": "2ba8c3890903a53ddb9e4ccfd3d44d7f70c77cb2b06c6c555ca7407e1df8b3df",
+      "flags": {
+        "*": "default",
+        "R": "responder"
+      },
+      "fields": [
+        {
+          "wire": "address6",
+          "type": "ip6Prefix",
+          "readonly": false
+        },
+        {
+          "wire": "address6-pool",
+          "type": "enum (none) { none:-1 }",
+          "readonly": false,
+          "enum": [
+            "none"
+          ]
+        }
+      ]
+    },
+    "ip/neighbor/discovery-settings": {
+      "owner": "Network",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_ip_neighbor_discovery_settings",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/ip/neighbor/discovery-settings/",
+      "sha256": "2925d926469ab93f7f51fe62b83f4acf256ab5337aacdec51d8923d8c5cf7596",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "cdp-version",
+          "type": "enum (auto | 1 | 2)",
+          "readonly": false,
+          "enum": [
+            "auto",
+            "1",
+            "2"
+          ],
+          "default": "auto"
+        }
+      ]
+    },
+    "ip/service": {
+      "owner": "TLS",
+      "handling": "resource",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_ip_service",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/ip/service/",
+      "sha256": "d2644f439ad5f0df63694651597aef002470d067a10d34cede7a7d6b95e492cb",
+      "flags": {
+        "D": "dynamic",
+        "X": "disabled",
+        "I": "invalid",
+        "c": "connection"
+      },
+      "fields": [
+        {
+          "wire": "tls-version",
+          "type": "enum (any | only-1.2 | only-1.3 | min-1.2 | min-1.3) { any:0, only-1.2:2, only-1.3:3, min-1.2:4, min-1.3:5 }",
+          "readonly": false,
+          "enum": [
+            "any",
+            "only-1.2",
+            "only-1.3",
+            "min-1.2",
+            "min-1.3"
+          ],
+          "default": "any"
+        }
+      ]
+    },
+    "ip/traffic-flow/ipfix": {
+      "owner": "Network",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_ip_traffic_flow_ipfix",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/ip/traffic-flow/ipfix/",
+      "sha256": "2f1edad89b084196928fbc289eb88c23705c6fcc19d1f05dbd29b5f0871fbd50",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "nat-src-address6",
+          "type": "bool",
+          "readonly": false
+        },
+        {
+          "wire": "nat-dst-address6",
+          "type": "bool",
+          "readonly": false
+        }
+      ]
+    },
+    "ipv6/dhcp-server": {
+      "owner": "Network",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_ipv6_dhcp_server",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-server/",
+      "sha256": "24ffc119a85035fb67d42ffd1ff98697965cacda3187bcd1312faa41ae54fbfc",
+      "flags": {
+        "D": "dynamic",
+        "X": "disabled",
+        "I": "invalid"
+      },
+      "fields": [
+        {
+          "wire": "dns-none",
+          "type": "bool",
+          "readonly": false
+        }
+      ]
+    },
+    "ipv6/pool": {
+      "owner": "Network",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_ipv6_pool",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/ipv6/pool/",
+      "sha256": "46622b0e3a285214fe3cf58b9862100c26a6c38a994c665647b3f3b662c4f4b8",
+      "flags": {
+        "D": "dynamic",
+        "I": "inactive"
+      },
+      "fields": [
+        {
+          "wire": "address-lists",
+          "type": "multi { array-id, address-list: string }",
+          "readonly": false
+        }
+      ]
+    },
+    "mpls/ldp": {
+      "owner": "Routing",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/mpls/ldp/",
+      "sha256": "907dc4763694cf7d634909b3a1a77bc7cba075e82b0299c2fee0363f6dfe2531",
+      "flags": {
+        "X": "disabled",
+        "I": "inactive"
+      },
+      "fields": [
+        {
+          "wire": "tcp-md5-key",
+          "type": "string",
+          "readonly": false
+        }
+      ]
+    },
+    "mpls/ldp/neighbor": {
+      "owner": "Routing",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/mpls/ldp/neighbor/",
+      "sha256": "9a62856f89eae49c06e17a010cc9c586007b59b4baefbbf96fd8ceb7690d6dec",
+      "flags": {
+        "X": "disabled",
+        "D": "dynamic",
+        "I": "inactive",
+        "O": "operational",
+        "C": "active-connect",
+        "W": "passive-wait",
+        "T": "throttled",
+        "t": "sending-targeted-hello",
+        "v": "vpls",
+        "p": "passive",
+        "d": "on-demand"
+      },
+      "fields": [
+        {
+          "wire": "tcp-md5-key",
+          "type": "string",
+          "readonly": false
+        }
+      ]
+    },
+    "radius/monitor": {
+      "owner": "Routing",
+      "handling": "read",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/radius/monitor/",
+      "sha256": "8f47000f87208d10a1a8d6700521b1ba300d7d247bc0a4e61d8ab721b436c12b",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "challenges",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "accounting-responses",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "other-replies",
+          "type": "num",
+          "readonly": true
+        }
+      ]
+    },
+    "routing/bgp/evpn/esi": {
+      "owner": "Bridge",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/routing/bgp/evpn/esi/",
+      "sha256": "79a4f4b1cb5d8f1185e8d678dc8fb82009ec7ec33debd1015f3c968d00e40a60",
+      "flags": {
+        "X": "inactive"
+      },
+      "fields": [
+        {
+          "wire": "esi",
+          "type": "object { esi-value: super { byte0: string , [byte1] :string , [byte2] :string , [byte3] :string , [byte4] :string , [byte5] :string , [byte6] :string , [byte7] :string , [byte8] :string , [byte9] :string } }",
+          "readonly": true
+        },
+        {
+          "wire": "bond",
+          "type": "iface_enum",
+          "readonly": true
+        },
+        {
+          "wire": "peers",
+          "type": "multi { peer: ip6Addr }",
+          "readonly": true
+        },
+        {
+          "wire": "bds",
+          "type": "multi { array-id, array-id, array-id, bd: super { [vlan] vlan-num , [vxlan] /iface_enum , [role] /enum (non-df | df) } }",
+          "readonly": true
+        }
+      ]
+    },
+    "routing/route": {
+      "owner": "Routing",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/routing/route/",
+      "sha256": "7441983c7d47d1eaea8cd1d17f7364b63ca57fcf82b1593c28b615f8063435e3",
+      "flags": {
+        "X": "disabled",
+        "F": "filtered",
+        "U": "unreachable",
+        "A": "active",
+        "c": "connect",
+        "s": "static",
+        "r": "rip",
+        "b": "bgp",
+        "n": "bgp-net",
+        "o": "ospf",
+        "i": "isis",
+        "d": "dhcp",
+        "v": "vpn",
+        "m": "modem",
+        "a": "ldp-address",
+        "l": "ldp-mapping",
+        "g": "slaac",
+        "y": "bgp-mpls-vpn",
+        "e": "evpn",
+        "H": "hw-offloaded",
+        "+": "ecmp",
+        "B": "blackhole"
+      },
+      "fields": [
+        {
+          "wire": "rpki-aspa",
+          "type": "enum (unknown | valid | invalid)",
+          "readonly": true,
+          "enum": [
+            "unknown",
+            "valid",
+            "invalid"
+          ]
+        }
+      ]
+    },
+    "routing/stats/memory": {
+      "owner": "Routing",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/routing/stats/memory/",
+      "sha256": "01575582084dfdab5f96ab053e6127f9f16de5ea323e79fccb9c6302d46d2d5e",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "reserved",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "free",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "fragmentation",
+          "type": "num",
+          "readonly": true
+        }
+      ],
+      "baseline": {
+        "url": "https://manual.mikrotik.com/docs/7.25/cli-reference/routing/stats/memory/",
+        "sha256": "bc3fcc5e939b57a8f74e84e2fb3562ba8e6556ac005d75665cd2732b6abeb24e",
+        "flags": {},
+        "fields": [
+          {
+            "wire": "unused",
+            "type": "num",
+            "readonly": true
+          },
+          {
+            "wire": "object-size",
+            "type": "num",
+            "readonly": true
+          },
+          {
+            "wire": "objects",
+            "type": "num",
+            "readonly": true
+          },
+          {
+            "wire": "unused-objects",
+            "type": "num",
+            "readonly": true
+          },
+          {
+            "wire": "pages",
+            "type": "num",
+            "readonly": true
+          },
+          {
+            "wire": "page-slack",
+            "type": "num",
+            "readonly": true
+          },
+          {
+            "wire": "page-cell-count",
+            "type": "num",
+            "readonly": true
+          }
+        ]
+      }
+    },
+    "system/dashboard/settings": {
+      "owner": "WiFi",
+      "handling": "resource",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/system/dashboard/settings/",
+      "sha256": "c059581acbab4f3d74572d10f071590139d6624d86ecd8de3ebc3a00a32edca9",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "uplink-interfaces",
+          "type": "multi { array-id, interface: iface_enum }",
+          "readonly": false
+        }
+      ]
+    },
+    "system/dashboard/show": {
+      "owner": "WiFi",
+      "handling": "read",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/system/dashboard/show/",
+      "sha256": "3fe36448efcb8f7e2cbbcaf59714de4d87a38fb92bde88c6598ca2cb93308c37",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "model",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "board-name",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "identity",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "version",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "uptime",
+          "type": "time",
+          "readonly": true
+        },
+        {
+          "wire": "cpu-usage",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "memory-usage",
+          "type": "composite { used: num , total: num }",
+          "readonly": true
+        },
+        {
+          "wire": "hdd-usage",
+          "type": "composite { used: num , total: num }",
+          "readonly": true
+        },
+        {
+          "wire": "ether",
+          "type": "super { running: num , [enabled] /num , [total] /num }",
+          "readonly": true
+        },
+        {
+          "wire": "wifi",
+          "type": "super { running: num , [enabled] /num , [total] /num }",
+          "readonly": true
+        },
+        {
+          "wire": "total-bw",
+          "type": "super { tx: num , [rx] /num }",
+          "readonly": true
+        },
+        {
+          "wire": "uplink-bw",
+          "type": "super { tx: num , [rx] /num }",
+          "readonly": true
+        },
+        {
+          "wire": "ether-bw",
+          "type": "super { tx: num , [rx] /num }",
+          "readonly": true
+        },
+        {
+          "wire": "wifi-bw",
+          "type": "super { tx: num , [rx] /num }",
+          "readonly": true
+        },
+        {
+          "wire": "lte-bw",
+          "type": "super { tx: num , [rx] /num }",
+          "readonly": true
+        }
+      ]
+    },
+    "system/package/update": {
+      "owner": "Network",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_system_package_update",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/system/package/update/",
+      "sha256": "404cfc74ec776fed2549322a40fa5c0c025da5de203bc55d13f360c0493c8a2d",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "vrf",
+          "type": "enum",
+          "readonly": false
+        }
+      ]
+    },
+    "system/resource/hardware": {
+      "owner": "Switch",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "data",
+      "address": "routeros_system_resource_hardware",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/system/resource/hardware/",
+      "sha256": "dff40a094f9ce0f41c867e52583b91842d998fdc9c98a1b037e3714dc0b9c486",
+      "flags": {
+        "I": "inactive"
+      },
+      "fields": [
+        {
+          "wire": "overcurrent",
+          "type": "num",
+          "readonly": true
+        }
+      ]
+    },
+    "system/resource/hardware/power-cycle": {
+      "owner": "Switch",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/system/resource/hardware/power-cycle/",
+      "sha256": "329c5441c814f756756774e325b2b0209c64807d51a65281aca65828681e501b",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "duration",
+          "type": "time",
+          "readonly": false
+        }
+      ]
+    },
+    "system/resource/hardware/power-reset": {
+      "owner": "Switch",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/system/resource/hardware/power-reset/",
+      "sha256": "d7d60c537c193570690da07fe614866eea95e2d1637b77c3f7d2f7ed363a79d1",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "duration",
+          "type": "time",
+          "readonly": false
+        },
+        {
+          "wire": "bus",
+          "type": "num",
+          "readonly": false
+        }
+      ]
+    },
+    "system/resource/hardware/reset-overcurrent": {
+      "owner": "Switch",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/system/resource/hardware/reset-overcurrent/",
+      "sha256": "5deadd4fde58002feae724801662aaac0749aefd00b644b22fd9c73b4626eb9e",
+      "flags": {},
+      "fields": []
+    },
+    "system/resource/irq/rps": {
+      "owner": "Routing",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/system/resource/irq/rps/",
+      "sha256": "9babf1807dbb301b7e93867d06c4fc48ebd5226ca1716349c5155244fe78c5b6",
+      "flags": {
+        "X": "disabled"
+      },
+      "fields": [
+        {
+          "wire": "interface",
+          "type": "iface_enum",
+          "readonly": false
+        }
+      ],
+      "baseline": {
+        "url": "https://manual.mikrotik.com/docs/7.25/cli-reference/system/resource/irq/rps/",
+        "sha256": "ac8f11e3c8a6a89d036c7135ce29d0e6e1659aff32b731c3c1865436cbb3ab77",
+        "flags": {
+          "X": "disabled"
+        },
+        "fields": [
+          {
+            "wire": "name",
+            "type": "iface_enum",
+            "readonly": true
+          }
+        ]
+      }
+    },
+    "task": {
+      "owner": "Routing",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/task/",
+      "sha256": "eefa064a3a978d0c0b332ca97c94f34139523e7c647d28d1f369c6d402c685c6",
+      "flags": {
+        "T": "terminated",
+        "C": "current",
+        "A": "autosave"
+      },
+      "fields": [],
+      "baseline": {
+        "url": "https://manual.mikrotik.com/docs/7.25/cli-reference/task/",
+        "sha256": "d410972a6b2ab213089f9e6fa164e450c49a8ace2ada210788d0426184a1dd03",
+        "flags": {
+          "T": "terminated",
+          "C": "current",
+          "A": "autosave"
+        },
+        "fields": [
+          {
+            "wire": "term-pid",
+            "type": "num",
+            "readonly": true
+          }
+        ]
+      }
+    },
+    "task/terminate": {
+      "owner": "Routing",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/task/terminate/",
+      "sha256": "59aea46195413cc73c0eb4729d5eeabfdc108eba48a5bcb96afb8fd28efc9edc",
+      "flags": {},
+      "fields": [],
+      "baseline": {
+        "url": "https://manual.mikrotik.com/docs/7.25/cli-reference/task/terminate/",
+        "sha256": "9ad815feb8a7b2ac8b2d7e7b8ef01f9ea93976bcbac23286036c640062eb0831",
+        "flags": {},
+        "fields": [
+          {
+            "wire": "id",
+            "type": "num",
+            "readonly": false
+          }
+        ]
+      }
+    },
+    "tool/apptraffic": {
+      "owner": "Apps",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/tool/apptraffic/",
+      "sha256": "8178a79a5d67ca617de00c9a2f9b60ba114201cafad9259b31262d149e832109",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "enabled",
+          "type": "bool",
+          "readonly": false
+        }
+      ]
+    },
+    "tool/apptraffic/stats": {
+      "owner": "Apps",
+      "handling": "read",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/tool/apptraffic/stats/",
+      "sha256": "03a5a800f5edfbbe0cba7f1f97502d50122ab032cbca835dc1dcd62870dab94d",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "application",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "category",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-out",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-out",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-in",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-in",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-out-minute",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-out-minute",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-in-minute",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-in-minute",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-out-ten-minute",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-out-ten-minute",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-in-ten-minute",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-in-ten-minute",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-out-hour",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-out-hour",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-in-hour",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-in-hour",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-out-day",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-out-day",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-in-day",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-in-day",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-out-week",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-out-week",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-in-week",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-in-week",
+          "type": "num",
+          "readonly": true
+        }
+      ]
+    },
+    "tool/apptraffic/stats/categories": {
+      "owner": "Apps",
+      "handling": "read",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/tool/apptraffic/stats/categories/",
+      "sha256": "05ab6fa003c1ff8b11fbb8d7010784b45d0804c961d8acfce3b90fe48591dd67",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "category",
+          "type": "string",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-out",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-out",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-in",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-in",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-out-minute",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-out-minute",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-in-minute",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-in-minute",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-out-ten-minute",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-out-ten-minute",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-in-ten-minute",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-in-ten-minute",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-out-hour",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-out-hour",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-in-hour",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-in-hour",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-out-day",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-out-day",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-in-day",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-in-day",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-out-week",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-out-week",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "bytes-in-week",
+          "type": "num",
+          "readonly": true
+        },
+        {
+          "wire": "percent-in-week",
+          "type": "num",
+          "readonly": true
+        }
+      ]
+    },
+    "tool/apptraffic/stats/clear": {
+      "owner": "Apps",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/tool/apptraffic/stats/clear/",
+      "sha256": "dccd2f728d9f9e5647730a59416f40ca3c88c13614928fba8c2db9cdf242670b",
+      "flags": {},
+      "fields": []
+    },
+    "tool/e-mail": {
+      "owner": "TLS",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_tool_email",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/tool/e-mail/",
+      "sha256": "d2ceca43607b8bb61659b4b67e4a1e80876e22ffd48ad7a6bd5a7faf3a63ad22",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "tls-version",
+          "type": "enum (any | only-1.2 | only-1.3 | min-1.2 | min-1.3)",
+          "readonly": false,
+          "enum": [
+            "any",
+            "only-1.2",
+            "only-1.3",
+            "min-1.2",
+            "min-1.3"
+          ],
+          "default": "min-1.2"
+        }
+      ]
+    },
+    "tool/e-mail/send": {
+      "owner": "TLS",
+      "handling": "action",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/tool/e-mail/send/",
+      "sha256": "84c9778e68e49bf2d3a5443b822aaaea5a9d539e919d089525142adb0824dc80",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "tls-version",
+          "type": "enum (any | only-1.2 | only-1.3 | min-1.2 | min-1.3)",
+          "readonly": false,
+          "enum": [
+            "any",
+            "only-1.2",
+            "only-1.3",
+            "min-1.2",
+            "min-1.3"
+          ],
+          "default": "min-1.2"
+        }
+      ]
+    },
+    "tool/fetch": {
+      "owner": "TLS",
+      "handling": "action",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_tool_fetch",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/tool/fetch/",
+      "sha256": "b4b69de04ec211760bfbb1986acde9b6cc8afc2bcc979b18c037c6400e6750b4",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "tls-version",
+          "type": "enum (any | only-1.2 | only-1.3 | min-1.2 | min-1.3)",
+          "readonly": false,
+          "enum": [
+            "any",
+            "only-1.2",
+            "only-1.3",
+            "min-1.2",
+            "min-1.3"
+          ],
+          "default": "min-1.2"
+        }
+      ]
+    },
+    "tool/netwatch": {
+      "owner": "Network",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_tool_netwatch",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/tool/netwatch/",
+      "sha256": "579345caa0977fc724a134b10f3cddbec315880e491c84e373111edc0b479361",
+      "flags": {
+        "X": "disabled"
+      },
+      "fields": [
+        {
+          "wire": "thr-fail-count",
+          "type": "num",
+          "readonly": false
+        },
+        {
+          "wire": "http-host",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "http-path",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "sni",
+          "type": "string",
+          "readonly": false
+        },
+        {
+          "wire": "thr-resolve-time",
+          "type": "time",
+          "readonly": false
+        },
+        {
+          "wire": "resolve-time",
+          "type": "time",
+          "readonly": true
+        }
+      ]
+    },
+    "tr069-client": {
+      "owner": "Routing",
+      "handling": "inspect",
+      "status": "pending",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/tr069-client/",
+      "sha256": "1aabb9809c00e06b22c8461a09434d5a24f42f9b9368bce51714d02310e36026",
+      "flags": {},
+      "fields": [
+        {
+          "wire": "vrf",
+          "type": "enum",
+          "readonly": false
+        }
+      ]
+    },
+    "tr069-client/reset-tr069-config": {
+      "owner": "Routing",
+      "handling": "audit",
+      "status": "pending",
+      "baseline": {
+        "url": "https://manual.mikrotik.com/docs/7.25/cli-reference/tr069-client/reset-tr069-config/",
+        "sha256": "5369de87516da49c8cb207603b84c63a99b0b5598f0966513e538219b100ff28",
+        "flags": {},
+        "fields": []
+      }
+    },
+    "user-manager/user/group": {
+      "owner": "Network",
+      "handling": "inspect",
+      "status": "pending",
+      "kind": "resource",
+      "address": "routeros_user_manager_user_group",
+      "url": "https://manual.mikrotik.com/docs/cli-reference/user-manager/user/group/",
+      "sha256": "b056e414dbc9691d5344009a0a89ea77fc380a57e758b81fbf1b0f717edc34fd",
+      "flags": {
+        "*": "default"
+      },
+      "fields": [
+        {
+          "wire": "allowed-auth-methods",
+          "type": "ubit (pap, chap, mschap1, mschap2, eap-tls, eap-mschap2, eap-ttls-pap, eap-ttls-chap, eap-ttls-mschap1, eap-ttls-mschap2, eap-peap-mschap2)",
+          "readonly": false
+        },
+        {
+          "wire": "offered-eap-methods",
+          "type": "ubit (tls, ttls, peap, mschap2)",
+          "readonly": false
+        }
+      ]
+    }
+  },
+  "observations": []
+}

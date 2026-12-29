@@ -114,6 +114,9 @@ func TestClientTransport_SendRequest(t *testing.T) {
 			} else {
 				info = *tt.args.result.(*MikrotikItem)
 			}
+			if info["version"] == "" {
+				t.Fatalf("no version in the /system/resource reply: %v", info)
+			}
 			fmt.Printf("\t\t::: %v %v, RouterOS: %v at %v :::\n", info["platform"], info["board-name"], info["version"], info["build-time"])
 		})
 	}

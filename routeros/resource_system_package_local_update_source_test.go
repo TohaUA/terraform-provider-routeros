@@ -118,7 +118,7 @@ func TestAccSystemPackageLocalUpdateSourceTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				CheckDestroy: testCheckResourceDestroy("/system/package/local-update/update-package-source",
 					"routeros_system_package_local_update_source"),
 				Steps: []resource.TestStep{

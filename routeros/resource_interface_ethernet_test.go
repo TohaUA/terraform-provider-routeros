@@ -13,7 +13,6 @@ import (
 
 const testInterfaceEthernetAddress = "routeros_interface_ethernet.test"
 const testInterfaceEthernetImportAddress = "routeros_interface_ethernet.importtest"
-const expectedIdForInterface3 = "*3"
 
 func TestAccInterfaceEthernetTest_basic(t *testing.T) {
 	for _, name := range testNames {
@@ -23,7 +22,7 @@ func TestAccInterfaceEthernetTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				Steps: []resource.TestStep{
 					{
 						Config: testAccInterfaceEthernetConfig(),
@@ -65,20 +64,21 @@ func TestAccInterfaceEthernetTest_import(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				Steps: []resource.TestStep{
 					{
-						Config:        testAccInterfaceEthernetImportConfig(),
-						ResourceName:  testInterfaceEthernetImportAddress,
-						ImportStateId: "*3",
+						Config:       testAccInterfaceEthernetImportConfig(),
+						ResourceName: testInterfaceEthernetImportAddress,
+						// By name: a router-assigned id does not say which port it is.
+						ImportStateId: "ether3",
 						ImportState:   true,
 						ImportStateCheck: func(states []*terraform.InstanceState) error {
 							if len(states) != 1 {
 								return fmt.Errorf("more than 1 states received, only one interface expected")
 							}
 							state := states[0]
-							if state.ID != expectedIdForInterface3 {
-								return fmt.Errorf("expected id in the state don't match %v vs %v", state.ID, expectedIdForInterface3)
+							if state.ID == "" || state.Attributes["name"] != "ether3" {
+								return fmt.Errorf("imported id %q name %q, want the ether3 port", state.ID, state.Attributes["name"])
 							}
 							return nil
 						},

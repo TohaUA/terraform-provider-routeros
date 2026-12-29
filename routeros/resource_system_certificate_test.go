@@ -21,8 +21,8 @@ func TestAccSystemCertificatesTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/certificate", "routeros_system_certificate"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/certificate", "routeros_system_certificate"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccSystemCertificatesConfig(),
@@ -272,7 +272,7 @@ func TestAccSystemCertificate_importFailureCleansUp(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				Steps: []resource.TestStep{
 					{
 						Config: testAccSystemCertificateKeyCleanupConfig(),

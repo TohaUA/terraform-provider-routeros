@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -172,5 +173,45 @@ func TestRunResourceFilterOnASharedMenu(t *testing.T) {
 				t.Errorf("summary = %+v; want 1 menu, 1 shared menu, %d skipped", s, tc.skipped)
 			}
 		})
+	}
+}
+
+func TestReportBuildIdentity(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/rest/system/resource" {
+			calls.Add(1)
+			_, _ = w.Write([]byte(`{"version":"7.26rc4 (testing)"}`))
+			return
+		}
+		_, _ = w.Write([]byte("[]"))
+	}))
+	defer srv.Close()
+	clearConnEnv(t)
+	t.Setenv("ROS_HOSTURL", srv.URL)
+	t.Setenv("ROS_USERNAME", "reader")
+	t.Setenv("ROS_PASSWORD", "secret")
+	dir := t.TempDir()
+	md, j := filepath.Join(dir, "report.md"), filepath.Join(dir, "report.json")
+	if code, err := run("", "", "/ip/settings", "", md, j, false, false, 5*time.Second, 1); err != nil || code != 0 {
+		t.Fatalf("run: %d, %v", code, err)
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("version requests = %d", calls.Load())
+	}
+	var report map[string]any
+	raw, err := os.ReadFile(j)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &report); err != nil {
+		t.Fatal(err)
+	}
+	if report["routeros"] != "7.26" || report["routeros_build"] != "7.26rc4 (testing)" {
+		t.Errorf("numeric=%v, build=%v", report["routeros"], report["routeros_build"])
+	}
+	out, err := os.ReadFile(md)
+	if err != nil || !strings.Contains(string(out), "7.26rc4 (testing)") {
+		t.Errorf("missing exact build in Markdown: %v", err)
 	}
 }

@@ -80,6 +80,21 @@ type wifi7InputClient struct {
 	defaults map[string]string
 }
 
+// Embedding Client alone hides the optional version methods used by guards.
+func (c wifi7InputClient) GetRouterOSVersion() string {
+	if v, ok := c.Client.(versionedClient); ok {
+		return v.GetRouterOSVersion()
+	}
+	return ""
+}
+
+func (c wifi7InputClient) GetRouterOSBuild() string {
+	if v, ok := c.Client.(interface{ GetRouterOSBuild() string }); ok {
+		return v.GetRouterOSBuild()
+	}
+	return ""
+}
+
 func (c wifi7InputClient) SendRequest(method crudMethod, url *URL, item MikrotikItem, result interface{}) error {
 	if item != nil && (method == crudCreate || method == crudUpdate || method == crudPost) {
 		copy := MikrotikItem{}

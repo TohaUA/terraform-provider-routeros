@@ -1,0 +1,281 @@
+{
+  "target_version": "7.25.3",
+  "release_notes": "https://forum.mikrotik.com/t/7-25-3-stable-is-released/274980",
+  "scope": "Maintenance-release validation. The 7.25.1 reference and the 7.25.2 record are kept as they were; no API fields are inferred from firmware bug fixes.",
+  "image": {
+    "file": "chr-7.25.3.vdi.zip",
+    "sha256": "aa13e8edd7d6f3d0b3688f920dced84e0f0b6bca2d58c9167870f5c9093692f8",
+    "check": "The Docker build verifies this digest with sha256sum before extracting; a mismatch fails the build.",
+    "platform": "CHR under QEMU in a container on a GitHub-hosted runner"
+  },
+  "run": {
+    "workflow": "Go Client Tests",
+    "run_id": 52534339335,
+    "job": "RouterOS 7.25.3",
+    "job_id": 162535766803,
+    "url": "https://github.com/TohaUA/terraform-provider-routeros/actions/runs/52534339335/job/162535766803",
+    "provider_revision": "0a82ffbd880e163f9ee05347a18fd09da59970fc",
+    "merged_as": "28cce95518cd3eadbcbba9ebb866113b03181e03",
+    "date": "2026-12-29",
+    "transports": [
+      "API",
+      "REST"
+    ],
+    "scope": "Full standard acceptance suite. Optional package and hardware tests keep their explicit opt-in requirements.",
+    "top_level_tests": {
+      "passed": 416,
+      "failed": 0,
+      "skipped": 15,
+      "note": "10 of the 416 passes were hardware-only placeholders that logged a message and asserted nothing. They are listed under placeholders; nine now report as skipped and one was deleted."
+    },
+    "duration_seconds": 1055,
+    "tested_ref": "22d44122dbcd19e2fa3ff40dcee697989c366bd4 (pull/133/merge)",
+    "tested_tree": "5a4e27e5d347597a7537349d956009059a13e8e1 (same tree as merged_as)"
+  },
+  "reported_version": {
+    "test": "TestAccRouterOS7253Build",
+    "source": "/system/resource",
+    "API": "7.25.3",
+    "REST": "7.25.3",
+    "result": "pass",
+    "setup": "setup_routeros.go read version 7.25.3 from /system/resource over the API and checked it against ROS_VERSION before its first write"
+  },
+  "checks": [
+    {
+      "case": "BGP session read",
+      "test": "TestAccDatasourceRoutingBgpSession_basic",
+      "transports": [
+        "API",
+        "REST"
+      ],
+      "result": "pass",
+      "detail": "Compares name, remote AS, local address and local AS with the router's own row. The fixture session is recognised by its address pair because a self-peered session does not reliably establish. Both transports found the fixture session (the test was not skipped); this run did not log the session rows."
+    },
+    {
+      "case": "Device-mode allowed_versions",
+      "test": "TestAccDatasourceSystemDeviceMode_basic",
+      "transports": [
+        "API",
+        "REST"
+      ],
+      "result": "pass",
+      "detail": "Compares mode and allowed_versions with the device response. The run did not log the value, so it does not show whether the CHR reported a non-empty allowed-versions."
+    },
+    {
+      "case": "OSPF configuration",
+      "tests": [
+        "TestAccRoutingOspfInstanceTest_basic",
+        "TestAccRoutingOspfInstanceArea_basic",
+        "TestAccRoutingOspfAreaRangeTest_basic",
+        "TestAccRoutingOspfInterfaceTemplateTest_basic"
+      ],
+      "transports": [
+        "API",
+        "REST"
+      ],
+      "result": "pass",
+      "detail": "Configuration only. No adjacency is formed on a single router."
+    },
+    {
+      "case": "OpenVPN configuration",
+      "tests": [
+        "TestAccOpenVPNClientTest_basic",
+        "TestAccOpenVPNServerTest_basic"
+      ],
+      "transports": [
+        "API",
+        "REST"
+      ],
+      "result": "pass",
+      "detail": "Configuration only. No tunnel is established."
+    },
+    {
+      "case": "WireGuard public key padding",
+      "transports": [
+        "API",
+        "REST"
+      ],
+      "result": "pass",
+      "detail": "Provider path only: create with ASCII padding (space, tab, newline), update to a different padded key, no-op plans, import.",
+      "tests": [
+        "TestAccInterfaceWireguardPeer7252Whitespace"
+      ]
+    },
+    {
+      "case": "7.25 release additions",
+      "tests": [
+        "TestAccRouterOS725Fields",
+        "TestAccRouterOS725Resources",
+        "TestAccRouterOS725Settings",
+        "TestAccRouterOS725BridgeSecurity",
+        "TestAccRouterOS725PimTemplates",
+        "TestAccRouterOS725FetchAction"
+      ],
+      "transports": [
+        "API",
+        "REST"
+      ],
+      "result": "pass"
+    },
+    {
+      "case": "WiFi 7 configuration (CHR, no radio)",
+      "tests": [
+        "TestAccWifi7ProfilesAndMLD",
+        "TestAccWifi7CAP",
+        "TestAccWifi7251Distance"
+      ],
+      "transports": [
+        "API",
+        "REST"
+      ],
+      "result": "pass",
+      "detail": "Configuration only; does not certify RF operation."
+    }
+  ],
+  "skipped": [
+    {
+      "reason": "A device with WiFi interface is required for the test",
+      "tests": [
+        "TestAccInterfaceWirelessTest_basic"
+      ]
+    },
+    {
+      "reason": "VETH/container support is not installed on this RouterOS device",
+      "tests": [
+        "TestAccInterfaceVethTest_basic"
+      ]
+    },
+    {
+      "reason": "legacy wireless/CAPsMAN v1 requires the optional wireless package not installed on RouterOS 7.25 CHR",
+      "tests": [
+        "TestAccCapsManChannelTest_basic",
+        "TestAccCapsManConfigurationTest_basic",
+        "TestAccCapsManDatapathTest_basic",
+        "TestAccCapsManManagerTest_basic",
+        "TestAccCapsManProvisioningTest_basic",
+        "TestAccCapsManRatesTest_basic",
+        "TestAccCapsManSecurityTest_basic",
+        "TestAccInterfaceWirelessAccessListTest_basic",
+        "TestAccInterfaceWirelessSecurityProfilesTest_basic"
+      ]
+    },
+    {
+      "reason": "needs a RouterOS 7.26 router, ROS_VERSION=\"7.25.3\"",
+      "tests": [
+        "TestAccRouterOS726Build"
+      ]
+    },
+    {
+      "reason": "set ROS_APP_RUN_TESTS=1 with container mode and App storage configured; downloads a container image",
+      "tests": [
+        "TestAccApp7251Deployment"
+      ]
+    },
+    {
+      "reason": "set ROS_APP_TESTS=1 on a disposable router with container package and container device mode enabled",
+      "tests": [
+        "TestAccApp7251"
+      ]
+    },
+    {
+      "reason": "set ROS_USER_MANAGER_TESTS=1 on a disposable router with the user-manager package installed",
+      "tests": [
+        "TestAccUserManagerUser_basic"
+      ]
+    }
+  ],
+  "not_validated": [
+    {
+      "case": "OSPF adjacency reaching Full",
+      "missing": "a second router"
+    },
+    {
+      "case": "OpenVPN UDP client reconnecting after refresh",
+      "missing": "a second router"
+    },
+    {
+      "case": "Delayed veth link-up with the container package",
+      "missing": "the container package and container device mode on the CI image"
+    },
+    {
+      "case": "Deliberately incorrect image digest failing the build",
+      "missing": "not exercised in this run; the check is the sha256sum step in the Dockerfile"
+    },
+    {
+      "case": "Direct REST probe of WireGuard public-key padding (all six ASCII whitespace code points, Unicode padding rejection)",
+      "missing": "not repeated on 7.25.3; see the 7.25.2 record"
+    },
+    {
+      "case": "WiFi /console/inspect contract comparison with 7.25.1 (12 contracts in the 7.25.2 record)",
+      "missing": "not re-captured on 7.25.3; the run only exercised the WiFi acceptance tests"
+    },
+    {
+      "case": "Physical WiFi 7 operation and hardware-specific firmware fixes",
+      "missing": "compatible hardware; CI runs CHR only"
+    },
+    {
+      "case": "Bluetooth output-power contract",
+      "missing": "compatible hardware"
+    },
+    {
+      "case": "Other physical hardware (Ethernet switch chips, W60G, RouterBOARD data)",
+      "missing": "CI runs CHR only"
+    }
+  ],
+  "placeholders": {
+    "reason": "the resource is only available on real hardware",
+    "tests": [
+      "TestAccDatasourceSystemRouterboardTest_basic",
+      "TestAccInterfaceBridgeMlagTest_basic",
+      "TestAccInterfaceEthernetSwitchHost_basic",
+      "TestAccInterfaceEthernetSwitchPortIsolationTest_basic",
+      "TestAccInterfaceEthernetSwitchPortTest_basic",
+      "TestAccInterfaceEthernetSwitchRule_basic",
+      "TestAccInterfaceEthernetSwitchTest_basic",
+      "TestAccInterfaceEthernetSwitchVlan_basic",
+      "TestAccInterfaceW60gStationTest_basic",
+      "TestAccInterfaceW60gTest_basic"
+    ],
+    "note": "TestAccInterfaceBridgeMlagTest_basic had no backing resource and was deleted after this run; the other nine now call t.Skip."
+  },
+  "baseline": {
+    "file": "routeros-7.25-wifi7.json",
+    "sha256": "159e43d5d4478d02cdd4965ff56e54d456119c3e6e27545a4940fc0a6008b96a",
+    "use": "The offline WiFi contract tests read this 7.25.1 capture. It was not re-captured on 7.25.3."
+  },
+  "confirming_run": {
+    "why": "First full run on main after the placeholder tests were made to skip and the job began logging the package list and the Terraform version.",
+    "workflow": "Go Client Tests",
+    "run_id": 52585276150,
+    "job": "RouterOS 7.25.3",
+    "job_id": 162712432645,
+    "url": "https://github.com/TohaUA/terraform-provider-routeros/actions/runs/52585276150/job/162712432645",
+    "provider_revision": "dcac6e1562933242c49478252fbda10b3a0e3127",
+    "date": "2026-12-29",
+    "transports": [
+      "API",
+      "REST"
+    ],
+    "top_level_tests": {
+      "passed": 430,
+      "failed": 0,
+      "skipped": 24
+    },
+    "duration_seconds": 931,
+    "reported_version": {
+      "API": "7.25.3",
+      "REST": "7.25.3"
+    },
+    "installed_packages": [
+      {
+        "name": "routeros",
+        "version": "7.25.3",
+        "build_time": "2026-12-07 12:09:26",
+        "disabled": false
+      }
+    ],
+    "terraform_cli": "1.17.3",
+    "checks": "Every test named under reported_version and checks passed again.",
+    "skipped": "The same 15 tests as under skipped, plus the nine remaining placeholders. The reasons were not re-read from this run's log."
+  }
+}

@@ -18,8 +18,8 @@ func TestAccBgpEvpnTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/routing/bgp/evpn", "routeros_routing_bgp_evpn"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/routing/bgp/evpn", "routeros_routing_bgp_evpn"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccBgpEvpnConfig(),

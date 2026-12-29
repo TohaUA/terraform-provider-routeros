@@ -7,6 +7,10 @@ read (`GET`); nothing is created, changed or deleted.
 Use it once per RouterOS release to turn "support 7.xx" into a checklist, or in CI against a
 lab router with `-fail-on-missing`.
 
+The JSON report keeps the numeric version in `routeros` for comparisons and the exact
+device string in `routeros_build`. For example, a device reporting `7.26rc4 (testing)`
+has the numeric version `7.26`. Markdown displays the full build including the channel.
+
 ## How it works
 
 1. **Mapping.** Every resource declares its RouterOS menu as the `Default` of the

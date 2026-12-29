@@ -1,6 +1,7 @@
 package routeros
 
 import (
+	"context"
 	"crypto/tls"
 	"errors"
 	"fmt"
@@ -89,7 +90,7 @@ type fakeDialer struct {
 	peers []net.Conn
 }
 
-func (f *fakeDialer) dial(time.Duration) (*apiSession, error) {
+func (f *fakeDialer) dial(context.Context, time.Duration) (*apiSession, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
