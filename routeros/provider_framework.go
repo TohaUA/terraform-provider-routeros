@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework/action"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/ephemeral"
 	"github.com/hashicorp/terraform-plugin-framework/function"
@@ -17,7 +18,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
-// frameworkClientFunc is the provider data handed to Framework resources. It returns the client of the SDKv2 provider,
+// frameworkClientFunc is the provider data handed to Framework resources and actions. It returns the client of the SDKv2 provider,
 // so both providers share one connection pool. Call it when an operation runs, not in the resource's Configure: that is
 // where an unknown provider value or a missing client becomes an error.
 type frameworkClientFunc func() (Client, error)
@@ -28,6 +29,7 @@ type frameworkProvider struct {
 }
 
 var (
+	_ provider.ProviderWithActions            = (*frameworkProvider)(nil)
 	_ provider.ProviderWithFunctions          = (*frameworkProvider)(nil)
 	_ provider.ProviderWithEphemeralResources = (*frameworkProvider)(nil)
 )
@@ -106,6 +108,17 @@ func (p *frameworkProvider) Configure(ctx context.Context, req provider.Configur
 
 	resp.ResourceData = getClient
 	resp.DataSourceData = getClient
+	resp.ActionData = getClient
+}
+
+func (p *frameworkProvider) Actions(context.Context) []func() action.Action {
+	return []func() action.Action{
+		newExportAction,
+		newSystemBackupSaveAction,
+		newSystemCertificateSignAction,
+		newSystemPackageUpdateInstallAction,
+		newSystemRebootAction,
+	}
 }
 
 func (p *frameworkProvider) DataSources(context.Context) []func() datasource.DataSource {

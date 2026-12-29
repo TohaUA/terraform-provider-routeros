@@ -1,0 +1,34 @@
+# {{.Name}} ({{.Type}})
+{{ .Description | trimspace }}
+
+~> **This action interrupts service.** The router downloads the packages and reboots. All traffic through it stops until
+it is up again. Save a backup first, and do not run other changes in the same apply.
+
+The router installs the version its release channel offers. That can be an older one than it runs, for example after a
+change from `stable` to `long-term`. This provider needs RouterOS 7.25 or later. Set the channel with
+[`routeros_system_package_update`](../resources/system_package_update.md).
+
+With an `https://` host URL (REST), the router ends every command after 60 seconds, and the download can take longer on a
+slow link. Use an `apis://` host URL there.
+
+## Example Usage
+{{ tffile .ExampleFile }}
+
+## Invoking the action
+
+Actions need Terraform 1.14 or later. A plan or an apply does not run the action unless one of these asks for it:
+
+- **On demand:** `terraform apply -invoke=action.{{.Name}}.channel` runs only this action and changes no resource.
+- **With a resource:** an `action_trigger` block in the `lifecycle` block of any resource runs it before or after the
+  events it lists.
+
+## What counts as success
+
+- The router reports that it is up to date. Nothing is installed then, and the router does not reboot.
+- The router has restarted, which its uptime proves, and runs the version that the check found.
+
+Everything else is an error, including a restart with the old version. If the timeout ends first or you interrupt
+Terraform, the update can still be going on: the provider does not stop it and never starts it twice. The rest of the same Terraform run treats the
+router as the version it had at the start.
+
+{{ .SchemaMarkdown | trimspace }}
