@@ -317,8 +317,8 @@ resource "routeros_user_manager_user" "test" {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/user-manager/user", "routeros_user_manager_user"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/user-manager/user", "routeros_user_manager_user"),
 				Steps: []resource.TestStep{
 					{
 						Config: config("3"),

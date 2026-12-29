@@ -19,8 +19,8 @@ func TestAccInterfaceWirelessTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/interface/wireless", "routeros_interface_wireless"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/interface/wireless", "routeros_interface_wireless"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccInterfaceWirelessConfig(),

@@ -16,8 +16,8 @@ func TestAccRoutingOspfInterfaceTemplateTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/routing/ospf/interface-template", "routeros_routing_ospf_interface_template"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/routing/ospf/interface-template", "routeros_routing_ospf_interface_template"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccCheckRoutingOspfInterfaceTemplateConfig(),

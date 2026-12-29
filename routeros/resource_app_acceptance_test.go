@@ -46,7 +46,7 @@ data "routeros_apps" "test" {
 `, description, privileged)
 			}
 			resource.Test(t, resource.TestCase{
-				PreCheck: func() { testSetTransportEnv(t, transport) }, ProviderFactories: testAccProviderFactories,
+				PreCheck: func() { testSetTransportEnv(t, transport) }, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				CheckDestroy: testCheckResourceDestroy("/app", "routeros_app"),
 				Steps: []resource.TestStep{
 					{Config: config("created", true), Check: resource.ComposeTestCheckFunc(
@@ -116,7 +116,7 @@ resource "routeros_app_%s" "%s" {
 `, name, name)
 			}
 			resource.Test(t, resource.TestCase{
-				PreCheck: func() { testSetTransportEnv(t, transport) }, ProviderFactories: testAccProviderFactories,
+				PreCheck: func() { testSetTransportEnv(t, transport) }, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				CheckDestroy: testCheckResourceDestroy("/app", "routeros_app"),
 				Steps: []resource.TestStep{
 					{Config: base(false), Check: waitRunning},

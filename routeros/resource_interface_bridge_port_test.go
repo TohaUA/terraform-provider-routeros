@@ -16,8 +16,8 @@ func TestAccInterfaceBridgePortTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/interface/bridge/port", "routeros_interface_bridge_port"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/interface/bridge/port", "routeros_interface_bridge_port"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccInterfaceBridgePortConfig(),

@@ -16,8 +16,8 @@ func TestAccRoutingTableTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/routing/table", "routeros_routing_table"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/routing/table", "routeros_routing_table"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccRoutingTableConfig(),

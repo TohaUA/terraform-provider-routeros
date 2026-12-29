@@ -16,8 +16,8 @@ func TestAccSystemSchedulerTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/system/scheduler", "routeros_system_scheduler"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/system/scheduler", "routeros_system_scheduler"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccSystemSchedulerConfig(),

@@ -99,9 +99,9 @@ func TestAccRouterOS725Fields(t *testing.T) {
 							testAccPreCheck(t)
 							testSetTransportEnv(t, transport)
 						},
-						ProviderFactories: testAccProviderFactories,
-						CheckDestroy:      testCheckResourceDestroy(tc.path, tc.resourceType),
-						Steps:             steps,
+						ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+						CheckDestroy:             testCheckResourceDestroy(tc.path, tc.resourceType),
+						Steps:                    steps,
 					})
 				})
 			}

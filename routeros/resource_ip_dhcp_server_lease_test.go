@@ -16,8 +16,8 @@ func TestAccIpDhcpServerLeaseTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ip/dhcp-server/lease", "routeros_i[_dhcp_server_lease"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ip/dhcp-server/lease", "routeros_i[_dhcp_server_lease"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIpDhcpServerLeaseConfig(),

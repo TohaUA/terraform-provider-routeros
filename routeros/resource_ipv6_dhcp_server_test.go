@@ -20,8 +20,8 @@ func TestAccIpv6DhcpServerTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ipv6/dhcp-server", "routeros_ipv6_dhcp_server"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ipv6/dhcp-server", "routeros_ipv6_dhcp_server"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIpv6DhcpServerConfig(),

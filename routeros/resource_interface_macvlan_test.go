@@ -16,8 +16,8 @@ func TestAccInterfaceMacVlanTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/interface/macvlan", "routeros_interface_macvlan"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/interface/macvlan", "routeros_interface_macvlan"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccInterfaceMacVlanConfig(),

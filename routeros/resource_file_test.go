@@ -16,8 +16,8 @@ func TestAccFileTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/file", "routeros_file"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/file", "routeros_file"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccFileConfig(),

@@ -16,8 +16,8 @@ func TestAccInterfaceVrrpTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/interface/vrrp", "routeros_interface_vrrp"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/interface/vrrp", "routeros_interface_vrrp"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccInterfaceVrrpConfig(),

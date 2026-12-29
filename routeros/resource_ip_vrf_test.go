@@ -14,8 +14,8 @@ func TestAccIpVrfTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ip/vrf", "routeros_ip_vrf"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ip/vrf", "routeros_ip_vrf"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIpVrfConfig(),

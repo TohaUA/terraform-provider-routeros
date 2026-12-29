@@ -18,8 +18,8 @@ func TestAccIpFirewallLayer7ProtocolTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ip/firewall/layer7-protocol", "routeros_ip_firewall_layer7_protocol"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ip/firewall/layer7-protocol", "routeros_ip_firewall_layer7_protocol"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIpFirewallLayer7ProtocolConfig(),

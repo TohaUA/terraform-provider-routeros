@@ -16,8 +16,8 @@ func TestAccIPv6FNeighborDiscoveryTest_full(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ipv6/nd", "routeros_ipv6_neighbor_discovery"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ipv6/nd", "routeros_ipv6_neighbor_discovery"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccFullIPv6NeighborDiscoveryConfig(),
@@ -53,8 +53,8 @@ func TestAccIPv6FNeighborDiscoveryTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ipv6/nd", "routeros_ipv6_neighbor_discovery"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ipv6/nd", "routeros_ipv6_neighbor_discovery"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccSimpleIPv6NeighborDiscoveryConfig(),

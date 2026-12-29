@@ -106,7 +106,7 @@ func TestAccRouterOS725Resources(t *testing.T) {
 						checkDestroy = nil
 					}
 					resource.Test(t, resource.TestCase{
-						PreCheck: func() { testAccPreCheck(t); testSetTransportEnv(t, transport) }, ProviderFactories: testAccProviderFactories,
+						PreCheck: func() { testAccPreCheck(t); testSetTransportEnv(t, transport) }, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 						CheckDestroy: checkDestroy,
 						Steps: []resource.TestStep{
 							{Config: config("create"), Check: resource.TestCheckResourceAttr(address, tc.checkField, tc.checkValue)},
@@ -158,7 +158,7 @@ data "routeros_routing_pimsm_neighbor" "test725" {}
 data "routeros_routing_pimsm_uib_g" "test725" {}
 `
 			resource.Test(t, resource.TestCase{
-				PreCheck: func() { testAccPreCheck(t); testSetTransportEnv(t, transport) }, ProviderFactories: testAccProviderFactories,
+				PreCheck: func() { testAccPreCheck(t); testSetTransportEnv(t, transport) }, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				CheckDestroy: testCheckResourceDestroy("/routing/pimsm/instance", "routeros_routing_pimsm_instance"),
 				Steps:        []resource.TestStep{{Config: config, Check: resource.TestCheckResourceAttr("routeros_routing_pimsm_igmp_interface_template.test725", "robustness", "3")}},
 			})
@@ -185,7 +185,7 @@ resource "routeros_tool_fetch" "test725" {
 
 `
 			resource.Test(t, resource.TestCase{
-				PreCheck: func() { testAccPreCheck(t); testSetTransportEnv(t, transport) }, ProviderFactories: testAccProviderFactories,
+				PreCheck: func() { testAccPreCheck(t); testSetTransportEnv(t, transport) }, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				Steps: []resource.TestStep{{Config: config, Check: resource.TestCheckResourceAttr("routeros_tool_fetch.test725", "status", "finished")}},
 			})
 		})
@@ -215,7 +215,7 @@ resource "routeros_interface_bridge_port" "security725" {
 }
 `
 			resource.Test(t, resource.TestCase{
-				PreCheck: func() { testAccPreCheck(t); testSetTransportEnv(t, transport) }, ProviderFactories: testAccProviderFactories,
+				PreCheck: func() { testAccPreCheck(t); testSetTransportEnv(t, transport) }, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				CheckDestroy: testCheckResourceDestroy("/interface/bridge", "routeros_interface_bridge"),
 				Steps: []resource.TestStep{{Config: config, Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr("routeros_interface_bridge.security725", "arp_inspection", "true"),
@@ -255,7 +255,7 @@ data "routeros_interface_wifi_registration_table" "test725" {}
 `, robustness)
 			}
 			resource.Test(t, resource.TestCase{
-				PreCheck: func() { testAccPreCheck(t); testSetTransportEnv(t, transport) }, ProviderFactories: testAccProviderFactories,
+				PreCheck: func() { testAccPreCheck(t); testSetTransportEnv(t, transport) }, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				Steps: []resource.TestStep{
 					{Config: config(3), Check: resource.TestCheckResourceAttr("routeros_routing_igmp_proxy.test725", "robustness", "3")},
 					{Config: config(2), Check: resource.TestCheckResourceAttr("routeros_routing_igmp_proxy.test725", "robustness", "2")},

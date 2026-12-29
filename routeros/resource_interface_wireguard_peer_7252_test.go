@@ -78,7 +78,7 @@ resource "routeros_interface_wireguard_peer" "whitespace" {
 			address := "routeros_interface_wireguard_peer.whitespace"
 			next := "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
 			resource.Test(t, resource.TestCase{
-				PreCheck: func() { testSetTransportEnv(t, transport) }, ProviderFactories: testAccProviderFactories,
+				PreCheck: func() { testSetTransportEnv(t, transport) }, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				CheckDestroy: testCheckResourceDestroy("/interface/wireguard/peers", "routeros_interface_wireguard_peer"),
 				Steps: []resource.TestStep{
 					{Config: config(" \t" + wireguard7252Key + "\n"), Check: resource.TestCheckResourceAttr(address, "public_key", wireguard7252Key)},

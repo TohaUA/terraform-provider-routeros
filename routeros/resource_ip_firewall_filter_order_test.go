@@ -938,8 +938,8 @@ func TestAccIPFirewallFilter_orderDrift(t *testing.T) {
 					testSetTransportEnv(t, name)
 					configureTestAccClient(t)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ip/firewall/filter", "routeros_ip_firewall_filter"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ip/firewall/filter", "routeros_ip_firewall_filter"),
 				Steps: []resource.TestStep{
 					{
 						PreConfig: func() {

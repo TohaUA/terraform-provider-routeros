@@ -18,8 +18,8 @@ func TestAccRoutingOspfAreaRangeTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/routing/ospf/area/range", "routeros_routing_ospf_area_range"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/routing/ospf/area/range", "routeros_routing_ospf_area_range"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccRoutingOspfAreaRangeConfig(),

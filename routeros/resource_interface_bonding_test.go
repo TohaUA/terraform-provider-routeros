@@ -16,8 +16,8 @@ func TestAccInterfaceBondingTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/interface/bonding", "routeros_interface_bonding"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/interface/bonding", "routeros_interface_bonding"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccInterfaceBondingConfig(),
