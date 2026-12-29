@@ -181,6 +181,7 @@ jobs:
       # covers a guest that needs longer than that under software emulation.
       - name: Preparing RouterOS for testing
         run: |
+          : "${ROS_VERSION:?matrix RouterOS version missing, refusing to set up an unverified router}"
           for attempt in 1 2 3 4 5; do
             if go run .github/scripts/setup_routeros.go; then
               echo "RouterOS setup succeeded on attempt $attempt"
