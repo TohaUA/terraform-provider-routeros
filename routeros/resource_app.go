@@ -365,7 +365,7 @@ func waitForApp(ctx context.Context, d *schema.ResourceData, c Client, goal stri
 	case readErr != nil:
 		return last, fmt.Errorf("the App did not %s: %w; the last read failed: %w", goal, err, readErr)
 	default:
-		return last, fmt.Errorf("App %q did not %s: %w; status: %q, running: %t, disabled: %t, app-size: %q, data-size: %q", last["name"], goal, err,
+		return last, fmt.Errorf("the App %q did not %s: %w; status: %q, running: %t, disabled: %t, app-size: %q, data-size: %q", last["name"], goal, err,
 			last["status"], BoolFromMikrotikJSON(last["running"]), BoolFromMikrotikJSON(last["disabled"]), last["app-size"], last["data-size"])
 	}
 }
