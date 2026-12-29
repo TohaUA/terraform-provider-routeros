@@ -22,6 +22,8 @@ type api725Field struct {
 	Enum                          []string
 	NumericAlternative            bool
 	DecimalPlaces                 int
+	// Omit drops a sensitive reply value of an action before anything is stored.
+	Omit bool
 }
 
 func api725Name(wire string) string {
@@ -128,12 +130,19 @@ func wifiDistanceEqual(key, old, next string, d *schema.ResourceData) bool {
 }
 
 func api725Schema(path string) map[string]*schema.Schema {
+	return catalogSchema(path, routerOS725Reference[path])
+}
+
+func catalogSchema(path string, fields []api725Field) map[string]*schema.Schema {
 	s := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath(path),
 		MetaId:           PropId(Id),
 	}
 	var transforms []string
-	for _, f := range routerOS725Reference[path] {
+	for _, f := range fields {
+		if f.ReadOnly && f.Omit {
+			continue
+		}
 		name := api725Name(f.Wire)
 		s[name] = api725Property(f)
 		if SnakeToKebab(name) != f.Wire {
@@ -328,14 +337,10 @@ func newAPI725Datasource(path string, command bool) *schema.Resource {
 // Commands execute on creation and explicit configuration/trigger changes, never
 // on refresh or deletion. Results and arguments can contain credentials.
 func newAPI725Action(path string) *schema.Resource {
-	s := api725Schema(path)
-	for _, f := range routerOS725Reference[path] {
-		if !f.ReadOnly {
-			// Commands have no device defaults to retain in configuration state.
-			// Removing an input is a change and must plan another execution.
-			s[api725Name(f.Wire)].DiffSuppressFunc = nil
-		}
-	}
+	// Existing actions are not gated by the 7.26 catalog. A menu moves to
+	// newCatalogAction when it declares its 7.26 arguments.
+	r := catalogAction(path, routerOS725Reference[path], false)
+	s := r.Schema
 	if path == "/tool/fetch" {
 		// RouterOS 7.25 rejects both arguments even when keep-result is false.
 		s["output"].ConflictsWith = []string{"keep_result"}
@@ -349,6 +354,26 @@ func newAPI725Action(path string) *schema.Resource {
 			return nil, nil
 		}
 	}
+	r.Description = fmt.Sprintf("Execute `%s` on RouterOS 7.25.1+. Runs on creation or configuration/trigger changes. Refresh does not execute it; deletion only removes state and cannot undo the command. [CLI reference](https://manual.mikrotik.com/docs/7.25/cli-reference%s/).", path, path)
+	return r
+}
+
+// newCatalogAction runs a console command described by fields. Arguments that
+// RouterOS 7.26 added or removed, typed or generic, are checked against the
+// connected build before the command runs.
+func newCatalogAction(path string, fields []api725Field) *schema.Resource {
+	return catalogAction(path, fields, true)
+}
+
+func catalogAction(path string, fields []api725Field, gate726 bool) *schema.Resource {
+	s := catalogSchema(path, fields)
+	for _, f := range fields {
+		if !f.ReadOnly {
+			// Commands have no device defaults to retain in configuration state.
+			// Removing an input is a change and must plan another execution.
+			s[api725Name(f.Wire)].DiffSuppressFunc = nil
+		}
+	}
 	s["arguments"] = &schema.Schema{Type: schema.TypeMap, Optional: true, Sensitive: true,
 		Elem: &schema.Schema{Type: schema.TypeString}, Description: "Additional command selectors such as `.id` or `numbers`; use exact RouterOS API argument names."}
 	s["triggers"] = &schema.Schema{Type: schema.TypeMap, Optional: true, Elem: &schema.Schema{Type: schema.TypeString}, Description: "Changing this map explicitly runs the command again."}
@@ -359,7 +384,7 @@ func newAPI725Action(path string) *schema.Resource {
 			return diags
 		}
 		args, _ := TerraformResourceDataToMikrotik(s, d)
-		for _, f := range routerOS725Reference[path] {
+		for _, f := range fields {
 			if !f.ReadOnly && d.GetRawConfig().GetAttr(api725Name(f.Wire)).IsNull() {
 				// An omitted command argument uses the command's default. Do not
 				// send a previous state value or the Terraform type's zero value.
@@ -368,13 +393,30 @@ func newAPI725Action(path string) *schema.Resource {
 		}
 		for k, v := range d.Get("arguments").(map[string]interface{}) {
 			if _, declared := args[k]; declared {
+				if gate726 {
+					d.Partial(true)
+				}
 				return diag.Errorf("Command argument %q is configured twice", k)
 			}
 			args[k] = v.(string)
 		}
+		if gate726 {
+			if diags := checkArguments726(path, args, m.(Client)); diags.HasError() {
+				// Nothing ran, so keep the previous state and plan the command again.
+				d.Partial(true)
+				return diags
+			}
+		}
 		rows := make([]MikrotikItem, 0)
 		if err := m.(Client).SendRequest(crudExecute, &URL{Path: path}, args, &rows); err != nil {
 			return diag.FromErr(err)
+		}
+		for _, f := range fields {
+			if f.ReadOnly && f.Omit {
+				for _, row := range rows {
+					delete(row, f.Wire)
+				}
+			}
 		}
 		result, err := json.Marshal(rows)
 		if err != nil {
@@ -383,8 +425,8 @@ func newAPI725Action(path string) *schema.Resource {
 		if err := d.Set("result_json", string(result)); err != nil {
 			return diag.FromErr(err)
 		}
-		for _, f := range routerOS725Reference[path] {
-			if f.ReadOnly {
+		for _, f := range fields {
+			if f.ReadOnly && !f.Omit {
 				if err := d.Set(api725Name(f.Wire), nil); err != nil {
 					return diag.FromErr(err)
 				}
@@ -399,7 +441,7 @@ func newAPI725Action(path string) *schema.Resource {
 			// retained only in the sensitive result_json attribute.
 			known := MikrotikItem{}
 			for _, row := range rows {
-				for _, f := range routerOS725Reference[path] {
+				for _, f := range fields {
 					if value, ok := row[f.Wire]; ok && f.ReadOnly {
 						known[f.Wire] = value
 					}
@@ -410,7 +452,7 @@ func newAPI725Action(path string) *schema.Resource {
 		return nil
 	}
 	return &schema.Resource{
-		Description: fmt.Sprintf("Execute `%s` on RouterOS 7.25.1+. Runs on creation or configuration/trigger changes. Refresh does not execute it; deletion only removes state and cannot undo the command. [CLI reference](https://manual.mikrotik.com/docs/7.25/cli-reference%s/).", path, path),
+		Description: fmt.Sprintf("Execute `%s`. Runs on creation or configuration/trigger changes. Refresh does not execute it; deletion only removes state and cannot undo the command.", path),
 		Schema:      s, CreateContext: execute, UpdateContext: schema.UpdateContextFunc(execute),
 		ReadContext: func(context.Context, *schema.ResourceData, interface{}) diag.Diagnostics { return nil },
 		DeleteContext: func(_ context.Context, d *schema.ResourceData, _ interface{}) diag.Diagnostics {
