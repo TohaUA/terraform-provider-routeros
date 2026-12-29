@@ -1,3 +1,9 @@
+## [2.17.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.16.0...v2.17.0) (2026-12-29)
+
+### Features
+
+* **routeros:** accept secp256r1 as a certificate key_size ([#133](https://github.com/TohaUA/terraform-provider-routeros/issues/133)) ([28cce95](https://github.com/TohaUA/terraform-provider-routeros/commit/28cce95518cd3eadbcbba9ebb866113b03181e03))
+
 ## [2.16.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.15.0...v2.16.0) (2026-12-29)
 
 ### Features
