@@ -217,14 +217,22 @@ var reVersion = regexp.MustCompile(`^(\d+\.){1,2}\d+`)
 
 // Version returns the RouterOS version of the device ("7.24") from /system/resource.
 func (c *Client) Version() (string, error) {
+	_, version, err := c.Build()
+	return version, err
+}
+
+// Build reads both the full release string and the numeric comparison version.
+func (c *Client) Build() (raw, numeric string, err error) {
 	items, err := c.Get("/system/resource")
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	if len(items) == 0 {
-		return "", errors.New("/system/resource returned no items")
+		return "", "", errors.New("/system/resource returned no items")
 	}
-	return ParseVersion(items[0]["version"])
+	raw = strings.TrimSpace(items[0]["version"])
+	numeric, err = ParseVersion(raw)
+	return raw, numeric, err
 }
 
 // ParseVersion extracts "7.24" from "7.24 (stable)".

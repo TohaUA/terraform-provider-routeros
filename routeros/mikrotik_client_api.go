@@ -13,9 +13,14 @@ type ApiClient struct {
 	Username  string
 	Password  string
 	Version   string
+	Build     string
 	Transport TransportType
 	extra     *ExtraParams
 	pool      *apiPool
+}
+
+func (c *ApiClient) GetRouterOSBuild() string {
+	return c.Build
 }
 
 func (c *ApiClient) GetRouterOSVersion() string {

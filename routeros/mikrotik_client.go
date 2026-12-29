@@ -491,7 +491,7 @@ func NewClient(ctx context.Context, d *schema.ResourceData) (interface{}, diag.D
 		}
 		api.pool.release(session, true)
 
-		ros, versionDiags := GetRouterOSVersion(api)
+		build, ros, versionDiags := readRouterOSBuild(api)
 		if versionDiags.HasError() {
 			return nil, append(diags, versionDiags...)
 		}
@@ -499,7 +499,7 @@ func NewClient(ctx context.Context, d *schema.ResourceData) (interface{}, diag.D
 		if minDiags := validateMinRouterOSVersion(ros); minDiags.HasError() {
 			return nil, append(diags, minDiags...)
 		}
-		api.Version = ros
+		api.Build, api.Version = build, ros
 		ColorizedMessage(ctx, INFO, "RouterOS: "+ros)
 
 		return api, diags
@@ -520,7 +520,7 @@ func NewClient(ctx context.Context, d *schema.ResourceData) (interface{}, diag.D
 		requestTimeout, &tlsConf,
 	)
 
-	ros, versionDiags := GetRouterOSVersion(rest)
+	build, ros, versionDiags := readRouterOSBuild(rest)
 	if versionDiags.HasError() {
 		return nil, append(diags, versionDiags...)
 	}
@@ -528,7 +528,7 @@ func NewClient(ctx context.Context, d *schema.ResourceData) (interface{}, diag.D
 	if minDiags := validateMinRouterOSVersion(ros); minDiags.HasError() {
 		return nil, append(diags, minDiags...)
 	}
-	rest.Version = ros
+	rest.Build, rest.Version = build, ros
 	ColorizedMessage(ctx, INFO, "RouterOS: "+ros)
 
 	return rest, diags
@@ -692,28 +692,27 @@ func validateMinRouterOSVersion(detected string) diag.Diagnostics {
 	return nil
 }
 
+// GetRouterOSVersion returns the numeric version used for version comparisons.
 func GetRouterOSVersion(m interface{}) (string, diag.Diagnostics) {
+	_, version, diags := readRouterOSBuild(m)
+	return version, diags
+}
+
+var numericRouterOSVersion = regexp.MustCompile(`^(\d+\.){1,2}\d+`)
+
+// Keep the full build for diagnostics and release checks. Both stable and
+// preview releases can have the same numeric version.
+func readRouterOSBuild(m interface{}) (raw, numeric string, diags diag.Diagnostics) {
 	res, err := ReadItems(nil, "/system/resource", m.(Client))
 	if err != nil {
-		return "", diag.FromErr(err)
+		return "", "", diag.FromErr(err)
 	}
-
-	// Resource not found.
-	if len(*res) == 0 {
-		return "", diag.Errorf("RouterOS version not found")
+	if len(*res) > 0 {
+		raw = strings.TrimSpace((*res)[0]["version"])
 	}
-
-	version, ok := (*res)[0]["version"]
-	if !ok {
-		return "", diag.Errorf("RouterOS version not found")
+	numeric = numericRouterOSVersion.FindString(raw)
+	if numeric == "" {
+		return "", "", diag.Errorf("RouterOS version not found")
 	}
-
-	// d.d | d.d.d
-	re := regexp.MustCompile(`^(\d+\.){1,2}\d+`)
-
-	if !re.MatchString(version) {
-		return "", diag.Errorf("RouterOS version not found")
-	}
-
-	return re.FindString(version), nil
+	return raw, numeric, nil
 }

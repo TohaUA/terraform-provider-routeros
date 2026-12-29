@@ -17,9 +17,14 @@ type RestClient struct {
 	Username  string
 	Password  string
 	Version   string
+	Build     string
 	Transport TransportType
 	extra     *ExtraParams
 	*http.Client
+}
+
+func (c *RestClient) GetRouterOSBuild() string {
+	return c.Build
 }
 
 func (c *RestClient) GetRouterOSVersion() string {

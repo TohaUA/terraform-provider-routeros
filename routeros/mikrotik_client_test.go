@@ -198,6 +198,10 @@ func TestRESTClientRefusesRedirect(t *testing.T) {
 }
 
 func startMockAPIServer(ln net.Listener) <-chan struct{} {
+	return startVersionAPIServer(ln, "7.25.2", &atomic.Int32{})
+}
+
+func startVersionAPIServer(ln net.Listener, version string, calls *atomic.Int32) <-chan struct{} {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -224,7 +228,8 @@ func startMockAPIServer(ln net.Listener) <-chan struct{} {
 			case "/system/resource/print":
 				w.BeginSentence()
 				w.WriteWord("!re")
-				w.WriteWord("=version=7.25.2")
+				calls.Add(1)
+				w.WriteWord("=version=" + version)
 				if err := w.EndSentence(); err != nil {
 					return
 				}
