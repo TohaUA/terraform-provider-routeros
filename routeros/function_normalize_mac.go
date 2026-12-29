@@ -46,17 +46,27 @@ func (normalizeMACFunction) Run(ctx context.Context, req function.RunRequest, re
 		return
 	}
 
-	// net.ParseMAC knows every notation but the one without separators. It also accepts longer addresses.
-	address, err := net.ParseMAC(mac)
-	if err != nil {
-		address, err = hex.DecodeString(mac)
-	}
-	if err != nil || len(address) != 6 {
+	normalized := normalizeMAC(mac)
+	if normalized == "" {
 		// The value stays out of the error, because Terraform prints it even when the argument is sensitive.
 		resp.Error = function.NewArgumentFuncError(0, "the value is not a 48-bit MAC address such as "+
 			"AA:BB:CC:DD:EE:FF, AA-BB-CC-DD-EE-FF, AABB.CCDD.EEFF or AABBCCDDEEFF")
 		return
 	}
 
-	resp.Error = resp.Result.Set(ctx, strings.ToUpper(address.String()))
+	resp.Error = resp.Result.Set(ctx, normalized)
+}
+
+// normalizeMAC returns an empty string for anything but a 48-bit MAC address.
+func normalizeMAC(mac string) string {
+	// net.ParseMAC knows every notation but the one without separators. It also accepts longer addresses.
+	address, err := net.ParseMAC(mac)
+	if err != nil {
+		address, err = hex.DecodeString(mac)
+	}
+	if err != nil || len(address) != 6 {
+		return ""
+	}
+
+	return strings.ToUpper(address.String())
 }

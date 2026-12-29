@@ -35,7 +35,9 @@ This provider offers these functions, ephemeral resources and actions, and none 
 - [`parse_duration`](functions/parse_duration.md), [`format_duration`](functions/format_duration.md) and
   [`normalize_mac`](functions/normalize_mac.md) functions
 - [`routeros_wireguard_keys`](ephemeral-resources/wireguard_keys.md) ephemeral resource
-- [`routeros_export`](actions/export.md), [`routeros_system_backup_save`](actions/system_backup_save.md),
+- [`routeros_export`](actions/export.md),
+  [`routeros_interface_wifi_registration_table_remove`](actions/interface_wifi_registration_table_remove.md),
+  [`routeros_system_backup_save`](actions/system_backup_save.md),
   [`routeros_system_certificate_sign`](actions/system_certificate_sign.md),
   [`routeros_system_package_update_install`](actions/system_package_update_install.md) and
   [`routeros_system_reboot`](actions/system_reboot.md) actions. The last two interrupt service.
