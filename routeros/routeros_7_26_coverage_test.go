@@ -3,6 +3,7 @@ package routeros
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -109,6 +110,40 @@ func TestRouterOS726Inventory(t *testing.T) {
 			}
 		})
 	}
+	// The helpers are only worth anything if validate actually calls them.
+	t.Run("validate applies operation checks", func(t *testing.T) {
+		var inv inventory726
+		if err := json.Unmarshal(data, &inv); err != nil {
+			t.Fatal(err)
+		}
+		const path = "system/resource/hardware"
+		menu := inv.Menus[path]
+		menu.Status = "implemented"
+		// The registered schema does not cover 7.26 yet, so stand in a computed-only one.
+		computed := maps.Clone(index)
+		computed[menu.registration726] = &schema.Resource{Schema: map[string]*schema.Schema{
+			MetaResourcePath: PropResourcePath("/" + path),
+			"overcurrent":    {Type: schema.TypeInt, Computed: true},
+		}}
+		observe := func(access string) error {
+			inv.Observations = nil
+			for _, field := range menu.Fields {
+				inv.Observations = append(inv.Observations, observation726{Build: "7.26rc4", Board: "fixture", Package: "system", Transport: "api", Path: path, Operation: "print", Wire: field.Wire, Access: access})
+			}
+			return inv.validate(computed)
+		}
+		if err := observe("read-only"); err != nil {
+			t.Fatal(err)
+		}
+		if err := observe("writable"); err == nil || !strings.Contains(err.Error(), "uncovered observation") {
+			t.Fatalf("computed-only match for writable observation: %v", err)
+		}
+		menu.Status = "pending"
+		inv.Observations = []observation726{{Build: "7.26rc4", Board: "fixture", Package: "system", Transport: "api", Path: "interface/ethernet", Operation: "set", Wire: "bandwidth", Access: "writable"}}
+		if err := inv.validate(computed); err == nil || !strings.Contains(err.Error(), "removed property") {
+			t.Fatalf("removed property accepted as writable: %v", err)
+		}
+	})
 	t.Run("operation checks", func(t *testing.T) {
 		s := map[string]*schema.Schema{
 			"counter":        {Type: schema.TypeInt, Computed: true},
