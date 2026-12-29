@@ -78,7 +78,7 @@ func ResourceInterfaceSSTPServer() *schema.Resource {
 			Optional:         true,
 			Description:      "Specifies which TLS versions to allow.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
-			ValidateFunc:     validation.StringInSlice([]string{"any", "only-1.2"}, false),
+			ValidateFunc:     validateTLSVersion(),
 		},
 		"ciphers": {
 			Type:             schema.TypeString,
@@ -122,6 +122,7 @@ func ResourceInterfaceSSTPServer() *schema.Resource {
 		ReadContext:   DefaultSystemRead(resSchema),
 		UpdateContext: DefaultSystemUpdate(resSchema),
 		DeleteContext: DefaultSystemDelete(resSchema),
+		CustomizeDiff: tlsVersionCustomizeDiff,
 
 		Importer: &schema.ResourceImporter{
 			StateContext: schema.ImportStatePassthroughContext,
