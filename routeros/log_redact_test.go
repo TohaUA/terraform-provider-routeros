@@ -373,6 +373,12 @@ func TestRedactFileContentsOnBothTransports(t *testing.T) {
 	if logged := redactJSON([]byte(`{"name":"abc","contents":"` + secret + `"}`)); strings.Contains(logged, secret) {
 		t.Errorf("the REST log carries the file contents: %s", logged)
 	}
+	for _, end := range []string{"", `\n`, `\`} {
+		cut := `[{"name":"abc","contents":"` + secret + end
+		if logged := redactJSON([]byte(cut)); logged != `[{"name":"abc","contents":"***"` {
+			t.Errorf("the REST log of a reply that was cut off: %s", logged)
+		}
+	}
 
 	words := []string{"/file/add", "=name=abc", "=contents=" + secret}
 	if logged := strings.Join(redactAPIWords(words), " "); strings.Contains(logged, secret) {

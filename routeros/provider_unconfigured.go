@@ -46,9 +46,9 @@ func clientWithoutConnection(d *schema.ResourceData) (interface{}, diag.Diagnost
 	return nil, nil
 }
 
-// PlanResourceChange rejects a resource that needs a router when the provider has no hosturl. Without this check the plan
+// planWithHostURL rejects a resource that needs a router when the provider has no hosturl. Without this check the plan
 // of a new resource shows no error, and only the apply fails.
-func (s *sdkServer) PlanResourceChange(ctx context.Context, req *tfprotov5.PlanResourceChangeRequest) (*tfprotov5.PlanResourceChangeResponse, error) {
+func (s *sdkServer) planWithHostURL(ctx context.Context, req *tfprotov5.PlanResourceChangeRequest) (*tfprotov5.PlanResourceChangeResponse, error) {
 	if _, ok := s.provider.Meta().(*unconfiguredClient); ok && !isLocalResource(s.provider.ResourcesMap[req.TypeName]) {
 		return &tfprotov5.PlanResourceChangeResponse{Diagnostics: []*tfprotov5.Diagnostic{{
 			Severity: tfprotov5.DiagnosticSeverityError,

@@ -18,6 +18,12 @@ func TestValidationDurationAtLeast(t *testing.T) {
 		{"1m", false},
 		{"1m1s", false},
 		{"00:01:01", false},
+		{"59999999us", true},
+		{"60000000us", false},
+		{"0 59s", true},
+		{"0 1m", false},
+		{"0s", true},
+		{"none", true},
 		{"", true},
 		{"invalid", true},
 	}
@@ -27,6 +33,32 @@ func TestValidationDurationAtLeast(t *testing.T) {
 		hasError := result.HasError()
 		if hasError != c.hasError {
 			t.Errorf("ValidationDurationAtLeast(%v)(%q, ...).hasError() == %t, want %t. Diagnostics: %v.", minDuration, c.arg, hasError, c.hasError, result)
+		}
+	}
+}
+
+func TestValidationDurationBetween(t *testing.T) {
+	validator := ValidationDurationBetween(1, 65535)
+	for _, c := range []struct {
+		arg      string
+		hasError bool
+	}{
+		{"0s", true},
+		{"1", false},
+		{"25s", false},
+		{"00:00:25", false},
+		{"18h12m15s", false},
+		{"18h12m16s", true},
+		{"500ms", true},
+		{"999999us", true},
+		{"25000000us", false},
+		{"65536000000us", true},
+		{"0 25s", false},
+		{"0 1d", true},
+		{"none", true},
+	} {
+		if _, errs := validator(c.arg, "persistent_keepalive"); (len(errs) != 0) != c.hasError {
+			t.Errorf("ValidationDurationBetween(1, 65535)(%q) = %v, want an error: %t", c.arg, errs, c.hasError)
 		}
 	}
 }

@@ -63,7 +63,9 @@ func ResourceWifiDatapath() *schema.Resource {
 		KeyVlanId: PropVlanIdRw("Default VLAN ID to assign to client devices connecting to this interface.", false),
 	}
 
-	return &schema.Resource{
+	return unsetRemoved(&schema.Resource{
+		Description: wifiDescription(wifiRemovedAttribute, "`disabled`"),
+
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
 		UpdateContext: DefaultUpdate(resSchema),
@@ -74,5 +76,5 @@ func ResourceWifiDatapath() *schema.Resource {
 		},
 
 		Schema: resSchema,
-	}
+	})
 }

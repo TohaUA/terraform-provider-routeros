@@ -1,3 +1,9 @@
+## [2.20.2](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.20.1...v2.20.2) (2026-12-29)
+
+### Bug Fixes
+
+* **client:** refuse to connect while a provider setting is unknown ([#154](https://github.com/TohaUA/terraform-provider-routeros/issues/154)) ([82e55e4](https://github.com/TohaUA/terraform-provider-routeros/commit/82e55e463a6be47cb69dc6436b64f9fe668e62e6)), closes [#130](https://github.com/TohaUA/terraform-provider-routeros/issues/130)
+
 ## [2.20.1](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.20.0...v2.20.1) (2026-12-29)
 
 ### Bug Fixes

@@ -24,6 +24,8 @@ const (
 	ClassMissing    = "missing"     // field without a provider attribute (writable or unknown)
 	ClassReadOnly   = "read-only"   // device field without a provider attribute, but read-only on RouterOS
 	ClassSchemaOnly = "schema-only" // provider attribute the device did not return
+
+	ClassUnsupported = "unsupported" // provider attribute the board does not have; only a fixture can tell
 )
 
 // Row sources.
@@ -32,6 +34,8 @@ const (
 	SourceInspect = "inspect" // the field is an add/set argument in the inspect tree but the device did not return it
 	SourceSchema  = "schema"  // the field exists only as a provider attribute
 )
+
+const noteComputedOnly = "computed-only in provider"
 
 // Row is one compared field.
 type Row struct {
@@ -181,7 +185,7 @@ func (m *menuContext) classify(field string) (attr, class, note string) {
 		return snake, ClassSkipped, ""
 	case hasAttr(m.attrs, snake):
 		if m.attrs[snake].ReadOnly() {
-			return snake, ClassCovered, "computed-only in provider"
+			return snake, ClassCovered, noteComputedOnly
 		}
 		return snake, ClassCovered, ""
 	case inSet(m.mapAttrs, parent):
@@ -294,7 +298,7 @@ func (c *Comparer) compareSchema(path string, s *MenuSchema, items []map[string]
 			row := Row{Field: mt, Attr: a.Name, Class: ClassSchemaOnly, Source: SourceSchema, Writable: c.writable(path, mt)}
 			switch {
 			case a.ReadOnly():
-				row.Note = "computed-only in provider"
+				row.Note = noteComputedOnly
 			case row.Writable == "yes":
 				row.Note = "still an add/set argument; unset on this device"
 			case row.Writable == "no":
@@ -330,7 +334,7 @@ func classOrder(class string) int {
 		return 0
 	case ClassReadOnly:
 		return 1
-	case ClassSchemaOnly:
+	case ClassSchemaOnly, ClassUnsupported:
 		return 2
 	case ClassSkipped:
 		return 3

@@ -30,15 +30,27 @@ provider features in these versions:
 | Resource identity | 1.12 |
 | List resources (`terraform query`) and actions | 1.14 |
 
-This provider offers these functions, ephemeral resources and actions, and none of the other features in the table yet:
+This provider offers:
 
 - [`parse_duration`](functions/parse_duration.md), [`format_duration`](functions/format_duration.md) and
   [`normalize_mac`](functions/normalize_mac.md) functions
 - [`routeros_wireguard_keys`](ephemeral-resources/wireguard_keys.md) ephemeral resource
-- [`routeros_export`](actions/export.md), [`routeros_system_backup_save`](actions/system_backup_save.md),
+- [`routeros_export`](actions/export.md),
+  [`routeros_interface_wifi_registration_table_remove`](actions/interface_wifi_registration_table_remove.md),
+  [`routeros_system_backup_save`](actions/system_backup_save.md),
   [`routeros_system_certificate_sign`](actions/system_certificate_sign.md),
   [`routeros_system_package_update_install`](actions/system_package_update_install.md) and
   [`routeros_system_reboot`](actions/system_reboot.md) actions. The last two interrupt service.
+- [`routeros_interface_bridge`](list-resources/interface_bridge.md),
+  [`routeros_interface_bridge_port`](list-resources/interface_bridge_port.md),
+  [`routeros_interface_list`](list-resources/interface_list.md),
+  [`routeros_interface_list_member`](list-resources/interface_list_member.md),
+  [`routeros_interface_vlan`](list-resources/interface_vlan.md), [`routeros_ip_address`](list-resources/ip_address.md),
+  [`routeros_ip_firewall_addr_list`](list-resources/ip_firewall_addr_list.md),
+  [`routeros_ip_pool`](list-resources/ip_pool.md), [`routeros_snmp`](list-resources/snmp.md),
+  [`routeros_system_identity`](list-resources/system_identity.md) and
+  [`routeros_system_ntp_client`](list-resources/system_ntp_client.md) list resources. The managed resources with these
+  names have an identity and can be [imported by it](guides/easy_import.md#import-by-identity).
 
 ## Getting started
 
@@ -64,6 +76,25 @@ Copy the hexadecimal part after `=`. Colon separators are accepted. In pinning m
 provider authenticates the router by matching this fingerprint in place of normal CA and
 hostname checks. Before rotating the certificate, verify the replacement fingerprint through
 a trusted channel and coordinate the certificate and Terraform configuration changes.
+
+### Settings that are not known yet
+
+A provider setting can come from a resource or a data source that Terraform has not applied yet.
+The provider then stops with an error that names the setting and does not connect to the router.
+Without this, a plan with an unknown `tls_fingerprint` would connect without checking the pin. The
+rule covers every provider setting except `suppress_syso_del_warn`.
+
+Apply the source of the value first. This example is for
+`tls_fingerprint = terraform_data.router_pin.output`:
+
+```sh
+terraform apply -target=terraform_data.router_pin
+terraform apply
+```
+
+You can also manage the source in a separate root module. The same error can stop
+`terraform destroy` while a change of the source is pending. `terraform destroy -refresh=false`
+uses the value from the state in that case.
 
 ## Operator guides
 

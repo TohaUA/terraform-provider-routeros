@@ -67,7 +67,7 @@ var wifi7Descriptions = map[string]string{
 	"ft-r0-key-lifetime":  "Lifetime of the FT R0 key, as a RouterOS time interval. An explicit empty string restores the router default.",
 	"installation":        "Radio installation category. Driver-specific values include indoor, outdoor, and any. An explicit empty string restores the driver default.",
 	"max-clients":         "Maximum associated clients. Supported limits depend on the driver and radio.",
-	"station-roaming":     "Allow station interfaces to scan for and roam to a better AP. Omitted values are not changed.",
+	"station-roaming":     "Allow station interfaces to scan for and roam to a better AP.",
 }
 
 // Optional fields read back from a router must not become configuration on an

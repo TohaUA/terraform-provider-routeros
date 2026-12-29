@@ -161,7 +161,9 @@ func ResourceWifi() *schema.Resource {
 
 	addAPI725Fields(resSchema)
 	addWifi7Fields(resSchema)
-	return protectAddedWifi7Inputs(&schema.Resource{
+	return unsetRemoved(protectAddedWifi7Inputs(&schema.Resource{
+		Description: wifiDescription(wifiRemovedInlineKey, "`arp_timeout`, `deprioritize_unii_3_4`, `disabled` and `mac_address`"),
+
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
 		UpdateContext: DefaultUpdate(resSchema),
@@ -172,5 +174,5 @@ func ResourceWifi() *schema.Resource {
 		},
 
 		Schema: resSchema,
-	})
+	}))
 }

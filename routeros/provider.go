@@ -16,7 +16,7 @@ var (
 //
 //go:generate go run ../tools/drift/main.go
 func Provider() *schema.Provider {
-	return &schema.Provider{
+	return withResourceIdentity(&schema.Provider{
 		Schema: map[string]*schema.Schema{
 			"hosturl": {
 				Type:     schema.TypeString,
@@ -208,6 +208,7 @@ func Provider() *schema.Provider {
 			"routeros_interface_6to4":                           ResourceInterface6to4(),
 			"routeros_interface_bonding":                        ResourceInterfaceBonding(),
 			"routeros_interface_bridge_filter":                  ResourceInterfaceBridgeFilter(),
+			"routeros_interface_bridge_host":                    ResourceInterfaceBridgeHost(),
 			"routeros_interface_bridge_port":                    ResourceInterfaceBridgePort(),
 			"routeros_interface_bridge_settings":                ResourceInterfaceBridgeSettings(),
 			"routeros_interface_bridge_vlan":                    ResourceInterfaceBridgeVlan(),
@@ -365,6 +366,8 @@ func Provider() *schema.Provider {
 			"routeros_tool_mac_server_winbox":  ResourceToolMacServerWinBox(),
 			"routeros_tool_mac_server_ping":    ResourceToolMacServerPing(),
 			"routeros_tool_netwatch":           ResourceToolNetwatch(),
+			"routeros_tool_romon":              ResourceToolRomon(),
+			"routeros_tool_romon_port":         ResourceToolRomonPort(),
 			"routeros_tool_sniffer":            ResourceToolSniffer(),
 			"routeros_ip_traffic_flow":         ResourceIpTrafficFlow(),
 			"routeros_ip_traffic_flow_target":  ResourceIpTrafficFlowTarget(),
@@ -451,7 +454,7 @@ func Provider() *schema.Provider {
 			"routeros_x509":                                   DatasourceX509(),
 		},
 		ConfigureContextFunc: NewClient,
-	}
+	})
 }
 
 func NewProvider() *schema.Provider {

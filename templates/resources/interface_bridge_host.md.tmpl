@@ -1,0 +1,21 @@
+# {{.Name}} ({{.Type}})
+{{ .Description | trimspace }}
+
+Manages **static** entries of the bridge host table at `/interface/bridge/host`. A static entry pins a MAC address to a bridge port, optionally for one VLAN, so that it does not age out and the bridge does not learn it on another port.
+
+The same table holds the hosts that the bridge learned, which RouterOS marks as dynamic. This resource never manages them: importing one is an error, and if the ID in the state belongs to a dynamic entry, Terraform plans to create the static entry again. To read the whole table, use the [`routeros_interface_bridge_host`](../data-sources/interface_bridge_host.md) data source.
+
+---
+
+{{ if .HasExample -}}
+## Example Usage
+{{ tffile .ExampleFile }}
+{{- end }}
+
+{{ .SchemaMarkdown | trimspace }}
+
+{{ if .HasImport -}}
+## Import
+Import is supported using the following syntax:
+{{ codefile "shell" .ImportFile }}
+{{- end }}

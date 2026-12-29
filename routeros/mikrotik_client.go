@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/go-routeros/routeros/v3"
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/tlspin"
@@ -417,9 +418,41 @@ func restClient(key string, timeout time.Duration, tlsConf *tls.Config) *http.Cl
 	return client
 }
 
+// connectionSettings are the provider settings a connection depends on. To d.Get an unknown value looks like a missing
+// one: the router's certificate would not be checked against the pin, for example.
+var connectionSettings = []string{
+	"ca_certificate", "hosturl", "insecure", "password", "rest_timeout", "tls_fingerprint", "username",
+}
+
+// unknownConnectionSettings returns the connection settings whose value Terraform does not know yet. The configuration is
+// null only if NewClient is called without Terraform.
+func unknownConnectionSettings(config cty.Value) []string {
+	var unknown []string
+
+	if !config.IsNull() {
+		for _, name := range connectionSettings {
+			if !config.GetAttr(name).IsKnown() {
+				unknown = append(unknown, name)
+			}
+		}
+	}
+
+	return unknown
+}
+
 func NewClient(ctx context.Context, d *schema.ResourceData) (interface{}, diag.Diagnostics) {
 	if client, diags := clientWithoutConnection(d); client != nil || diags.HasError() {
 		return client, diags
+	}
+	if unknown := unknownConnectionSettings(d.GetRawConfig()); len(unknown) > 0 {
+		return nil, diag.Diagnostics{{
+			Severity: diag.Error,
+			Summary:  "Provider settings are not known yet: " + strings.Join(unknown, ", "),
+			Detail: "The provider connects to the router only when all its connection settings are known. " +
+				"These values come from something that Terraform has not created or changed yet. " +
+				"Apply that part first, for example with terraform apply -target=ADDRESS, and then run Terraform again. " +
+				"You can also move it to a separate root module and apply that one first.",
+		}}
 	}
 
 	tlsConf := tls.Config{

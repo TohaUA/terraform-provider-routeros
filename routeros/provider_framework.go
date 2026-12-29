@@ -10,17 +10,17 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/ephemeral"
 	"github.com/hashicorp/terraform-plugin-framework/function"
-	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/list"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	fwschema "github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
-	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
-// frameworkClientFunc is the provider data handed to Framework resources and actions. It returns the client of the SDKv2 provider,
-// so both providers share one connection pool. Call it when an operation runs, not in the resource's Configure: that is
-// where an unknown provider value or a missing client becomes an error.
+// frameworkClientFunc is the provider data handed to Framework resources, list resources and actions. It returns the
+// client of the SDKv2 provider, so both providers share one connection pool. Call it when an operation runs, not in the
+// resource's Configure: that is where an unknown provider value or a missing client becomes an error.
 type frameworkClientFunc func() (Client, error)
 
 // frameworkProvider is the Plugin Framework half of the muxed provider. It has no managed resources of its own yet.
@@ -32,6 +32,7 @@ var (
 	_ provider.ProviderWithActions            = (*frameworkProvider)(nil)
 	_ provider.ProviderWithFunctions          = (*frameworkProvider)(nil)
 	_ provider.ProviderWithEphemeralResources = (*frameworkProvider)(nil)
+	_ provider.ProviderWithListResources      = (*frameworkProvider)(nil)
 )
 
 func newFrameworkProvider(sdkProvider *schema.Provider) provider.Provider {
@@ -78,19 +79,19 @@ func (p *frameworkProvider) Schema(_ context.Context, _ provider.SchemaRequest, 
 	resp.Schema = fwschema.Schema{Attributes: attributes}
 }
 
-// Configure never connects to the router and never fails on an unknown value: both are left to frameworkClientFunc.
-func (p *frameworkProvider) Configure(ctx context.Context, req provider.ConfigureRequest, resp *provider.ConfigureResponse) {
+// Configure never connects to the router and never fails on an unknown value: both are left to frameworkClientFunc. In the
+// muxed provider NewClient has already refused an unknown value.
+func (p *frameworkProvider) Configure(_ context.Context, req provider.ConfigureRequest, resp *provider.ConfigureResponse) {
+	var settings map[string]tftypes.Value
+	if err := req.Config.Raw.As(&settings); err != nil {
+		resp.Diagnostics.AddError("Failed to read the provider configuration", err.Error())
+		return
+	}
 	var unknown []string
-
-	for _, name := range []string{"hosturl", "username", "password", "ca_certificate", "tls_fingerprint"} {
-		var value types.String
-		resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(name), &value)...)
-		if value.IsUnknown() {
+	for _, name := range connectionSettings {
+		if !settings[name].IsKnown() {
 			unknown = append(unknown, name)
 		}
-	}
-	if resp.Diagnostics.HasError() {
-		return
 	}
 
 	getClient := frameworkClientFunc(func() (Client, error) {
@@ -112,11 +113,13 @@ func (p *frameworkProvider) Configure(ctx context.Context, req provider.Configur
 	resp.ResourceData = getClient
 	resp.DataSourceData = getClient
 	resp.ActionData = getClient
+	resp.ListResourceData = getClient
 }
 
 func (p *frameworkProvider) Actions(context.Context) []func() action.Action {
 	return []func() action.Action{
 		newExportAction,
+		newInterfaceWifiRegistrationTableRemoveAction,
 		newSystemBackupSaveAction,
 		newSystemCertificateSignAction,
 		newSystemPackageUpdateInstallAction,
@@ -130,6 +133,17 @@ func (p *frameworkProvider) DataSources(context.Context) []func() datasource.Dat
 
 func (p *frameworkProvider) Resources(context.Context) []func() resource.Resource {
 	return nil
+}
+
+func (p *frameworkProvider) ListResources(context.Context) []func() list.ListResource {
+	constructors := make([]func() list.ListResource, 0, len(listedResources))
+	for _, listed := range listedResources {
+		constructors = append(constructors, func() list.ListResource {
+			return &routerListResource{listedResource: listed, resource: p.sdkProvider.ResourcesMap[listed.typeName]}
+		})
+	}
+
+	return constructors
 }
 
 func (p *frameworkProvider) Functions(context.Context) []func() function.Function {

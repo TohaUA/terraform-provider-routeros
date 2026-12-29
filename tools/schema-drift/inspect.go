@@ -13,7 +13,8 @@ import (
 // (https://tikoci.github.io/restraml/<version>/inspect.json, optionally gzipped, the same files
 // tools/schema_changes ships). It is the oracle for "is this field an add/set argument?".
 type Inspect struct {
-	root map[string]any
+	root  map[string]any
+	menus map[string]map[string]struct{} // writable names by menu; set instead of root for a fixture
 }
 
 // LoadInspect reads an inspect.json or inspect.json.gz file.
@@ -56,6 +57,10 @@ var inspectPositionalArgs = map[string]struct{}{"place-before": {}, "place-after
 func (i *Inspect) Menu(path string) (args map[string]struct{}, ok bool) {
 	if i == nil {
 		return nil, false
+	}
+	if i.menus != nil {
+		args, ok = i.menus[path]
+		return args, ok
 	}
 	node := i.root
 	for _, seg := range strings.Split(strings.Trim(path, "/"), "/") {

@@ -1,0 +1,28 @@
+# {{.Name}} ({{.Type}})
+{{ .Description | trimspace }}
+
+`contents` is stored in state. For a file that holds a secret, use `contents_wo` with `contents_wo_version` instead. Terraform 1.11 or later sends the value to the router and does not store it.
+
+* To write a new value, also increase `contents_wo_version`. The file is written again in place. A new value alone does not change the plan.
+* The provider does not read the contents of such a file. If the file is replaced on the router, `size` and `last_modified` in state change, and `terraform plan -refresh-only` shows them, but a normal plan has nothing to do. Increase the version to write the file again. A file that was removed on the router is created again.
+* If you remove both arguments, the file stays on the router, but it becomes empty.
+* If you add `contents_wo` to a file that had `contents` or neither argument, the file is replaced. Older copies of the state still hold the previous contents.
+* An import does not save the contents, because they can be a secret. The next apply writes `contents` or `contents_wo` to the imported file, without replacing it. With neither argument, the file keeps its contents.
+* The data source `routeros_files` still stores the contents of every file it finds in state, so filter it by name.
+
+RouterOS limits the contents to 61439 bytes. A longer value is an error in the plan. Characters outside ASCII take more than one byte.
+
+---
+
+{{ if .HasExample -}}
+## Example Usage
+{{ tffile .ExampleFile }}
+{{- end }}
+
+{{ .SchemaMarkdown | trimspace }}
+
+{{ if .HasImport -}}
+## Import
+Import is supported using the following syntax:
+{{ codefile "shell" .ImportFile }}
+{{- end }}

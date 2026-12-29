@@ -1,5 +1,5 @@
 # routeros_wifi_configuration (Resource)
-
+Removing an attribute or a key of an inline map from the configuration unsets it on the router, and the plan shows it. For this the provider remembers what the configuration has set, at every successful apply that changes the resource. An attribute has no such record after an import, after an upgrade from a provider version without this feature, or if the router already had the value when you added it. Removing it can then give an empty plan, and the value stays on the router. To avoid this, first apply another change, for example of `comment`, while the attribute is still in the configuration. Not unset: `deprioritize_unii_3_4`, `disabled` and `manager`.
 
 ## Example Usage
 ```terraform
@@ -96,7 +96,7 @@ resource "routeros_wifi_configuration" "configuration1" {
 - `qos_classifier` (String) An option to specify the QoS classifier.
 - `security` (Map of String) Security inline settings.
 - `ssid` (String) SSID (service set identifier) is a name broadcast in the beacons that identifies wireless network.
-- `station_roaming` (Boolean) Allow station interfaces to scan for and roam to a better AP. Omitted values are not changed.
+- `station_roaming` (Boolean) Allow station interfaces to scan for and roam to a better AP.
 - `steering` (Map of String) Steering inline settings.
 - `tx_chains` (Set of Number) Radio chains to use for transmitting signals.
 - `tx_power` (Number) A limit on the transmit power (in dBm) of the interface.

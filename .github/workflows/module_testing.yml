@@ -445,6 +445,18 @@ jobs:
           # A manual filter wins; otherwise a matrix entry may narrow itself.
           TEST_RUN: ${{ github.event.inputs.run || matrix.only }}
 
+      # tools/schema-drift -capture reads the console's command tree. This
+      # checks on a real RouterOS the answers it relies on.
+      - name: Capture the hardware schema
+        if: github.event.inputs.run == '' && matrix.only == ''
+        run: go test -count=1 -v -run '^TestAcc' ./tools/schema-drift
+        env:
+          ROS_HOSTURL: https://127.0.0.1
+          ROS_USERNAME: admin
+          ROS_PASSWORD: ''
+          ROS_INSECURE: true
+          TF_ACC: 1
+
       - name: RouterOS logs
         if: failure()
         run: docker logs routeros 2>&1 | tail -200

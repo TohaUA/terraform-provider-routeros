@@ -21,6 +21,16 @@ type Report struct {
 	Unmapped       []string      `json:"unmapped,omitempty"` // resources in the schema JSON unknown to the compiled provider
 	Summary        Summary       `json:"summary"`
 	IncludeCovered bool          `json:"-"`
+
+	Fixture *FixtureSource `json:"fixture,omitempty"` // set when the device side is a fixture file
+}
+
+// FixtureSource says which fixture took the place of the device.
+type FixtureSource struct {
+	File                 string   `json:"file"`
+	Synthetic            bool     `json:"synthetic,omitempty"`
+	Packages             []string `json:"packages"`
+	MenusWithoutResource []string `json:"menus_without_resource,omitempty"`
 }
 
 // Summary totals.
@@ -36,6 +46,8 @@ type Summary struct {
 	SchemaOnlyUnset int `json:"schema_only_unset"` // part of SchemaOnly: writable per inspect, just unset on the device
 	Covered         int `json:"covered"`
 	SharedMenus     int `json:"shared_menus"` // menus mapped by resources with different schemas, compared once per schema
+
+	Unsupported int `json:"unsupported,omitempty"` // fixtures only: attributes the board does not have
 }
 
 // Summarize fills Summary from Menus. Menus, Compared, Skipped and Failed count RouterOS menus, so a
@@ -65,6 +77,7 @@ func (r *Report) Summarize() {
 		s.ReadOnly += m.Count(ClassReadOnly)
 		s.SchemaOnly += m.Count(ClassSchemaOnly)
 		s.SchemaOnlyUnset += unsetSchemaOnly(m)
+		s.Unsupported += m.Count(ClassUnsupported)
 		s.Covered += m.Count(ClassCovered) + m.Count(ClassSkipped)
 	}
 	s.SharedMenus = len(shared)
@@ -92,7 +105,7 @@ func visibleDrift(m *Comparison, includeCovered bool) bool {
 	if includeCovered {
 		return true
 	}
-	return m.Count(ClassMissing)+m.Count(ClassReadOnly)+(m.Count(ClassSchemaOnly)-unsetSchemaOnly(m)) > 0
+	return m.Count(ClassMissing)+m.Count(ClassReadOnly)+m.Count(ClassUnsupported)+(m.Count(ClassSchemaOnly)-unsetSchemaOnly(m)) > 0
 }
 
 // WriteJSON writes the report as indented JSON.
@@ -112,6 +125,15 @@ func (r *Report) WriteMarkdown(w io.Writer) error {
 		build = r.RouterOS
 	}
 	fmt.Fprintf(b, "- Device: `%s` running RouterOS **%s**\n", r.Device, build)
+	if r.Fixture != nil {
+		kind := "schema-only fixture"
+		if r.Fixture.Synthetic {
+			kind = "**synthetic test data, not a real device**"
+		}
+		fmt.Fprintf(b, "- Source: `%s` (%s; items are not recorded, so their count is always 0)\n", r.Fixture.File, kind)
+		fmt.Fprintf(b, "- Packages: %s\n", strings.Join(r.Fixture.Packages, ", "))
+		fmt.Fprintf(b, "- Provider attributes this board does not have: %d\n", s.Unsupported)
+	}
 	fmt.Fprintf(b, "- Provider schema: %s\n", r.SchemaSource)
 	if r.InspectSource != "" {
 		fmt.Fprintf(b, "- Writability oracle: %s\n", r.InspectSource)
@@ -133,6 +155,10 @@ func (r *Report) WriteMarkdown(w io.Writer) error {
 		"(status list: %s, or not an argument in the inspect tree). Informational.\n", strings.Join(DefaultStatusFields, ", "))
 	fmt.Fprintf(b, "- **schema-only**: provider attribute the device did not return. RouterOS omits unset/default "+
 		"properties, so this is only a removal candidate when the writable column says `no`; rows with `yes` are counted but hidden unless `-all` is given.\n")
+	if r.Fixture != nil {
+		fmt.Fprintf(b, "- **unsupported**: provider attribute that the board's complete list of properties does not have. "+
+			"This is normal for hardware options. A menu that could not be observed never produces such rows; it is listed under Skipped menus as `not observed`.\n")
+	}
 	fmt.Fprintf(b, "- *shared menus* are menus that resources with different schemas map to (aliases share one schema). "+
 		"Each schema is compared on its own and named by its resources, so a field can be covered for one resource and missing for another.\n")
 	fmt.Fprintf(b, "- *dynamic only* marks fields that appeared only on items with `dynamic=true`.\n\n")
@@ -181,12 +207,22 @@ func (r *Report) WriteMarkdown(w io.Writer) error {
 			fmt.Fprintf(b, "| `%s` | %s | %s |\n", m.Path, strings.Join(m.Resources, ", "), mdEscape(m.Skipped))
 		}
 		fmt.Fprintf(b, "\n")
-		if s.Failed > 0 {
+		switch {
+		case s.Failed > 0 && r.Fixture != nil:
+			fmt.Fprintf(b, "**%d of these menus were not observed** (`not observed` rows): the fixture says nothing about them.\n\n", s.Failed)
+		case s.Failed > 0:
 			fmt.Fprintf(b, "**%d of these menus could not be read** (`GET failed` rows): this report is incomplete "+
 				"and the run exits 1.\n\n", s.Failed)
 		}
 	}
 
+	if r.Fixture != nil && len(r.Fixture.MenusWithoutResource) > 0 {
+		fmt.Fprintf(b, "## Writable menus of this board without a resource\n\n")
+		for _, path := range r.Fixture.MenusWithoutResource {
+			fmt.Fprintf(b, "- `%s`\n", path)
+		}
+		fmt.Fprintf(b, "\n")
+	}
 	if len(r.NoMenu) > 0 {
 		fmt.Fprintf(b, "## Resources without a RouterOS menu\n\n")
 		for _, n := range r.NoMenu {
@@ -218,6 +254,9 @@ func writeMenu(b *strings.Builder, m *Comparison, includeCovered bool) {
 		fmt.Fprintf(b, " (%d dynamic)", m.DynamicRows)
 	}
 	unset := unsetSchemaOnly(m)
+	if n := m.Count(ClassUnsupported); n > 0 {
+		fmt.Fprintf(b, ". unsupported %d", n)
+	}
 	fmt.Fprintf(b, ". missing %d (%d inspect-only), read-only %d, schema-only %d (%d unset on device%s), covered %d.\n\n",
 		m.Count(ClassMissing), m.CountSource(ClassMissing, SourceInspect), m.Count(ClassReadOnly),
 		m.Count(ClassSchemaOnly), unset, map[bool]string{true: ", hidden", false: ""}[unset > 0 && !includeCovered],

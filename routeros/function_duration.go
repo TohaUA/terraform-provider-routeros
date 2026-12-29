@@ -44,8 +44,8 @@ var durationNotations = []*regexp.Regexp{
 	regexp.MustCompile(`^()()()()(\d+(?:\.\d+)?)$`),
 }
 
-// parseDuration is stricter than ParseDuration, which serves the diff suppression of existing resources: that one reads
-// "us" as nanoseconds and "0 1d" as zero, and it rounds.
+// parseDuration is stricter than ParseDuration, which serves the diff suppression of existing resources: that one also
+// accepts values such as "1h30", "1s2m" and "0.5us", and it rounds. TestParseDurationAgainstFunction lists the differences.
 func parseDuration(s string) (*big.Float, error) {
 	switch {
 	case strings.TrimSpace(s) == "":

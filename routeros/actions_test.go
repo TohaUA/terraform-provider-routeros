@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/hashicorp/terraform-plugin-log/tflogtest"
@@ -207,11 +208,17 @@ func TestActionsSendTheDocumentedCommand(t *testing.T) {
 			"/certificate/sign", func(r *fakeRouter) func(map[string]string) fakeReply { return signCertificate(r) },
 			map[string]string{"number": "*2", "ca": "ca", "ca-crl-host": "192.0.2.1", "name": "signed"},
 		},
+		{
+			"Wi-Fi client", "routeros_interface_wifi_registration_table_remove", map[string]any{"mac_address": "02:00:00:00:00:0a"},
+			wifiRegistrationTableRemove, func(r *fakeRouter) func(map[string]string) fakeReply { return removeClient(r, fakeReply{}) },
+			map[string]string{".id": "*1"},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			testActionTransports(t, func(t *testing.T, transport string) {
 				r := newFakeRouter(t)
 				r.certs = []MikrotikItem{{".id": "*1", "name": "ca", "fingerprint": "ff"}, {".id": "*2", "name": "root"}}
+				r.clients = testWifiClients()
 				r.handle(tc.path, tc.handler(r))
 				s := newTestActionServer(t, transport, r)
 
@@ -257,11 +264,12 @@ func TestActionsPlanDoesNotContactRouter(t *testing.T) {
 
 // testActionConfigs holds a minimal valid configuration of every action.
 var testActionConfigs = map[string]map[string]any{
-	"routeros_export":                        {"file": "config"},
-	"routeros_system_backup_save":            {"name": "nightly", "password": "s3cret"},
-	"routeros_system_certificate_sign":       {"certificate": "root"},
-	"routeros_system_package_update_install": nil,
-	"routeros_system_reboot":                 nil,
+	"routeros_export": {"file": "config"},
+	"routeros_interface_wifi_registration_table_remove": {"mac_address": "02:00:00:00:00:0A"},
+	"routeros_system_backup_save":                       {"name": "nightly", "password": "s3cret"},
+	"routeros_system_certificate_sign":                  {"certificate": "root"},
+	"routeros_system_package_update_install":            nil,
+	"routeros_system_reboot":                            nil,
 }
 
 func TestActionsNeedAConfiguredProvider(t *testing.T) {
@@ -277,15 +285,21 @@ func TestActionsNeedAConfiguredProvider(t *testing.T) {
 	}
 	invokeAll("needs a configured provider")
 
-	testConfigureServer(t, s, map[string]any{"hosturl": url, "username": "admin", "password": tftypes.UnknownValue})
-	before := requests.Load()
+	values := map[string]any{"hosturl": url, "username": "admin", "password": tftypes.UnknownValue}
+	testConfigureServer(t, s, values)
+	invokeAll("needs a configured provider")
+
+	// The mux stops at the error of NewClient. On its own, the Framework provider has to refuse as well.
+	s.ProviderServer = providerserver.NewProtocol6(newFrameworkProvider(NewProvider()))()
+	testConfigureServer(t, s, values)
 	invokeAll("not known yet: password")
-	if got := requests.Load(); got != before {
-		t.Errorf("the router received %d requests", got-before)
+	if got := requests.Load(); got != 0 {
+		t.Errorf("the router received %d requests", got)
 	}
 }
 
 func TestActionsValidate(t *testing.T) {
+	const removeAction = "routeros_interface_wifi_registration_table_remove"
 	testClearProviderEnv(t)
 	s := &testActionServer{ProviderServer: testMuxServer(t, NewProvider()), t: t}
 
@@ -310,6 +324,17 @@ func TestActionsValidate(t *testing.T) {
 		{"timeout without a unit", "routeros_system_reboot", map[string]any{"timeout": "300"}, "timeout"},
 		{"negative timeout", "routeros_system_reboot", map[string]any{"timeout": "-5m"}, "timeout"},
 		{"unknown timeout", "routeros_system_reboot", map[string]any{"timeout": tftypes.UnknownValue}, ""},
+		{"client without a config block", removeAction, nil, "Set mac_address"},
+		{"client by interface alone", removeAction, map[string]any{"interface": "wifi1"}, "Set mac_address"},
+		{"client by address and ID", removeAction, map[string]any{"mac_address": "02:00:00:00:00:0A", "id": "*1"}, "id cannot be used with mac_address"},
+		{"client by interface and ID", removeAction, map[string]any{"interface": "wifi1", "id": "*1"}, "interface cannot be used with id"},
+		{"client by interface and unknown address", removeAction, map[string]any{"interface": "wifi1", "mac_address": tftypes.UnknownValue}, ""},
+		{"client by unknown address or ID", removeAction, map[string]any{"mac_address": tftypes.UnknownValue, "id": "*1"}, ""},
+		{"client by address or unknown ID", removeAction, map[string]any{"mac_address": "02:00:00:00:00:0A", "id": tftypes.UnknownValue}, ""},
+		{"client by ID", removeAction, map[string]any{"id": "*1A"}, ""},
+		{"client with a wrong address", removeAction, map[string]any{"mac_address": "02:00:00:00:0A"}, "48-bit MAC address"},
+		{"client with a list number as ID", removeAction, map[string]any{"id": "0"}, "RouterOS .id"},
+		{"client on an unnamed interface", removeAction, map[string]any{"mac_address": "02:00:00:00:00:0A", "interface": ""}, "must not be empty"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := s.validate(tc.action, tc.values)
@@ -336,10 +361,13 @@ func TestActionsValidateFinalValues(t *testing.T) {
 		{"empty export name", "routeros_export", map[string]any{"file": ""}, "must not be empty"},
 		{"empty authority", "routeros_system_certificate_sign", map[string]any{"certificate": "root", "ca": ""}, "must not be empty"},
 		{"negative timeout", "routeros_system_reboot", map[string]any{"timeout": "-5m"}, "timeout"},
+		{"null client", "routeros_interface_wifi_registration_table_remove", map[string]any{"interface": "wifi1"}, "Set mac_address"},
+		{"client selected twice", "routeros_interface_wifi_registration_table_remove", map[string]any{"mac_address": "02:00:00:00:00:0A", "id": "*1"}, "cannot be used"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newFakeRouter(t)
 			r.certs = []MikrotikItem{{".id": "*2", "name": "root"}}
+			r.clients = testWifiClients()
 			s := newTestActionServer(t, "API", r)
 
 			got, _ := s.invoke(context.Background(), tc.action, tc.values)
@@ -405,6 +433,10 @@ func TestActionsReportFailures(t *testing.T) {
 		{
 			"routeros_system_certificate_sign", "/certificate/sign",
 			func(r *fakeRouter) { r.certs = []MikrotikItem{{".id": "*2", "name": "root"}} }, nil,
+		},
+		{
+			"routeros_interface_wifi_registration_table_remove", wifiRegistrationTableRemove,
+			func(r *fakeRouter) { r.clients = testWifiClients() }, nil,
 		},
 	} {
 		for _, failure := range []struct {
@@ -754,18 +786,20 @@ func TestActionsReportMissingPermissions(t *testing.T) {
 			testActionTransports(t, func(t *testing.T, transport string) {
 				r := newFakeRouter(t)
 				r.certs = []MikrotikItem{{".id": "*1", "name": "web"}}
+				r.clients = testWifiClients()
 				refuse := func(map[string]string) fakeReply {
 					return fakeReply{trap: reason, status: http.StatusInternalServerError}
 				}
-				for _, path := range []string{"/system/reboot", "/certificate/sign", "/system/backup/save"} {
+				for _, path := range []string{"/system/reboot", "/certificate/sign", "/system/backup/save", wifiRegistrationTableRemove} {
 					r.handle(path, refuse)
 				}
 				s := newTestActionServer(t, transport, r)
 
 				for name, values := range map[string]map[string]any{
-					"routeros_system_reboot":           {"timeout": "10s"},
-					"routeros_system_certificate_sign": {"certificate": "web", "timeout": "10s"},
-					"routeros_system_backup_save":      {"name": "b", "dont_encrypt": true},
+					"routeros_system_reboot":                            {"timeout": "10s"},
+					"routeros_system_certificate_sign":                  {"certificate": "web", "timeout": "10s"},
+					"routeros_system_backup_save":                       {"name": "b", "dont_encrypt": true},
+					"routeros_interface_wifi_registration_table_remove": {"id": "*1"},
 				} {
 					got, _ := s.invoke(context.Background(), name, values)
 					wantDiagnostic(t, got, "ERROR", "answered with an error", reason)
@@ -1015,6 +1049,28 @@ func TestActionRebootOnceForParallelTriggers(t *testing.T) {
 			})
 		})
 	}
+}
+
+// The time runs out during a lookup. The error still has to tell what the lookups before it found.
+func TestActionsKeepTheLastAnswerAboutTheFile(t *testing.T) {
+	testActionTransports(t, func(t *testing.T, transport string) {
+		r := newFakeRouter(t)
+		r.files = []MikrotikItem{{".id": "*1", "name": "a.backup", "size": "100", "last-modified": "2026-12-29 10:00:00"}}
+		r.handle("/system/backup/save", func(map[string]string) fakeReply {
+			// The first lookup after the command gets an answer, the ones from half a second later do not.
+			time.AfterFunc(500*time.Millisecond, func() {
+				r.mu.Lock()
+				defer r.mu.Unlock()
+				r.stalled = 10
+			})
+			return fakeReply{}
+		})
+		s := newTestActionServer(t, transport, r)
+
+		got, _ := s.invoke(context.Background(), "routeros_system_backup_save",
+			map[string]any{"name": "a", "dont_encrypt": true, "timeout": "3s"})
+		wantDiagnostic(t, got, "ERROR", "from before the command")
+	})
 }
 
 // With a full disk, the router can leave an empty file behind.
