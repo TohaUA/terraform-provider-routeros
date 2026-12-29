@@ -197,3 +197,61 @@ resource "routeros_interface_ovpn_client" "tls" {
 		})
 	}
 }
+
+// TestAccRouterOS726EmailTLSVersion applies the email TLS version through
+// Terraform. On 7.26 the choice is stored and the tls policy stays as
+// configured; before 7.26 the plan is refused.
+func TestAccRouterOS726EmailTLSVersion(t *testing.T) {
+	if os.Getenv("TF_ACC") != "" && os.Getenv("ROS_VERSION") == "" {
+		t.Skip("set ROS_VERSION to the router's build: the expected outcome depends on it")
+	}
+	const address = "routeros_tool_email.tls"
+	config := func(version string) string {
+		return providerConfig + fmt.Sprintf(`
+resource "routeros_tool_email" "tls" {
+  server      = "smtp.example.com"
+  tls         = "starttls"
+  tls_version = %q
+}
+`, version)
+	}
+	applied := func(version string) resource.TestStep {
+		return resource.TestStep{Config: config(version), Check: resource.ComposeTestCheckFunc(
+			resource.TestCheckResourceAttr(address, "tls_version", version),
+			resource.TestCheckResourceAttr(address, "tls", "starttls"),
+			func(*terraform.State) error {
+				var rows []MikrotikItem
+				c := testAccProvider.Meta().(Client)
+				if err := c.SendRequest(crudRead, &URL{Path: "/tool/e-mail"}, nil, &rows); err != nil {
+					return err
+				}
+				if len(rows) != 1 || rows[0]["tls-version"] != version || rows[0]["tls"] != "starttls" {
+					return fmt.Errorf("router reports %v, want tls-version=%s tls=starttls", rows, version)
+				}
+				return nil
+			},
+		)}
+	}
+	var steps []resource.TestStep
+	if strings.HasPrefix(os.Getenv("ROS_VERSION"), "7.25") {
+		steps = []resource.TestStep{{
+			Config:      config("min-1.2"),
+			ExpectError: regexp.MustCompile(`tls_version requires RouterOS 7\.26 or later`),
+		}}
+	} else {
+		// Ends on the router's default.
+		steps = []resource.TestStep{applied("only-1.3"), applied("any"), applied("min-1.3"), applied("only-1.2"), applied("min-1.2")}
+	}
+	for _, name := range testNames {
+		t.Run(name, func(t *testing.T) {
+			resource.Test(t, resource.TestCase{
+				PreCheck: func() {
+					testAccPreCheck(t)
+					testSetTransportEnv(t, name)
+				},
+				ProviderFactories: testAccProviderFactories,
+				Steps:             steps,
+			})
+		})
+	}
+}

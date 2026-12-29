@@ -140,3 +140,70 @@ func TestRouterOS726TLSVersions(t *testing.T) {
 		})
 	}
 }
+
+// Email tls_version exists only from 7.26. Observed on CHR: 7.25.3 answers
+// "unknown parameter tls-version"; 7.26rc4 defaults to min-1.2, accepts all
+// five choices and leaves the tls policy as it was.
+func TestRouterOS726EmailTLSVersion(t *testing.T) {
+	r := ResourceToolEmail()
+	str := cty.StringVal
+	write := func(t *testing.T, build string, prior map[string]string, values map[string]cty.Value) MikrotikItem {
+		t.Helper()
+		c := &recorder726{build: build, transport: TransportREST}
+		if _, diags := apply726(t, r, prior, values, c); diags.HasError() {
+			t.Fatal(diags)
+		}
+		if len(c.writes) != 1 {
+			t.Fatalf("writes = %d, want 1", len(c.writes))
+		}
+		return c.writes[0]
+	}
+
+	t.Run("older router never receives the parameter", func(t *testing.T) {
+		item := write(t, "7.25.3 (stable)", nil, map[string]cty.Value{"server": str("smtp.example.com")})
+		if v, ok := item["tls-version"]; ok {
+			t.Fatalf("tls-version=%q sent to 7.25.3: %v", v, item)
+		}
+		item = write(t, "7.25.3 (stable)", map[string]string{"server": "old", "tls": "starttls"}, map[string]cty.Value{"server": str("smtp.example.com")})
+		if v, ok := item["tls-version"]; ok {
+			t.Fatalf("tls-version=%q sent to 7.25.3 on update: %v", v, item)
+		}
+	})
+	t.Run("configured on an older router is refused at plan", func(t *testing.T) {
+		for _, v := range []string{"any", "min-1.2"} {
+			raw := map[string]interface{}{"tls_version": v}
+			attrs := map[string]cty.Value{}
+			for attr, typ := range r.CoreConfigSchema().ImpliedType().AttributeTypes() {
+				attrs[attr] = cty.NullVal(typ)
+			}
+			attrs["tls_version"] = str(v)
+			config := terraform.NewResourceConfigRaw(raw)
+			config.CtyValue = cty.ObjectVal(attrs)
+			state := &terraform.InstanceState{Attributes: map[string]string{}, RawConfig: config.CtyValue}
+			_, err := r.Diff(context.Background(), state, config, &recorder726{build: "7.25.3 (stable)", transport: TransportREST})
+			if err == nil || !strings.Contains(err.Error(), "tls_version requires RouterOS 7.26") {
+				t.Errorf("%s on 7.25.3: err = %v, want the version error", v, err)
+			}
+			if _, err := r.Diff(context.Background(), state, config, &recorder726{build: "7.26rc4 (testing)", transport: TransportREST}); err != nil {
+				t.Errorf("%s on 7.26rc4: %v", v, err)
+			}
+		}
+	})
+	t.Run("7.26 sends the choice and does not change the tls policy", func(t *testing.T) {
+		prior := map[string]string{"tls": "starttls", "tls_version": "min-1.2"}
+		item := write(t, "7.26rc4 (testing)", prior, map[string]cty.Value{"tls_version": str("only-1.3")})
+		if item["tls-version"] != "only-1.3" {
+			t.Fatalf("payload = %v", item)
+		}
+		if v, ok := item["tls"]; ok && v != "starttls" {
+			t.Fatalf("tls policy changed to %q: %v", v, item)
+		}
+	})
+	t.Run("an unconfigured choice is not replaced by another value", func(t *testing.T) {
+		prior := map[string]string{"server": "old", "tls_version": "only-1.3"}
+		item := write(t, "7.26rc4 (testing)", prior, map[string]cty.Value{"server": str("smtp.example.com")})
+		if v, ok := item["tls-version"]; ok && v != "only-1.3" {
+			t.Fatalf("tls-version rewritten to %q: %v", v, item)
+		}
+	})
+}

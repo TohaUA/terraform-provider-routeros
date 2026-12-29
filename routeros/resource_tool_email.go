@@ -67,6 +67,14 @@ func ResourceToolEmail() *schema.Resource {
 			ValidateFunc:     validation.StringInSlice([]string{"yes", "no", "starttls"}, false),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
+		"tls_version": {
+			Type:     schema.TypeString,
+			Optional: true,
+			Description: "TLS protocol versions to allow, independent of the `tls` policy. " +
+				"Requires RouterOS 7.26 or later; the router's default is `min-1.2`.",
+			ValidateFunc:     validateTLSVersion(),
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+		},
 		"user": {
 			Type:        schema.TypeString,
 			Optional:    true,
@@ -80,6 +88,7 @@ func ResourceToolEmail() *schema.Resource {
 		ReadContext:   DefaultSystemRead(resSchema),
 		UpdateContext: DefaultSystemUpdate(resSchema),
 		DeleteContext: DefaultSystemDelete(resSchema),
+		CustomizeDiff: require726CustomizeDiff("tls_version"),
 
 		Importer: &schema.ResourceImporter{
 			StateContext: schema.ImportStatePassthroughContext,
