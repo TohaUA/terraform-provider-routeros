@@ -1,3 +1,15 @@
+## [2.20.1](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.20.0...v2.20.1) (2026-12-29)
+
+### Bug Fixes
+
+* **routeros:** report blackhole routes in routeros_ip_routes ([#137](https://github.com/TohaUA/terraform-provider-routeros/issues/137)) ([c9bc383](https://github.com/TohaUA/terraform-provider-routeros/commit/c9bc383fa9a20e883f8023e329b957a6eb7283df)), closes [#129](https://github.com/TohaUA/terraform-provider-routeros/issues/129)
+
+## [2.20.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.19.0...v2.20.0) (2026-12-29)
+
+### Features
+
+* **framework:** add actions for reboot, update, backup, export and certificate signing ([#134](https://github.com/TohaUA/terraform-provider-routeros/issues/134)) ([c329a1e](https://github.com/TohaUA/terraform-provider-routeros/commit/c329a1e92a3d97ee93e226fe7fac71d76000e445)), closes [#112](https://github.com/TohaUA/terraform-provider-routeros/issues/112)
+
 ## [2.19.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.18.0...v2.19.0) (2026-12-29)
 
 ### Features
