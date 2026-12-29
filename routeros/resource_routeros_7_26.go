@@ -281,3 +281,58 @@ func tlsVersionCustomizeDiff(_ context.Context, d *schema.ResourceDiff, m interf
 	value, _ := d.Get("tls_version").(string)
 	return checkTLSVersion726(value, m)
 }
+
+// require726CustomizeDiff refuses, at plan time, attributes that exist only
+// from RouterOS 7.26 when they are configured against an older router. An
+// unknown router version is left to the router.
+func require726CustomizeDiff(attributes ...string) schema.CustomizeDiffFunc {
+	return func(_ context.Context, d *schema.ResourceDiff, m interface{}) error {
+		vc, ok := m.(versionedClient)
+		if !ok || vc.GetRouterOSVersion() == "" {
+			return nil
+		}
+		ros := vc.GetRouterOSVersion()
+		version, err := parseRouterOSVersion(ros)
+		if err != nil {
+			return err
+		}
+		if minimum, _ := parseRouterOSVersion(tlsVersions726Minimum); version >= minimum {
+			return nil
+		}
+		raw := d.GetRawConfig()
+		for _, name := range attributes {
+			if raw.IsNull() || !raw.Type().HasAttribute(name) {
+				continue
+			}
+			if v := raw.GetAttr(name); !v.IsNull() {
+				return fmt.Errorf("%s requires RouterOS %s or later; connected router runs %s", name, tlsVersions726Minimum, ros)
+			}
+		}
+		return nil
+	}
+}
+
+// without726Inputs returns the schema to serialize a request with: on a router
+// older than 7.26 the named attributes become read-only copies, so a value
+// left in state by a newer router is never sent. The shared schema s is not
+// modified. An unknown router version leaves s as it is.
+func without726Inputs(s map[string]*schema.Schema, m interface{}, attributes ...string) map[string]*schema.Schema {
+	vc, ok := m.(versionedClient)
+	if !ok || vc.GetRouterOSVersion() == "" {
+		return s
+	}
+	version, err := parseRouterOSVersion(vc.GetRouterOSVersion())
+	if err != nil {
+		return s
+	}
+	if minimum, _ := parseRouterOSVersion(tlsVersions726Minimum); version >= minimum {
+		return s
+	}
+	request := maps.Clone(s)
+	for _, name := range attributes {
+		copied := *s[name]
+		copied.Optional, copied.Computed = false, true
+		request[name] = &copied
+	}
+	return request
+}
