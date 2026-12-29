@@ -1017,6 +1017,28 @@ func TestActionRebootOnceForParallelTriggers(t *testing.T) {
 	}
 }
 
+// The time runs out during a lookup. The error still has to tell what the lookups before it found.
+func TestActionsKeepTheLastAnswerAboutTheFile(t *testing.T) {
+	testActionTransports(t, func(t *testing.T, transport string) {
+		r := newFakeRouter(t)
+		r.files = []MikrotikItem{{".id": "*1", "name": "a.backup", "size": "100", "last-modified": "2026-12-29 10:00:00"}}
+		r.handle("/system/backup/save", func(map[string]string) fakeReply {
+			// The first lookup after the command gets an answer, the ones from half a second later do not.
+			time.AfterFunc(500*time.Millisecond, func() {
+				r.mu.Lock()
+				defer r.mu.Unlock()
+				r.stalled = 10
+			})
+			return fakeReply{}
+		})
+		s := newTestActionServer(t, transport, r)
+
+		got, _ := s.invoke(context.Background(), "routeros_system_backup_save",
+			map[string]any{"name": "a", "dont_encrypt": true, "timeout": "3s"})
+		wantDiagnostic(t, got, "ERROR", "from before the command")
+	})
+}
+
 // With a full disk, the router can leave an empty file behind.
 func TestActionsRefuseAnEmptyFile(t *testing.T) {
 	r := newFakeRouter(t)

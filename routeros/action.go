@@ -197,8 +197,15 @@ func (a *routerAction) writeFile(ctx context.Context, client contextClient, path
 
 	var written MikrotikItem
 	var lastErr error
+	answered := false
+	deadline, _ := ctx.Deadline()
 	err = waitUntil(ctx, time.Second, func() (bool, error) {
-		written, lastErr = findFile(ctx, client, file)
+		found, err := findFile(ctx, client, file)
+		if err != nil && answered && (ctx.Err() != nil || !time.Now().Before(deadline)) {
+			return false, nil // cut off by the end of the time, so the answer before it tells more
+		}
+		written, lastErr = found, err
+		answered = answered || err == nil
 		isNew := lastErr == nil && written != nil && (before == nil || written["last-modified"] != before["last-modified"])
 		return isNew && written["size"] != "0", nil
 	})
