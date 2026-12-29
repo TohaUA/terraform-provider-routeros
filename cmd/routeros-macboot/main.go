@@ -18,10 +18,17 @@ import (
 	"time"
 
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/macboot"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/tlspin"
 	"golang.org/x/term"
 )
 
 const insecureL2Warning = "WARNING: layer-2 MAC-Telnet authenticates with EC-SRP5, but all post-login commands and output are sent in cleartext without server authentication. Use only on trusted, isolated segments."
+
+const unverifiedFingerprintNotice = "NOTICE: --expected-tls-fingerprint was not supplied, so nothing proves that the returned tls_fingerprint belongs to the router. First compare it with the fingerprint on the router over another channel. Only then pin it in the provider and rotate the admin password over TLS."
+
+const unsafeRawDebugUsage = "Emit raw MAC-Telnet hex packet dumps to stderr. The dump contains everything typed in the session, passwords too, but not the login password"
+
+const passwordEnv = "ROS_PASSWORD"
 
 type cliDeps struct {
 	discover  func(ctx context.Context, opts macboot.DiscoverOptions) ([]macboot.MNDPNeighbor, error)
@@ -38,7 +45,7 @@ func defaultDeps() cliDeps {
 			if err != nil {
 				return err
 			}
-			defer sess.Close()
+			defer func() { _ = sess.Close() }()
 
 			if f, ok := stdin.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
 				oldState, rawErr := term.MakeRaw(int(f.Fd()))
@@ -70,25 +77,62 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	case "discover":
 		return runDiscover(ctx, rest, stdout, stderr, deps)
 	case "bootstrap":
-		return runBootstrap(ctx, rest, stdout, stderr, deps)
+		return runBootstrap(ctx, rest, stdin, stdout, stderr, deps)
 	case "shell":
 		return runShell(ctx, rest, stdin, stdout, stderr, deps)
 	case "-h", "--help", "help":
 		printUsage(stdout)
 		return 0
 	default:
-		fmt.Fprintf(stderr, "unknown subcommand %q\n", subcmd)
+		_, _ = fmt.Fprintf(stderr, "unknown subcommand %q\n", subcmd)
 		printUsage(stderr)
 		return 2
 	}
 }
 
 func printUsage(w io.Writer) {
-	fmt.Fprintln(w, "Usage: routeros-macboot <discover|bootstrap|shell> [flags]")
-	fmt.Fprintln(w, "Subcommands:")
-	fmt.Fprintln(w, "  discover   Send MNDP layer-2 discovery probes on a local interface")
-	fmt.Fprintln(w, "  bootstrap  Assign IPv4 + TLS certificate over MAC-Telnet and verify HTTPS REST")
-	fmt.Fprintln(w, "  shell      Open an interactive debug MAC-Telnet shell")
+	_, _ = fmt.Fprintln(w, "Usage: routeros-macboot <discover|bootstrap|shell> [flags]")
+	_, _ = fmt.Fprintln(w, "Subcommands:")
+	_, _ = fmt.Fprintln(w, "  discover   Send MNDP layer-2 discovery probes on a local interface")
+	_, _ = fmt.Fprintln(w, "  bootstrap  Assign IPv4 + TLS certificate over MAC-Telnet and verify HTTPS REST")
+	_, _ = fmt.Fprintln(w, "  shell      Open an interactive debug MAC-Telnet shell")
+	_, _ = fmt.Fprintf(w, "The router password is read from %s. If it is not set, bootstrap and shell ask for it on a terminal.\n", passwordEnv)
+}
+
+// readPassword has no flag as a source, because other users of the computer can see the arguments of a process.
+func readPassword(ctx context.Context, username string, stdin io.Reader, stderr io.Writer) (string, error) {
+	if password, ok := os.LookupEnv(passwordEnv); ok {
+		return password, nil
+	}
+	f, ok := stdin.(*os.File)
+	if !ok || !term.IsTerminal(int(f.Fd())) {
+		return "", nil
+	}
+
+	fd := int(f.Fd())
+	state, err := term.GetState(fd)
+	if err != nil {
+		return "", err
+	}
+	_, _ = fmt.Fprintf(stderr, "Password of %s (empty if there is none): ", username)
+	defer func() { _, _ = fmt.Fprintln(stderr) }()
+
+	type answer struct {
+		password []byte
+		err      error
+	}
+	answers := make(chan answer, 1)
+	go func() {
+		password, err := term.ReadPassword(fd)
+		answers <- answer{password, err}
+	}()
+	select {
+	case a := <-answers:
+		return string(a.password), a.err
+	case <-ctx.Done():
+		_ = term.Restore(fd, state)
+		return "", ctx.Err()
+	}
 }
 
 func runDiscover(ctx context.Context, args []string, stdout, stderr io.Writer, deps cliDeps) int {
@@ -108,7 +152,7 @@ func runDiscover(ctx context.Context, args []string, stdout, stderr io.Writer, d
 		return 2
 	}
 	if iface == "" {
-		fmt.Fprintln(stderr, "error: --interface is required")
+		_, _ = fmt.Fprintln(stderr, "error: --interface is required")
 		return 2
 	}
 
@@ -117,7 +161,7 @@ func runDiscover(ctx context.Context, args []string, stdout, stderr io.Writer, d
 		Timeout:   timeout,
 	})
 	if err != nil {
-		fmt.Fprintf(stderr, "error: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "error: %v\n", err)
 		return 1
 	}
 
@@ -128,23 +172,23 @@ func runDiscover(ctx context.Context, args []string, stdout, stderr io.Writer, d
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
 		if err := enc.Encode(neighbors); err != nil {
-			fmt.Fprintf(stderr, "error encoding JSON: %v\n", err)
+			_, _ = fmt.Fprintf(stderr, "error encoding JSON: %v\n", err)
 			return 1
 		}
 		return 0
 	}
 
 	tw := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "MAC\tIDENTITY\tVERSION\tBOARD\tINTERFACE\tIPV4\tIPV6")
+	_, _ = fmt.Fprintln(tw, "MAC\tIDENTITY\tVERSION\tBOARD\tINTERFACE\tIPV4\tIPV6")
 	for _, n := range neighbors {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 			n.MACAddress, n.Identity, n.Version, n.Board, n.InterfaceName, n.IPv4Address, n.IPv6Address)
 	}
 	_ = tw.Flush()
 	return 0
 }
 
-func runBootstrap(ctx context.Context, args []string, stdout, stderr io.Writer, deps cliDeps) int {
+func runBootstrap(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer, deps cliDeps) int {
 	fs := flag.NewFlagSet("bootstrap", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 
@@ -155,7 +199,6 @@ func runBootstrap(ctx context.Context, args []string, stdout, stderr io.Writer, 
 		address        string
 		targetIface    string
 		username       string
-		password       string
 		allowInsecure  bool
 		expectedFP     string
 		certName       string
@@ -164,34 +207,42 @@ func runBootstrap(ctx context.Context, args []string, stdout, stderr io.Writer, 
 		asJSON         bool
 	)
 	fs.StringVar(&iface, "interface", "", "Local network interface name")
-	fs.DurationVar(&timeout, "timeout", 30*time.Second, "Bootstrap timeout")
+	fs.DurationVar(&timeout, "timeout", macboot.DefaultBootstrapTimeout, "Bootstrap timeout")
 	fs.StringVar(&mac, "mac", "", "Target RouterOS MAC address")
 	fs.StringVar(&address, "address", "", "IPv4 CIDR to assign on target interface (for example 192.168.88.1/24)")
 	fs.StringVar(&targetIface, "target-interface", "", "Target interface name on RouterOS (for example ether2)")
 	fs.StringVar(&username, "username", "admin", "RouterOS username")
-	fs.StringVar(&password, "password", "", "RouterOS password")
 	fs.BoolVar(&allowInsecure, "allow-insecure-l2", false, "Explicit opt-in to cleartext layer-2 MAC-Telnet session")
-	fs.StringVar(&expectedFP, "expected-tls-fingerprint", "", "Expected SHA-256 TLS certificate fingerprint")
+	fs.Func("expected-tls-fingerprint", "SHA-256 fingerprint that the existing certificate must have", func(value string) (err error) {
+		expectedFP, err = tlspin.Normalize(value)
+		return err
+	})
 	fs.StringVar(&certName, "certificate-name", macboot.DefaultCertificateName, "RouterOS certificate name")
 	fs.BoolVar(&enableAPISSL, "enable-api-ssl", false, "Also enable api-ssl with the bootstrap certificate")
-	fs.BoolVar(&unsafeRawDebug, "unsafe-raw-debug", false, "Emit raw MAC-Telnet hex packet dumps to stderr")
+	fs.BoolVar(&unsafeRawDebug, "unsafe-raw-debug", false, unsafeRawDebugUsage)
 	fs.BoolVar(&asJSON, "json", false, "Emit JSON output")
 
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if !allowInsecure {
-		fmt.Fprintf(stderr, "error: %v (pass --allow-insecure-l2 to acknowledge cleartext L2 transport)\n", macboot.ErrInsecureL2Required)
+		_, _ = fmt.Fprintf(stderr, "error: %v (pass --allow-insecure-l2 to acknowledge cleartext L2 transport)\n", macboot.ErrInsecureL2Required)
 		return 2
 	}
 	if iface == "" || mac == "" || address == "" || targetIface == "" {
-		fmt.Fprintln(stderr, "error: --interface, --mac, --address, and --target-interface are required")
+		_, _ = fmt.Fprintln(stderr, "error: --interface, --mac, --address, and --target-interface are required")
 		return 2
 	}
 
-	fmt.Fprintln(stderr, insecureL2Warning)
+	_, _ = fmt.Fprintln(stderr, insecureL2Warning)
 	if expectedFP == "" {
-		fmt.Fprintln(stderr, "NOTICE: --expected-tls-fingerprint was not supplied; rotate the admin password over TLS and pin the returned tls_fingerprint afterwards.")
+		_, _ = fmt.Fprintln(stderr, unverifiedFingerprintNotice)
+	}
+
+	password, err := readPassword(ctx, username, stdin, stderr)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "error: %v\n", err)
+		return 1
 	}
 
 	cfg := macboot.BootstrapConfig{
@@ -208,17 +259,17 @@ func runBootstrap(ctx context.Context, args []string, stdout, stderr io.Writer, 
 		Timeout:                timeout,
 		UnsafeRawDebug:         unsafeRawDebug,
 		Logger: func(format string, a ...any) {
-			fmt.Fprintf(stderr, format+"\n", a...)
+			_, _ = fmt.Fprintf(stderr, format+"\n", a...)
 		},
 	}
 
 	res, err := deps.bootstrap(ctx, cfg)
 	if err != nil {
 		if errors.Is(err, macboot.ErrInsecureL2Required) {
-			fmt.Fprintf(stderr, "error: %v\n", err)
+			_, _ = fmt.Fprintf(stderr, "error: %v\n", err)
 			return 2
 		}
-		fmt.Fprintf(stderr, "error: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "error: %v\n", err)
 		return 1
 	}
 
@@ -226,17 +277,17 @@ func runBootstrap(ctx context.Context, args []string, stdout, stderr io.Writer, 
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
 		if err := enc.Encode(res); err != nil {
-			fmt.Fprintf(stderr, "error encoding JSON: %v\n", err)
+			_, _ = fmt.Fprintf(stderr, "error encoding JSON: %v\n", err)
 			return 1
 		}
 		return 0
 	}
 
-	fmt.Fprintf(stdout, "tls_fingerprint=%s\n", res.TLSFingerprint)
-	fmt.Fprintf(stdout, "router_address=%s\n", res.RouterAddress)
-	fmt.Fprintf(stdout, "address=%s\n", res.Address)
-	fmt.Fprintf(stdout, "identity=%s\n", res.Identity)
-	fmt.Fprintf(stdout, "routeros_version=%s\n", res.RouterOSVersion)
+	_, _ = fmt.Fprintf(stdout, "tls_fingerprint=%s\n", res.TLSFingerprint)
+	_, _ = fmt.Fprintf(stdout, "router_address=%s\n", res.RouterAddress)
+	_, _ = fmt.Fprintf(stdout, "address=%s\n", res.Address)
+	_, _ = fmt.Fprintf(stdout, "identity=%s\n", res.Identity)
+	_, _ = fmt.Fprintf(stdout, "routeros_version=%s\n", res.RouterOSVersion)
 	return 0
 }
 
@@ -249,33 +300,37 @@ func runShell(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 		timeout        time.Duration
 		mac            string
 		username       string
-		password       string
 		allowInsecure  bool
 		unsafeRawDebug bool
 	)
 	fs.StringVar(&iface, "interface", "", "Local network interface name")
-	fs.DurationVar(&timeout, "timeout", 30*time.Second, "Connection timeout")
+	fs.DurationVar(&timeout, "timeout", 30*time.Second, "Time limit for the login, and later for the router to confirm typed input")
 	fs.StringVar(&mac, "mac", "", "Target RouterOS MAC address")
 	fs.StringVar(&username, "username", "admin", "RouterOS username")
-	fs.StringVar(&password, "password", "", "RouterOS password")
 	fs.BoolVar(&allowInsecure, "allow-insecure-l2", false, "Explicit opt-in to cleartext layer-2 MAC-Telnet session")
-	fs.BoolVar(&unsafeRawDebug, "unsafe-raw-debug", false, "Emit raw MAC-Telnet hex packet dumps to stderr")
+	fs.BoolVar(&unsafeRawDebug, "unsafe-raw-debug", false, unsafeRawDebugUsage)
 
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if !allowInsecure {
-		fmt.Fprintf(stderr, "error: %v (pass --allow-insecure-l2 to acknowledge cleartext L2 transport)\n", macboot.ErrInsecureL2Required)
+		_, _ = fmt.Fprintf(stderr, "error: %v (pass --allow-insecure-l2 to acknowledge cleartext L2 transport)\n", macboot.ErrInsecureL2Required)
 		return 2
 	}
 	if iface == "" || mac == "" {
-		fmt.Fprintln(stderr, "error: --interface and --mac are required")
+		_, _ = fmt.Fprintln(stderr, "error: --interface and --mac are required")
 		return 2
 	}
 
-	fmt.Fprintln(stderr, insecureL2Warning)
+	_, _ = fmt.Fprintln(stderr, insecureL2Warning)
 
-	err := deps.shell(ctx, macboot.MACTelnetOptions{
+	password, err := readPassword(ctx, username, stdin, stderr)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "error: %v\n", err)
+		return 1
+	}
+
+	err = deps.shell(ctx, macboot.MACTelnetOptions{
 		Interface:      iface,
 		TargetMAC:      mac,
 		Username:       username,
@@ -283,11 +338,11 @@ func runShell(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 		Timeout:        timeout,
 		UnsafeRawDebug: unsafeRawDebug,
 		Logger: func(format string, a ...any) {
-			fmt.Fprintf(stderr, format+"\n", a...)
+			_, _ = fmt.Fprintf(stderr, format+"\n", a...)
 		},
 	}, stdin, stdout)
 	if err != nil {
-		fmt.Fprintf(stderr, "error: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "error: %v\n", err)
 		return 1
 	}
 	return 0

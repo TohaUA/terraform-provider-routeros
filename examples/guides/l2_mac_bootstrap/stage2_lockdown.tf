@@ -9,22 +9,22 @@ terraform {
 
 variable "router_address" {
   type        = string
-  description = "Bootstrapped IPv4 address from Stage 1."
+  description = "Output router_address of stage 1."
 }
 
 variable "tls_fingerprint" {
   type        = string
-  description = "SHA-256 TLS certificate fingerprint from Stage 1."
+  description = "Output tls_fingerprint of stage 1, compared with the router over another channel."
 }
 
 variable "admin_password" {
   type        = string
   sensitive   = true
   ephemeral   = true
-  description = "New rotated administrator password."
+  description = "Current password of the admin user."
 }
 
-# Stage 2 connects exclusively over HTTPS REST pinned to the Stage 1 TLS leaf certificate.
+# The provider accepts only the certificate with this fingerprint.
 provider "routeros" {
   hosturl         = "https://${var.router_address}"
   username        = "admin"
@@ -32,13 +32,16 @@ provider "routeros" {
   tls_fingerprint = var.tls_fingerprint
 }
 
-# Disable MAC-Telnet, MAC-WinBox, MAC-Ping, and MNDP neighbor discovery once HTTPS is pinned.
+# Turn off MAC-Telnet, MAC-WinBox, MAC ping and neighbor discovery.
 resource "routeros_tool_mac_server" "lockdown" {
   allowed_interface_list = "none"
 }
 
 resource "routeros_tool_mac_server_winbox" "lockdown" {
   allowed_interface_list = "none"
+
+  # "all" is the current list of a router without the default configuration. With that configuration it is "LAN".
+  lockout_ack = "mac-winbox:all->none"
 }
 
 resource "routeros_tool_mac_server_ping" "lockdown" {

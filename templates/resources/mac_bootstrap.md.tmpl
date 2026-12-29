@@ -1,7 +1,11 @@
 # {{.Name}} ({{.Type}})
 {{ .Description | trimspace }}
 
-~> **Security warning:** Although MAC-Telnet uses EC-SRP5 to protect credentials during login, the post-login terminal session is **cleartext with no server authentication**. Only run `routeros_mac_bootstrap` on a trusted, isolated layer-2 bench or provisioning VLAN, rotate the admin password over TLS afterward if `expected_tls_fingerprint` was not pinned out-of-band, and lock down MAC services in Stage 2. See the [Layer-2 MAC bootstrap security guide](../guides/l2_mac_bootstrap_security.md).
+~> **Security warning:** The login does not send the password, but everything after it is **clear text, and nothing proves that the other side is the router**. Use this resource only on a trusted, isolated segment. Compare `tls_fingerprint` with the router over another channel, only then rotate the admin password over TLS, and turn the MAC servers off in stage 2. See the [Layer-2 MAC bootstrap security guide](../guides/l2_mac_bootstrap_security.md).
+
+The computer that runs Terraform must run Linux or macOS.
+
+~> **Status: experimental.** CI runs it against RouterOS CHR, a virtual machine. It is not tested on RouterOS hardware.
 
 ---
 

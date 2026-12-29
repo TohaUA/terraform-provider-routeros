@@ -7,12 +7,17 @@ terraform {
   }
 }
 
-# Stage 1 runs over local layer-2 before the router has an IP address.
+# The router has no IP address yet, so the provider gets no hosturl.
 provider "routeros" {}
 
 variable "l2_interface" {
   type        = string
-  description = "Local host interface connected directly to the isolated provisioning VLAN or bench."
+  description = "Interface of this computer on the isolated segment of the router."
+}
+
+variable "router_mac" {
+  type        = string
+  description = "MAC address of the router interface on that segment, checked against the router."
 }
 
 variable "bootstrap_password" {
@@ -20,24 +25,19 @@ variable "bootstrap_password" {
   sensitive   = true
   ephemeral   = true
   default     = ""
-  description = "Initial RouterOS password (empty string on factory-default RouterOS)."
-}
-
-data "routeros_mndp_neighbors" "bench" {
-  interface = var.l2_interface
-  timeout   = "5s"
+  description = "Current password of the admin user."
 }
 
 resource "routeros_mac_bootstrap" "router" {
   interface           = var.l2_interface
-  mac_address         = data.routeros_mndp_neighbors.bench.neighbors[0].mac_address
+  mac_address         = var.router_mac
   address             = "192.168.88.1/24"
   target_interface    = "ether2"
   username            = "admin"
-  password_wo         = var.bootstrap_password
+  password            = var.bootstrap_password
   password_wo_version = 1
 
-  # Required acknowledgement: post-login MAC-Telnet traffic is cleartext.
+  # The session after the login is clear text, and nothing proves that the other side is the router.
   allow_insecure_l2 = true
 }
 
@@ -45,6 +45,7 @@ output "router_address" {
   value = routeros_mac_bootstrap.router.router_address
 }
 
+# Compare it with the fingerprint that the router shows over another channel before you use it in stage 2.
 output "tls_fingerprint" {
   value = routeros_mac_bootstrap.router.tls_fingerprint
 }

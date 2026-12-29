@@ -48,12 +48,19 @@ const (
 
 	macTelnetRetransmitInterval = 300 * time.Millisecond
 	macTelnetKeepaliveInterval  = 5 * time.Second
+
+	// macTelnetFailureDelay is how long the router may stay silent at its prompt before a command without a marker counts
+	// as failed.
+	macTelnetFailureDelay = 2 * time.Second
+	macTelnetMaxOutput    = 1 << 20
+	macTelnetMaxErrorText = 1000
 )
 
 var (
 	macTelnetCPMagic = [4]byte{0x56, 0x34, 0x12, 0xff}
 	ansiEscapeRegexp = regexp.MustCompile(`\x1b\[[0-9;?]*[a-zA-Z]|\x1b[@-Z\\-_]`)
 	rosPromptRegexp  = regexp.MustCompile(`(?:^|\n)\[[^\r\n\]]+@[^\r\n\]]+\][^\r\n>]*>[ \t]*\z`)
+	rosPromptsRegexp = regexp.MustCompile(`(?m)^\[[^\r\n\]]+@[^\r\n\]]+\][^\r\n>]*>`)
 )
 
 // MACTelnetOptions configures a MAC-Telnet client session.
@@ -201,7 +208,7 @@ type MACTelnetSession struct {
 	sesKey         uint16
 	unsafeRawDebug bool
 	logger         func(format string, args ...any)
-	timeout        time.Duration
+	timeout        time.Duration // for the login, and for each answer in Shell
 
 	mu           sync.Mutex
 	txCounter    uint32
@@ -214,6 +221,7 @@ type MACTelnetSession struct {
 	ctrlCh       chan ControlPacket
 	closed       bool
 	remoteClosed bool
+	failure      error // why the session ended early, if the router did not end it
 	doneCh       chan struct{}
 	closeOnce    sync.Once
 }
@@ -224,12 +232,10 @@ func DialMACTelnet(ctx context.Context, opts MACTelnetOptions) (*MACTelnetSessio
 	if opts.Timeout <= 0 {
 		opts.Timeout = 30 * time.Second
 	}
-	targetHW, err := net.ParseMAC(strings.TrimSpace(opts.TargetMAC))
-	if err != nil || len(targetHW) != 6 {
-		return nil, fmt.Errorf("invalid target MAC address %q", opts.TargetMAC)
+	targetMAC, err := parseMAC(opts.TargetMAC)
+	if err != nil {
+		return nil, err
 	}
-	var targetMAC [6]byte
-	copy(targetMAC[:], targetHW)
 
 	remoteAddrStr := opts.RemoteAddr
 	if remoteAddrStr == "" {
@@ -292,6 +298,23 @@ func DialMACTelnet(ctx context.Context, opts MACTelnetOptions) (*MACTelnetSessio
 	return sess, nil
 }
 
+func parseMAC(s string) ([6]byte, error) {
+	hw, err := net.ParseMAC(strings.TrimSpace(s))
+	if err != nil || len(hw) != 6 {
+		return [6]byte{}, fmt.Errorf("invalid MAC address %q, expected six bytes such as 54:05:AB:01:02:03", s)
+	}
+	return [6]byte(hw), nil
+}
+
+// NormalizeMAC returns a MAC address in uppercase with colons, the form that DiscoverMNDP returns.
+func NormalizeMAC(s string) (string, error) {
+	mac, err := parseMAC(s)
+	if err != nil {
+		return "", err
+	}
+	return formatMACUpper(mac[:]), nil
+}
+
 func randomSessionKey() (uint16, error) {
 	var b [2]byte
 	for {
@@ -342,6 +365,7 @@ func (s *MACTelnetSession) readLoop() {
 			if errors.As(err, &ne) && ne.Timeout() {
 				continue
 			}
+			s.fail(fmt.Errorf("read MAC-Telnet packet: %w", err))
 			return
 		}
 
@@ -429,13 +453,39 @@ func (s *MACTelnetSession) handleDataPacket(pkt MACTelnetPacket) {
 	}
 	if len(plain) > 0 {
 		s.mu.Lock()
-		s.termBuf.Write(plain)
+		tooLong := s.termBuf.Len()+len(plain) > macTelnetMaxOutput
+		if !tooLong {
+			s.termBuf.Write(plain)
+		}
 		s.mu.Unlock()
+		if tooLong {
+			s.fail(fmt.Errorf("the router sent more than %d bytes of output", macTelnetMaxOutput))
+			return
+		}
 		select {
 		case s.termNotify <- struct{}{}:
 		default:
 		}
 	}
+}
+
+func (s *MACTelnetSession) fail(err error) {
+	s.mu.Lock()
+	if s.failure == nil {
+		s.failure = err
+	}
+	s.mu.Unlock()
+	_ = s.Close()
+}
+
+// endedError is the error for a session that ended while the caller still needed it.
+func (s *MACTelnetSession) endedError(while string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.failure != nil {
+		return fmt.Errorf("MAC-Telnet session ended while %s: %w", while, s.failure)
+	}
+	return fmt.Errorf("MAC-Telnet session ended while %s", while)
 }
 
 func (s *MACTelnetSession) keepaliveLoop() {
@@ -463,7 +513,7 @@ func (s *MACTelnetSession) sendReliable(ctx context.Context, ptype uint8, payloa
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
-		return errors.New("MAC-Telnet session is closed")
+		return s.endedError("sending")
 	}
 	seq := s.txCounter
 	targetAck := seq + uint32(len(payload))
@@ -503,7 +553,7 @@ func (s *MACTelnetSession) sendReliable(ctx context.Context, ptype uint8, payloa
 			}
 			if closed {
 				timer.Stop()
-				return errors.New("MAC-Telnet session closed while waiting for ACK")
+				return s.endedError("waiting for ACK")
 			}
 
 			select {
@@ -512,7 +562,7 @@ func (s *MACTelnetSession) sendReliable(ctx context.Context, ptype uint8, payloa
 				return fmt.Errorf("MAC-Telnet ACK timeout: %w", ctx.Err())
 			case <-s.doneCh:
 				timer.Stop()
-				return errors.New("MAC-Telnet remote closed session")
+				return s.endedError("waiting for ACK")
 			case <-s.ackNotify:
 			case <-timer.C:
 				wait = false
@@ -558,7 +608,7 @@ func (s *MACTelnetSession) authenticate(ctx context.Context, username, password 
 		case <-ctx.Done():
 			return fmt.Errorf("waiting for server EC-SRP5 challenge: %w", ctx.Err())
 		case <-s.doneCh:
-			return errors.New("server closed MAC-Telnet session during authentication")
+			return s.endedError("waiting for the server EC-SRP5 challenge")
 		case cp := <-s.ctrlCh:
 			if cp.Type != macTelnetCPEncryptionKey {
 				continue
@@ -609,7 +659,7 @@ challengeReceived:
 			if txt := s.peekTermClean(); strings.Contains(txt, "Login failed") {
 				return errors.New("MAC-Telnet authentication failed: login rejected by router")
 			}
-			return errors.New("MAC-Telnet session closed before EndAuth")
+			return s.endedError("waiting for EndAuth")
 		case cp := <-s.ctrlCh:
 			if cp.Type == macTelnetCPEndAuth {
 				endAuthReceived = true
@@ -620,6 +670,7 @@ challengeReceived:
 
 	// Wait for the initial RouterOS prompt after login banner / first-boot prompts.
 	passwordPromptCancelled := false
+	defaultConfigKept := false
 	enterSent := false
 	for {
 		clean := s.peekTermClean()
@@ -635,28 +686,31 @@ challengeReceived:
 			passwordPromptCancelled = true
 			_ = s.sendReliable(ctx, macTelnetPTypeData, []byte{0x03}, false)
 		}
+		// RouterOS 7.10.1 writes: To remove this default configuration type "r" or hit any other key to continue.
+		if !defaultConfigKept && strings.Contains(lower, "hit any other key") {
+			defaultConfigKept = true
+			_ = s.sendReliable(ctx, macTelnetPTypeData, []byte("\r"), false)
+		}
 		if !enterSent && (strings.Contains(lower, `press "enter"`) || strings.Contains(lower, "press enter")) {
 			enterSent = true
 			_ = s.sendReliable(ctx, macTelnetPTypeData, []byte("\r"), false)
 		}
 		if rosPromptRegexp.MatchString(clean) {
-			s.drainTerm()
 			return nil
 		}
 		select {
 		case <-ctx.Done():
 			return fmt.Errorf("waiting for initial RouterOS prompt: %w (last output=%s)", ctx.Err(), sanitizePromptTail(clean))
 		case <-s.doneCh:
-			return fmt.Errorf("MAC-Telnet session closed before initial prompt (last output=%s)", sanitizePromptTail(clean))
+			return fmt.Errorf("%w (last output=%s)", s.endedError("waiting for initial RouterOS prompt"), sanitizePromptTail(clean))
 		case <-s.termNotify:
 		}
 	}
 }
 
 func sanitizePromptTail(clean string) string {
-	const maxLen = 300
-	if len(clean) > maxLen {
-		clean = clean[len(clean)-maxLen:]
+	if len(clean) > macTelnetMaxErrorText {
+		clean = clean[len(clean)-macTelnetMaxErrorText:]
 	}
 	return fmt.Sprintf("%q", clean)
 }
@@ -669,68 +723,123 @@ func cleanTerminalText(raw string) string {
 }
 
 func (s *MACTelnetSession) peekTermClean() string {
+	return s.termSince(0)
+}
+
+func (s *MACTelnetSession) termLen() int {
 	s.mu.Lock()
-	raw := s.termBuf.String()
+	defer s.mu.Unlock()
+	return s.termBuf.Len()
+}
+
+func (s *MACTelnetSession) termSince(offset int) string {
+	s.mu.Lock()
+	raw := string(s.termBuf.Bytes()[offset:])
 	s.mu.Unlock()
 	return cleanTerminalText(raw)
 }
 
-func (s *MACTelnetSession) drainTerm() string {
+func (s *MACTelnetSession) takeTermRaw() []byte {
 	s.mu.Lock()
-	raw := s.termBuf.String()
+	defer s.mu.Unlock()
+	raw := bytes.Clone(s.termBuf.Bytes())
 	s.termBuf.Reset()
-	s.mu.Unlock()
-	return cleanTerminalText(raw)
+	return raw
 }
 
-// Exec executes a RouterOS CLI script line-by-line over the authenticated
-// MAC-Telnet session and returns the combined terminal output.
-func (s *MACTelnetSession) Exec(ctx context.Context, script string) (string, error) {
-	var totalOut strings.Builder
-	lines := strings.Split(strings.ReplaceAll(script, "\r\n", "\n"), "\n")
-	for _, rawLine := range lines {
+// markedCommands splits a script into its lines and appends a command to each that prints a marker. RouterOS stops at the
+// first error in a line, so the marker appears only after a success. The echo of the line does not contain the marker,
+// because the line builds it from two parts.
+func markedCommands(script string) (commands, markers []string, err error) {
+	var tag [4]byte
+	if _, err := rand.Read(tag[:]); err != nil {
+		return nil, nil, fmt.Errorf("generate command marker: %w", err)
+	}
+
+	for _, rawLine := range strings.Split(strings.ReplaceAll(script, "\r\n", "\n"), "\n") {
 		line := strings.TrimSpace(rawLine)
 		if line == "" {
 			continue
 		}
-		s.drainTerm()
-		if err := s.sendReliable(ctx, macTelnetPTypeData, []byte(line+"\r"), false); err != nil {
-			return totalOut.String(), err
+		id := fmt.Sprintf("ok-%x-%d", tag, len(commands))
+		command := fmt.Sprintf(`%s; :put ("mb" . "%s")`, line, id)
+		if len(command) >= int(macTelnetTermWidth) {
+			return nil, nil, fmt.Errorf("a command is too long for the terminal (%d of %d characters), use shorter names: %s",
+				len(command), macTelnetTermWidth-1, line)
 		}
-		out, err := s.readUntilPrompt(ctx)
-		totalOut.WriteString(out)
-		if err != nil {
-			return totalOut.String(), err
-		}
+		commands = append(commands, command)
+		markers = append(markers, "mb"+id)
 	}
-	return totalOut.String(), nil
+
+	return commands, markers, nil
 }
 
-func (s *MACTelnetSession) readUntilPrompt(ctx context.Context) (string, error) {
+// Exec runs a RouterOS script line by line and returns the terminal output. It stops at the first line that fails.
+func (s *MACTelnetSession) Exec(ctx context.Context, script string) (string, error) {
+	commands, markers, err := markedCommands(script)
+	if err != nil {
+		return "", err
+	}
+
+	start := s.termLen()
+	for i, command := range commands {
+		offset := s.termLen()
+		if err := s.sendReliable(ctx, macTelnetPTypeData, []byte(command+"\r"), false); err != nil {
+			return s.termSince(start), err
+		}
+		if err := s.waitForMarker(ctx, offset, markers[i]); err != nil {
+			return s.termSince(start), err
+		}
+	}
+
+	return s.termSince(start), nil
+}
+
+// waitForMarker does not rely on the prompt alone: RouterOS can draw it again after the next command was sent.
+func (s *MACTelnetSession) waitForMarker(ctx context.Context, offset int, marker string) error {
 	for {
-		clean := s.peekTermClean()
-		if rosPromptRegexp.MatchString(clean) {
-			return s.drainTerm(), nil
+		output := s.termSince(offset)
+		atPrompt := rosPromptRegexp.MatchString(output)
+		if atPrompt && hasLineSuffix(output, marker) {
+			return nil
+		}
+
+		var failed <-chan time.Time
+		if atPrompt && strings.TrimSpace(rosPromptsRegexp.ReplaceAllString(output, "")) != "" {
+			failed = time.After(macTelnetFailureDelay)
 		}
 		select {
 		case <-ctx.Done():
-			return s.drainTerm(), fmt.Errorf("waiting for RouterOS prompt: %w (last output=%s)", ctx.Err(), sanitizePromptTail(clean))
+			return fmt.Errorf("waiting for a RouterOS command to finish: %w (output=%s)", ctx.Err(), sanitizePromptTail(output))
 		case <-s.doneCh:
-			return s.drainTerm(), errors.New("MAC-Telnet session closed while executing command")
+			return fmt.Errorf("%w (output=%s)", s.endedError("running a command"), sanitizePromptTail(output))
+		case <-failed:
+			return fmt.Errorf("a RouterOS command failed (output=%s)", sanitizePromptTail(output))
 		case <-s.termNotify:
 		}
 	}
 }
 
-// Shell attaches an interactive reader/writer stream to the MAC-Telnet terminal.
+func hasLineSuffix(output, suffix string) bool {
+	for line := range strings.SplitSeq(output, "\n") {
+		if strings.HasSuffix(strings.TrimSpace(line), suffix) {
+			return true
+		}
+	}
+	return false
+}
+
+// Shell attaches an interactive reader/writer stream to the MAC-Telnet terminal. It passes the bytes on unchanged, for a
+// local terminal in raw mode. It ends if the router does not confirm typed input within the timeout of the session: in raw
+// mode, Ctrl-C cannot stop it.
 func (s *MACTelnetSession) Shell(ctx context.Context, stdin io.Reader, stdout io.Writer) error {
 	errCh := make(chan error, 2)
 
 	// Output pump.
 	go func() {
 		for {
-			if out := s.drainTerm(); out != "" {
-				if _, err := io.WriteString(stdout, out); err != nil {
+			if out := s.takeTermRaw(); len(out) > 0 {
+				if _, err := stdout.Write(out); err != nil {
 					errCh <- err
 					return
 				}
@@ -740,10 +849,11 @@ func (s *MACTelnetSession) Shell(ctx context.Context, stdin io.Reader, stdout io
 				errCh <- nil
 				return
 			case <-s.doneCh:
-				if out := s.drainTerm(); out != "" {
-					_, _ = io.WriteString(stdout, out)
-				}
-				errCh <- nil
+				_, _ = stdout.Write(s.takeTermRaw())
+				s.mu.Lock()
+				err := s.failure
+				s.mu.Unlock()
+				errCh <- err
 				return
 			case <-s.termNotify:
 			}
@@ -756,7 +866,10 @@ func (s *MACTelnetSession) Shell(ctx context.Context, stdin io.Reader, stdout io
 		for {
 			n, err := stdin.Read(buf)
 			if n > 0 {
-				if sendErr := s.sendReliable(ctx, macTelnetPTypeData, buf[:n], false); sendErr != nil {
+				sendCtx, cancel := context.WithTimeout(ctx, s.timeout)
+				sendErr := s.sendReliable(sendCtx, macTelnetPTypeData, buf[:n], false)
+				cancel()
+				if sendErr != nil {
 					errCh <- sendErr
 					return
 				}
@@ -774,8 +887,6 @@ func (s *MACTelnetSession) Shell(ctx context.Context, stdin io.Reader, stdout io
 
 	select {
 	case <-ctx.Done():
-		return nil
-	case <-s.doneCh:
 		return nil
 	case err := <-errCh:
 		return err

@@ -13,7 +13,7 @@ resource "routeros_mac_bootstrap" "initial" {
   address             = "192.168.88.1/24"
   target_interface    = "ether2"
   username            = "admin"
-  password_wo         = var.bootstrap_password
+  password            = var.bootstrap_password
   password_wo_version = 1
   allow_insecure_l2   = true
 }

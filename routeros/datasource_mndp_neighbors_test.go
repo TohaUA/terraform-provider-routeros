@@ -6,10 +6,13 @@ package routeros
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/macboot"
 )
 
@@ -85,4 +88,50 @@ func TestDatasourceMNDPNeighborsValidation(t *testing.T) {
 	if _, errs := vf("5s", "timeout"); len(errs) != 0 {
 		t.Fatalf("unexpected validation error for valid timeout: %+v", errs)
 	}
+}
+
+func TestDatasourceMNDPNeighborsWithoutHostURL(t *testing.T) {
+	testClearProviderEnv(t)
+	origDiscover := discoverMNDPFunc
+	defer func() { discoverMNDPFunc = origDiscover }()
+	var interfaces []string
+	discoverMNDPFunc = func(_ context.Context, opts macboot.DiscoverOptions) ([]macboot.MNDPNeighbor, error) {
+		interfaces = append(interfaces, opts.Interface)
+		return nil, nil
+	}
+
+	server := testMuxServer(t, NewProvider())
+	if diags := testConfigureServer(t, server, nil); len(diags) != 0 {
+		t.Fatalf("ConfigureProvider() returned diagnostics: %+v", diags[0])
+	}
+	config, _ := testDynamicObject(t, testProviderSchema(t, server).DataSourceSchemas["routeros_mndp_neighbors"], map[string]any{"interface": "eth1"})
+	resp, err := server.ReadDataSource(context.Background(), &tfprotov6.ReadDataSourceRequest{TypeName: "routeros_mndp_neighbors", Config: &config})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Diagnostics) != 0 || len(interfaces) != 1 || interfaces[0] != "eth1" {
+		t.Errorf("diagnostics = %s, discoveries on %v, want one on eth1", testDiagnosticText(resp.Diagnostics), interfaces)
+	}
+}
+
+func TestAccDatasourceMNDPNeighbors(t *testing.T) {
+	iface := testAccL2PreCheck(t)
+	mac := testAccL2Env(t, "ROS_L2_MAC")
+	testClearProviderEnv(t)
+
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{{
+			Config: fmt.Sprintf(`
+provider "routeros" {}
+
+data "routeros_mndp_neighbors" "test" {
+  interface = %q
+}
+`, iface),
+			Check: resource.TestCheckTypeSetElemNestedAttrs("data.routeros_mndp_neighbors.test", "neighbors.*", map[string]string{
+				"mac_address": mac,
+			}),
+		}},
+	})
 }

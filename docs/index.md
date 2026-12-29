@@ -105,7 +105,7 @@ resource "routeros_interface_gre" "gre_hq" {
 ### Optional
 
 - `ca_certificate` (String) Path to MikroTik's certificate authority file (env: ROS_CA_CERTIFICATE).
-- `hosturl` (String) URL of the MikroTik router, default is TLS connection to REST. Required for IP/API/REST resources; optional when using only layer-2 discovery/bootstrap resources.
+- `hosturl` (String) URL of the MikroTik router, default is TLS connection to REST. Required for everything that contacts a router. Leave it out only for a configuration with routeros_mac_bootstrap and routeros_mndp_neighbors.
 	* API: api[s]://host[:port]
 		* api://router.local
 		* apis://router.local:8729
@@ -124,7 +124,7 @@ resource "routeros_interface_gre" "gre_hq" {
 - `rest_timeout` (Number) Timeout, in seconds, for a single request to the router. Applies to both the REST and the API transport.
 - `suppress_syso_del_warn` (Boolean) Suppress the system object deletion warning (env: ROS_SUPPRESS_SYSO_DEL_WARN).
 - `tls_fingerprint` (String) Expected SHA-256 fingerprint (64 hex characters, optional colons or `sha256:` prefix) of the router's TLS leaf certificate. Mutually exclusive with `insecure` and `ca_certificate` (env: ROS_TLS_FINGERPRINT).
-- `username` (String) Username for the MikroTik WEB/Winbox. Required for IP/API/REST resources.
+- `username` (String) Username for the MikroTik WEB/Winbox. Required together with hosturl.
 
 
 	export ROS_USERNAME=admin

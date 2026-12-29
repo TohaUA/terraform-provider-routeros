@@ -14,6 +14,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -99,40 +100,20 @@ func DecodeMNDPPacket(data []byte) (MNDPNeighbor, error) {
 			}
 			n.MACAddress = formatMACUpper(val)
 		case mndpTLVIdentity:
-			s, err := decodeMNDPString(val, "identity")
-			if err != nil {
-				return MNDPNeighbor{}, err
-			}
-			n.Identity = s
+			n.Identity = printableText(string(val))
 		case mndpTLVVersion:
-			s, err := decodeMNDPString(val, "version")
-			if err != nil {
-				return MNDPNeighbor{}, err
-			}
-			n.Version = s
+			n.Version = printableText(string(val))
 		case mndpTLVPlatform:
-			s, err := decodeMNDPString(val, "platform")
-			if err != nil {
-				return MNDPNeighbor{}, err
-			}
-			n.Platform = s
+			n.Platform = printableText(string(val))
 		case mndpTLVUptime:
 			if len(val) != 4 {
 				return MNDPNeighbor{}, fmt.Errorf("invalid uptime TLV length %d", len(val))
 			}
 			n.UptimeSeconds = binary.LittleEndian.Uint32(val)
 		case mndpTLVSoftwareID:
-			s, err := decodeMNDPString(val, "software_id")
-			if err != nil {
-				return MNDPNeighbor{}, err
-			}
-			n.SoftwareID = s
+			n.SoftwareID = printableText(string(val))
 		case mndpTLVBoard:
-			s, err := decodeMNDPString(val, "board")
-			if err != nil {
-				return MNDPNeighbor{}, err
-			}
-			n.Board = s
+			n.Board = printableText(string(val))
 		case mndpTLVUnpack:
 			if len(val) != 1 {
 				return MNDPNeighbor{}, fmt.Errorf("invalid unpack TLV length %d", len(val))
@@ -144,11 +125,7 @@ func DecodeMNDPPacket(data []byte) (MNDPNeighbor, error) {
 			}
 			n.IPv6Address = net.IP(val).String()
 		case mndpTLVInterfaceName:
-			s, err := decodeMNDPString(val, "interface_name")
-			if err != nil {
-				return MNDPNeighbor{}, err
-			}
-			n.InterfaceName = s
+			n.InterfaceName = printableText(string(val))
 		case mndpTLVIPv4Address:
 			if len(val) != 4 {
 				return MNDPNeighbor{}, fmt.Errorf("invalid IPv4 address TLV length %d", len(val))
@@ -165,12 +142,14 @@ func DecodeMNDPPacket(data []byte) (MNDPNeighbor, error) {
 	return n, nil
 }
 
-func decodeMNDPString(val []byte, field string) (string, error) {
-	trimmed := strings.TrimRight(string(val), "\x00")
-	if !utf8.ValidString(trimmed) {
-		return "", fmt.Errorf("invalid UTF-8 in MNDP %s TLV", field)
-	}
-	return trimmed, nil
+// printableText replaces what a terminal could act on. The text comes from a host that nothing has authenticated.
+func printableText(s string) string {
+	return strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) {
+			return utf8.RuneError
+		}
+		return r
+	}, strings.TrimRight(s, "\x00"))
 }
 
 func formatMACUpper(mac []byte) string {
@@ -200,13 +179,13 @@ func DiscoverMNDP(ctx context.Context, opts DiscoverOptions) ([]MNDPNeighbor, er
 	}
 
 	conn, err := openInterfaceUDP(ctx, opts.Interface, localPort, opts.StrictPin)
-	if err != nil && localPort == MNDPPort && errors.Is(err, syscall.EADDRINUSE) {
-		conn, err = openInterfaceUDP(ctx, opts.Interface, 0, opts.StrictPin)
+	if errors.Is(err, syscall.EADDRINUSE) {
+		return nil, fmt.Errorf("UDP port %d is in use by another program on this host, for example WinBox. Close it and try again: %w", localPort, err)
 	}
 	if err != nil {
 		return nil, err
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
 	return discoverMNDPOnConn(ctx, conn, probeAddr, timeout)
 }
@@ -215,8 +194,6 @@ func discoverMNDPOnConn(ctx context.Context, conn boundPacketConn, probeAddr *ne
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	// Also send probes from an ephemeral socket on the same interface if our
-	// main socket is listening on 5678, or directly from conn.
 	if _, err := conn.WriteTo(mndpProbePayload, probeAddr); err != nil {
 		return nil, fmt.Errorf("send MNDP probe: %w", err)
 	}

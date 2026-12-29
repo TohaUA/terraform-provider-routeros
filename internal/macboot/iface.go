@@ -87,8 +87,12 @@ func openInterfaceUDP(ctx context.Context, ifaceName string, localPort int, stri
 	if bindErr != nil && (errors.Is(bindErr, syscall.EPERM) || errors.Is(bindErr, syscall.EACCES)) {
 		hasIPv4, ipv4 := interfaceIPv4(iface)
 		if !strictPin && hasIPv4 {
-			if fbConn, fbErr := openUnprivilegedFallback(ctx, iface, ipv4, localPort); fbErr == nil {
+			fbConn, fbErr := openUnprivilegedFallback(ctx, iface, ipv4, localPort)
+			if fbErr == nil {
 				return fbConn, nil
+			}
+			if errors.Is(fbErr, syscall.EADDRINUSE) {
+				return nil, fbErr
 			}
 		}
 		return nil, FormatSocketPermissionError(iface.Name, hasIPv4, bindErr)

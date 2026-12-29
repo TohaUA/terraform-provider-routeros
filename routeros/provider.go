@@ -25,7 +25,7 @@ func Provider() *schema.Provider {
 					[]string{"ROS_HOSTURL"},
 					nil,
 				),
-				Description: `URL of the MikroTik router, default is TLS connection to REST. Required for IP/API/REST resources; optional when using only layer-2 discovery/bootstrap resources.
+				Description: `URL of the MikroTik router, default is TLS connection to REST. Required for everything that contacts a router. Leave it out only for a configuration with routeros_mac_bootstrap and routeros_mndp_neighbors.
 	* API: api[s]://host[:port]
 		* api://router.local
 		* apis://router.local:8729
@@ -48,7 +48,7 @@ func Provider() *schema.Provider {
 					[]string{"ROS_USERNAME"},
 					nil,
 				),
-				Description: `Username for the MikroTik WEB/Winbox. Required for IP/API/REST resources.
+				Description: `Username for the MikroTik WEB/Winbox. Required together with hosturl.
 
 
 	export ROS_USERNAME=admin

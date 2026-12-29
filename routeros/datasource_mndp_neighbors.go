@@ -6,7 +6,6 @@ package routeros
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -27,17 +26,11 @@ func DatasourceMNDPNeighbors() *schema.Resource {
 			Description: "Local network interface name used to send MNDP probes and listen for layer-2 neighbor announcements.",
 		},
 		"timeout": {
-			Type:        schema.TypeString,
-			Optional:    true,
-			Default:     "5s",
-			Description: "Discovery timeout as a Go duration string (for example `5s`).",
-			ValidateFunc: func(v interface{}, k string) (ws []string, errs []error) {
-				d, err := time.ParseDuration(v.(string))
-				if err != nil || d <= 0 {
-					errs = append(errs, fmt.Errorf("%q must be a positive Go duration string", k))
-				}
-				return
-			},
+			Type:         schema.TypeString,
+			Optional:     true,
+			Default:      "5s",
+			Description:  "Discovery timeout as a Go duration string (for example `5s`).",
+			ValidateFunc: validatePositiveDuration,
 		},
 		"neighbors": {
 			Type:        schema.TypeList,

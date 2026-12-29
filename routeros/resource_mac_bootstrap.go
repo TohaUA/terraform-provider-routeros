@@ -7,17 +7,31 @@ package routeros
 import (
 	"context"
 	"fmt"
-	"net"
-	"strings"
 	"time"
 
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/macboot"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/tlspin"
 )
 
 var macBootstrapFunc = macboot.Bootstrap
+
+var (
+	macBootstrapInsecureWarning = diag.Diagnostic{
+		Severity: diag.Warning,
+		Summary:  "Layer-2 MAC-Telnet bootstrap uses cleartext transport after login",
+		Detail: "The login does not send the password in clear text, but all commands and their output are cleartext, and nothing proves " +
+			"that the other side is the router. Run it only on a trusted, isolated segment, and turn the MAC servers off in stage 2.",
+	}
+	macBootstrapFingerprintWarning = diag.Diagnostic{
+		Severity: diag.Warning,
+		Summary:  "TLS fingerprint learned over unauthenticated layer 2",
+		Detail:   macboot.UnverifiedFingerprintWarning,
+	}
+)
 
 // ResourceMacBootstrap provisions initial IPv4 and TLS REST/API access on an
 // unaddressed RouterOS device over layer-2 MAC-Telnet (UDP/20561).
@@ -36,154 +50,129 @@ func ResourceMacBootstrap() *schema.Resource {
 			Type:     schema.TypeString,
 			Optional: true,
 			ForceNew: true,
-			Default:  "local",
+			Default:  localResourcePath,
 			DiffSuppressFunc: func(k, old, new string, d *schema.ResourceData) bool {
 				return true
 			},
 		},
 		"interface": {
-			Type:        schema.TypeString,
-			Required:    true,
-			ForceNew:    true,
-			Description: "Local host network interface connected to the target layer-2 segment.",
+			Type:         schema.TypeString,
+			Required:     true,
+			ValidateFunc: validation.StringIsNotWhiteSpace,
+			Description:  "Network interface of the computer that runs Terraform. It must be on the same layer-2 segment as the router.",
 		},
 		"mac_address": {
-			Type:        schema.TypeString,
-			Required:    true,
-			ForceNew:    true,
-			Description: "Target RouterOS interface MAC address.",
+			Type:         schema.TypeString,
+			Required:     true,
+			ForceNew:     true,
+			ValidateFunc: validateParsed(macboot.NormalizeMAC),
+			DiffSuppressFunc: func(_, old, new string, _ *schema.ResourceData) bool {
+				oldMAC, oldErr := macboot.NormalizeMAC(old)
+				newMAC, newErr := macboot.NormalizeMAC(new)
+				return oldErr == nil && newErr == nil && oldMAC == newMAC
+			},
+			Description: "MAC address of the router interface on that segment.",
 		},
 		"address": {
-			Type:        schema.TypeString,
-			Required:    true,
-			ForceNew:    true,
-			Description: "IPv4 CIDR address to assign on `target_interface` (for example `192.168.88.1/24`).",
+			Type:         schema.TypeString,
+			Required:     true,
+			ForceNew:     true,
+			ValidateFunc: validateParsed(macboot.ParseAddress),
+			Description:  "IPv4 address with a prefix length to add to `target_interface`, for example `192.168.88.1/24`.",
 		},
 		"target_interface": {
-			Type:        schema.TypeString,
-			Required:    true,
-			ForceNew:    true,
-			Description: "RouterOS interface name to assign `address` to (for example `ether2` or `bridge`).",
+			Type:         schema.TypeString,
+			Required:     true,
+			ForceNew:     true,
+			ValidateFunc: validation.All(validation.StringIsNotWhiteSpace, validateParsed(macboot.QuoteRouterOSString)),
+			Description:  "Router interface that gets `address`, for example `ether2` or `bridge`.",
 		},
 		"username": {
-			Type:        schema.TypeString,
-			Required:    true,
-			ForceNew:    true,
-			Description: "RouterOS username used to authenticate the MAC-Telnet session.",
-		},
-		"password_wo": {
-			Type:          schema.TypeString,
-			Optional:      true,
-			Sensitive:     true,
-			WriteOnly:     true,
-			ConflictsWith: []string{"password"},
-			Description:   "Write-only RouterOS password for MAC-Telnet authentication (Terraform 1.11+, omitted from state and plans). Increment `password_wo_version` to force replacement.",
-		},
-		"password_wo_version": {
-			Type:        schema.TypeInt,
-			Optional:    true,
-			ForceNew:    true,
-			Description: "Increment this value to force replacement when updating `password_wo`.",
+			Type:         schema.TypeString,
+			Required:     true,
+			ValidateFunc: validation.StringIsNotWhiteSpace,
+			Description:  "RouterOS user for the MAC-Telnet login. Its group needs the `telnet` policy.",
 		},
 		"password": {
-			Type:          schema.TypeString,
-			Optional:      true,
-			Sensitive:     true,
-			ForceNew:      true,
-			ConflictsWith: []string{"password_wo"},
-			Description:   "Legacy RouterOS password for MAC-Telnet authentication (stored in state; prefer `password_wo`).",
+			Type:        schema.TypeString,
+			Optional:    true,
+			Sensitive:   true,
+			WriteOnly:   true,
+			Description: "Current password of `username`. Leave it out if the password is empty. The bootstrap does not change it.",
 		},
+		"password_wo_version": PropWriteOnlyVersionForceNew("password"),
 		"allow_insecure_l2": {
-			Type:        schema.TypeBool,
-			Required:    true,
-			ForceNew:    true,
-			Description: "Explicit acknowledgement that post-login MAC-Telnet traffic is cleartext with no server authentication. Must be `true` to run bootstrap.",
+			Type:     schema.TypeBool,
+			Required: true,
+			Description: "Must be `true`. It confirms that the commands and the output of the MAC-Telnet session are clear text without " +
+				"server authentication, and that the segment is trusted and isolated.",
 		},
 		"expected_tls_fingerprint": {
-			Type:        schema.TypeString,
-			Optional:    true,
-			ForceNew:    true,
-			Description: "Optional expected SHA-256 leaf certificate fingerprint obtained out-of-band. When set, bootstrap fails closed if the router returns a different fingerprint.",
+			Type:         schema.TypeString,
+			Optional:     true,
+			ValidateFunc: validateParsed(tlspin.Normalize),
+			Description: "SHA-256 fingerprint of an existing certificate named `certificate_name`, obtained from the router over another " +
+				"channel, for example the serial console. If the router has another certificate or none, the bootstrap stops before it " +
+				"changes anything.",
 		},
 		"certificate_name": {
-			Type:        schema.TypeString,
-			Optional:    true,
-			Default:     macboot.DefaultCertificateName,
-			ForceNew:    true,
-			Description: "Name of the self-signed TLS server certificate created on RouterOS if absent.",
+			Type:     schema.TypeString,
+			Optional: true,
+			ForceNew: true,
+			Default:  macboot.DefaultCertificateName,
+			ValidateFunc: validateParsed(func(s string) (string, error) {
+				return s, macboot.CheckCertificateName(s)
+			}),
+			Description: "Name of the TLS certificate on the router. If there is none with this name, the router creates and signs one itself.",
 		},
 		"enable_api_ssl": {
 			Type:        schema.TypeBool,
 			Optional:    true,
-			Default:     false,
 			ForceNew:    true,
-			Description: "Whether to also enable `/ip/service` `api-ssl` with the bootstrap certificate.",
+			Default:     false,
+			Description: "Also use the certificate for the `api-ssl` service and enable it.",
 		},
 		"timeout": {
-			Type:        schema.TypeString,
-			Optional:    true,
-			Default:     "30s",
-			ForceNew:    true,
-			Description: "Bootstrap timeout as a Go duration string (for example `30s`).",
+			Type:         schema.TypeString,
+			Optional:     true,
+			Default:      macboot.DefaultBootstrapTimeout.String(),
+			ValidateFunc: validatePositiveDuration,
+			Description:  "Time limit for the whole bootstrap, for example `90s`.",
 		},
 		"tls_fingerprint": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "Normalized uppercase SHA-256 fingerprint of the router's verified TLS certificate.",
+			Type:     schema.TypeString,
+			Computed: true,
+			Description: "SHA-256 fingerprint of the certificate in lowercase hex. Without `expected_tls_fingerprint`, compare it with the " +
+				"one on the router before you use it as `tls_fingerprint` of the provider.",
 		},
 		"router_address": {
 			Type:        schema.TypeString,
 			Computed:    true,
-			Description: "Bootstrapped IPv4 host address (without CIDR prefix) verified over pinned HTTPS REST.",
+			Description: "`address` without the prefix length. The REST API answers there over HTTPS with the certificate above.",
 		},
 		"identity": {
 			Type:        schema.TypeString,
 			Computed:    true,
-			Description: "RouterOS system identity reported by the bootstrapped router.",
+			Description: "Name of the router at the time of the bootstrap.",
 		},
 		"routeros_version": {
 			Type:        schema.TypeString,
 			Computed:    true,
-			Description: "RouterOS version string reported by the bootstrapped router.",
+			Description: "RouterOS version at the time of the bootstrap.",
 		},
 	}
 
 	return &schema.Resource{
-		Description: "Bootstraps initial IPv4 addressing and HTTPS REST (`www-ssl`) TLS access on an unaddressed MikroTik RouterOS device over layer-2 MAC-Telnet, then verifies `/rest/system/resource` over pinned TLS. Intended only for Stage 1 initial provisioning on trusted, isolated segments.",
-		CustomizeDiff: func(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
-			allow, ok := d.Get("allow_insecure_l2").(bool)
-			if !ok || !allow {
-				return fmt.Errorf("%v: set allow_insecure_l2 = true only on a trusted, isolated layer-2 segment", macboot.ErrInsecureL2Required)
-			}
-			if rawMAC, ok := d.Get("mac_address").(string); ok && rawMAC != "" {
-				hw, err := net.ParseMAC(strings.TrimSpace(rawMAC))
-				if err != nil || len(hw) != 6 {
-					return fmt.Errorf("invalid mac_address %q: expected 6-byte MAC address", rawMAC)
-				}
-			}
-			if rawAddr, ok := d.Get("address").(string); ok && rawAddr != "" {
-				ip, _, err := net.ParseCIDR(strings.TrimSpace(rawAddr))
-				if err != nil || ip.To4() == nil {
-					return fmt.Errorf("invalid address %q: expected IPv4 CIDR (for example 192.168.88.1/24)", rawAddr)
-				}
-			}
-			if rawTimeout, ok := d.Get("timeout").(string); ok && rawTimeout != "" {
-				dur, err := time.ParseDuration(rawTimeout)
-				if err != nil || dur <= 0 {
-					return fmt.Errorf("invalid timeout %q: must be a positive Go duration", rawTimeout)
-				}
-			}
-			if rawFP, ok := d.Get("expected_tls_fingerprint").(string); ok && strings.TrimSpace(rawFP) != "" {
-				if _, err := macboot.NormalizeFingerprint(rawFP); err != nil {
-					return fmt.Errorf("invalid expected_tls_fingerprint: %w", err)
-				}
-			}
+		Description: "Gives a router without an IP address an IPv4 address and a TLS certificate over layer 2 (MAC-Telnet), enables the " +
+			"HTTPS REST API and checks it against the certificate. Everything else belongs in a second stage that uses this API. " +
+			"Destroying the resource only removes it from the Terraform state: the address, the certificate and the services stay on the router.",
+		ValidateRawResourceConfigFuncs: []schema.ValidateRawResourceConfigFunc{validateMacBootstrapConfig},
+		CustomizeDiff:                  customizeMacBootstrapDiff,
+		CreateContext:                  resourceMacBootstrapCreate,
+		ReadContext: func(context.Context, *schema.ResourceData, interface{}) diag.Diagnostics {
 			return nil
 		},
-		CreateContext: resourceMacBootstrapCreate,
-		ReadContext: func(_ context.Context, _ *schema.ResourceData, _ interface{}) diag.Diagnostics {
-			return nil
-		},
+		UpdateContext: resourceMacBootstrapUpdate,
 		DeleteContext: func(_ context.Context, d *schema.ResourceData, _ interface{}) diag.Diagnostics {
 			d.SetId("")
 			return nil
@@ -192,36 +181,85 @@ func ResourceMacBootstrap() *schema.Resource {
 	}
 }
 
-func resourceMacBootstrapCreate(ctx context.Context, d *schema.ResourceData, _ interface{}) diag.Diagnostics {
-	var diags diag.Diagnostics
+func validateParsed[T any](parse func(string) (T, error)) func(interface{}, string) ([]string, []error) {
+	return func(v interface{}, k string) (ws []string, errs []error) {
+		if _, err := parse(v.(string)); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", k, err))
+		}
+		return
+	}
+}
 
+func validatePositiveDuration(v interface{}, k string) (ws []string, errs []error) {
+	if d, err := time.ParseDuration(v.(string)); err != nil || d <= 0 {
+		errs = append(errs, fmt.Errorf("%q must be a positive Go duration string", k))
+	}
+	return
+}
+
+// validateMacBootstrapConfig shows the warnings on every plan. A CustomizeDiff cannot return warnings.
+func validateMacBootstrapConfig(_ context.Context, req schema.ValidateResourceConfigFuncRequest, resp *schema.ValidateResourceConfigFuncResponse) {
+	if req.RawConfig.IsNull() || !req.RawConfig.IsKnown() {
+		return
+	}
+
+	allow := req.RawConfig.GetAttr("allow_insecure_l2")
+	if allow.IsNull() || !allow.IsKnown() {
+		return
+	}
+	if allow.False() {
+		resp.Diagnostics = append(resp.Diagnostics, diag.Diagnostic{
+			Severity:      diag.Error,
+			Summary:       "Layer-2 bootstrap needs an explicit opt-in",
+			Detail:        errMacBootstrapOptIn.Error(),
+			AttributePath: cty.GetAttrPath("allow_insecure_l2"),
+		})
+		return
+	}
+
+	resp.Diagnostics = append(resp.Diagnostics, macBootstrapInsecureWarning)
+	if req.RawConfig.GetAttr("expected_tls_fingerprint").IsNull() {
+		resp.Diagnostics = append(resp.Diagnostics, macBootstrapFingerprintWarning)
+	}
+}
+
+var errMacBootstrapOptIn = fmt.Errorf("%w. Set allow_insecure_l2 = true only on a trusted, isolated layer-2 segment", macboot.ErrInsecureL2Required)
+
+func customizeMacBootstrapDiff(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
+	if d.NewValueKnown("allow_insecure_l2") && !d.Get("allow_insecure_l2").(bool) {
+		return errMacBootstrapOptIn
+	}
+
+	// A fingerprint added later must not start another bootstrap if it only confirms the known one.
+	if d.Id() != "" && d.HasChange("expected_tls_fingerprint") && d.NewValueKnown("expected_tls_fingerprint") && !macBootstrapFingerprintConfirmed(d) {
+		return d.ForceNew("expected_tls_fingerprint")
+	}
+
+	return nil
+}
+
+func macBootstrapFingerprintConfirmed(d interface{ Get(string) interface{} }) bool {
+	expected := d.Get("expected_tls_fingerprint").(string)
+	if expected == "" {
+		return true
+	}
+	normalized, err := tlspin.Normalize(expected)
+	return err == nil && normalized == d.Get("tls_fingerprint").(string)
+}
+
+func resourceMacBootstrapCreate(ctx context.Context, d *schema.ResourceData, _ interface{}) diag.Diagnostics {
 	if !d.Get("allow_insecure_l2").(bool) {
-		return diag.Errorf("%v", macboot.ErrInsecureL2Required)
+		return diag.FromErr(errMacBootstrapOptIn)
 	}
 
 	timeout, err := time.ParseDuration(d.Get("timeout").(string))
-	if err != nil || timeout <= 0 {
-		return diag.Errorf("invalid timeout %q: must be a positive duration", d.Get("timeout").(string))
+	if err != nil {
+		return diag.FromErr(err)
 	}
 
-	password := d.Get("password").(string)
-	if v, rawDiags := d.GetRawConfigAt(cty.GetAttrPath("password_wo")); !rawDiags.HasError() && !v.IsNull() && v.IsKnown() && v.Type() == cty.String {
+	var password string
+	if v, rawDiags := d.GetRawConfigAt(cty.GetAttrPath("password")); !rawDiags.HasError() && v.IsKnown() && !v.IsNull() {
 		password = v.AsString()
-	}
-
-	expectedFP := strings.TrimSpace(d.Get("expected_tls_fingerprint").(string))
-
-	diags = append(diags, diag.Diagnostic{
-		Severity: diag.Warning,
-		Summary:  "Layer-2 MAC-Telnet bootstrap uses cleartext transport after login",
-		Detail:   "MAC-Telnet protects credentials with EC-SRP5 during login, but all subsequent CLI commands and output are sent in cleartext with no server authentication. Run only on trusted, isolated segments and disable MAC servers in Stage 2.",
-	})
-	if expectedFP == "" {
-		diags = append(diags, diag.Diagnostic{
-			Severity: diag.Warning,
-			Summary:  "TLS fingerprint learned via unauthenticated layer-2 TOFU",
-			Detail:   "expected_tls_fingerprint is unset. Rotate the router admin password over pinned HTTPS/API-SSL in Stage 2 and pin tls_fingerprint afterwards.",
-		})
 	}
 
 	cfg := macboot.BootstrapConfig{
@@ -232,10 +270,15 @@ func resourceMacBootstrapCreate(ctx context.Context, d *schema.ResourceData, _ i
 		Username:               d.Get("username").(string),
 		Password:               password,
 		AllowInsecureL2:        true,
-		ExpectedTLSFingerprint: expectedFP,
+		ExpectedTLSFingerprint: d.Get("expected_tls_fingerprint").(string),
 		CertificateName:        d.Get("certificate_name").(string),
 		EnableAPISSL:           d.Get("enable_api_ssl").(bool),
 		Timeout:                timeout,
+	}
+
+	diags := diag.Diagnostics{macBootstrapInsecureWarning}
+	if cfg.ExpectedTLSFingerprint == "" {
+		diags = append(diags, macBootstrapFingerprintWarning)
 	}
 
 	res, err := macBootstrapFunc(ctx, cfg)
@@ -243,7 +286,11 @@ func resourceMacBootstrapCreate(ctx context.Context, d *schema.ResourceData, _ i
 		return append(diags, diag.FromErr(err)...)
 	}
 
-	d.SetId(strings.ToUpper(cfg.MACAddress) + "/" + res.RouterAddress)
+	mac, err := macboot.NormalizeMAC(cfg.MACAddress)
+	if err != nil {
+		return append(diags, diag.FromErr(err)...)
+	}
+	d.SetId(mac + "/" + res.RouterAddress)
 	for k, v := range map[string]interface{}{
 		"tls_fingerprint":  res.TLSFingerprint,
 		"router_address":   res.RouterAddress,
@@ -256,4 +303,15 @@ func resourceMacBootstrapCreate(ctx context.Context, d *schema.ResourceData, _ i
 	}
 
 	return diags
+}
+
+// resourceMacBootstrapUpdate only stores the new values: later plans and applies must not need layer 2.
+func resourceMacBootstrapUpdate(_ context.Context, d *schema.ResourceData, _ interface{}) diag.Diagnostics {
+	if !macBootstrapFingerprintConfirmed(d) {
+		// Only a value that was unknown in the plan gets here. Any other one replaces the resource.
+		d.Partial(true)
+		return diag.Errorf("expected_tls_fingerprint does not match the tls_fingerprint %s of the router", d.Get("tls_fingerprint"))
+	}
+
+	return nil
 }

@@ -8,7 +8,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"net"
+	"strconv"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -137,18 +141,73 @@ func TestDecodeMNDPPacket(t *testing.T) {
 	}
 }
 
+func TestDecodeMNDPPacketReplacesUnprintableText(t *testing.T) {
+	type tlv = struct {
+		typ uint16
+		val []byte
+	}
+	got, err := DecodeMNDPPacket(buildTestMNDPPacket(
+		tlv{mndpTLVMacAddress, []byte{0x54, 0x05, 0xab, 0x01, 0x02, 0x03}},
+		tlv{mndpTLVIdentity, []byte("a\x1b[2J\nb\x9b\x00")},
+		tlv{mndpTLVVersion, []byte("7.25\u202e\u0085x")},
+		tlv{mndpTLVInterfaceName, []byte("етер 1\x00\x00")},
+	))
+	if err != nil {
+		t.Fatalf("a router with an unusual name must stay visible: %v", err)
+	}
+	if want := "a\uFFFD[2J\uFFFDb\uFFFD"; got.Identity != want {
+		t.Errorf("Identity = %q, want %q", got.Identity, want)
+	}
+	if want := "7.25\uFFFD\uFFFDx"; got.Version != want {
+		t.Errorf("Version = %q, want %q", got.Version, want)
+	}
+	if want := "етер 1"; got.InterfaceName != want {
+		t.Errorf("InterfaceName = %q, want %q", got.InterfaceName, want)
+	}
+}
+
+func TestDiscoverMNDPReportsABusyPort(t *testing.T) {
+	other, err := net.ListenUDP("udp4", &net.UDPAddr{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = other.Close() }()
+
+	port := other.LocalAddr().(*net.UDPAddr).Port
+	_, err = DiscoverMNDP(context.Background(), DiscoverOptions{
+		Interface: loopbackInterfaceName(t), Timeout: 100 * time.Millisecond, LocalPort: port, ProbeAddr: "127.0.0.1:9",
+	})
+	if !errors.Is(err, syscall.EADDRINUSE) || !strings.Contains(err.Error(), strconv.Itoa(port)) || !strings.Contains(err.Error(), "WinBox") {
+		t.Errorf("error = %v, want one that names port %d and WinBox", err, port)
+	}
+}
+
+func TestTwoDiscoveriesShareThePort(t *testing.T) {
+	first, err := openInterfaceUDP(context.Background(), loopbackInterfaceName(t), 0, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = first.Close() }()
+
+	second, err := openInterfaceUDP(context.Background(), loopbackInterfaceName(t), first.LocalAddr().(*net.UDPAddr).Port, false)
+	if err != nil {
+		t.Fatalf("a second discovery could not use the same port: %v", err)
+	}
+	_ = second.Close()
+}
+
 func TestDiscoverMNDPOnConnDeduplicatesAndSorts(t *testing.T) {
 	srv, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
 	if err != nil {
 		t.Fatalf("listen udp: %v", err)
 	}
-	defer srv.Close()
+	defer func() { _ = srv.Close() }()
 
 	cli, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
 	if err != nil {
 		t.Fatalf("listen cli udp: %v", err)
 	}
-	defer cli.Close()
+	defer func() { _ = cli.Close() }()
 
 	go func() {
 		buf := make([]byte, 256)

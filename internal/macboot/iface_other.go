@@ -8,20 +8,11 @@ package macboot
 
 import (
 	"context"
-	"fmt"
 	"net"
-	"syscall"
 )
 
-func setCommonUDPSocketOptions(fd uintptr) error {
-	if err := syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_REUSEADDR, 1); err != nil {
-		return fmt.Errorf("set SO_REUSEADDR: %w", err)
-	}
-	if err := syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_BROADCAST, 1); err != nil {
-		return fmt.Errorf("set SO_BROADCAST: %w", err)
-	}
-	return nil
-}
+// Nothing to set: bindSocketToInterface refuses to open the socket on these systems.
+func setCommonUDPSocketOptions(uintptr) error { return nil }
 
 func bindSocketToInterface(_ uintptr, _ string, _ int) error {
 	return errInterfacePinUnsupported

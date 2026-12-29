@@ -130,3 +130,64 @@ func TestCLIBootstrapWarningsAndFingerprintMismatch(t *testing.T) {
 		t.Fatalf("expected non-zero exit code on fingerprint mismatch")
 	}
 }
+
+func TestCLIPassword(t *testing.T) {
+	bootstrapArgs := []string{
+		"bootstrap", "--interface", "macbootbr0", "--mac", "54:05:AB:01:02:03", "--address", "172.30.99.2/24", "--target-interface", "ether2", "--allow-insecure-l2",
+	}
+	shellArgs := []string{"shell", "--interface", "macbootbr0", "--mac", "54:05:AB:01:02:03", "--allow-insecure-l2"}
+
+	var passwords []string
+	deps := cliDeps{
+		bootstrap: func(_ context.Context, cfg macboot.BootstrapConfig) (macboot.BootstrapResult, error) {
+			passwords = append(passwords, cfg.Password)
+			return macboot.BootstrapResult{}, nil
+		},
+		shell: func(_ context.Context, opts macboot.MACTelnetOptions, _ io.Reader, _ io.Writer) error {
+			passwords = append(passwords, opts.Password)
+			return nil
+		},
+	}
+
+	for _, want := range []string{"", "from-the-environment"} {
+		t.Setenv(passwordEnv, want)
+		for _, args := range [][]string{bootstrapArgs, shellArgs} {
+			passwords = nil
+			var stdout, stderr bytes.Buffer
+			if code := run(context.Background(), args, strings.NewReader("typed\n"), &stdout, &stderr, deps); code != 0 {
+				t.Fatalf("%s exit %d: %s", args[0], code, stderr.String())
+			}
+			if len(passwords) != 1 || passwords[0] != want {
+				t.Errorf("%s got the passwords %q, want %q", args[0], passwords, want)
+			}
+			if want != "" && strings.Contains(stdout.String()+stderr.String(), want) {
+				t.Errorf("%s printed the password", args[0])
+			}
+		}
+	}
+
+	for _, args := range [][]string{bootstrapArgs, shellArgs} {
+		var stdout, stderr bytes.Buffer
+		if code := run(context.Background(), append(args, "--password", "x"), strings.NewReader(""), &stdout, &stderr, deps); code != 2 {
+			t.Errorf("%s accepted a password as an argument, which other users can see", args[0])
+		}
+	}
+}
+
+// An empty variable in a script must not turn the check off.
+func TestCLIRejectsAnEmptyFingerprint(t *testing.T) {
+	deps := cliDeps{bootstrap: func(context.Context, macboot.BootstrapConfig) (macboot.BootstrapResult, error) {
+		t.Error("the bootstrap started")
+		return macboot.BootstrapResult{}, nil
+	}}
+	for _, value := range []string{"", "abcd"} {
+		var stdout, stderr bytes.Buffer
+		code := run(context.Background(), []string{
+			"bootstrap", "--interface", "macbootbr0", "--mac", "54:05:AB:01:02:03", "--address", "172.30.99.2/24", "--target-interface", "ether2",
+			"--allow-insecure-l2", "--expected-tls-fingerprint", value,
+		}, strings.NewReader(""), &stdout, &stderr, deps)
+		if code != 2 || !strings.Contains(stderr.String(), "expected-tls-fingerprint") {
+			t.Errorf("%q: exit %d, stderr %q, want 2 and an error about the fingerprint", value, code, stderr.String())
+		}
+	}
+}
