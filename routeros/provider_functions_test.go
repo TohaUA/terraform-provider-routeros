@@ -117,7 +117,7 @@ func TestFunctionParseDuration(t *testing.T) {
 		{"163w4d9h", "98960400", "163w4d9h"},
 		{"27489h", "98960400", "163w4d9h"},
 		{"90m", "5400", "1h30m"},
-		// Below one second. ParseDuration reads "us" as nanoseconds; this function must not.
+		// Below one second.
 		{"1us", "0.000001", "1us"},
 		{"1000us", "0.001", "1ms"},
 		{"100ms", "0.1", "100ms"},
@@ -187,7 +187,7 @@ func TestFunctionParseDurationErrors(t *testing.T) {
 		{"1,5s", malformed},
 		{"1s2m", malformed},
 		{"1h1h", malformed},
-		// Half a duration: ParseDuration drops the day from "0 1d".
+		// Half a duration.
 		{"0 1d", malformed},
 		{"3d 0", malformed},
 		{"1h30", malformed},
