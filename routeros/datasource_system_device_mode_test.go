@@ -2,6 +2,7 @@ package routeros
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -14,6 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
 const testDatasourceSystemDeviceModeCurrent = "data.routeros_system_device_mode.current"
@@ -212,6 +214,28 @@ func assertDiagHasErrorSubstring(t *testing.T, diags diag.Diagnostics, substr st
 func TestDatasourceSystemDeviceModeUnit(t *testing.T) {
 	res := DatasourceSystemDeviceMode()
 
+	for name, body := range map[string]string{
+		"omitted": `{"mode":"advanced"}`,
+		"empty":   `{"mode":"advanced","allowed-versions":""}`,
+	} {
+		t.Run("REST/allowed_versions_"+name, func(t *testing.T) {
+			d := res.TestResourceData()
+			client := newMockRESTDeviceModeClient(t, http.StatusOK, body)
+			if diags := res.ReadContext(context.Background(), d, client); diags.HasError() {
+				t.Fatalf("read device mode: %v", diags)
+			}
+			if got := decodeDeviceModeState(t, res, d).GetAttr("allowed_versions"); !got.IsNull() {
+				t.Fatalf("expected null allowed_versions, got %#v", got)
+			}
+			if err := checkAllowedVersions(client, d.State().Attributes); err != nil {
+				t.Fatal(err)
+			}
+			if err := checkAllowedVersions(client, map[string]string{"allowed_versions": "stale"}); err == nil {
+				t.Fatal("accepted stale allowed_versions")
+			}
+		})
+	}
+
 	restPayloads := map[string]string{
 		"object": `{"mode":"advanced","allowed-versions":"7.13+","flagged":"no","flagging-enabled":"yes","attempt-count":"0","scheduler":"true","fetch":"false","container":"no","app":"yes","update-time":"never"}`,
 		"array":  `[{"mode":"advanced","allowed-versions":"7.13+","flagged":"no","flagging-enabled":"yes","attempt-count":"0","scheduler":"true","fetch":"false","container":"no","app":"yes","update-time":"never"}]`,
@@ -226,6 +250,12 @@ func TestDatasourceSystemDeviceModeUnit(t *testing.T) {
 				t.Fatalf("expected zero diagnostics, got %+v", diags)
 			}
 			assertPopulatedDeviceModeState(t, res, d)
+			if err := checkAllowedVersions(client, d.State().Attributes); err != nil {
+				t.Fatal(err)
+			}
+			if err := checkAllowedVersions(client, nil); err == nil {
+				t.Fatal("accepted missing allowed_versions")
+			}
 		})
 	}
 
@@ -328,6 +358,9 @@ func TestAccDatasourceSystemDeviceMode_basic(t *testing.T) {
 						Config: testAccDatasourceSystemDeviceModeConfig(),
 						Check: resource.ComposeTestCheckFunc(
 							testResourcePrimaryInstanceId(testDatasourceSystemDeviceModeCurrent),
+							testAccCheckBuild(t, name, func(client Client, s *terraform.State) error {
+								return checkAllowedVersions(client, s.RootModule().Resources[testDatasourceSystemDeviceModeCurrent].Primary.Attributes)
+							}),
 							resource.TestCheckResourceAttrSet(testDatasourceSystemDeviceModeCurrent, "mode"),
 							resource.TestMatchResourceAttr(testDatasourceSystemDeviceModeCurrent, "scheduler", boolRe),
 							resource.TestMatchResourceAttr(testDatasourceSystemDeviceModeCurrent, "fetch", boolRe),
@@ -345,4 +378,22 @@ func testAccDatasourceSystemDeviceModeConfig() string {
 	return providerConfig + `
 data "routeros_system_device_mode" "current" {}
 `
+}
+
+func checkAllowedVersions(client Client, attrs map[string]string) error {
+	var rows []MikrotikItem
+	if err := client.SendRequest(crudRead, &URL{Path: "/system/device-mode"}, nil, &rows); err != nil {
+		return err
+	}
+	if len(rows) != 1 || len(rows[0]) == 0 {
+		return fmt.Errorf("expected one non-empty /system/device-mode record")
+	}
+	want := rows[0]["allowed-versions"]
+	if strings.TrimSpace(want) == "" {
+		want = ""
+	}
+	if got := attrs["allowed_versions"]; got != want {
+		return fmt.Errorf("allowed_versions = %q, router reported %q", got, want)
+	}
+	return nil
 }

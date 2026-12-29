@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
 const testDatasourceRoutingBgpSessionEmpty = "data.routeros_routing_bgp_session.empty"
@@ -50,6 +52,25 @@ func TestDatasourceRoutingBgpSessionUnit(t *testing.T) {
 			sessions := d.Get("sessions").([]interface{})
 			if len(sessions) != 0 {
 				t.Fatalf("expected 0 sessions, got %d", len(sessions))
+			}
+		})
+
+		t.Run(name+"/fixture_peer", func(t *testing.T) {
+			client := &mockBgpSessionClient{transport: transport, rows: []MikrotikItem{
+				{"remote.address": "192.0.2.1", "remote.as": "65552"},
+				{"remote.address": "192.0.2.2", "remote.as": "65551"},
+			}}
+			if found, err := readBgpFixture(client); err != nil || found {
+				t.Fatalf("swapped AS numbers: found=%t err=%v", found, err)
+			}
+			for _, peer := range []MikrotikItem{
+				{"remote.address": "192.0.2.2", "remote.as": "65552"},
+				{"remote.address": "192.0.2.1", "remote.as": "65551"},
+			} {
+				client.rows[1] = peer
+				if found, err := readBgpFixture(client); err != nil || !found {
+					t.Fatalf("second row %v: found=%t err=%v", peer, found, err)
+				}
 			}
 		})
 
@@ -115,6 +136,7 @@ func TestDatasourceRoutingBgpSessionUnit(t *testing.T) {
 func TestAccDatasourceRoutingBgpSession_basic(t *testing.T) {
 	for _, name := range testNames {
 		t.Run(name, func(t *testing.T) {
+			var noSessions bool
 			resource.Test(t, resource.TestCase{
 				PreCheck: func() {
 					testAccPreCheck(t)
@@ -126,6 +148,7 @@ func TestAccDatasourceRoutingBgpSession_basic(t *testing.T) {
 						Config: testAccDatasourceRoutingBgpSessionEmptyConfig(),
 						Check: resource.ComposeTestCheckFunc(
 							testResourcePrimaryInstanceId(testDatasourceRoutingBgpSessionEmpty),
+							testAccCheckBuild(t, name, nil),
 							resource.TestCheckResourceAttr(testDatasourceRoutingBgpSessionEmpty, "sessions.#", "0"),
 						),
 					},
@@ -133,10 +156,36 @@ func TestAccDatasourceRoutingBgpSession_basic(t *testing.T) {
 						Config: testAccDatasourceRoutingBgpSessionLiveConfig(),
 						Check: resource.ComposeTestCheckFunc(
 							testResourcePrimaryInstanceId(testDatasourceRoutingBgpSessionAll),
+							testAccCheckBuild(t, name, func(client Client, _ *terraform.State) error {
+								deadline := time.Now().Add(30 * time.Second)
+								for {
+									found, err := readBgpFixture(client)
+									if err != nil || found {
+										return err
+									}
+									if time.Now().After(deadline) {
+										break
+									}
+									time.Sleep(time.Second)
+								}
+								// Only skip an independently confirmed empty router table.
+								var rows []MikrotikItem
+								if err := client.SendRequest(crudRead, &URL{Path: "/routing/bgp/session"}, nil, &rows); err != nil {
+									return err
+								}
+								if len(rows) != 0 {
+									return fmt.Errorf("no BGP session matched 192.0.2.2 AS 65552 or 192.0.2.1 AS 65551 within 30s")
+								}
+								noSessions = true
+								return nil
+							}),
 						),
 					},
 				},
 			})
+			if noSessions && !t.Failed() {
+				t.Skip("router reported no BGP sessions after 30s with the single-router fixture")
+			}
 		})
 	}
 }
@@ -215,4 +264,20 @@ data "routeros_routing_bgp_session" "all" {
   depends_on = [routeros_routing_bgp_connection.a, routeros_routing_bgp_connection.b]
 }
 `
+}
+
+func readBgpFixture(client Client) (bool, error) {
+	ds := DatasourceRoutingBgpSession()
+	d := ds.TestResourceData()
+	if diags := ds.ReadContext(context.Background(), d, client); diags.HasError() {
+		return false, fmt.Errorf("read BGP sessions: %v", diags)
+	}
+	for _, entry := range d.Get("sessions").([]interface{}) {
+		row := entry.(map[string]interface{})
+		if (row["remote_address"] == "192.0.2.2" && row["remote_as"] == 65552) ||
+			(row["remote_address"] == "192.0.2.1" && row["remote_as"] == 65551) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
