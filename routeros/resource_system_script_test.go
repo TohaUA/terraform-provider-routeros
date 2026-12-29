@@ -17,7 +17,7 @@ func TestAccSystemScriptTest_basic(t *testing.T) {
 					testSetTransportEnv(t, name)
 				},
 				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
-				CheckDestroy:             testCheckResourceDestroy("/system/script", "routeros_script"),
+				CheckDestroy:             testCheckResourceDestroy("/system/script", "routeros_system_script"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccSystemScriptConfig(),

@@ -22,6 +22,8 @@ func TestAccDatasourceIpRoutesTest_basic(t *testing.T) {
 						Config: testAccDatasourceIpRoutesConfig(),
 						Check: resource.ComposeTestCheckFunc(
 							testResourcePrimaryInstanceId(testDatasourceIpRoutes),
+							// A row created in the same configuration must come back.
+							resource.TestCheckTypeSetElemNestedAttrs(testDatasourceIpRoutes, "routes.*", map[string]string{"dst_address": "198.51.100.0/24", "blackhole": "true"}),
 						),
 					},
 				},
@@ -34,6 +36,13 @@ func TestAccDatasourceIpRoutesTest_basic(t *testing.T) {
 func testAccDatasourceIpRoutesConfig() string {
 	return providerConfig + `
 
-data "routeros_ip_routes" "routes" {}
+resource "routeros_ip_route" "ds_fixture" {
+  dst_address = "198.51.100.0/24"
+  blackhole   = true
+}
+
+data "routeros_ip_routes" "routes" {
+  depends_on = [routeros_ip_route.ds_fixture]
+}
 `
 }

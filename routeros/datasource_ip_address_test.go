@@ -22,6 +22,8 @@ func TestAccDatasourceIpAddressesTest_basic(t *testing.T) {
 						Config: testAccDatasourceIpAddressesConfig(),
 						Check: resource.ComposeTestCheckFunc(
 							testResourcePrimaryInstanceId(testDatasourceIpAddressesAddress),
+							// A row created in the same configuration must come back.
+							resource.TestCheckTypeSetElemNestedAttrs(testDatasourceIpAddressesAddress, "addresses.*", map[string]string{"address": "192.0.2.77/32", "interface": "bridge"}),
 						),
 					},
 				},
@@ -34,6 +36,13 @@ func TestAccDatasourceIpAddressesTest_basic(t *testing.T) {
 func testAccDatasourceIpAddressesConfig() string {
 	return providerConfig + `
 
-data "routeros_ip_addresses" "addresses" {}
+resource "routeros_ip_address" "ds_fixture" {
+  address   = "192.0.2.77/32"
+  interface = "bridge"
+}
+
+data "routeros_ip_addresses" "addresses" {
+  depends_on = [routeros_ip_address.ds_fixture]
+}
 `
 }

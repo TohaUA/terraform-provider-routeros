@@ -101,6 +101,10 @@ func checkResourceSchema(s map[string]*schema.Schema, t *testing.T) {
 
 func testCheckResourceDestroy(resourcePath, resourceType string) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
+		// A misspelled type matches nothing in state and would check nothing.
+		if _, ok := Provider().ResourcesMap[resourceType]; !ok {
+			return fmt.Errorf("destroy check for %s names an unknown resource type %q", resourcePath, resourceType)
+		}
 		cApi, _ := testAccProvider.Meta().(*ApiClient)
 		cRest, _ := testAccProvider.Meta().(*RestClient)
 		var testTransport TransportType
@@ -126,11 +130,19 @@ func testCheckResourceDestroy(resourcePath, resourceType string) resource.TestCh
 				cmd := []string{resourcePath + "/print", "?" + idName + "=" + id}
 				session, err := cApi.pool.acquire()
 				if err != nil {
-					return nil
+					return fmt.Errorf("destroy check for %s %s: %w", resourceType, id, err)
 				}
 				res, err := session.run(cmd, cApi.pool.timeout)
-				cApi.pool.release(session, sessionUsable(err))
+				usable := sessionUsable(err)
+				cApi.pool.release(session, usable)
 				if err != nil {
+					// A broken connection proves nothing about the resource. A
+					// reply from the router that refuses the lookup is reported
+					// and tolerated: some menus refuse a print for a removed entry.
+					if !usable {
+						return fmt.Errorf("destroy check for %s %s: %w", resourceType, id, err)
+					}
+					fmt.Printf("destroy check for %s %s: the router refused the lookup: %v\n", resourceType, id, err)
 					return nil
 				}
 

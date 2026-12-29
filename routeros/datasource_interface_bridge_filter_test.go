@@ -22,6 +22,8 @@ func TestAccDatasourceInterfaceBridgeFilterTest_basic(t *testing.T) {
 						Config: testAccDatasourceInterfaceBridgeFilterConfig(),
 						Check: resource.ComposeTestCheckFunc(
 							testResourcePrimaryInstanceId(testDatasourceInterfaceBridgeFilter),
+							// A row created in the same configuration must come back.
+							resource.TestCheckTypeSetElemNestedAttrs(testDatasourceInterfaceBridgeFilter, "filters.*", map[string]string{"comment": "tf-ds-bridge-filter", "chain": "forward", "action": "accept"}),
 						),
 					},
 				},
@@ -34,6 +36,15 @@ func TestAccDatasourceInterfaceBridgeFilterTest_basic(t *testing.T) {
 func testAccDatasourceInterfaceBridgeFilterConfig() string {
 	return providerConfig + `
 
-data "routeros_interface_bridge_filter" "rules" {}
+resource "routeros_interface_bridge_filter" "ds_fixture" {
+  chain    = "forward"
+  action   = "accept"
+  comment  = "tf-ds-bridge-filter"
+  disabled = true
+}
+
+data "routeros_interface_bridge_filter" "rules" {
+  depends_on = [routeros_interface_bridge_filter.ds_fixture]
+}
 `
 }
