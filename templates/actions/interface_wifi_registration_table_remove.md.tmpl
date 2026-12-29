@@ -1,0 +1,41 @@
+# {{.Name}} ({{.Type}})
+{{ .Description | trimspace }}
+
+RouterOS checks a client against the [access list](../resources/wifi_access_list.md) when the client connects. This action
+ends the connection of a client that is already connected. The client can connect again at once, but it decides itself
+whether and when it does: the action does not wait for that. To keep a client out, add a `reject` rule to the access list.
+According to the [7.26 manual](https://manual.mikrotik.com/docs/wireless/wifi/), RouterOS itself disconnects a client when
+a changed list rejects it.
+
+On a CAPsMAN manager, the table lists the clients of the radios it manages. The table also lists the access point that a
+Wi-Fi interface in station mode is connected to. Do not remove that one if Terraform reaches the router through it.
+
+The action uses the table of the `/interface/wifi` menu, not the one of the older `wireless` package.
+
+## Example Usage
+{{ tffile .ExampleFile }}
+
+## Invoking the action
+
+Actions need Terraform 1.14 or later. A plan or an apply does not run the action unless one of these asks for it:
+
+- **On demand:** `terraform apply -invoke=action.{{.Name}}.laptop` runs only this action and changes no resource.
+- **With a resource:** an `action_trigger` block in the `lifecycle` block of any resource runs it before or after the
+  events it lists.
+
+## What counts as success
+
+- **No entry matches:** the client is not connected, so there is nothing to do. The action succeeds and says so in a progress
+  message. A wrong address or interface name looks the same, so read that message.
+- **One entry matches:** the action succeeds when the router accepts the removal, or when the entry is gone anyway.
+- **Several entries match:** a MAC address can have one entry on each of several interfaces. The action removes all of them,
+  one after another. Set `interface` to remove only the one on that interface.
+
+A Wi-Fi 7 client that uses [Multi-Link Operation](https://manual.mikrotik.com/docs/wireless/wifi/multi-link-operation/) has
+one entry for all its links, on the MLD interface. The action also finds it by the address or the radio interface of one
+link, and it always ends the whole connection.
+
+The provider sends the command once for each entry. If that fails and the entry is still there, the action fails. The error
+names the client and the interface, and tells whether the command may have run. The other entries still get their attempt.
+
+{{ .SchemaMarkdown | trimspace }}

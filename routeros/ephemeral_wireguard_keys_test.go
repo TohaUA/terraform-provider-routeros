@@ -379,8 +379,8 @@ func TestAccEphemeralWireguardKeys_tunnel(t *testing.T) {
 			recorder := &testWireguardKeysRecorder{t: t}
 			var publicKey, presharedKey string
 
-			// The interfaces use generated keys, and publicKey follows the one on the left. The keys come from the router:
-			// over the API, the state keeps the old public key until the next refresh.
+			// The interfaces use generated keys, and publicKey follows the one on the left. The state has the public keys of
+			// the router right after the apply, without a refresh.
 			checkInterfaces := func(rotated bool) resource.TestCheckFunc {
 				return func(s *terraform.State) error {
 					public := map[string]bool{}
@@ -394,6 +394,9 @@ func TestAccEphemeralWireguardKeys_tunnel(t *testing.T) {
 						}
 						if !public[interfaces[i]["public-key"]] {
 							return fmt.Errorf("the public key of %s belongs to no generated private key", address)
+						}
+						if err := resource.TestCheckResourceAttr(address, "public_key", interfaces[i]["public-key"])(s); err != nil {
+							return err
 						}
 					}
 
@@ -446,9 +449,6 @@ func TestAccEphemeralWireguardKeys_tunnel(t *testing.T) {
 					ConfigStateChecks: []statecheck.StateCheck{recorder},
 				}
 			}
-			// The interfaces get their new keys in one apply, the peers learn the public keys in the next.
-			rotation := step(2, 1, "changed", checkInterfaces(true), checkPeers(false))
-			rotation.ExpectNonEmptyPlan = true
 
 			resource.Test(t, resource.TestCase{
 				PreCheck: func() {
@@ -462,9 +462,11 @@ func TestAccEphemeralWireguardKeys_tunnel(t *testing.T) {
 					step(1, 1, "", checkInterfaces(true), checkPeers(true), checkPublicKeys),
 					// An unrelated change does not send the keys generated for this run.
 					step(1, 1, "changed", checkInterfaces(false), checkPeers(false), checkPublicKeys),
-					rotation,
-					step(2, 1, "changed", checkInterfaces(false), checkPeers(false), checkPublicKeys),
+					// The peers get the new public keys in the apply that replaces the private keys. After every step, the test
+					// framework checks that the next plan is empty.
+					step(2, 1, "changed", checkInterfaces(true), checkPeers(false), checkPublicKeys),
 					step(2, 2, "changed", checkInterfaces(false), checkPeers(true), checkPublicKeys),
+					step(3, 3, "changed", checkInterfaces(true), checkPeers(true), checkPublicKeys),
 				},
 			})
 		})

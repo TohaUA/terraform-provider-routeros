@@ -362,7 +362,9 @@ func SystemResourceDelete(ctx context.Context, s map[string]*schema.Schema, d *s
 // - The first character of the string contains an asterisk (standard Mikrotik identifier `*3E`): import without additional search.
 // - String containing no "=" character (`wifi-01`): the "name" field is used for searching.
 // - String containing only one "=" character (`"comment=hAP-ac3"`): the "word left" and "word right" pair is used for searching.
-func ImportStateCustomContext(s map[string]*schema.Schema) schema.StateContextFunc {
+//
+// With a proplist, the search asks the router only for these properties.
+func ImportStateCustomContext(s map[string]*schema.Schema, proplist ...string) schema.StateContextFunc {
 	return func(ctx context.Context, d *schema.ResourceData, m interface{}) ([]*schema.ResourceData, error) {
 		id := d.Id()
 		fieldName := "name"
@@ -380,7 +382,7 @@ func ImportStateCustomContext(s map[string]*schema.Schema) schema.StateContextFu
 
 		path := s[MetaResourcePath].Default.(string)
 
-		res, err := ReadItemsFiltered([]string{SnakeToKebab(fieldName) + "=" + id}, path, m.(Client))
+		res, err := ReadItemsFilteredWithProplist([]string{SnakeToKebab(fieldName) + "=" + id}, proplist, path, m.(Client))
 		if err != nil {
 			return nil, err
 		}

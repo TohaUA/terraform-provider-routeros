@@ -215,5 +215,9 @@ make schema-drift INSPECT=/tmp/inspect-7.24.json                                
 - **schema-only** rows are attributes the device did not return; RouterOS omits unset properties, so
   only rows whose `writable` column is `no` are removal candidates.
 
+CHR has no PoE, switch chip or radios. `-capture` stores the names a physical board supports in those
+menus, without values, and `-fixture` compares the provider with that file offline. The commands per
+device are in [tools/schema-drift/fixtures/README.md](tools/schema-drift/fixtures/README.md).
+
 See [tools/schema-drift/README.md](tools/schema-drift/README.md) for all flags, how to check a
 released binary through `terraform providers schema -json`, and the exit-code contract for CI.

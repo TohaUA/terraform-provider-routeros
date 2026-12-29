@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -173,6 +174,30 @@ func TestRunResourceFilterOnASharedMenu(t *testing.T) {
 				t.Errorf("summary = %+v; want 1 menu, 1 shared menu, %d skipped", s, tc.skipped)
 			}
 		})
+	}
+}
+
+// The JSON schema also lists the <attribute>_wo_version attributes. They exist only in Terraform, so
+// they must not be compared with the device.
+func TestSelectMenusLeavesOutVersionAttrs(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "schema.json")
+	if err := os.WriteFile(file, []byte(`{"provider_schemas":{"registry.terraform.io/terraform-routeros/routeros":{"resource_schemas":{
+	  "routeros_wifi_security":{"block":{"attributes":{
+	    "name":{"type":"string","required":true},
+	    "passphrase":{"type":"string","optional":true,"write_only":true},
+	    "passphrase_wo_version":{"type":"number","optional":true}}}}}}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	groups, err := selectMenus(newReport(false), file, "routeros_wifi_security")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, a := range groups[0].Resources[0].Attrs {
+		got = append(got, a.Name)
+	}
+	if want := []string{"name", "passphrase"}; !slices.Equal(got, want) {
+		t.Errorf("attributes = %q, want %q", got, want)
 	}
 }
 

@@ -1,11 +1,37 @@
 # routeros_file (Resource)
 
 
+`contents` is stored in state. For a file that holds a secret, use `contents_wo` with `contents_wo_version` instead. Terraform 1.11 or later sends the value to the router and does not store it.
+
+* To write a new value, also increase `contents_wo_version`. The file is written again in place. A new value alone does not change the plan.
+* The provider does not read the contents of such a file. If the file is replaced on the router, `size` and `last_modified` in state change, and `terraform plan -refresh-only` shows them, but a normal plan has nothing to do. Increase the version to write the file again. A file that was removed on the router is created again.
+* If you remove both arguments, the file stays on the router, but it becomes empty.
+* If you add `contents_wo` to a file that had `contents` or neither argument, the file is replaced. Older copies of the state still hold the previous contents.
+* An import does not save the contents, because they can be a secret. The next apply writes `contents` or `contents_wo` to the imported file, without replacing it. With neither argument, the file keeps its contents.
+* The data source `routeros_files` still stores the contents of every file it finds in state, so filter it by name.
+
+RouterOS limits the contents to 61439 bytes. A longer value is an error in the plan. Characters outside ASCII take more than one byte.
+
+---
+
 ## Example Usage
 ```terraform
 resource "routeros_file" "test" {
   name     = "test"
   contents = "This is a test"
+}
+
+# A file that holds a secret. The value is not stored in the plan or state.
+variable "api_token" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
+resource "routeros_file" "token" {
+  name                = "token.txt"
+  contents_wo         = var.api_token
+  contents_wo_version = 1
 }
 ```
 
@@ -18,7 +44,11 @@ resource "routeros_file" "test" {
 
 ### Optional
 
-- `contents` (String, Sensitive) The actual content of the file
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
+- `contents` (String, Sensitive) The actual content of the file, up to 61439 bytes. The value is stored in state; use `contents_wo` for a file that holds a secret.
+- `contents_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The actual content of the file, up to 61439 bytes, for a file that holds a secret. This is a write-only attribute (not stored in plan or state); increment `contents_wo_version` to write the file again.
+- `contents_wo_version` (Number) Increment this value to update the write-only `contents_wo` attribute on the router. The first version is 1 or higher.
 
 ### Read-Only
 

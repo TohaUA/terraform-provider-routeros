@@ -1,0 +1,4 @@
+# Properties that a committed fixture has and no resource of the menu supports yet.
+# One "<menu> <property>" per line, for example "/interface/wifi/steering 2g-probe-delay".
+# TestCommittedFixtures fails for a missing property that is not listed here, and for a line that is
+# no longer needed.
