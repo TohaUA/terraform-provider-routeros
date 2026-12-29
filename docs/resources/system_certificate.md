@@ -120,7 +120,7 @@ EOT
 - `days_valid` (Number) Certificate lifetime.
 - `import` (Block List, Max: 1) (see [below for nested schema](#nestedblock--import))
 - `import_wo_version` (Number) Increment this value to force replacement and re-apply the write-only `import` configuration.
-- `key_size` (String)
+- `key_size` (String) RSA key length or elliptic curve name. `secp256r1` is another name for `prime256v1` that RouterOS accepts from 7.26; the router always reports `prime256v1`.
 - `key_usage` (Set of String) Detailed key usage descriptions can be found in RFC 5280.
 - `locality` (String) Locality Name (eg, city).
 - `organization` (String) Organizational Unit Name (eg, section)

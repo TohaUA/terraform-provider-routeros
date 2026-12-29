@@ -336,3 +336,39 @@ func without726Inputs(s map[string]*schema.Schema, m interface{}, attributes ...
 	}
 	return request
 }
+
+// certificateCurve maps the curve name RouterOS 7.26 added to the name every
+// build reports. Observed on CHR over API and REST: 7.25.3 rejects secp256r1;
+// 7.26rc4 accepts it and reads it back as prime256v1.
+func certificateCurve(name string) string {
+	if name == "secp256r1" {
+		return "prime256v1"
+	}
+	return name
+}
+
+// certificateCurveCustomizeDiff refuses the secp256r1 spelling at plan time on
+// a router older than 7.26. An unknown router version is left to the router.
+func certificateCurveCustomizeDiff(_ context.Context, d *schema.ResourceDiff, m interface{}) error {
+	raw := d.GetRawConfig()
+	if raw.IsNull() || !raw.Type().HasAttribute("key_size") {
+		return nil
+	}
+	v := raw.GetAttr("key_size")
+	if v.IsNull() || !v.IsKnown() || v.AsString() != "secp256r1" {
+		return nil
+	}
+	vc, ok := m.(versionedClient)
+	if !ok || vc.GetRouterOSVersion() == "" {
+		return nil
+	}
+	ros := vc.GetRouterOSVersion()
+	version, err := parseRouterOSVersion(ros)
+	if err != nil {
+		return err
+	}
+	if minimum, _ := parseRouterOSVersion(tlsVersions726Minimum); version < minimum {
+		return fmt.Errorf("key_size \"secp256r1\" requires RouterOS %s or later; connected router runs %s. Use \"prime256v1\", the same curve", tlsVersions726Minimum, ros)
+	}
+	return nil
+}

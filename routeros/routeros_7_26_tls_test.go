@@ -295,3 +295,78 @@ func TestRouterOS726FetchTLSVersion(t *testing.T) {
 		}
 	})
 }
+
+// secp256r1 is the 7.26 name for prime256v1. Observed on CHR over API and
+// REST: 7.25.3 rejects it; 7.26rc4 accepts it and reads back prime256v1.
+func TestRouterOS726CertificateCurveAlias(t *testing.T) {
+	r := ResourceSystemCertificate()
+	str := cty.StringVal
+	plan := func(build string, prior map[string]string, curve string) (*terraform.InstanceDiff, error) {
+		values := map[string]cty.Value{"name": str("c"), "common_name": str("c"), "key_size": str(curve)}
+		raw, legacy := map[string]cty.Value{}, map[string]interface{}{}
+		for attr, typ := range r.CoreConfigSchema().ImpliedType().AttributeTypes() {
+			raw[attr] = cty.NullVal(typ)
+		}
+		for name, value := range values {
+			raw[name] = value
+			legacy[name] = legacyValue726(value)
+		}
+		config := terraform.NewResourceConfigRaw(legacy)
+		config.CtyValue = cty.ObjectVal(raw)
+		state := &terraform.InstanceState{Attributes: map[string]string{}, RawConfig: config.CtyValue}
+		if prior != nil {
+			state.ID = "*1"
+			state.Attributes = map[string]string{"id": "*1", "name": "c", "common_name": "c"}
+			for k, v := range prior {
+				state.Attributes[k] = v
+			}
+		}
+		return r.Diff(context.Background(), state, config, &recorder726{build: build, transport: TransportREST})
+	}
+
+	if _, errs := r.Schema["key_size"].ValidateFunc("secp256r1", "key_size"); len(errs) != 0 {
+		t.Errorf("secp256r1 rejected: %v", errs)
+	}
+	t.Run("refused at plan before 7.26", func(t *testing.T) {
+		if _, err := plan("7.25.3 (stable)", nil, "secp256r1"); err == nil || !strings.Contains(err.Error(), "requires RouterOS 7.26") {
+			t.Errorf("secp256r1 on 7.25.3: err = %v, want the version error", err)
+		}
+		if _, err := plan("7.25.3 (stable)", nil, "prime256v1"); err != nil {
+			t.Errorf("prime256v1 on 7.25.3: %v", err)
+		}
+		diff, err := plan("7.26rc4 (testing)", nil, "secp256r1")
+		if err != nil {
+			t.Fatalf("secp256r1 on 7.26rc4: %v", err)
+		}
+		// The name the user chose is what a create sends.
+		if diff == nil || diff.Attributes["key_size"] == nil || diff.Attributes["key_size"].New != "secp256r1" {
+			t.Errorf("create plan = %v, want key_size secp256r1", diff)
+		}
+	})
+	t.Run("the reported name does not plan a replacement", func(t *testing.T) {
+		replaces := func(prior, curve string) bool {
+			diff, err := plan("7.26rc4 (testing)", map[string]string{"key_size": prior}, curve)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if diff == nil {
+				return false
+			}
+			_, changed := diff.Attributes["key_size"]
+			return changed
+		}
+		if replaces("prime256v1", "secp256r1") {
+			t.Error("secp256r1 against a reported prime256v1 plans a change")
+		}
+		if replaces("prime256v1", "prime256v1") {
+			t.Error("unchanged curve plans a change")
+		}
+		// The suppression must not hide a real change of curve.
+		if !replaces("prime256v1", "secp384r1") {
+			t.Error("a different curve plans no change")
+		}
+		if !replaces("secp384r1", "secp256r1") {
+			t.Error("secp384r1 to secp256r1 plans no change")
+		}
+	})
+}

@@ -303,3 +303,44 @@ resource "routeros_tool_fetch" "tls" {
 		})
 	}
 }
+
+// TestAccRouterOS726CertificateCurveAlias creates a self-signed certificate
+// with the secp256r1 name. On 7.26 the router reports prime256v1 and the next
+// plan is empty; before 7.26 the plan is refused.
+func TestAccRouterOS726CertificateCurveAlias(t *testing.T) {
+	if os.Getenv("TF_ACC") != "" && os.Getenv("ROS_VERSION") == "" {
+		t.Skip("set ROS_VERSION to the router's build: the expected outcome depends on it")
+	}
+	const address = "routeros_system_certificate.curve"
+	config := providerConfig + `
+resource "routeros_system_certificate" "curve" {
+  name        = "tf-726-curve"
+  common_name = "tf-726-curve"
+  key_size    = "secp256r1"
+  sign {
+  }
+}
+`
+	step := resource.TestStep{Config: config, Check: resource.ComposeTestCheckFunc(
+		resource.TestCheckResourceAttr(address, "key_size", "prime256v1"),
+		resource.TestCheckResourceAttr(address, "key_type", "ec"),
+		resource.TestCheckResourceAttrSet(address, "fingerprint"),
+	)}
+	steps := []resource.TestStep{step, {Config: config, PlanOnly: true}}
+	if strings.HasPrefix(os.Getenv("ROS_VERSION"), "7.25") {
+		steps = []resource.TestStep{{Config: config, ExpectError: regexp.MustCompile(`"secp256r1" requires RouterOS 7\.26 or later`)}}
+	}
+	for _, name := range testNames {
+		t.Run(name, func(t *testing.T) {
+			resource.Test(t, resource.TestCase{
+				PreCheck: func() {
+					testAccPreCheck(t)
+					testSetTransportEnv(t, name)
+				},
+				ProviderFactories: testAccProviderFactories,
+				CheckDestroy:      testCheckResourceDestroy("/certificate", "routeros_system_certificate"),
+				Steps:             steps,
+			})
+		})
+	}
+}
