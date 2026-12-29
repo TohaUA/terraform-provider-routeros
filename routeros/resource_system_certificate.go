@@ -198,8 +198,15 @@ func ResourceSystemCertificate() *schema.Resource {
 			Optional: true,
 			Computed: true,
 			ForceNew: true,
+			Description: "RSA key length or elliptic curve name. `secp256r1` is another name for `prime256v1` " +
+				"that RouterOS accepts from 7.26; the router always reports `prime256v1`.",
 			ValidateFunc: validation.StringInSlice([]string{"1024", "1536", "2048", "4096", "8192",
-				"prime256v1", "secp384r1", "secp521r1"}, false),
+				"prime256v1", "secp256r1", "secp384r1", "secp521r1"}, false),
+			// The router stores secp256r1 as prime256v1; without this the alias
+			// would plan a replacement on every run.
+			DiffSuppressFunc: func(_, old, new string, _ *schema.ResourceData) bool {
+				return old == new || certificateCurve(old) == certificateCurve(new)
+			},
 		},
 		"key_usage": {
 			Type:        schema.TypeSet,
@@ -653,6 +660,8 @@ func ResourceSystemCertificate() *schema.Resource {
 		Importer: &schema.ResourceImporter{
 			StateContext: ImportStateCustomContext(resSchema),
 		},
+
+		CustomizeDiff: certificateCurveCustomizeDiff,
 
 		Schema: resSchema,
 	}
