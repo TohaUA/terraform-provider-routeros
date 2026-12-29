@@ -40,6 +40,12 @@ func readAPICommandWords(r io.Reader) ([]string, error) {
 				return nil, err
 			}
 			length = (int(b0&^0xC0) << 8) | int(b1)
+		case b0&0xE0 == 0xC0:
+			var rest [2]byte
+			if _, err := io.ReadFull(br, rest[:]); err != nil {
+				return nil, err
+			}
+			length = (int(b0&^0xE0) << 16) | (int(rest[0]) << 8) | int(rest[1])
 		default:
 			return nil, fmt.Errorf("unsupported length prefix 0x%02x", b0)
 		}

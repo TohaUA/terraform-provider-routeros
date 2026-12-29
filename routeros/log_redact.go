@@ -67,8 +67,9 @@ func loadSensitiveNames() {
 		// block ("input.auth-key") or marked for unset ("!password") -- and whose
 		// value is a non-empty string. An empty value is an unset and has nothing
 		// to hide, so it is left as it is rather than logged as if it held a secret.
+		// A reply that was cut off can end inside the value.
 		sensitiveJSONField = regexp.MustCompile(
-			`("!?(?:[a-z0-9/-]+\.)*(?:` + strings.Join(names, "|") + `)"\s*:\s*)"(?:[^"\\]|\\.)+"`)
+			`("!?(?:[a-z0-9/-]+\.)*(?:` + strings.Join(names, "|") + `)"\s*:\s*)"(?:[^"\\]|\\.)+(?:"|\\?$)`)
 	})
 }
 
