@@ -3,16 +3,20 @@ package routeros
 import (
 	"context"
 	"fmt"
+	"os"
+	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
-// TestAccRouterOS726TLSProbe records which tls-version values each menu
-// accepts on the connected build. It changes nothing in the provider: the
-// log lines are the observation.
-func TestAccRouterOS726TLSProbe(t *testing.T) {
+// TestAccRouterOS726TLSVersions sets every tls-version choice on each of the
+// five menus through the raw client and requires the connected build to
+// answer as the provider's version check assumes: before 7.26 only the legacy
+// pair is accepted, from 7.26 all five are. The log lines are the observation.
+func TestAccRouterOS726TLSVersions(t *testing.T) {
 	values := []string{"any", "only-1.2", "only-1.3", "min-1.2", "min-1.3", "bogus-9.9"}
 	for _, name := range testNames {
 		t.Run(name, func(t *testing.T) {
@@ -26,8 +30,27 @@ func TestAccRouterOS726TLSProbe(t *testing.T) {
 					Config: testAccDatasourceSystemResourceConfig(),
 					Check: testAccCheckBuild(t, name, func(c Client, _ *terraform.State) error {
 						build := c.(interface{ GetRouterOSBuild() string }).GetRouterOSBuild()
+						var failures []string
 						obs := func(path, value, result string) {
 							t.Logf("OBS726 build=%q transport=%s path=%s value=%s %s", build, name, path, value, result)
+							if strings.Contains(result, "-failed") {
+								failures = append(failures, path+" "+value+": "+result)
+								return
+							}
+							if strings.HasPrefix(value, "(") {
+								return
+							}
+							// The provider check is the expectation.
+							wantAccepted := value != "bogus-9.9" && checkTLSVersion726(value, c) == nil
+							accepted := strings.HasPrefix(result, "accepted readback="+value)
+							// From 7.26 the SSTP server takes the TLS 1.3 choices only
+							// with a certificate; that answer still recognises the value.
+							if wantAccepted && strings.Contains(result, "TLS 1.3 requires a certificate") {
+								return
+							}
+							if accepted != wantAccepted {
+								failures = append(failures, fmt.Sprintf("%s %s: %s, want accepted=%t", path, value, result, wantAccepted))
+							}
 						}
 						readBack := func(path, id string) string {
 							rows, err := ReadItems(&ItemId{Id, id}, path, c)
@@ -119,9 +142,54 @@ func TestAccRouterOS726TLSProbe(t *testing.T) {
 								obs(sstp, v, "accepted readback="+got)
 							}
 						}
+						if len(failures) != 0 {
+							return fmt.Errorf("tls-version behaviour differs from the provider check on %s:\n%s", build, strings.Join(failures, "\n"))
+						}
 						return nil
 					}),
 				}},
+			})
+		})
+	}
+}
+
+// TestAccRouterOS726TLSVersionsPlan drives the same choice through Terraform:
+// a 7.26 router applies and reads back the new values, and an older router is
+// refused at plan time, before any request.
+func TestAccRouterOS726TLSVersionsPlan(t *testing.T) {
+	const address = "routeros_interface_ovpn_client.tls"
+	config := func(version string) string {
+		return providerConfig + fmt.Sprintf(`
+resource "routeros_interface_ovpn_client" "tls" {
+  name        = "tls-version-plan"
+  user        = "user1"
+  connect_to  = "192.0.2.10"
+  disabled    = true
+  tls_version = %q
+}
+`, version)
+	}
+	applied := func(version string) resource.TestStep {
+		return resource.TestStep{Config: config(version), Check: resource.TestCheckResourceAttr(address, "tls_version", version)}
+	}
+	steps := []resource.TestStep{applied("only-1.2")}
+	if strings.HasPrefix(os.Getenv("ROS_VERSION"), "7.25") {
+		steps = append(steps, resource.TestStep{
+			Config:      config("min-1.2"),
+			ExpectError: regexp.MustCompile(`requires RouterOS 7\.26 or later`),
+		})
+	} else {
+		steps = append(steps, applied("min-1.2"), applied("only-1.3"), applied("min-1.3"), applied("any"))
+	}
+	for _, name := range testNames {
+		t.Run(name, func(t *testing.T) {
+			resource.Test(t, resource.TestCase{
+				PreCheck: func() {
+					testAccPreCheck(t)
+					testSetTransportEnv(t, name)
+				},
+				ProviderFactories: testAccProviderFactories,
+				Steps:             steps,
 			})
 		})
 	}

@@ -1,6 +1,8 @@
 package routeros
 
 import (
+	"context"
+	"fmt"
 	"maps"
 	"path"
 	"slices"
@@ -8,6 +10,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
 
 // routerOS726Records is the catalog consulted by the write and command checks.
@@ -234,4 +237,47 @@ func checkArguments726(menuPath string, args MikrotikItem, c Client) diag.Diagno
 		}
 	}
 	return g.diags
+}
+
+// TLS version choices of /ip/service, the OpenVPN client and server and the
+// SSTP client and server. Observed on CHR over API and REST: 7.25.3 accepts
+// only the legacy pair and answers "input does not match any value of
+// tls-version" to the rest; 7.26rc4 accepts all five.
+var (
+	tlsVersionsLegacy = []string{"any", "only-1.2"}
+	tlsVersions726    = []string{"only-1.3", "min-1.2", "min-1.3"}
+)
+
+const tlsVersions726Minimum = "7.26"
+
+func validateTLSVersion() schema.SchemaValidateFunc {
+	return validation.StringInSlice(append(slices.Clone(tlsVersionsLegacy), tlsVersions726...), false)
+}
+
+// checkTLSVersion726 rejects a 7.26 choice on an older router before any
+// request is sent. An unknown router version is left to the router.
+func checkTLSVersion726(value string, m interface{}) error {
+	if !slices.Contains(tlsVersions726, value) {
+		return nil
+	}
+	vc, ok := m.(versionedClient)
+	if !ok || vc.GetRouterOSVersion() == "" {
+		return nil
+	}
+	ros := vc.GetRouterOSVersion()
+	version, err := parseRouterOSVersion(ros)
+	if err != nil {
+		return err
+	}
+	if minimum, _ := parseRouterOSVersion(tlsVersions726Minimum); version < minimum {
+		return fmt.Errorf("tls_version %q requires RouterOS %s or later; connected router runs %s, which accepts only %s",
+			value, tlsVersions726Minimum, ros, strings.Join(tlsVersionsLegacy, " and "))
+	}
+	return nil
+}
+
+// tlsVersionCustomizeDiff applies checkTLSVersion726 at plan time.
+func tlsVersionCustomizeDiff(_ context.Context, d *schema.ResourceDiff, m interface{}) error {
+	value, _ := d.Get("tls_version").(string)
+	return checkTLSVersion726(value, m)
 }
