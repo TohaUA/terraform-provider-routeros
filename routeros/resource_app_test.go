@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -138,6 +139,10 @@ func TestAppRejectsCatalogMutation(t *testing.T) {
 		t.Run(operation, func(t *testing.T) {
 			r := ResourceApp()
 			d := resourceDataWithRawConfig(r, "*1", map[string]cty.Value{"yaml": cty.StringVal(appTestYAML)})
+			// What the state of every custom App has.
+			if err := d.Set("custom", true); err != nil {
+				t.Fatal(err)
+			}
 			c := &appTestClient{row: MikrotikItem{".id": "*1", "name": "catalog", "custom": "false", "yaml": appTestYAML}}
 			f := r.ReadContext
 			if operation == "update" {
@@ -332,7 +337,7 @@ func TestAppCapturedContract(t *testing.T) {
 				}
 			}
 			for name, field := range r.Schema {
-				if strings.HasPrefix(name, "___") || field.Computed || name == "triggers" || name == "arguments" {
+				if strings.HasPrefix(name, "___") || field.Computed || name == "triggers" || name == "arguments" || slices.Contains(appSwitches, name) {
 					continue
 				}
 				if !args[SnakeToKebab(name)] {
