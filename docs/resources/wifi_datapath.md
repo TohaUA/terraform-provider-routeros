@@ -1,5 +1,5 @@
 # routeros_wifi_datapath (Resource)
-
+Removing an attribute from the configuration unsets it on the router, and the plan shows it. For this the provider remembers what the configuration has set, at every successful apply that changes the resource. An imported resource and state from a provider version without this feature start without this record: until such an apply, a removal can stay without a plan, and the value stays on the router. Not unset: `disabled`.
 
 ## Example Usage
 ```terraform

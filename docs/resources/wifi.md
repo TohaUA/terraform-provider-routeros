@@ -1,5 +1,5 @@
 # routeros_wifi (Resource)
-
+Removing an attribute or a key of an inline map from the configuration unsets it on the router, and the plan shows it. For this the provider remembers what the configuration has set, at every successful apply that changes the resource. An imported resource and state from a provider version without this feature start without this record: until such an apply, a removal can stay without a plan, and the value stays on the router. Not unset: `arp_timeout`, `deprioritize_unii_3_4`, `disabled` and `mac_address`.
 
 ## Example Usage
 ```terraform
