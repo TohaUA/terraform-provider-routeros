@@ -26,7 +26,7 @@
       "passed": 416,
       "failed": 0,
       "skipped": 15,
-      "note": "10 of the 416 passes were hardware-only placeholders that logged a message and asserted nothing. They are listed under placeholders and now report as skipped."
+      "note": "10 of the 416 passes were hardware-only placeholders that logged a message and asserted nothing. They are listed under placeholders; nine now report as skipped and one was deleted."
     },
     "duration_seconds": 1055,
     "tested_ref": "22d44122dbcd19e2fa3ff40dcee697989c366bd4 (pull/133/merge)",

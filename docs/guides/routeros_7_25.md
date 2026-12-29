@@ -37,8 +37,9 @@ for maintenance-release runtime checks.
 The full acceptance suite passes on RouterOS 7.25.3 over API and REST. The
 [7.25.3 validation record](https://github.com/TohaUA/terraform-provider-routeros/blob/main/tools/schema_changes/routeros-7.25.3-validation.json)
 lists the run, the pinned image digest, every skipped test with its missing
-prerequisite, and the lab cases that a single CHR cannot cover: an OSPF adjacency,
-an OpenVPN tunnel, and veth with the container package.
+prerequisite, and the cases this run could not cover: an OSPF adjacency and an
+OpenVPN tunnel, which need a second router, and delayed veth link-up, which needs
+the container package and container device mode that the CI image lacks.
 
 RouterOS 7.25.2 canonicalizes surrounding whitespace in WireGuard peer public
 keys. The provider treats that padding as equivalent while preserving actual key
