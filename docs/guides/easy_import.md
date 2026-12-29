@@ -51,6 +51,58 @@ can appear in several lists, so use the RouterOS ID when a lookup is ambiguous.
 Check the reference page for resources with a custom importer.
 [Firewall address-list reference](../resources/ip_firewall_addr_list.md)
 
+## Import by identity
+
+With Terraform 1.12 or later, an `import` block can name the object by its identity instead of an ID. Resources with a
+list resource have one, see the next section. It is `id`, the RouterOS `.id`, for an object, and `path`, the menu, for a
+resource that manages the settings of a menu.
+
+```terraform
+import {
+  to = routeros_ip_firewall_addr_list.monitoring
+  identity = {
+    id = "*A"
+  }
+}
+
+import {
+  to = routeros_snmp.settings
+  identity = {
+    path = "/snmp"
+  }
+}
+```
+
+A state from a provider version without identities needs no change, and a normal plan stays empty. A drift check with
+`terraform plan -refresh-only -detailed-exitcode` returns 2 for these resources, although it prints "No changes", until
+one `terraform apply` has stored the identities.
+
+## Find objects with terraform query
+
+Terraform 1.14 or later can list existing objects of [these resources](../index.md#compatibility). Describe them in a
+file such as `find.tfquery.hcl`, next to the provider configuration.
+
+```terraform
+list "routeros_ip_firewall_addr_list" "monitoring" {
+  provider = routeros
+
+  config {
+    filter = { list = "monitoring" }
+  }
+}
+```
+
+`terraform query` prints what it finds, but at most 100 objects, and it does not say when there are more. Add
+`limit = 1000` to the `list` block, next to `provider`, for a longer list. This command also writes the `resource` and
+`import` blocks:
+
+```sh
+terraform query -generate-config-out=generated.tf
+```
+
+Review the file, delete the objects that Terraform should not manage, and run `terraform plan`. The file has no secrets:
+add those yourself. [Firewall address-list query reference](../list-resources/ip_firewall_addr_list.md)
+
 ## Bulk discovery and adoption
 
 The repository's SSH-based importer can inspect supported menus and produce

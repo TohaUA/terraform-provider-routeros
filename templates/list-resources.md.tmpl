@@ -1,0 +1,28 @@
+# {{.Name}} ({{.Type}})
+{{ .Description | trimspace }}
+
+List resources need Terraform 1.14 or later. A query only reads from the router.
+
+## Example Usage
+Put the `list` block into a file with a name that ends in `.tfquery.hcl`, next to the files with the provider configuration.
+
+{{ tffile .ExampleFile }}
+
+## Running the query
+
+`terraform query` prints the identity and a display name of every result. This command also writes a `resource` block and an
+`import` block for each of them:
+
+```sh
+terraform query -generate-config-out=generated.tf
+```
+
+Review the file, delete what Terraform should not manage, and continue with `terraform plan`.
+
+- **Limit:** a `list` block returns at most 100 results unless it sets `limit`. The router sends the whole menu in any
+  case, or what matches the filter, so use a filter for a large one.
+- **Attributes:** with `include_resource = true`, a result has the attributes of the resource
+  [`{{.Name}}`](../resources/{{ index (split .Name "routeros_") 1 }}.md).
+- **Secrets:** the provider leaves them out of the results and of the generated configuration. They are null there.
+
+{{ .SchemaMarkdown | trimspace }}
