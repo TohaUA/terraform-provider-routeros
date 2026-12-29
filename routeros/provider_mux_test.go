@@ -355,42 +355,91 @@ func TestMuxServerConfigureUnknownValuesMatchesSDK(t *testing.T) {
 	}
 }
 
-// Terraform writes this configuration for `terraform plan -generate-config-out`. An "id" in it fails validation, because
-// no resource declares one.
-func TestMuxServerGeneratedConfigOmitsID(t *testing.T) {
+// Terraform writes this configuration for `terraform plan -generate-config-out`. It has to stay what Terraform derives on
+// its own for a provider without GenerateResourceConfig.
+func TestMuxServerGeneratedConfig(t *testing.T) {
 	testClearProviderEnv(t)
-
 	server := testMuxServer(t, NewProvider())
-	const typeName = "routeros_interface_list"
-	stateType := testProviderSchema(t, server).ResourceSchemas[typeName].ValueType()
+	schemas := testProviderSchema(t, server).ResourceSchemas
 
-	values := map[string]tftypes.Value{}
-	for name, attrType := range stateType.(tftypes.Object).AttributeTypes {
-		values[name] = tftypes.NewValue(attrType, nil)
-	}
-	values["id"] = tftypes.NewValue(tftypes.String, "*1")
-	values["name"] = tftypes.NewValue(tftypes.String, "lan")
+	text := func(value string) tftypes.Value { return tftypes.NewValue(tftypes.String, value) }
+	number := func(value int) tftypes.Value { return tftypes.NewValue(tftypes.Number, value) }
 
-	state, err := tfprotov6.NewDynamicValue(stateType, tftypes.NewValue(stateType, values))
-	if err != nil {
-		t.Fatalf("failed to encode the state: %v", err)
-	}
+	for name, tc := range map[string]struct {
+		typeName string
+		state    map[string]tftypes.Value
+		dropped  []string
+	}{
+		"implicit id": {
+			"routeros_interface_list", map[string]tftypes.Value{"id": text("*1"), "name": text("lan")}, []string{"id"},
+		},
+		"read-only attribute": {
+			"routeros_interface_list",
+			map[string]tftypes.Value{"name": text("lan"), "builtin": tftypes.NewValue(tftypes.Bool, false)},
+			[]string{"builtin"},
+		},
+		// RouterOS can return an unused alternative as an empty string. It must not displace the one in use.
+		"empty alternative of ExactlyOneOf": {
+			"routeros_ip_dns_adlist", map[string]tftypes.Value{"file": text(""), "url": text("https://example.com/list")},
+			[]string{"file"},
+		},
+		"empty image file": {
+			"routeros_container", map[string]tftypes.Value{"file": text(""), "remote_image": text("library/alpine")},
+			[]string{"file"},
+		},
+		"empty record name": {
+			"routeros_ip_dns_record", map[string]tftypes.Value{"name": text(""), "regexp": text(".*"), "type": text("A")},
+			[]string{"name"},
+		},
+		"empty side of ConflictsWith": {
+			"routeros_ip_ipsec_mode_config",
+			map[string]tftypes.Value{"name": text("vpn"), "address": text(""), "address_pool": text("pool")},
+			[]string{"address"},
+		},
+		// Both are real values. The user has to choose, so none may disappear without a message.
+		"conflicting values": {
+			"routeros_ip_dns_record",
+			map[string]tftypes.Value{"name": text("a.example"), "address": text("192.0.2.1"), "cname": text("b.example"), "mx_preference": number(0)},
+			nil,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			stateType := schemas[tc.typeName].ValueType()
+			values := map[string]tftypes.Value{}
+			for name, attrType := range stateType.(tftypes.Object).AttributeTypes {
+				values[name] = tftypes.NewValue(attrType, nil)
+			}
+			for name, value := range tc.state {
+				if _, ok := values[name]; !ok {
+					t.Fatalf("%s has no attribute %s", tc.typeName, name)
+				}
+				values[name] = value
+			}
 
-	resp, err := server.GenerateResourceConfig(context.Background(),
-		&tfprotov6.GenerateResourceConfigRequest{TypeName: typeName, State: &state})
-	if err != nil {
-		t.Fatalf("GenerateResourceConfig() failed: %v", err)
-	}
-	if len(resp.Diagnostics) != 0 {
-		t.Fatalf("GenerateResourceConfig() returned diagnostics: %+v", resp.Diagnostics)
-	}
+			state, err := tfprotov6.NewDynamicValue(stateType, tftypes.NewValue(stateType, values))
+			if err != nil {
+				t.Fatalf("failed to encode the state: %v", err)
+			}
+			resp, err := server.GenerateResourceConfig(context.Background(),
+				&tfprotov6.GenerateResourceConfigRequest{TypeName: tc.typeName, State: &state})
+			if err != nil {
+				t.Fatalf("GenerateResourceConfig() failed: %v", err)
+			}
+			if len(resp.Diagnostics) != 0 {
+				t.Fatalf("GenerateResourceConfig() returned diagnostics: %+v", resp.Diagnostics)
+			}
+			config, err := resp.Config.Unmarshal(stateType)
+			if err != nil {
+				t.Fatalf("failed to decode the configuration: %v", err)
+			}
 
-	config, err := resp.Config.Unmarshal(stateType)
-	if err != nil {
-		t.Fatalf("failed to decode the configuration: %v", err)
-	}
-	values["id"] = tftypes.NewValue(tftypes.String, nil)
-	if want := tftypes.NewValue(stateType, values); !config.Equal(want) {
-		t.Errorf("generated configuration = %s, want %s", config, want)
+			for _, name := range tc.dropped {
+				values[name] = tftypes.NewValue(values[name].Type(), nil)
+			}
+			if want := tftypes.NewValue(stateType, values); !config.Equal(want) {
+				diff, _ := want.Diff(config)
+				t.Errorf("generated configuration differs: %v", diff)
+			}
+		})
 	}
 }
