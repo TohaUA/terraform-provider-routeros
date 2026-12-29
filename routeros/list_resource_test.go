@@ -352,6 +352,9 @@ func (tf *testTerraform) identityData(typeName, value string) *tfprotov6.Resourc
 		map[string]tftypes.Value{testListed(tf.t, typeName).identityAttribute(): tftypes.NewValue(tftypes.String, value)}))}
 }
 
+// testNullValue stands for null in a filter.
+const testNullValue = "<null>"
+
 // listConfig encodes a config block. A nil filter leaves out the block, which Terraform sends as a null object.
 func (tf *testTerraform) listConfig(typeName string, filter map[string]string) *tfprotov6.DynamicValue {
 	tf.t.Helper()
@@ -363,6 +366,9 @@ func (tf *testTerraform) listConfig(typeName string, filter map[string]string) *
 	values := map[string]tftypes.Value{}
 	for name, value := range filter {
 		values[name] = tftypes.NewValue(tftypes.String, value)
+		if value == testNullValue {
+			values[name] = tftypes.NewValue(tftypes.String, nil)
+		}
 	}
 
 	return tf.encode(tftypes.NewValue(configType, map[string]tftypes.Value{
@@ -581,7 +587,7 @@ func TestListResourceFilterNames(t *testing.T) {
 
 	const typeName = "routeros_interface_vlan"
 	tf := newTestTerraform(t, "REST", NewProvider(), testMenus)
-	for name, want := range map[string]string{"vlan_id": "", "vlan-id": "Invalid attribute name"} {
+	for name, want := range map[string]string{"vlan_id": "", "id": "", "dynamic": "", "vlan-id": "Invalid attribute name", "vlan": "Invalid attribute name", MetaResourcePath: "Invalid attribute name"} {
 		resp, err := tf.ProviderServer.(tfprotov6.ListResourceServer).ValidateListResourceConfig(context.Background(),
 			&tfprotov6.ValidateListResourceConfigRequest{TypeName: typeName, Config: tf.listConfig(typeName, map[string]string{name: "10"})})
 		if err != nil {
@@ -591,6 +597,22 @@ func TestListResourceFilterNames(t *testing.T) {
 			t.Errorf("%s: diagnostics = %q, want %q", name, got, want)
 		}
 	}
+}
+
+// A variable can be null. Without the condition, the query would list every object.
+func TestListResourceRefusesANullFilterValue(t *testing.T) {
+	testTransports(t, func(t *testing.T, transport string) {
+		tf := newTestTerraform(t, transport, NewProvider(), testMenus)
+		for attribute, want := range map[string]string{"name": "Missing filter value", "nam": "Invalid attribute name"} {
+			results := tf.list("routeros_interface_list", map[string]string{attribute: testNullValue}, false, 100)
+			if len(results) != 1 || !strings.Contains(testDiagnosticText(results[0].Diagnostics), want) {
+				t.Errorf("%s: want one result with the error %q, got %+v", attribute, want, results)
+			}
+		}
+		if got := tf.router.received(); len(got) != 0 {
+			t.Errorf("the router received %q", got)
+		}
+	})
 }
 
 // A listed object is what an import by its identity reads, but without secrets. The configuration that Terraform

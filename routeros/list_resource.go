@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -91,7 +92,7 @@ func (l *routerListResource) ListResourceConfigSchema(_ context.Context, _ list.
 				Optional:    true,
 				MarkdownDescription: "Names of resource attributes with the value RouterOS must report for each, for example " +
 					"`{ disabled = \"false\" }`. Only objects that match all of them are listed.",
-				Validators: []validator.Map{keyNamesValidator{}},
+				Validators: []validator.Map{filterValidator{l.resource}},
 			},
 		},
 	}
@@ -130,12 +131,20 @@ func (l *routerListResource) List(ctx context.Context, req list.ListRequest, str
 		return
 	}
 
+	// The configuration was validated before the values of variables were known.
+	var checked validator.MapResponse
+	filterValidator{l.resource}.ValidateMap(ctx, validator.MapRequest{Path: path.Root(KeyFilter), ConfigValue: filter}, &checked)
+	if checked.Diagnostics.HasError() {
+		stream.Results = list.ListResultsStreamDiagnostics(checked.Diagnostics)
+		return
+	}
+
 	menu := resourceMenu(l.resource)
 	renamed := driftAttributeSlice.GetDriftMap(menu, false)
 	renamed["id"] = Id.String()
 	conditions := map[string]any{}
 	for name, value := range filter.Elements() {
-		if value, ok := value.(types.String); ok && !value.IsNull() {
+		if value, ok := value.(types.String); ok {
 			conditions[cmp.Or(renamed[name], name)] = value.ValueString()
 		}
 	}
@@ -245,20 +254,26 @@ func (l *routerListResource) result(ctx context.Context, req list.ListRequest, d
 	return result
 }
 
-// keyNamesValidator is ValidationMapKeyNames for a Framework attribute.
-type keyNamesValidator struct{}
+// filterValidator refuses what would silently list too much or nothing: a condition without a value, and a name that the
+// resource does not have.
+type filterValidator struct{ resource *schema.Resource }
 
-func (keyNamesValidator) Description(context.Context) string {
-	return "attribute names may only contain lowercase alphanumeric characters and underscores"
+func (filterValidator) Description(context.Context) string {
+	return "every name must be an attribute of the resource, and every value must be set"
 }
 
-func (v keyNamesValidator) MarkdownDescription(ctx context.Context) string { return v.Description(ctx) }
+func (v filterValidator) MarkdownDescription(ctx context.Context) string { return v.Description(ctx) }
 
-func (v keyNamesValidator) ValidateMap(ctx context.Context, req validator.MapRequest, resp *validator.MapResponse) {
-	for name := range req.ConfigValue.Elements() {
-		if !reTerraformField.MatchString(name) {
+func (v filterValidator) ValidateMap(_ context.Context, req validator.MapRequest, resp *validator.MapResponse) {
+	for name, value := range req.ConfigValue.Elements() {
+		_, known := v.resource.Schema[name]
+		known = known && !strings.HasPrefix(name, "___") // the metadata, such as MetaResourcePath
+		if !known && name != "id" && !slices.Contains(unlistedFlags, name) {
 			resp.Diagnostics.AddAttributeError(req.Path.AtMapKey(name), "Invalid attribute name",
-				fmt.Sprintf("The %s, got: %q", v.Description(ctx), name))
+				fmt.Sprintf("The resource has no attribute %q.", name))
+		} else if value.IsNull() {
+			resp.Diagnostics.AddAttributeError(req.Path.AtMapKey(name), "Missing filter value",
+				fmt.Sprintf("The value of %q is null. Leave the attribute out to list objects with any value.", name))
 		}
 	}
 }
