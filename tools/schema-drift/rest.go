@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -15,7 +16,8 @@ import (
 	"time"
 )
 
-// Client is a GET-only RouterOS REST client. It never issues any other HTTP method.
+// Client is a read-only RouterOS REST client. It sends GET requests and, for -capture, POST requests to
+// /console/inspect (see Client.inspect). It never sends anything else.
 type Client struct {
 	Base     string // "https://router" (no /rest suffix)
 	Username string
@@ -129,22 +131,30 @@ func normalizeBase(host string) string {
 // Get fetches a menu ("/ip/service") and returns its items. A singleton (settings) menu is
 // returned as one item. Values are stringified; RouterOS returns everything as strings anyway.
 func (c *Client) Get(menu string) ([]map[string]string, error) {
-	req, err := http.NewRequest(http.MethodGet, c.Base+"/rest"+menu, nil)
+	status, body, err := c.send(http.MethodGet, menu, nil)
 	if err != nil {
 		return nil, err
+	}
+	return DecodeMenuResponse(status, body)
+}
+
+func (c *Client) send(method, path string, payload []byte) (status int, body []byte, err error) {
+	req, err := http.NewRequest(method, c.Base+"/rest"+path, bytes.NewReader(payload))
+	if err != nil {
+		return 0, nil, err
 	}
 	req.SetBasicAuth(c.Username, c.Password)
 	req.Header.Set("Accept", "application/json")
+	if payload != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return nil, err
+		return 0, nil, err
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-	return DecodeMenuResponse(resp.StatusCode, body)
+	body, err = io.ReadAll(resp.Body)
+	return resp.StatusCode, body, err
 }
 
 var reNoSuchCommand = regexp.MustCompile(`no such command`)
