@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"os"
 	"strings"
@@ -56,18 +57,48 @@ func main() {
 	}
 	defer client.Close()
 
+	if err := setupRouterOS(client.RunArgs, os.Getenv("ROS_VERSION")); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func verifyRouterOSBuild(raw, expected string) error {
+	fields := strings.Fields(raw)
+	if len(fields) == 0 || fields[0] != expected {
+		return fmt.Errorf("expected RouterOS %q, device reported %q", expected, raw)
+	}
+	return nil
+}
+
+func setupRouterOS(run func([]string) (*routeros.Reply, error), expected string) error {
+	// Local setup without a matrix can omit ROS_VERSION.
+	if expected != "" {
+		resource, err := run([]string{"/system/resource/print"})
+		if err != nil {
+			return fmt.Errorf("reading RouterOS build: %w", err)
+		}
+		if len(resource.Re) != 1 {
+			return fmt.Errorf("expected one /system/resource record, got %d", len(resource.Re))
+		}
+		raw := resource.Re[0].Map["version"]
+		log.Printf("RouterOS reported version %q", raw)
+		if err := verifyRouterOSBuild(raw, expected); err != nil {
+			return err
+		}
+	}
+
 	// This script prepares disposable CHR test VMs. Release serial0 so the
 	// serial-port acceptance case can update it without manual preparation.
-	consoles, err := client.RunArgs([]string{"/system/console/print", "?port=serial0"})
+	consoles, err := run([]string{"/system/console/print", "?port=serial0"})
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	for _, console := range consoles.Re {
 		if console.Map["disabled"] == "true" {
 			continue
 		}
-		if _, err := client.RunArgs([]string{"/system/console/disable", "=.id=" + console.Map[".id"]}); err != nil {
-			log.Fatal(err)
+		if _, err := run([]string{"/system/console/disable", "=.id=" + console.Map[".id"]}); err != nil {
+			return err
 		}
 	}
 
@@ -82,11 +113,12 @@ func main() {
 
 		log.Println(cmd)
 
-		res, err := client.RunArgs(cmd)
+		res, err := run(cmd)
 		if err != nil {
-			log.Fatal(err)
+			return err
 		}
 
 		log.Println(res)
 	}
+	return nil
 }

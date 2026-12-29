@@ -77,7 +77,7 @@ jobs:
       - name: Build and unit test
         run: |
           go build ./...
-          go test ./routeros/ ./tools/...
+          go test ./routeros/ ./tools/... ./.github/scripts
 
       - name: Vulnerability scan
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
@@ -89,7 +89,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        routeros: ['7.25.2']
+        include:
+          - routeros: '7.25.3'
+            sha256: 'aa13e8edd7d6f3d0b3688f920dced84e0f0b6bca2d58c9167870f5c9093692f8'
 
     steps:
       - name: Check out code into the Go module directory
@@ -98,9 +100,14 @@ jobs:
       # The same matrix value selects the downloaded CHR and the test version
       # gates. Each matrix job gets its own runner and disposable router.
       - name: Build the RouterOS container
-        run: docker build --build-arg "ROUTEROS_VERSION=$ROS_VERSION" -t routeros-test .github/docker-routeros
+        run: |
+          docker build \
+            --build-arg "ROUTEROS_VERSION=$ROS_VERSION" \
+            --build-arg "ROUTEROS_SHA256=$ROUTEROS_SHA256" \
+            -t routeros-test .github/docker-routeros
         env:
           ROS_VERSION: ${{ matrix.routeros }}
+          ROUTEROS_SHA256: ${{ matrix.sha256 }}
 
       # Started before the Go setup so the guest boots while the toolchain and
       # modules are being prepared; the wait below is what actually gates the tests.
@@ -149,11 +156,11 @@ jobs:
           echo "Wait for the container to finish launching..."
           deadline=$((SECONDS + 600))
           while true; do
-            if docker logs routeros 2>&1 | grep -q MikroTik; then
+            if docker logs routeros 2>&1 | grep MikroTik >/dev/null; then
               echo "RouterOS is up."
               break
             fi
-            if ! docker inspect -f '{{.State.Running}}' routeros 2>/dev/null | grep -q true; then
+            if ! docker inspect -f '{{.State.Running}}' routeros 2>/dev/null | grep true >/dev/null; then
               echo "The container exited before RouterOS finished booting:"
               docker logs routeros 2>&1 | tail -50
               exit 1
@@ -176,16 +183,17 @@ jobs:
         run: |
           for attempt in 1 2 3 4 5; do
             if go run .github/scripts/setup_routeros.go; then
-              echo "RouterOS accepted the API login on attempt $attempt"
+              echo "RouterOS setup succeeded on attempt $attempt"
               exit 0
             fi
-            echo "attempt $attempt did not get through; the guest may still be booting"
+            echo "RouterOS setup failed on attempt $attempt"
             sleep 20
           done
-          echo "RouterOS never accepted an API login:"
+          echo "RouterOS setup failed after five attempts:"
           docker logs routeros 2>&1 | tail -60
           exit 1
         env:
+          ROS_VERSION: ${{ matrix.routeros }}
           ROS_USERNAME: admin
           ROS_PASSWORD: ''
           ROS_IP_ADDRESS: 127.0.0.1
@@ -197,12 +205,13 @@ jobs:
         run: |
           if [ -n "$TEST_RUN" ]; then
             echo "Narrowed to: $TEST_RUN"
-            go test -timeout 30m -v -run "$TEST_RUN" ./routeros
+            go test -count=1 -parallel=1 -timeout 30m -v -run "$TEST_RUN" ./routeros
           else
-            go test -timeout 30m -v ./routeros
+            go test -count=1 -parallel=1 -timeout 30m -v ./routeros
           fi
         env:
           ROS_HOSTURL: https://127.0.0.1
+          ROS_VERSION: ${{ matrix.routeros }}
           ROS_USERNAME: admin
           ROS_PASSWORD: ''
           ROS_INSECURE: true
