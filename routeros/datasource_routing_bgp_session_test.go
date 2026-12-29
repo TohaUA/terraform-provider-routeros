@@ -196,7 +196,7 @@ func TestAccDatasourceRoutingBgpSession_basic(t *testing.T) {
 									if found, err := readBgpFixture(client); err != nil || found {
 										return err
 									}
-									return fmt.Errorf("no BGP session matched 192.0.2.2 AS 65552 or 192.0.2.1 AS 65551 within 30s")
+									return fmt.Errorf("no BGP session matched 192.0.2.2 AS 65552 or 192.0.2.1 AS 65551 within 30s; router reported %v", rows)
 								}
 								noSessions = true
 								return nil
