@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"net"
 	"os"
 	"strings"
 	"time"
@@ -47,7 +48,7 @@ func main() {
 	var client *routeros.Client
 	for i := 0; i < 12; i++ {
 		log.Printf("Connection attempt #%v... ", i)
-		client, err = routeros.DialTimeout(host+":8728", username, password, 10*time.Second)
+		client, err = connect(host+":8728", username, password, 10*time.Second)
 		if err == nil {
 			break
 		}
@@ -123,4 +124,32 @@ func setupRouterOS(run func([]string) (*routeros.Reply, error), expected string)
 		log.Println(res)
 	}
 	return nil
+}
+
+// connect dials and logs in within timeout. A booting router accepts the
+// connection and then stalls, so the limit has to cover the login too. It is
+// lifted afterwards: commands such as certificate signing take longer.
+func connect(address, username, password string, timeout time.Duration) (*routeros.Client, error) {
+	conn, err := net.DialTimeout("tcp", address, timeout)
+	if err != nil {
+		return nil, err
+	}
+	if err := conn.SetDeadline(time.Now().Add(timeout)); err != nil {
+		conn.Close()
+		return nil, err
+	}
+	client, err := routeros.NewClient(conn)
+	if err != nil {
+		conn.Close()
+		return nil, err
+	}
+	if err := client.Login(username, password); err != nil {
+		client.Close()
+		return nil, err
+	}
+	if err := conn.SetDeadline(time.Time{}); err != nil {
+		client.Close()
+		return nil, err
+	}
+	return client, nil
 }

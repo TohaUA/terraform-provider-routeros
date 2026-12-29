@@ -139,6 +139,7 @@ jobs:
             routeros-test
 
       - name: Cache restore
+        id: go-cache
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25  # v5.1.0
         with:
           path: |
@@ -148,15 +149,16 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-go-
 
-      # The step above already restored the module and build caches. Letting
-      # setup-go restore its own copy over them fails on every existing file
-      # and fills the job log with thousands of tar errors.
+      # When the step above restored the module and build caches, setup-go must
+      # not restore its own copy over them: that fails on every existing file
+      # and fills the job log with thousands of tar errors. When it restored
+      # nothing, setup-go's cache is the only one available.
       - name: Setup Go environment
         uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16  # v6.5.0
         with:
           go-version-file: go.mod
           check-latest: true
-          cache: false
+          cache: ${{ steps.go-cache.outputs.cache-matched-key == '' }}
         id: go
 
       - name: Get dependencies
