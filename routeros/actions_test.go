@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/hashicorp/terraform-plugin-log/tflogtest"
@@ -277,11 +278,16 @@ func TestActionsNeedAConfiguredProvider(t *testing.T) {
 	}
 	invokeAll("needs a configured provider")
 
-	testConfigureServer(t, s, map[string]any{"hosturl": url, "username": "admin", "password": tftypes.UnknownValue})
-	before := requests.Load()
+	values := map[string]any{"hosturl": url, "username": "admin", "password": tftypes.UnknownValue}
+	testConfigureServer(t, s, values)
+	invokeAll("needs a configured provider")
+
+	// The mux stops at the error of NewClient. On its own, the Framework provider has to refuse as well.
+	s.ProviderServer = providerserver.NewProtocol6(newFrameworkProvider(NewProvider()))()
+	testConfigureServer(t, s, values)
 	invokeAll("not known yet: password")
-	if got := requests.Load(); got != before {
-		t.Errorf("the router received %d requests", got-before)
+	if got := requests.Load(); got != 0 {
+		t.Errorf("the router received %d requests", got)
 	}
 }
 

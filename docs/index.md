@@ -65,6 +65,25 @@ provider authenticates the router by matching this fingerprint in place of norma
 hostname checks. Before rotating the certificate, verify the replacement fingerprint through
 a trusted channel and coordinate the certificate and Terraform configuration changes.
 
+### Settings that are not known yet
+
+A provider setting can come from a resource or a data source that Terraform has not applied yet.
+The provider then stops with an error that names the setting and does not connect to the router.
+Without this, a plan with an unknown `tls_fingerprint` would connect without checking the pin. The
+rule covers every provider setting except `suppress_syso_del_warn`.
+
+Apply the source of the value first. This example is for
+`tls_fingerprint = terraform_data.router_pin.output`:
+
+```sh
+terraform apply -target=terraform_data.router_pin
+terraform apply
+```
+
+You can also manage the source in a separate root module. The same error can stop
+`terraform destroy` while a change of the source is pending. `terraform destroy -refresh=false`
+uses the value from the state in that case.
+
 ## Operator guides
 
 - [One state per router](guides/one_state_per_router.md)
