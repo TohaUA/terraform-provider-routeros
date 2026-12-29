@@ -16,8 +16,8 @@ func TestAccIPFirewallAddrListTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ip/firewall/address-list", "routeros_ip_firewall_addr_list"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ip/firewall/address-list", "routeros_ip_firewall_addr_list"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIPFirewallAddrListConfig(),

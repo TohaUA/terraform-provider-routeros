@@ -60,9 +60,9 @@ resource "routeros_tool_netwatch" "test" {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/tool/netwatch", "routeros_tool_netwatch"),
-				Steps:             steps,
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/tool/netwatch", "routeros_tool_netwatch"),
+				Steps:                    steps,
 			})
 		})
 	}
@@ -77,7 +77,7 @@ func TestAccToolNetwatchTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				Steps: []resource.TestStep{
 					{
 						Config: testAccToolNetwatchConfig(),

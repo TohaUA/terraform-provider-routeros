@@ -104,8 +104,8 @@ the published checksum list.
 - The provider accepts **RouterOS 7.25 and later**. Resources added for the 7.25 release can
   require **7.25.1 or later** and specific packages or hardware.
 - Acceptance CI targets **RouterOS 7.25.3** over both native API and REST.
-- Use **Terraform 1.11 or later** for write-only inputs in fork v2.4.0. The provider uses
-  Terraform plugin protocol 5.0.
+- Use **Terraform 1.11 or later**, which write-only inputs need. The provider uses
+  Terraform plugin protocol 6.0.
 
 See the [coverage and migration guide](docs/guides/routeros_7_25.md) for version and hardware details.
 

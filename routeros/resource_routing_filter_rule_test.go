@@ -16,8 +16,8 @@ func TestAccRoutingFilterRuleTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/routing/filter/rule", "routeros_routing_filter_rule"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/routing/filter/rule", "routeros_routing_filter_rule"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccRoutingFilterRuleConfig(),

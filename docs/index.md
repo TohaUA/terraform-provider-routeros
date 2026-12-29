@@ -19,6 +19,19 @@ The provider accepts **RouterOS 7.25 and later**. Acceptance CI targets **7.25.3
 and REST. Individual resources may also require a specific RouterOS version, package, or hardware.
 [Coverage and migration guide](guides/routeros_7_25.md)
 
+The provider uses Terraform plugin **protocol 6.0** and expects **Terraform 1.11 or later**, the
+version that introduced the write-only arguments its resources accept. Terraform adds other
+provider features in these versions:
+
+| Feature | Terraform version |
+| --- | --- |
+| Provider functions | 1.8 |
+| Ephemeral resources | 1.10 |
+| Resource identity | 1.12 |
+| List resources (`terraform query`) and actions | 1.14 |
+
+This provider does not offer the features in the table yet.
+
 ## Getting started
 
 Enable `www-ssl` and use `https://` for REST, or enable `api-ssl` and use `apis://` for native

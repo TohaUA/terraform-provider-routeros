@@ -18,8 +18,8 @@ func TestAccInterface6to4Test_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/interface/6to4", "routeros_interface_6to4"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/interface/6to4", "routeros_interface_6to4"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccInterface6to4Config(),

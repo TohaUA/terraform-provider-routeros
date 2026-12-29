@@ -16,8 +16,8 @@ func TestAccSNMPCommunityTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/snmp/community", "routeros_snmp_community"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/snmp/community", "routeros_snmp_community"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccSNMPCommunityConfig(),

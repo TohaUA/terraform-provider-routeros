@@ -16,8 +16,8 @@ func TestAccIPv6FirewallNatTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ipv6/firewall/nat", "routeros_ipv6_firewall_nat"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ipv6/firewall/nat", "routeros_ipv6_firewall_nat"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIPv6FirewallNatConfig(),

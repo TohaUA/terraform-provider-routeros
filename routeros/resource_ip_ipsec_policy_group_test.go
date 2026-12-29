@@ -24,8 +24,8 @@ func TestAccIpIpsecPolicyGroupTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ip/ipsec/policy/group", "routeros_ip_ipsec_policy_group"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ip/ipsec/policy/group", "routeros_ip_ipsec_policy_group"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIpIpsecPolicyGroupConfig(),

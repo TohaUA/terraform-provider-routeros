@@ -18,8 +18,8 @@ func TestAccIpDnsForwardersTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ip/dns/forwarders", "routeros_ip_dns_forwarders"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ip/dns/forwarders", "routeros_ip_dns_forwarders"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIpDnsForwardersConfig(),

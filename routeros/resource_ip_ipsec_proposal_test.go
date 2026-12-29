@@ -18,8 +18,8 @@ func TestAccIpIpsecProposalTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ip/ipsec/proposal", "routeros_ip_ipsec_proposal"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ip/ipsec/proposal", "routeros_ip_ipsec_proposal"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIpIpsecProposalConfig(),

@@ -17,8 +17,8 @@ func TestAccUserGroupTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/user/group", "routeros_system_user_group"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/user/group", "routeros_system_user_group"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccUserGroupConfig(),

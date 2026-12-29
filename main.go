@@ -1,8 +1,11 @@
 package main
 
 import (
+	"context"
 	"flag"
+	"log"
 
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/plugin"
 	"github.com/terraform-routeros/terraform-provider-routeros/routeros"
 )
@@ -21,9 +24,14 @@ func main() {
 	flag.BoolVar(&debug, "debug", false, "set to true to run the provider with support for debuggers like delve")
 	flag.Parse()
 
+	server, err := routeros.NewMuxServer(context.Background(), routeros.NewProvider())
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	plugin.Serve(&plugin.ServeOpts{
-		ProviderAddr: "terraform-routeros/routeros",
-		ProviderFunc: routeros.NewProvider,
-		Debug:        debug,
+		ProviderAddr:       "terraform-routeros/routeros",
+		GRPCProviderV6Func: func() tfprotov6.ProviderServer { return server },
+		Debug:              debug,
 	})
 }

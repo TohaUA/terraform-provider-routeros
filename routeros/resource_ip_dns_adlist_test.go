@@ -16,8 +16,8 @@ func TestAccResourceDnsAdlistTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ip/dns/adlist", "routeros_ip_dns_adlist"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ip/dns/adlist", "routeros_ip_dns_adlist"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccResourceDnsAdlistConfig(),

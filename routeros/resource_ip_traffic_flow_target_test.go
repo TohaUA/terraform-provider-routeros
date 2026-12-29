@@ -18,8 +18,8 @@ func TestAccIpTrafficFlowTargetTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ip/traffic-flow/target", "routeros_ip_traffic_flow_target"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ip/traffic-flow/target", "routeros_ip_traffic_flow_target"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIpTrafficFlowTargetConfig(),

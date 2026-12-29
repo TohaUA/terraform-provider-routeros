@@ -18,8 +18,8 @@ func TestAccCapsManDatapathTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/caps-man/datapath", "routeros_capsman_datapath"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/caps-man/datapath", "routeros_capsman_datapath"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccCapsManDatapathConfig(),

@@ -18,8 +18,8 @@ func TestAccCapsManChannelTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/caps-man/channel", "routeros_capsman_channel"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/caps-man/channel", "routeros_capsman_channel"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccCapsManChannelConfig(),

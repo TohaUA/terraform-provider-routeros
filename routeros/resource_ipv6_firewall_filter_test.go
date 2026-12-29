@@ -22,8 +22,8 @@ func TestAccIPv6FirewallFilterTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ipv6/firewall/filter", "routeros_ipv6_firewall_filter"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ipv6/firewall/filter", "routeros_ipv6_firewall_filter"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIPv6FirewallFilterConfig(),
@@ -47,8 +47,8 @@ func TestAccIPv6FirewallFilter_placeBeforeUpdate(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ipv6/firewall/filter", "routeros_ipv6_firewall_filter"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ipv6/firewall/filter", "routeros_ipv6_firewall_filter"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIPv6FirewallFilterPlaceBeforeConfig("before-update"),
@@ -133,8 +133,8 @@ func TestAccIPv6FirewallFilter_addressList(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ipv6/firewall/filter", "routeros_ipv6_firewall_filter"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ipv6/firewall/filter", "routeros_ipv6_firewall_filter"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIPv6FirewallFilterAddressListConfig(),

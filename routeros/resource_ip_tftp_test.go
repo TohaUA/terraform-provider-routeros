@@ -16,8 +16,8 @@ func TestAccInterfaceIpTFTPTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ip/tftp", "routeros_ip_tftp"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ip/tftp", "routeros_ip_tftp"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIpTFTPConfig(),

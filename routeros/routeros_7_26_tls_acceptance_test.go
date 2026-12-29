@@ -25,7 +25,7 @@ func TestAccRouterOS726TLSVersions(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				Steps: []resource.TestStep{{
 					Config: testAccDatasourceSystemResourceConfig(),
 					Check: testAccCheckBuild(t, name, func(c Client, _ *terraform.State) error {
@@ -191,8 +191,8 @@ resource "routeros_interface_ovpn_client" "tls" {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				Steps:             steps,
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				Steps:                    steps,
 			})
 		})
 	}
@@ -249,8 +249,8 @@ resource "routeros_tool_email" "tls" {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				Steps:             steps,
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				Steps:                    steps,
 			})
 		})
 	}
@@ -297,8 +297,8 @@ resource "routeros_tool_fetch" "tls" {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				Steps:             steps,
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				Steps:                    steps,
 			})
 		})
 	}

@@ -16,8 +16,8 @@ func TestAccIPFirewallRawTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ip/firewall/raw", "routeros_ip_firewall_raw"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ip/firewall/raw", "routeros_ip_firewall_raw"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccIPFirewallRawConfig(),

@@ -16,8 +16,8 @@ func TestAccPPPProfileTest_basic(t *testing.T) {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, name)
 				},
-				ProviderFactories: testAccProviderFactories,
-				CheckDestroy:      testCheckResourceDestroy("/ppp/profile", "routeros_ppp_profile"),
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/ppp/profile", "routeros_ppp_profile"),
 				Steps: []resource.TestStep{
 					{
 						Config: testAccPPPProfileConfig(),
