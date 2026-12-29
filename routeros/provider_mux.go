@@ -2,6 +2,11 @@ package routeros
 
 import (
 	"context"
+	"fmt"
+	"maps"
+	"slices"
+	"sync"
+	"time"
 
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/go-cty/cty/msgpack"
@@ -30,7 +35,90 @@ func NewMuxServer(ctx context.Context, sdkProvider *schema.Provider) (tfprotov6.
 		return nil, err
 	}
 
-	return muxServer.ProviderServer(), nil
+	server, ok := muxServer.ProviderServer().(fullProviderServer)
+	if !ok {
+		return nil, fmt.Errorf("the mux server %T lacks a part of the protocol", muxServer.ProviderServer())
+	}
+
+	return &stoppableServer{fullProviderServer: server, running: map[chan struct{}]struct{}{}}, nil
+}
+
+// fullProviderServer is everything the mux server implements. terraform-plugin-go looks for the optional parts with type
+// assertions, so a wrapper has to keep them.
+type fullProviderServer interface {
+	tfprotov6.ProviderServer
+	tfprotov6.ActionServer
+	tfprotov6.ListResourceServer
+	tfprotov6.StateStoreServer
+}
+
+// stopGracePeriod is how long StopProvider waits for the running actions. They stop as soon as they are cancelled.
+const stopGracePeriod = 10 * time.Second
+
+// stoppableServer delivers the error of an action that Terraform interrupts. terraform-plugin-go v0.31.0 drops every
+// event of an action once StopProvider has returned, and Terraform takes the missing result for a success: after a
+// Ctrl-C it would go on with a change although the backup before it failed. The Framework cancels the action within
+// StopProvider, so it is enough to wait there until the action has sent its result.
+type stoppableServer struct {
+	fullProviderServer
+
+	mu       sync.Mutex
+	stopping int
+	running  map[chan struct{}]struct{} // closed when the action has sent its result
+}
+
+func (s *stoppableServer) InvokeAction(ctx context.Context, req *tfprotov6.InvokeActionRequest) (*tfprotov6.InvokeActionServerStream, error) {
+	s.mu.Lock()
+	if s.stopping > 0 {
+		s.mu.Unlock()
+		return nil, fmt.Errorf("%s did not run: Terraform is stopping the provider", req.ActionType)
+	}
+	done := make(chan struct{})
+	s.running[done] = struct{}{}
+	s.mu.Unlock()
+
+	finish := func() {
+		s.mu.Lock()
+		delete(s.running, done)
+		s.mu.Unlock()
+		close(done)
+	}
+
+	stream, err := s.fullProviderServer.InvokeAction(ctx, req)
+	if err != nil {
+		finish()
+		return nil, err
+	}
+
+	return &tfprotov6.InvokeActionServerStream{Events: func(push func(tfprotov6.InvokeActionEvent) bool) {
+		defer finish()
+		stream.Events(push)
+	}}, nil
+}
+
+func (s *stoppableServer) StopProvider(ctx context.Context, req *tfprotov6.StopProviderRequest) (*tfprotov6.StopProviderResponse, error) {
+	s.mu.Lock()
+	s.stopping++
+	running := slices.Collect(maps.Keys(s.running))
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		s.stopping--
+		s.mu.Unlock()
+	}()
+
+	resp, err := s.fullProviderServer.StopProvider(ctx, req)
+
+	ctx, cancel := context.WithTimeout(ctx, stopGracePeriod)
+	defer cancel()
+	for _, done := range running {
+		select {
+		case <-done:
+		case <-ctx.Done():
+		}
+	}
+
+	return resp, err
 }
 
 // sdkServer works around a regression in terraform-plugin-sdk v2.41: the configuration it generates for an imported

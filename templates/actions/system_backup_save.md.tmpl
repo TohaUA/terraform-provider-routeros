@@ -1,0 +1,34 @@
+# {{.Name}} ({{.Type}})
+{{ .Description | trimspace }}
+
+The file stays on the router, so copy it to another place. It is meant for the router that made it. RouterOS writes an
+unencrypted backup when the password is missing. This action refuses that unless `dont_encrypt` is `true`.
+
+## Example Usage
+{{ tffile .ExampleFile }}
+
+## Invoking the action
+
+Actions need Terraform 1.14 or later. A plan or an apply does not run the action unless one of these asks for it:
+
+- **On demand:** `terraform apply -invoke=action.{{.Name}}.before_firewall_change` runs only this action and changes no resource.
+- **With a resource:** an `action_trigger` block in the `lifecycle` block of any resource runs it before or after the
+  events it lists.
+
+## The password in Terraform
+
+- Use a variable with `sensitive = true`, as in the example. Otherwise, Terraform prints the password in the plan.
+- The state does not contain it, but a plan saved with `-out` does, in readable form. Protect or delete that file.
+- Ephemeral values are not accepted. Terraform allows them only in write-only arguments, and the framework this provider
+  uses does not support those in actions yet.
+
+## Failures
+
+If the connection breaks before the router replies, or you interrupt Terraform with Ctrl-C, the action fails and tells
+that the command may have run. The provider never sends a command twice, so check the router before you run the action
+again.
+
+RouterOS overwrites a file of the same name. The action succeeds only when the time of the
+file has changed.
+
+{{ .SchemaMarkdown | trimspace }}

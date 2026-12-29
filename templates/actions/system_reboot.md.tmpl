@@ -1,0 +1,28 @@
+# {{.Name}} ({{.Type}})
+{{ .Description | trimspace }}
+
+~> **This action interrupts service.** All traffic through the router stops until it is up again. Do not run
+other changes in the same apply: Terraform works in parallel, and an operation on this router can lose its connection and
+fail even with `wait = true`, although the router applied it.
+
+## Example Usage
+{{ tffile .ExampleFile }}
+
+## Invoking the action
+
+Actions need Terraform 1.14 or later. A plan or an apply does not run the action unless one of these asks for it:
+
+- **On demand:** `terraform apply -invoke=action.{{.Name}}.apply_routerboard_settings` runs only this action and changes no resource.
+- **With a resource:** an `action_trigger` block in the `lifecycle` block of any resource runs it before or after the
+  events it lists.
+
+## What counts as success
+
+By default, the action waits until the router answers again and its uptime proves that it restarted. An answer from before
+the restart does not count. If that does not happen within `timeout`, the action fails, although the router may still
+restart later. Interrupting Terraform with Ctrl-C is a failure too. The provider never sends the command twice.
+
+With `wait = false`, the action ends when the router accepts the command. If the router closes the connection without a
+reply, the action succeeds with a warning. Other operations in the same run can then fail while the router is down.
+
+{{ .SchemaMarkdown | trimspace }}

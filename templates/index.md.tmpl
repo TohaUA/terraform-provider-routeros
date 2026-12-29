@@ -30,11 +30,15 @@ provider features in these versions:
 | Resource identity | 1.12 |
 | List resources (`terraform query`) and actions | 1.14 |
 
-This provider offers these functions and ephemeral resources, and none of the other features in the table yet:
+This provider offers these functions, ephemeral resources and actions, and none of the other features in the table yet:
 
 - [`parse_duration`](functions/parse_duration.md), [`format_duration`](functions/format_duration.md) and
   [`normalize_mac`](functions/normalize_mac.md) functions
 - [`routeros_wireguard_keys`](ephemeral-resources/wireguard_keys.md) ephemeral resource
+- [`routeros_export`](actions/export.md), [`routeros_system_backup_save`](actions/system_backup_save.md),
+  [`routeros_system_certificate_sign`](actions/system_certificate_sign.md),
+  [`routeros_system_package_update_install`](actions/system_package_update_install.md) and
+  [`routeros_system_reboot`](actions/system_reboot.md) actions. The last two interrupt service.
 
 ## Getting started
 

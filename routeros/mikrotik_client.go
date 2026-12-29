@@ -122,9 +122,10 @@ func connectionKey(parts ...string) string {
 
 // apiSession is one logged-in API session, lent to a single request at a time.
 type apiSession struct {
-	conn     net.Conn
-	client   *routeros.Client
-	lastUsed time.Time
+	conn       net.Conn
+	client     *routeros.Client
+	lastUsed   time.Time
+	generation int
 }
 
 // run sends one command and reads its reply, bounded by a deadline on the
@@ -137,6 +138,33 @@ func (s *apiSession) run(sentence []string, timeout time.Duration) (*routeros.Re
 	}
 
 	return s.client.RunArgs(sentence)
+}
+
+// runContext is run for a command with its own limit: the deadline of ctx applies when it has one, and cancelling ctx
+// interrupts the read. It reports whether the session can be lent again.
+func (s *apiSession) runContext(ctx context.Context, sentence []string, timeout time.Duration) (*routeros.Reply, bool, error) {
+	deadline, ok := ctx.Deadline()
+	if !ok {
+		deadline = time.Now().Add(timeout)
+	}
+	if err := s.conn.SetDeadline(deadline); err != nil {
+		return nil, false, err
+	}
+	stop := interruptOnDone(ctx, s.conn)
+
+	reply, err := s.client.RunArgs(sentence)
+	usable := stop() && sessionUsable(err)
+	if err != nil && ctx.Err() != nil {
+		err = fmt.Errorf("%w: %w", ctx.Err(), err)
+	}
+
+	return reply, usable, err
+}
+
+// interruptOnDone makes every read and write on conn fail once ctx is done. The returned function ends that and reports
+// whether conn was left alone. Set the deadline of conn before calling it, or that deadline undoes the interruption.
+func interruptOnDone(ctx context.Context, conn net.Conn) (stop func() bool) {
+	return context.AfterFunc(ctx, func() { _ = conn.SetDeadline(time.Unix(1, 0)) })
 }
 
 func (s *apiSession) close() error {
@@ -159,22 +187,22 @@ func sessionUsable(err error) bool {
 	return errors.As(err, &deviceErr) && deviceErr.Sentence != nil && deviceErr.Sentence.Word == "!trap"
 }
 
-type apiDialer func(timeout time.Duration) (*apiSession, error)
+type apiDialer func(ctx context.Context, timeout time.Duration) (*apiSession, error)
 
 // apiDial returns a dialer that opens and logs in one synchronous session. It
 // builds the session on a connection this code owns, rather than going through
 // routeros.Dial, so that a deadline can be put on the socket itself.
 func apiDial(address, username, password string, useTLS bool, tlsConf *tls.Config) apiDialer {
-	return func(timeout time.Duration) (*apiSession, error) {
+	return func(ctx context.Context, timeout time.Duration) (*apiSession, error) {
 		dialer := &net.Dialer{Timeout: timeout}
 
 		var conn net.Conn
 		var err error
 
 		if useTLS {
-			conn, err = tls.DialWithDialer(dialer, "tcp", address, tlsConf)
+			conn, err = (&tls.Dialer{NetDialer: dialer, Config: tlsConf}).DialContext(ctx, "tcp", address)
 		} else {
-			conn, err = dialer.Dial("tcp", address)
+			conn, err = dialer.DialContext(ctx, "tcp", address)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("could not connect to router os: %w", err)
@@ -187,7 +215,11 @@ func apiDial(address, username, password string, useTLS bool, tlsConf *tls.Confi
 		}
 
 		if err = conn.SetDeadline(time.Now().Add(timeout)); err == nil {
+			stop := interruptOnDone(ctx, conn)
 			err = client.Login(username, password)
+			if !stop() && err == nil {
+				err = ctx.Err()
+			}
 		}
 		if err != nil {
 			_ = client.Close()
@@ -210,6 +242,8 @@ type apiPool struct {
 	cond *sync.Cond
 	idle []*apiSession
 	open int
+	// generation goes up when the router is known to have ended its sessions, see expire.
+	generation int
 }
 
 func newAPIPool(dial apiDialer, timeout time.Duration, size int) *apiPool {
@@ -238,15 +272,34 @@ func apiPoolFor(key string, dial apiDialer, timeout time.Duration) *apiPool {
 // acquire lends a session: an idle one where it can, a new one while the pool
 // is under its size, and otherwise the next one to come back.
 func (p *apiPool) acquire() (*apiSession, error) {
+	return p.acquireContext(context.Background())
+}
+
+func (p *apiPool) acquireContext(ctx context.Context) (*apiSession, error) {
+	stop := context.AfterFunc(ctx, func() {
+		p.mu.Lock()
+		p.cond.Broadcast()
+		p.mu.Unlock()
+	})
+	defer stop()
+
 	p.mu.Lock()
 
 	for {
+		if err := ctx.Err(); err != nil {
+			// This caller may have taken the wake-up meant for another one.
+			p.cond.Signal()
+			p.mu.Unlock()
+
+			return nil, err
+		}
+
 		if n := len(p.idle); n > 0 {
 			s := p.idle[n-1]
 			p.idle = p.idle[:n-1]
 			p.mu.Unlock()
 
-			if time.Since(s.lastUsed) < apiIdleProbeAfter || p.alive(s) {
+			if time.Since(s.lastUsed) < apiIdleProbeAfter || p.alive(ctx, s) {
 				return s, nil
 			}
 
@@ -258,9 +311,10 @@ func (p *apiPool) acquire() (*apiSession, error) {
 
 		if p.open < p.size {
 			p.open++
+			generation := p.generation
 			p.mu.Unlock()
 
-			s, err := p.dial(p.timeout)
+			s, err := p.dial(ctx, p.timeout)
 			if err != nil {
 				p.mu.Lock()
 				p.open--
@@ -269,6 +323,7 @@ func (p *apiPool) acquire() (*apiSession, error) {
 
 				return nil, err
 			}
+			s.generation = generation
 
 			return s, nil
 		}
@@ -288,6 +343,12 @@ func (p *apiPool) release(s *apiSession, usable bool) {
 	s.lastUsed = time.Now()
 
 	p.mu.Lock()
+	if s.generation != p.generation {
+		p.mu.Unlock()
+		p.discard(s)
+
+		return
+	}
 	p.idle = append(p.idle, s)
 	p.cond.Signal()
 	p.mu.Unlock()
@@ -302,11 +363,28 @@ func (p *apiPool) discard(s *apiSession) {
 	p.mu.Unlock()
 }
 
-// alive checks an idle session with a cheap command before it is lent out.
-func (p *apiPool) alive(s *apiSession) bool {
-	_, err := s.run([]string{"/system/identity/print"}, min(p.timeout, 5*time.Second))
+// expire closes the idle sessions and has the lent ones closed when they come back. A restart of the router ends all of
+// them, and one that was used within apiIdleProbeAfter would be lent out without a check.
+func (p *apiPool) expire() {
+	p.mu.Lock()
+	idle := p.idle
+	p.idle = nil
+	p.generation++
+	p.mu.Unlock()
 
-	return sessionUsable(err)
+	for _, s := range idle {
+		p.discard(s)
+	}
+}
+
+// alive checks an idle session with a cheap command before it is lent out.
+func (p *apiPool) alive(ctx context.Context, s *apiSession) bool {
+	ctx, cancel := context.WithTimeout(ctx, min(p.timeout, 5*time.Second))
+	defer cancel()
+
+	_, usable, _ := s.runContext(ctx, []string{"/system/identity/print"}, p.timeout)
+
+	return usable
 }
 
 // restClient returns the HTTP client for the given credentials, reused for the

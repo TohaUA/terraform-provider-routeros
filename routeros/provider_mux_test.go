@@ -189,8 +189,17 @@ func TestMuxServerServesFrameworkTypes(t *testing.T) {
 	if got, want := slices.Sorted(maps.Keys(resp.EphemeralResourceSchemas)), []string{"routeros_wireguard_keys"}; !slices.Equal(got, want) {
 		t.Errorf("ephemeral resources = %v, want %v", got, want)
 	}
-	if len(resp.ListResourceSchemas) != 0 || len(resp.ActionSchemas) != 0 {
-		t.Errorf("got %d list resources and %d actions, want none", len(resp.ListResourceSchemas), len(resp.ActionSchemas))
+	if got, want := slices.Sorted(maps.Keys(resp.ActionSchemas)), []string{
+		"routeros_export",
+		"routeros_system_backup_save",
+		"routeros_system_certificate_sign",
+		"routeros_system_package_update_install",
+		"routeros_system_reboot",
+	}; !slices.Equal(got, want) {
+		t.Errorf("actions = %v, want %v", got, want)
+	}
+	if len(resp.ListResourceSchemas) != 0 {
+		t.Errorf("got %d list resources, want none", len(resp.ListResourceSchemas))
 	}
 }
 

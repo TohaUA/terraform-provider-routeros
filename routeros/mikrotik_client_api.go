@@ -17,7 +17,18 @@ type ApiClient struct {
 	Transport TransportType
 	extra     *ExtraParams
 	pool      *apiPool
+	// requestCtx limits the requests of a client made by withContext, instead of the timeout of the pool.
+	requestCtx context.Context
 }
+
+func (c *ApiClient) withContext(ctx context.Context) Client {
+	bound := *c
+	bound.ctx, bound.requestCtx = ctx, ctx
+
+	return &bound
+}
+
+func (c *ApiClient) dropConnections() { c.pool.expire() }
 
 func (c *ApiClient) GetRouterOSBuild() string {
 	return c.Build
@@ -74,16 +85,25 @@ func (c *ApiClient) SendRequest(method crudMethod, url *URL, item MikrotikItem, 
 		ColorizedDebug(c.ctx, "request body:  "+strings.Join(redactAPIWords(cmd), " "))
 	}
 
-	session, err := c.pool.acquire()
-	if err != nil {
-		return err
+	ctx := c.requestCtx
+	if ctx == nil {
+		ctx = context.Background()
 	}
 
-	resp, err := session.run(cmd, c.pool.timeout)
-	c.pool.release(session, sessionUsable(err))
+	session, err := c.pool.acquireContext(ctx)
+	if err != nil {
+		return &commandError{text: err.Error(), state: commandNotSent, cause: err}
+	}
+
+	resp, usable, err := session.runContext(ctx, cmd, c.pool.timeout)
+	c.pool.release(session, usable)
 	if err != nil {
 		if privateBody {
-			return fmt.Errorf("RouterOS command %s failed", url.Path)
+			state := commandUnknown
+			if sessionUsable(err) {
+				state = commandRejected
+			}
+			return &commandError{text: fmt.Sprintf("RouterOS command %s failed", url.Path), state: state, cause: err}
 		}
 		return err
 	}

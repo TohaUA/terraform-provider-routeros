@@ -1,0 +1,27 @@
+# {{.Name}} ({{.Type}})
+{{ .Description | trimspace }}
+
+The router generates the key and signs the certificate. The `sign` block of
+[`routeros_system_certificate`](../resources/system_certificate.md) does the same as part of the resource. Use one of
+the two, not both.
+
+## Example Usage
+{{ tffile .ExampleFile }}
+
+## Invoking the action
+
+Actions need Terraform 1.14 or later. A plan or an apply does not run the action unless one of these asks for it:
+
+- **On demand:** `terraform apply -invoke=action.{{.Name}}.root_ca` runs only this action and changes no resource.
+- **With a resource:** an `action_trigger` block in the `lifecycle` block of any resource runs it before or after the
+  events it lists.
+
+## Failures
+
+A certificate that is already signed is an error, and so is a name that does not exist. The action succeeds only when the
+certificate has a fingerprint. If the reply of the router is lost, the action looks for the fingerprint until the timeout.
+
+With an `https://` host URL (REST), the router ends every command after 60 seconds. Generating a large RSA key can take
+longer on a slow router. Use an `apis://` host URL there.
+
+{{ .SchemaMarkdown | trimspace }}
