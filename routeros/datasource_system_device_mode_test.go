@@ -395,5 +395,8 @@ func checkAllowedVersions(client Client, attrs map[string]string) error {
 	if got := attrs["allowed_versions"]; got != want {
 		return fmt.Errorf("allowed_versions = %q, router reported %q", got, want)
 	}
+	if got, want := attrs["mode"], rows[0]["mode"]; got != want {
+		return fmt.Errorf("mode = %q, router reported %q", got, want)
+	}
 	return nil
 }

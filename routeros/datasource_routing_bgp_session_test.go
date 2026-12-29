@@ -55,17 +55,35 @@ func TestDatasourceRoutingBgpSessionUnit(t *testing.T) {
 			}
 		})
 
+		t.Run(name+"/compare_with_router", func(t *testing.T) {
+			raw := MikrotikItem{".id": "*1", "name": "peer-1", "remote.as": "65552", "local.address": "192.0.2.1", "local.as": "65551"}
+			row := map[string]interface{}{"id": "*1", "name": "peer-1", "remote_as": 65552, "local_address": "192.0.2.1", "local_as": 65551}
+			if err := compareBgpSession(raw, row); err != nil {
+				t.Fatal(err)
+			}
+			for field, wrong := range map[string]interface{}{"name": "other", "remote_as": 65551, "local_address": "192.0.2.9", "local_as": 0} {
+				bad := map[string]interface{}{}
+				for k, v := range row {
+					bad[k] = v
+				}
+				bad[field] = wrong
+				if err := compareBgpSession(raw, bad); err == nil {
+					t.Fatalf("accepted wrong %s", field)
+				}
+			}
+		})
+
 		t.Run(name+"/fixture_peer", func(t *testing.T) {
 			client := &mockBgpSessionClient{transport: transport, rows: []MikrotikItem{
-				{"remote.address": "192.0.2.1", "remote.as": "65552"},
-				{"remote.address": "192.0.2.2", "remote.as": "65551"},
+				{".id": "*1", "remote.address": "192.0.2.1", "remote.as": "65552"},
+				{".id": "*2", "remote.address": "192.0.2.2", "remote.as": "65551"},
 			}}
 			if found, err := readBgpFixture(client); err != nil || found {
 				t.Fatalf("swapped AS numbers: found=%t err=%v", found, err)
 			}
 			for _, peer := range []MikrotikItem{
-				{"remote.address": "192.0.2.2", "remote.as": "65552"},
-				{"remote.address": "192.0.2.1", "remote.as": "65551"},
+				{".id": "*2", "remote.address": "192.0.2.2", "remote.as": "65552"},
+				{".id": "*2", "remote.address": "192.0.2.1", "remote.as": "65551"},
 			} {
 				client.rows[1] = peer
 				if found, err := readBgpFixture(client); err != nil || !found {
@@ -280,8 +298,42 @@ func readBgpFixture(client Client) (bool, error) {
 		row := entry.(map[string]interface{})
 		if (row["remote_address"] == "192.0.2.2" && row["remote_as"] == 65552) ||
 			(row["remote_address"] == "192.0.2.1" && row["remote_as"] == 65551) {
-			return true, nil
+			return true, checkBgpSessionAgainstRouter(client, row)
 		}
 	}
 	return false, nil
+}
+
+// checkBgpSessionAgainstRouter compares a decoded session with the row the
+// router reports for the same .id. Fields that change while a session comes
+// up (established, uptime, prefix count) are left out.
+func checkBgpSessionAgainstRouter(client Client, row map[string]interface{}) error {
+	var raws []MikrotikItem
+	if err := client.SendRequest(crudRead, &URL{Path: "/routing/bgp/session"}, nil, &raws); err != nil {
+		return err
+	}
+	for _, raw := range raws {
+		if raw[".id"] == row["id"] && raw["remote.address"] == row["remote_address"] {
+			return compareBgpSession(raw, row)
+		}
+	}
+	return fmt.Errorf("router no longer reports BGP session id %q to %v", row["id"], row["remote_address"])
+}
+
+func compareBgpSession(raw MikrotikItem, row map[string]interface{}) error {
+	for key, field := range map[string]string{
+		"name":          "name",
+		"remote.as":     "remote_as",
+		"local.address": "local_address",
+		"local.as":      "local_as",
+	} {
+		want := raw[key]
+		if _, isInt := row[field].(int); isInt && want == "" {
+			want = "0"
+		}
+		if got := fmt.Sprint(row[field]); got != want {
+			return fmt.Errorf("BGP session %q: %s = %q, router reported %q", raw[".id"], field, got, want)
+		}
+	}
+	return nil
 }
