@@ -51,6 +51,7 @@ output "result" {
 - `sftp_known_hosts_ignore` (Boolean) RouterOS `sftp-known-hosts-ignore` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
 - `src_address` (String) RouterOS `src-address` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
 - `src_path` (String) RouterOS `src-path` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
+- `tls_version` (String) TLS protocol versions to allow for this fetch. Requires RouterOS 7.26 or later; when omitted the router uses its default, `min-1.2`.
 - `triggers` (Map of String) Changing this map explicitly runs the command again.
 - `upload` (Boolean) RouterOS `upload` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
 - `url` (String, Sensitive) RouterOS `url` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.

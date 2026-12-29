@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -336,10 +337,13 @@ func newAPI725Datasource(path string, command bool) *schema.Resource {
 
 // Commands execute on creation and explicit configuration/trigger changes, never
 // on refresh or deletion. Results and arguments can contain credentials.
-func newAPI725Action(path string) *schema.Resource {
+//
+// extra declares arguments that a later release added to the command; the
+// caller is responsible for refusing them on routers that lack them.
+func newAPI725Action(path string, extra ...api725Field) *schema.Resource {
 	// Existing actions are not gated by the 7.26 catalog. A menu moves to
 	// newCatalogAction when it declares its 7.26 arguments.
-	r := catalogAction(path, routerOS725Reference[path], false)
+	r := catalogAction(path, append(slices.Clone(routerOS725Reference[path]), extra...), false)
 	s := r.Schema
 	if path == "/tool/fetch" {
 		// RouterOS 7.25 rejects both arguments even when keep-result is false.
