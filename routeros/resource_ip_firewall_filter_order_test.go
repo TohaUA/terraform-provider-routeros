@@ -38,6 +38,8 @@ type mockFirewallTableClient struct {
 	updates []MikrotikItem
 	moves   []mockFirewallMoveCall
 
+	tableReadErr     error
+	afterUpdate      func()
 	moveErr          error
 	partialMoveNoOp  bool
 	failAfterMoveGet bool
@@ -53,6 +55,9 @@ func (c *mockFirewallTableClient) SendRequest(method crudMethod, u *URL, item Mi
 			path:  u.Path,
 			query: slices.Clone(u.Query),
 		})
+		if c.tableReadErr != nil && len(u.Query) == 0 {
+			return c.tableReadErr
+		}
 		if c.failAfterMoveGet && len(c.moves) > 0 && len(u.Query) == 0 {
 			return errors.New("read failed after move")
 		}
@@ -114,6 +119,9 @@ func (c *mockFirewallTableClient) SendRequest(method crudMethod, u *URL, item Mi
 					updated[k] = v
 				}
 				c.rules[i] = updated
+				if c.afterUpdate != nil {
+					c.afterUpdate()
+				}
 				*result.(*MikrotikItem) = maps.Clone(updated)
 				return nil
 			}
@@ -210,6 +218,14 @@ func TestIPFirewallFilterOrderSchema(t *testing.T) {
 func TestIPFirewallFilterOrderUnit(t *testing.T) {
 	ctx := context.Background()
 	res := ResourceIPFirewallFilter()
+
+	assertEmptyPlan := func(t *testing.T, state *terraform.InstanceState, cfg map[string]interface{}, client *mockFirewallTableClient) {
+		t.Helper()
+		diff, err := res.Diff(ctx, state, terraform.NewResourceConfigRaw(cfg), client)
+		if err != nil || (diff != nil && !diff.Empty()) {
+			t.Fatalf("expected empty follow-up plan, got %+v, err %v", diff, err)
+		}
+	}
 
 	for _, transport := range []TransportType{TransportAPI, TransportREST} {
 		tName := "REST"
@@ -426,9 +442,10 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 			if rIdx < 0 || aIdx < 0 || rIdx >= aIdx {
 				t.Errorf("expected *1 before *99 after apply, got ruleIdx=%d anchorIdx=%d", rIdx, aIdx)
 			}
+			assertEmptyPlan(t, applied, cfg, client)
 		})
 
-		t.Run(tName+"/mixed_attribute_and_order_update_skips_order_fields_in_patch", func(t *testing.T) {
+		mixedUpdate := func(oldAnchor, anchor string, enforce bool) (*mockFirewallTableClient, *terraform.InstanceState, map[string]interface{}) {
 			client := &mockFirewallTableClient{
 				transport: transport,
 				rules: []MikrotikItem{
@@ -436,52 +453,170 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 					{".id": "*1", "chain": "forward", "action": "accept", "comment": "old"},
 				},
 			}
-			cfg := map[string]interface{}{
-				"chain":         "forward",
-				"action":        "accept",
-				"comment":       "new",
-				"place_before":  "*99",
-				"enforce_order": true,
-			}
 			state := &terraform.InstanceState{
 				ID: "*1",
 				Attributes: map[string]string{
-					"id":            "*1",
-					"chain":         "forward",
-					"action":        "accept",
-					"comment":       "old",
-					"place_before":  "",
-					"enforce_order": "true",
-					"log":           "false",
+					"id": "*1", "chain": "forward", "action": "accept", "comment": "old",
+					"place_before": oldAnchor, "enforce_order": fmt.Sprint(enforce), "log": "false",
 				},
 			}
-			diff, err := res.Diff(ctx, state, terraform.NewResourceConfigRaw(cfg), client)
-			if err != nil {
-				t.Fatalf("diff: %v", err)
+			cfg := map[string]interface{}{
+				"chain": "forward", "action": "accept", "comment": "new",
+				"place_before": anchor, "enforce_order": enforce,
 			}
-			applied, diags := res.Apply(ctx, state, diff, client)
-			if diags.HasError() {
-				t.Fatalf("apply error: %v", diags)
-			}
-			if len(client.updates) != 1 {
-				t.Fatalf("expected 1 crudUpdate, got %d", len(client.updates))
-			}
-			if _, ok := client.updates[0]["place-before"]; ok {
-				t.Errorf("place-before leaked into crudUpdate: %v", client.updates[0])
-			}
-			if _, ok := client.updates[0]["enforce-order"]; ok {
-				t.Errorf("enforce-order leaked into crudUpdate: %v", client.updates[0])
-			}
-			if client.updates[0]["comment"] != "new" {
-				t.Errorf("expected comment=new in update, got %v", client.updates[0])
-			}
-			if len(client.moves) != 1 {
-				t.Fatalf("expected 1 move, got %d", len(client.moves))
-			}
-			if applied.Attributes["comment"] != "new" || applied.Attributes["place_before"] != "*99" {
-				t.Errorf("unexpected applied state: %v", applied.Attributes)
-			}
-		})
+			return client, state, cfg
+		}
+
+		for _, tc := range []struct {
+			name, oldAnchor, anchor string
+			enforce                 bool
+			missingID               string
+			readErr                 error
+			wantErr                 string
+		}{
+			{name: "missing_anchor", anchor: "*99", enforce: true, missingID: "*99", wantErr: `anchor rule "*99" not found`},
+			{name: "missing_unchanged_anchor", oldAnchor: "*99", anchor: "*99", enforce: true, missingID: "*99", wantErr: `anchor rule "*99" not found`},
+			{name: "missing_explicit_anchor", oldAnchor: "*88", anchor: "*99", missingID: "*99", wantErr: `anchor rule "*99" not found`},
+			{name: "self", anchor: "*1", enforce: true, wantErr: "cannot use itself"},
+			{name: "empty_anchor", oldAnchor: "*99", enforce: true, wantErr: "requires place_before"},
+			{name: "missing_managed_rule", anchor: "*99", enforce: true, missingID: "*1", wantErr: `managed rule "*1" not found`},
+			{name: "lookup_failure", anchor: "*99", enforce: true, readErr: errors.New("table read failed"), wantErr: "table read failed"},
+		} {
+			t.Run(tName+"/mixed_preflight/"+tc.name, func(t *testing.T) {
+				client, state, cfg := mixedUpdate(tc.oldAnchor, tc.anchor, tc.enforce)
+				client.tableReadErr = tc.readErr
+				client.rules = slices.DeleteFunc(client.rules, func(r MikrotikItem) bool { return r[".id"] == tc.missingID })
+				before := make([]MikrotikItem, len(client.rules))
+				for i, r := range client.rules {
+					before[i] = maps.Clone(r)
+				}
+				diff, err := res.Diff(ctx, state, terraform.NewResourceConfigRaw(cfg), client)
+				if err != nil || diff == nil || diff.RequiresNew() {
+					t.Fatalf("expected in-place diff, got %+v, err %v", diff, err)
+				}
+				after, diags := res.Apply(ctx, state, diff, client)
+				if len(client.updates) != 0 || len(client.moves) != 0 || !slices.EqualFunc(before, client.rules, maps.Equal[MikrotikItem, MikrotikItem]) {
+					t.Errorf("invalid ordering wrote to router: updates=%v moves=%v rules=%v", client.updates, client.moves, client.rules)
+				}
+				if after == nil || after.ID != "*1" || after.Attributes["comment"] != "old" || after.Attributes["place_before"] != tc.oldAnchor {
+					t.Errorf("failed preflight changed SDK state: %+v", after)
+				}
+				assertDiagHasError(t, diags, tc.wantErr)
+			})
+		}
+
+		for _, tc := range []struct {
+			name, oldAnchor  string
+			enforce, inOrder bool
+			wantMoves        int
+		}{
+			{name: "mixed_attribute_and_order_update_skips_order_fields_in_patch", enforce: true, wantMoves: 1},
+			{name: "mixed_explicit_anchor", oldAnchor: "*88", wantMoves: 1},
+			{name: "comment_enforced_in_order", oldAnchor: "*99", enforce: true, inOrder: true},
+			{name: "comment_opt_out", oldAnchor: "*99"},
+		} {
+			t.Run(tName+"/"+tc.name, func(t *testing.T) {
+				client, state, cfg := mixedUpdate(tc.oldAnchor, "*99", tc.enforce)
+				if tc.inOrder {
+					slices.Reverse(client.rules)
+				}
+				diff, err := res.Diff(ctx, state, terraform.NewResourceConfigRaw(cfg), client)
+				if err != nil || diff == nil || diff.RequiresNew() {
+					t.Fatalf("expected in-place diff, got %+v, err %v", diff, err)
+				}
+				applied, diags := res.Apply(ctx, state, diff, client)
+				if diags.HasError() {
+					t.Fatalf("apply error: %v", diags)
+				}
+				if len(client.updates) != 1 || client.updates[0]["comment"] != "new" || len(client.moves) != tc.wantMoves {
+					t.Fatalf("unexpected writes: updates=%v moves=%v", client.updates, client.moves)
+				}
+				for _, key := range []string{"place-before", "enforce-order"} {
+					if _, ok := client.updates[0][key]; ok {
+						t.Errorf("%s leaked into crudUpdate: %v", key, client.updates[0])
+					}
+				}
+				managedIdx := 0
+				if !tc.enforce && tc.oldAnchor == "*99" {
+					managedIdx = 1
+					for _, read := range client.reads {
+						if len(read.query) == 0 {
+							t.Errorf("unexpected opt-out table read: %+v", read)
+						}
+					}
+				}
+				if client.rules[managedIdx][".id"] != "*1" || client.rules[managedIdx]["comment"] != "new" || client.rules[1-managedIdx][".id"] != "*99" {
+					t.Errorf("unexpected router state: %v", client.rules)
+				}
+				if applied.ID != "*1" || applied.Attributes["comment"] != "new" || applied.Attributes["place_before"] != "*99" {
+					t.Errorf("unexpected applied state: %+v", applied)
+				}
+				assertEmptyPlan(t, applied, cfg, client)
+			})
+		}
+
+		for _, tc := range []struct {
+			name               string
+			disappear, enforce bool
+			wantErr            string
+		}{
+			{name: "anchor_disappears", disappear: true, enforce: true, wantErr: `anchor rule "*99" not found`},
+			{name: "failed_move", enforce: true, wantErr: "router rejected move"},
+			{name: "failed_explicit_move", wantErr: "router rejected move"},
+		} {
+			t.Run(tName+"/mixed_retry/"+tc.name, func(t *testing.T) {
+				client, state, cfg := mixedUpdate("", "*99", tc.enforce)
+				anchor := client.rules[0]
+				var readsBeforeUpdate int
+				client.afterUpdate = func() {
+					readsBeforeUpdate = len(client.reads)
+					if tc.disappear {
+						client.rules = client.rules[:1]
+					}
+				}
+				if tc.disappear {
+					// Even if preflight sees correct order, the update can race deletion.
+					slices.Reverse(client.rules)
+				} else {
+					client.moveErr = errors.New("router rejected move")
+				}
+				diff, err := res.Diff(ctx, state, terraform.NewResourceConfigRaw(cfg), client)
+				if err != nil {
+					t.Fatal(err)
+				}
+				after, diags := res.Apply(ctx, state, diff, client)
+				assertDiagHasError(t, diags, tc.wantErr)
+				if after == nil || after.ID != "*1" || after.Attributes["comment"] != "new" || after.Attributes["place_before"] != "" {
+					t.Fatalf("expected updated comment and unresolved order, got %+v", after)
+				}
+				if len(client.updates) != 1 || client.rules[len(client.rules)-1]["comment"] != "new" {
+					t.Fatalf("expected updated comment on router, got updates=%v rules=%v", client.updates, client.rules)
+				}
+				if !slices.ContainsFunc(client.reads[readsBeforeUpdate:], func(r mockFirewallReadCall) bool { return len(r.query) > 0 }) {
+					t.Fatalf("expected a filtered read after the update, got %v", client.reads[readsBeforeUpdate:])
+				}
+				if tc.disappear {
+					if len(client.moves) != 0 {
+						t.Fatalf("unexpected move: %v", client.moves)
+					}
+					client.rules = slices.Insert(client.rules, 0, anchor)
+				} else if len(client.moves) != 1 {
+					t.Fatalf("expected one attempted move, got %v", client.moves)
+				}
+				client.afterUpdate = nil
+				client.moveErr = nil
+				client.moves = nil
+				retry, err := res.Diff(ctx, after, terraform.NewResourceConfigRaw(cfg), client)
+				if err != nil || retry == nil || retry.Attributes["place_before"] == nil || retry.Attributes["comment"] != nil {
+					t.Fatalf("expected order-only retry, got %+v, err %v", retry, err)
+				}
+				applied, diags := res.Apply(ctx, after, retry, client)
+				if diags.HasError() || len(client.updates) != 1 || len(client.moves) != 1 || applied.ID != "*1" || client.rules[0][".id"] != "*1" {
+					t.Fatalf("retry failed: %v updates=%v moves=%v rules=%v", diags, client.updates, client.moves, client.rules)
+				}
+				assertEmptyPlan(t, applied, cfg, client)
+			})
+		}
 
 		t.Run(tName+"/anchor_disappeared_and_replaced", func(t *testing.T) {
 			client := &mockFirewallTableClient{

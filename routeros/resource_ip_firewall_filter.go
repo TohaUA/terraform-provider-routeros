@@ -2,6 +2,7 @@ package routeros
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"strings"
 
@@ -484,11 +485,42 @@ func resourceIPFirewallFilterRead(ctx context.Context, resSchema map[string]*sch
 	return diags
 }
 
+func firewallFilterNeedsMove(c Client, ruleID, anchor string) (bool, error) {
+	if anchor == ruleID {
+		return false, fmt.Errorf("rule %q cannot use itself as place_before anchor", ruleID)
+	}
+	rules, err := ReadItems(nil, "/ip/firewall/filter", c)
+	if err != nil {
+		return false, err
+	}
+	ruleIdx, anchorIdx := findFirewallRuleAndAnchorIndex(*rules, ruleID, anchor)
+	if anchorIdx == -1 {
+		return false, fmt.Errorf("anchor rule %q not found in /ip/firewall/filter", anchor)
+	}
+	if ruleIdx == -1 {
+		return false, fmt.Errorf("managed rule %q not found in /ip/firewall/filter", ruleID)
+	}
+	return ruleIdx > anchorIdx, nil
+}
+
 func resourceIPFirewallFilterUpdate(ctx context.Context, resSchema map[string]*schema.Schema, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 	enforceOrder := d.Get("enforce_order").(bool)
 	anchor := strings.TrimSpace(d.Get(KeyPlaceBefore).(string))
 	if enforceOrder && anchor == "" {
+		d.Partial(true)
 		return diag.Errorf("enforce_order requires place_before to be set")
+	}
+
+	checkOrder := anchor != "" && (d.HasChange(KeyPlaceBefore) || enforceOrder)
+	var needsMove bool
+	if checkOrder {
+		var err error
+		needsMove, err = firewallFilterNeedsMove(m.(Client), d.Id(), anchor)
+		if err != nil {
+			// No writes yet. Keep the prior state instead of persisting planned properties.
+			d.Partial(true)
+			return diag.FromErr(err)
+		}
 	}
 
 	hasOrderChange := d.HasChange(KeyPlaceBefore) || d.HasChange("enforce_order")
@@ -503,6 +535,16 @@ func resourceIPFirewallFilterUpdate(ctx context.Context, resSchema map[string]*s
 		}
 	}
 
+	// A property update may have succeeded. Read it back and leave the unconfirmed
+	// order pending, even when enforce_order is off and refresh skips ordering.
+	orderFailure := func(err error) diag.Diagnostics {
+		diags := diag.FromErr(err)
+		if setErr := d.Set(KeyPlaceBefore, ""); setErr != nil {
+			diags = append(diags, diag.FromErr(setErr)...)
+		}
+		return append(diags, resourceIPFirewallFilterRead(ctx, resSchema, d, m)...)
+	}
+
 	if hasNonOrderChange || !hasOrderChange {
 		// place_before and enforce_order must not be sent on property updates.
 		// Copy via schemaWithSkipFields so resSchema stays concurrency-safe.
@@ -510,51 +552,35 @@ func resourceIPFirewallFilterUpdate(ctx context.Context, resSchema map[string]*s
 		if diags.HasError() {
 			return diags
 		}
+		if checkOrder {
+			// Recheck both IDs and their relative order after the property write.
+			var err error
+			needsMove, err = firewallFilterNeedsMove(m.(Client), d.Id(), anchor)
+			if err != nil {
+				return orderFailure(err)
+			}
+		}
 	}
 
-	if anchor != "" && (d.HasChange(KeyPlaceBefore) || enforceOrder) {
-		if anchor == d.Id() {
-			return diag.Errorf("rule %q cannot use itself as place_before anchor", d.Id())
-		}
-
+	if needsMove {
 		c := m.(Client)
-		rules, err := ReadItems(nil, "/ip/firewall/filter", c)
+		movePath := "/ip/firewall/filter"
+		if c.GetTransport() == TransportREST {
+			movePath += "/move"
+		}
+		if err := c.SendRequest(crudMove, &URL{Path: movePath}, MikrotikItem{
+			"numbers":     d.Id(),
+			"destination": anchor,
+		}, nil); err != nil {
+			return orderFailure(fmt.Errorf("failed to move rule %q before anchor rule %q: %w", d.Id(), anchor, err))
+		}
+
+		stillNeedsMove, err := firewallFilterNeedsMove(c, d.Id(), anchor)
 		if err != nil {
-			return diag.FromErr(err)
+			return orderFailure(err)
 		}
-
-		ruleIdx, anchorIdx := findFirewallRuleAndAnchorIndex(*rules, d.Id(), anchor)
-		if anchorIdx == -1 {
-			diags := resourceIPFirewallFilterRead(ctx, resSchema, d, m)
-			return append(diags, diag.Errorf("anchor rule %q not found in /ip/firewall/filter", anchor)...)
-		}
-		if ruleIdx == -1 {
-			return diag.Errorf("managed rule %q not found in /ip/firewall/filter", d.Id())
-		}
-
-		if ruleIdx > anchorIdx {
-			movePath := "/ip/firewall/filter"
-			if c.GetTransport() == TransportREST {
-				movePath += "/move"
-			}
-			if err := c.SendRequest(crudMove, &URL{Path: movePath}, MikrotikItem{
-				"numbers":     d.Id(),
-				"destination": anchor,
-			}, nil); err != nil {
-				diags := resourceIPFirewallFilterRead(ctx, resSchema, d, m)
-				return append(diags, diag.Errorf("failed to move rule %q before anchor rule %q: %v", d.Id(), anchor, err)...)
-			}
-
-			rules, err = ReadItems(nil, "/ip/firewall/filter", c)
-			if err != nil {
-				diags := resourceIPFirewallFilterRead(ctx, resSchema, d, m)
-				return append(diags, diag.FromErr(err)...)
-			}
-			ruleIdx, anchorIdx = findFirewallRuleAndAnchorIndex(*rules, d.Id(), anchor)
-			if ruleIdx < 0 || anchorIdx < 0 || ruleIdx >= anchorIdx {
-				diags := resourceIPFirewallFilterRead(ctx, resSchema, d, m)
-				return append(diags, diag.Errorf("rule %q was not ordered before anchor rule %q in /ip/firewall/filter after move", d.Id(), anchor)...)
-			}
+		if stillNeedsMove {
+			return orderFailure(fmt.Errorf("rule %q was not ordered before anchor rule %q in /ip/firewall/filter after move", d.Id(), anchor))
 		}
 	}
 
