@@ -114,6 +114,7 @@ func (p *frameworkProvider) Configure(ctx context.Context, req provider.Configur
 func (p *frameworkProvider) Actions(context.Context) []func() action.Action {
 	return []func() action.Action{
 		newExportAction,
+		newInterfaceWifiRegistrationTableRemoveAction,
 		newSystemBackupSaveAction,
 		newSystemCertificateSignAction,
 		newSystemPackageUpdateInstallAction,

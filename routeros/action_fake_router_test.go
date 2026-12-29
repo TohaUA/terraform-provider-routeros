@@ -33,6 +33,7 @@ type fakeRouter struct {
 	version   string
 	files     []MikrotikItem
 	certs     []MikrotikItem
+	clients   []MikrotikItem // of the Wi-Fi interfaces
 	update    MikrotikItem
 	conns     map[net.Conn]bool // the open native API sessions
 	logins    int
@@ -182,6 +183,8 @@ func (r *fakeRouter) execute(path string, args, query map[string]string) fakeRep
 		rows = r.files
 	case "/certificate":
 		rows = r.certs
+	case wifiRegistrationTable:
+		rows = r.clients
 	default:
 		return fakeReply{trap: "no such menu " + menu}
 	}
