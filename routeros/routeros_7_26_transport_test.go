@@ -32,6 +32,7 @@ type recorder726 struct {
 	reads        int
 	writes       []MikrotikItem
 	rows         []MikrotikItem
+	reported     MikrotikItem // extra values the router reports on read and in write replies
 }
 
 func (c *recorder726) GetTransport() TransportType  { return c.transport }
@@ -45,6 +46,7 @@ func (c *recorder726) SendRequest(method crudMethod, url *URL, item MikrotikItem
 	if method == crudRead {
 		c.reads++
 		row := MikrotikItem{".id": "*1", "board-name": c.board}
+		maps.Copy(row, c.reported)
 		switch r := result.(type) {
 		case *[]MikrotikItem:
 			*r = append(*r, row)
@@ -58,7 +60,9 @@ func (c *recorder726) SendRequest(method crudMethod, url *URL, item MikrotikItem
 	case *[]MikrotikItem:
 		*r = append(*r, c.rows...)
 	case *MikrotikItem:
+		// A REST write replies with the item as the router now holds it.
 		(*r)[".id"] = "*1"
+		maps.Copy(*r, c.reported)
 	}
 	return nil
 }
@@ -308,6 +312,21 @@ func TestRouterOS726WriteFields(t *testing.T) {
 			t.Fatalf("payload = %v", item)
 		}
 		absent(t, item, "new-option", "new-flag", "bad-option", "bandwidth", "datapath.batman-adv", "output.new-nested")
+	})
+	t.Run("omitted inputs are still read back", func(t *testing.T) {
+		c := device726()
+		c.reported = MikrotikItem{"new-option": "router", "bad-option": "router-bad", "datapath.bridge": "br", "datapath.batman-adv": "x"}
+		prior := map[string]string{"comment": "old", "datapath.%": "1", "datapath.batman-adv": "stale"}
+		after, diags := apply726(t, r, prior, map[string]cty.Value{"comment": str("new")}, c)
+		if diags.HasError() {
+			t.Fatal(diags)
+		}
+		absent(t, c.writes[0], "new-option", "bad-option", "datapath.batman-adv", "datapath.bridge")
+		for key, want := range map[string]string{"new_option": "router", "bad_option": "router-bad", "datapath.bridge": "br", "datapath.batman_adv": "x"} {
+			if got := after.Attributes[key]; got != want {
+				t.Fatalf("state %s = %q, want %q from the router: %v", key, got, want, after.Attributes)
+			}
+		}
 	})
 	t.Run("supported removal is sent as a clear", func(t *testing.T) {
 		item := sent(t, device726(), map[string]string{"cleared_option": "old"}, map[string]cty.Value{"comment": str("x")})

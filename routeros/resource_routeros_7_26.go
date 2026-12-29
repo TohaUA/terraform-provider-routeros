@@ -153,7 +153,15 @@ func writeSchema726(s map[string]*schema.Schema, d *schema.ResourceData, c Clien
 
 	raw := d.GetRawConfig()
 	request := s
-	var skip []string
+	// An omitted input becomes read-only in the request schema: the
+	// serializer leaves it out and the reader still stores what the router
+	// reports. A skip-field entry would drop it from the read-back as well.
+	readOnly := func(name string) {
+		copied := *request[name]
+		copied.Optional, copied.Computed = false, true
+		request = maps.Clone(request)
+		request[name] = &copied
+	}
 	for _, name := range slices.Sorted(maps.Keys(s)) {
 		field := s[name]
 		if reMetadataFields.MatchString(name) || (field.Computed && !field.Optional) {
@@ -174,9 +182,9 @@ func writeSchema726(s map[string]*schema.Schema, d *schema.ResourceData, c Clien
 				wire := SnakeToKebab(SnakeToKebab(rename(name)) + "." + sub)
 				if omit(name+"."+sub, wire, name+".0."+sub, configured) {
 					// The serializer skips read-only block fields.
-					readOnly := *elem.Schema[sub]
-					readOnly.Optional, readOnly.Computed = false, true
-					block.Schema[sub] = &readOnly
+					nested := *elem.Schema[sub]
+					nested.Optional, nested.Computed = false, true
+					block.Schema[sub] = &nested
 					changed = true
 				}
 			}
@@ -190,7 +198,7 @@ func writeSchema726(s map[string]*schema.Schema, d *schema.ResourceData, c Clien
 			if field.Type != schema.TypeMap {
 				wire := SnakeToKebab(rename(name))
 				if omit(name, wire, name, !config.IsNull()) {
-					skip = append(skip, name)
+					readOnly(name)
 				}
 				continue
 			}
@@ -199,7 +207,7 @@ func writeSchema726(s map[string]*schema.Schema, d *schema.ResourceData, c Clien
 				wire := rename(SnakeToKebab(SnakeToKebab(name) + "." + k))
 				// A map is sent whole, so one stale key leaves all of it out.
 				if omit(name+"."+k, wire, name, !config.IsNull()) {
-					skip = append(skip, name)
+					readOnly(name)
 					break
 				}
 			}
@@ -209,9 +217,6 @@ func writeSchema726(s map[string]*schema.Schema, d *schema.ResourceData, c Clien
 		// Keep the prior state: the planned values never reached the router.
 		d.Partial(true)
 		return nil, g.diags
-	}
-	if len(skip) != 0 {
-		request = schemaWithSkipFields(request, skip...)
 	}
 	return request, nil
 }
