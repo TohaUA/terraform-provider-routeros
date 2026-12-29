@@ -28,6 +28,8 @@ variable "bootstrap_password" {
   description = "Current password of the admin user."
 }
 
+# This is for a router without the default configuration. With it, ether2 is a port of the bridge, and the bridge usually has
+# this address already: use target_interface = "bridge" then.
 resource "routeros_mac_bootstrap" "router" {
   interface           = var.l2_interface
   mac_address         = var.router_mac

@@ -297,6 +297,7 @@ func BuildBootstrapScript(cfg BootstrapConfig, nonce string) (string, error) {
 		":global mbI " + qIface,
 		":global mbA " + qAddr,
 		":global mbC " + qCert,
+		`:if ([:len [/ip/address/find address=$mbA interface=$mbI disabled=yes]]>0) do={:error "the address exists but is disabled"}`,
 		`:if ([:len [/ip/address/find address=$mbA interface=$mbI]]=0) do={/ip/address/add address=$mbA interface=$mbI}`,
 		// The same parameters as in .github/scripts/setup_routeros.go, which www-ssl is known to accept.
 		`:if ([:len [/certificate/find name=$mbC]]=0) do={/certificate/add name=$mbC common-name=$mbC key-size=prime256v1}`,

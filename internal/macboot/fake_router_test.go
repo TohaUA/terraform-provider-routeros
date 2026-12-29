@@ -49,6 +49,8 @@ type fakeMACTelnetServer struct {
 	// Options, set before the server starts.
 	loginPrompts      []fakeLoginPrompt // shown before the first command prompt
 	duplicateDataOnce bool
+	forgeData         bool              // forged packets come before every data packet
+	addrDisabled      bool              // the address exists but is disabled
 	failOn            string            // a command with this text fails
 	override          map[string]string // replaces the output of a command with this text
 
@@ -148,6 +150,21 @@ func (s *fakeMACTelnetServer) serve() {
 			_, _ = s.conn.WriteToUDP(frame, raddr)
 		}
 		sendData := func(payload []byte) {
+			if s.forgeData {
+				forged := bytes.Repeat([]byte("forged"), len(payload)/6+1)
+				for _, f := range []struct {
+					mac     [6]byte
+					sesKey  uint16
+					counter uint32
+				}{
+					{[6]byte{0x54, 0x05, 0xab, 0x09, 0x09, 0x09}, pkt.SesKey, txCounter}, // another host
+					{s.mac, pkt.SesKey + 1, txCounter},                                   // another session
+					{s.mac, pkt.SesKey, txCounter + 1},                                   // a gap: data before it is missing
+				} {
+					frame := EncodeMACTelnetPacket(false, macTelnetPTypeData, f.mac, pkt.SrcMAC, f.sesKey, macTelnetClientType, f.counter, forged)
+					_, _ = s.conn.WriteToUDP(frame, raddr)
+				}
+			}
 			sendToClient(macTelnetPTypeData, txCounter, payload)
 			txCounter += uint32(len(payload))
 		}
@@ -319,6 +336,10 @@ func (s *fakeMACTelnetServer) execute(cmd string) (output string, ok bool) {
 	case strings.HasPrefix(cmd, ":set "):
 		for name := range strings.SplitSeq(cmd, ";") {
 			delete(s.vars, strings.TrimPrefix(strings.TrimSpace(name), ":set "))
+		}
+	case strings.Contains(cmd, "interface=$mbI disabled=yes]]>0"):
+		if s.addrDisabled {
+			return "the address exists but is disabled", false
 		}
 	case strings.Contains(cmd, "/ip/address/add"):
 		// Only the condition in the command prevents a second address.

@@ -474,6 +474,18 @@ func TestBootstrapRejectsAnotherAddress(t *testing.T) {
 	}
 }
 
+func TestBootstrapReportsADisabledAddress(t *testing.T) {
+	rest := startFakeREST(t, "admin", "")
+	router := startFakeMACTelnetServer(t, "admin", "", rest.fingerprint, func(s *fakeMACTelnetServer) { s.addrDisabled = true })
+	_, err := Bootstrap(context.Background(), testBootstrap(t, router, rest))
+	if err == nil || !strings.Contains(err.Error(), "the address exists but is disabled") {
+		t.Fatalf("got error %v, want one about the disabled address", err)
+	}
+	if _, changes := router.sent(); len(changes) != 0 {
+		t.Errorf("the router was changed: %q", changes)
+	}
+}
+
 func TestBootstrapStopsAtTheFirstFailedCommand(t *testing.T) {
 	for name, failOn := range map[string]string{"address": "/ip/address/add", "signing": "/certificate/sign"} {
 		t.Run(name, func(t *testing.T) {

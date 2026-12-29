@@ -38,6 +38,7 @@ A new router has no certificate yet, so there is nothing to pass. Do this instea
 
 ## Requirements
 
+- The router should run RouterOS 7.25 or later. Older versions are not tested.
 - The computer must run Linux or macOS. On other systems, such as Windows and FreeBSD, the discovery and the bootstrap stop
   with an error.
 - The computer needs a network interface on the segment of the router. If the discovery reports that UDP port 5678 is in
@@ -47,7 +48,8 @@ A new router has no certificate yet, so there is nothing to pass. Do this instea
 - Linux 5.7 and later let a process without root bind its socket to an interface. On an older kernel, such a process can only
   use an interface that has an IPv4 address. For another interface, run it as root or give it the `CAP_NET_RAW` capability:
   `sudo setcap cap_net_raw+ep <binary>`.
-- The RouterOS user needs the `telnet` policy.
+- Use a RouterOS user of the group `full`, such as the default `admin`. The `telnet` policy alone is not enough: the
+  bootstrap changes the configuration, and with `expected_tls_fingerprint` it also logs in to the REST API.
 - The [MAC server](https://manual.mikrotik.com/docs/management-tools/mac-server/) of the router must allow the interface. The
   default configuration allows only the interface list `LAN`. A router without the default configuration allows all.
 

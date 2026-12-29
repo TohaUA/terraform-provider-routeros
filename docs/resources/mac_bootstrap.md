@@ -1,7 +1,11 @@
 # routeros_mac_bootstrap (Resource)
-Bootstraps initial IPv4 addressing and HTTPS REST (`www-ssl`) TLS access on an unaddressed MikroTik RouterOS device over layer-2 MAC-Telnet, then verifies `/rest/system/resource` over pinned TLS. Intended only for Stage 1 initial provisioning on trusted, isolated segments.
+Gives a router without an IP address an IPv4 address and a TLS certificate over layer 2 (MAC-Telnet), enables the HTTPS REST API and checks it against the certificate. Everything else belongs in a second stage that uses this API. Destroying the resource only removes it from the Terraform state: the address, the certificate and the services stay on the router.
 
-~> **Security warning:** Although MAC-Telnet uses EC-SRP5 to protect credentials during login, the post-login terminal session is **cleartext with no server authentication**. Only run `routeros_mac_bootstrap` on a trusted, isolated layer-2 bench or provisioning VLAN, rotate the admin password over TLS afterward if `expected_tls_fingerprint` was not pinned out-of-band, and lock down MAC services in Stage 2. See the [Layer-2 MAC bootstrap security guide](../guides/l2_mac_bootstrap_security.md).
+~> **Security warning:** The login does not send the password, but everything after it is **clear text, and nothing proves that the other side is the router**. Use this resource only on a trusted, isolated segment. Compare `tls_fingerprint` with the router over another channel, only then rotate the admin password over TLS, and turn the MAC servers off in stage 2. See the [Layer-2 MAC bootstrap security guide](../guides/l2_mac_bootstrap_security.md).
+
+The computer that runs Terraform must run Linux or macOS.
+
+~> **Status: experimental.** CI runs it against RouterOS CHR, a virtual machine. It is not tested on RouterOS hardware.
 
 ---
 
@@ -16,13 +20,14 @@ variable "bootstrap_password" {
   default   = ""
 }
 
+# For a router without the default configuration. With it, use target_interface = "bridge".
 resource "routeros_mac_bootstrap" "initial" {
   interface           = "eth0"
   mac_address         = "54:05:AB:01:02:03"
   address             = "192.168.88.1/24"
   target_interface    = "ether2"
   username            = "admin"
-  password_wo         = var.bootstrap_password
+  password            = var.bootstrap_password
   password_wo_version = 1
   allow_insecure_l2   = true
 }
@@ -33,29 +38,28 @@ resource "routeros_mac_bootstrap" "initial" {
 
 ### Required
 
-- `address` (String) IPv4 CIDR address to assign on `target_interface` (for example `192.168.88.1/24`).
-- `allow_insecure_l2` (Boolean) Explicit acknowledgement that post-login MAC-Telnet traffic is cleartext with no server authentication. Must be `true` to run bootstrap.
-- `interface` (String) Local host network interface connected to the target layer-2 segment.
-- `mac_address` (String) Target RouterOS interface MAC address.
-- `target_interface` (String) RouterOS interface name to assign `address` to (for example `ether2` or `bridge`).
-- `username` (String) RouterOS username used to authenticate the MAC-Telnet session.
+- `address` (String) IPv4 address with a prefix length to add to `target_interface`, for example `192.168.88.1/24`.
+- `allow_insecure_l2` (Boolean) Must be `true`. It confirms that the commands and the output of the MAC-Telnet session are clear text without server authentication, and that the segment is trusted and isolated.
+- `interface` (String) Network interface of the computer that runs Terraform. It must be on the same layer-2 segment as the router.
+- `mac_address` (String) MAC address of the router interface on that segment.
+- `target_interface` (String) Router interface that gets `address`, for example `ether2` or `bridge`.
+- `username` (String) RouterOS user for the MAC-Telnet login. Use one of the group `full`, such as the default `admin`.
 
 ### Optional
 
 > **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
 
-- `certificate_name` (String) Name of the self-signed TLS server certificate created on RouterOS if absent.
-- `enable_api_ssl` (Boolean) Whether to also enable `/ip/service` `api-ssl` with the bootstrap certificate.
-- `expected_tls_fingerprint` (String) Optional expected SHA-256 leaf certificate fingerprint obtained out-of-band. When set, bootstrap fails closed if the router returns a different fingerprint.
-- `password` (String, Sensitive) Legacy RouterOS password for MAC-Telnet authentication (stored in state; prefer `password_wo`).
-- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Write-only RouterOS password for MAC-Telnet authentication (Terraform 1.11+, omitted from state and plans). Increment `password_wo_version` to force replacement.
-- `password_wo_version` (Number) Increment this value to force replacement when updating `password_wo`.
-- `timeout` (String) Bootstrap timeout as a Go duration string (for example `30s`).
+- `certificate_name` (String) Name of the TLS certificate on the router. If there is none with this name, the router creates and signs one itself.
+- `enable_api_ssl` (Boolean) Also use the certificate for the `api-ssl` service and enable it.
+- `expected_tls_fingerprint` (String) SHA-256 fingerprint of an existing certificate named `certificate_name`, obtained from the router over another channel, for example the serial console. If the router has another certificate or none, the bootstrap stops before it changes anything.
+- `password` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Current password of `username`. Leave it out if the password is empty. The bootstrap does not change it.
+- `password_wo_version` (Number) Increment this value to force replacement and re-apply the write-only `password` configuration.
+- `timeout` (String) Time limit for the whole bootstrap, for example `90s`.
 
 ### Read-Only
 
 - `id` (String) The ID of this resource.
-- `identity` (String) RouterOS system identity reported by the bootstrapped router.
-- `router_address` (String) Bootstrapped IPv4 host address (without CIDR prefix) verified over pinned HTTPS REST.
-- `routeros_version` (String) RouterOS version string reported by the bootstrapped router.
-- `tls_fingerprint` (String) Normalized uppercase SHA-256 fingerprint of the router's verified TLS certificate.
+- `identity` (String) Name of the router at the time of the bootstrap.
+- `router_address` (String) `address` without the prefix length. The REST API answers there over HTTPS with the certificate above.
+- `routeros_version` (String) RouterOS version at the time of the bootstrap.
+- `tls_fingerprint` (String) SHA-256 fingerprint of the certificate in lowercase hex. Without `expected_tls_fingerprint`, compare it with the one on the router before you use it as `tls_fingerprint` of the provider.

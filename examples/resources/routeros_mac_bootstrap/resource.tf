@@ -7,6 +7,7 @@ variable "bootstrap_password" {
   default   = ""
 }
 
+# For a router without the default configuration. With it, use target_interface = "bridge".
 resource "routeros_mac_bootstrap" "initial" {
   interface           = "eth0"
   mac_address         = "54:05:AB:01:02:03"

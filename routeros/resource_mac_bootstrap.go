@@ -91,7 +91,7 @@ func ResourceMacBootstrap() *schema.Resource {
 			Type:         schema.TypeString,
 			Required:     true,
 			ValidateFunc: validation.StringIsNotWhiteSpace,
-			Description:  "RouterOS user for the MAC-Telnet login. Its group needs the `telnet` policy.",
+			Description:  "RouterOS user for the MAC-Telnet login. Use one of the group `full`, such as the default `admin`.",
 		},
 		"password": {
 			Type:        schema.TypeString,

@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"slices"
 	"strings"
 	"sync"
@@ -145,6 +146,98 @@ func TestMACTelnetIgnoresDuplicateRetransmittedData(t *testing.T) {
 }
 
 // RouterOS draws its prompt again after the next command was sent. No output may get lost.
+// lossyProxy forwards packets between a client and the fake router. It loses and repeats some of them. The fake router does
+// not send its data again, so of its packets only the acknowledgements get lost.
+func lossyProxy(t *testing.T, router *fakeMACTelnetServer) string {
+	t.Helper()
+	client, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, err := net.DialUDP("udp4", nil, router.conn.LocalAddr().(*net.UDPAddr))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = client.Close(), server.Close() })
+
+	clientAddr := make(chan *net.UDPAddr, 1)
+	go func() {
+		buf := make([]byte, 9000)
+		for i := 0; ; i++ {
+			n, addr, err := client.ReadFromUDP(buf)
+			if err != nil {
+				return
+			}
+			if i == 0 {
+				clientAddr <- addr
+			}
+			if i%5 == 0 {
+				continue
+			}
+			for range 1 + i%2 {
+				_, _ = server.Write(buf[:n])
+			}
+		}
+	}()
+	go func() {
+		addr := <-clientAddr
+		buf := make([]byte, 9000)
+		for i := 0; ; i++ {
+			n, err := server.Read(buf)
+			if err != nil {
+				return
+			}
+			if buf[1] == macTelnetPTypeAck && i%5 == 0 {
+				continue
+			}
+			for range 1 + i%2 {
+				_, _ = client.WriteToUDP(buf[:n], addr)
+			}
+		}
+	}()
+
+	return client.LocalAddr().String()
+}
+
+func TestMACTelnetSurvivesPacketLoss(t *testing.T) {
+	router := startFakeMACTelnetServer(t, "admin", "secret", strings.Repeat("ab", 32))
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	sess, err := DialMACTelnet(ctx, MACTelnetOptions{
+		Interface: loopbackInterfaceName(t), TargetMAC: "54:05:AB:01:02:03", Username: "admin", Password: "secret",
+		Timeout: 30 * time.Second, RemoteAddr: lossyProxy(t, router),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = sess.Close() }()
+
+	want := []string{`:put "one"`, `:put "two"`, `:put "three"`}
+	out, err := sess.Exec(ctx, strings.Join(want, "\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, word := range []string{"one", "two", "three"} {
+		if !strings.Contains(out, word) {
+			t.Errorf("the output has no %q: %q", word, out)
+		}
+	}
+	if got, _ := router.sent(); !slices.Equal(got, want) {
+		t.Errorf("the router ran %q, want each command once: %q", got, want)
+	}
+}
+
+func TestMACTelnetIgnoresForgedPackets(t *testing.T) {
+	router := startFakeMACTelnetServer(t, "admin", "secret", strings.Repeat("ab", 32), func(s *fakeMACTelnetServer) { s.forgeData = true })
+	out, err := testDial(t, router).Exec(context.Background(), `:put "one"`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "one") || strings.Contains(out, "forged") {
+		t.Errorf("want only the output of the router, got %q", out)
+	}
+}
+
 func TestExecKeepsTheOutputOfEveryCommand(t *testing.T) {
 	sess := testDial(t, startFakeMACTelnetServer(t, "admin", "", ""))
 

@@ -1,9 +1,9 @@
 # routeros_mndp_neighbors (Data Source)
 Discovers MikroTik RouterOS devices on a local layer-2 network segment via MNDP (UDP/5678) without requiring an IP address on the router.
 
-Sends MikroTik Neighbor Discovery Protocol (MNDP) probes over UDP port `5678` bound to the specified local interface and returns deduplicated neighbors sorted by `mac_address`.
+The data source sends its request from the computer that runs Terraform, which must run Linux or macOS. To read the neighbor table of a router, use `routeros_ip_neighbor`.
 
-~> **Security note:** MNDP announcements are unauthenticated broadcasts and can be spoofed on shared networks. Use only on trusted, isolated provisioning segments. See the [Layer-2 MAC bootstrap security guide](../guides/l2_mac_bootstrap_security.md).
+~> **Security note:** Any host on the segment can forge an MNDP answer. Use the result to find a MAC address, and check that address before you use it. See the [Layer-2 MAC bootstrap security guide](../guides/l2_mac_bootstrap_security.md).
 
 ---
 
@@ -16,8 +16,13 @@ data "routeros_mndp_neighbors" "lab" {
   timeout   = "5s"
 }
 
+# The uptime changes with every plan, so it is left out.
 output "discovered_neighbors" {
-  value = data.routeros_mndp_neighbors.lab.neighbors
+  value = [for n in data.routeros_mndp_neighbors.lab.neighbors : {
+    mac_address = n.mac_address
+    identity    = n.identity
+    interface   = n.interface_name
+  }]
 }
 ```
 
