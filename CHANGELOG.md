@@ -1,3 +1,9 @@
+## [2.18.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.17.0...v2.18.0) (2026-12-29)
+
+### Features
+
+* **framework:** serve Protocol v6 through terraform-plugin-mux ([#123](https://github.com/TohaUA/terraform-provider-routeros/issues/123)) ([d3b636e](https://github.com/TohaUA/terraform-provider-routeros/commit/d3b636ea02fe33cc97bbde3d1cbc1067864debdd)), closes [#110](https://github.com/TohaUA/terraform-provider-routeros/issues/110)
+
 ## [2.17.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.16.0...v2.17.0) (2026-12-29)
 
 ### Features

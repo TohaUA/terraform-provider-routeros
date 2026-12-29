@@ -62,7 +62,7 @@ curl -sI https://download.mikrotik.com/routeros/7.25.2/chr-7.25.2.vdi.zip | head
 docker build -t routeros-test .github/docker-routeros
 docker run -d --name routeros \
   --cap-add=NET_ADMIN --device /dev/net/tun --device /dev/kvm \
-  -p 443:443 -p 8728:8728 -p 8729:8729 \
+  -p 127.0.0.1:443:443 -p 127.0.0.1:8728:8728 -p 127.0.0.1:8729:8729 \
   --entrypoint /routeros/entrypoint_with_four_interfaces.sh \
   routeros-test
 docker logs -f routeros    # wait for the MikroTik banner before connecting
