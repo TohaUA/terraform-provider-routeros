@@ -41,15 +41,8 @@ func ResourceToolRomon() *schema.Resource {
 			"Destroying the resource leaves the settings on the router: set `enabled = false` to turn RoMON off.",
 
 		CreateContext: DefaultSystemCreate(resSchema),
-		ReadContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
-			// An ID that the router no longer reports must not stay in the state. After an update d.Get does not show the
-			// old ID, because it is planned as unknown, so it is always cleared.
-			if err := d.Set("current_id", ""); err != nil {
-				return diag.FromErr(err)
-			}
-			return SystemResourceRead(ctx, resSchema, d, m)
-		},
-		UpdateContext: romonUpdate(DefaultSystemUpdate(resSchema)),
+		ReadContext:   romonClearCurrentID(DefaultSystemRead(resSchema)),
+		UpdateContext: romonUpdate(romonClearCurrentID(DefaultSystemUpdate(resSchema))),
 		DeleteContext: DefaultSystemDelete(resSchema),
 
 		Importer: &schema.ResourceImporter{
@@ -62,6 +55,19 @@ func ResourceToolRomon() *schema.Resource {
 		}),
 
 		Schema: resSchema,
+	}
+}
+
+// romonClearCurrentID drops the RoMON ID in use before next reads the router: an ID that the router no longer reports must
+// not stay in the state.
+func romonClearCurrentID(
+	next func(context.Context, *schema.ResourceData, interface{}) diag.Diagnostics,
+) func(context.Context, *schema.ResourceData, interface{}) diag.Diagnostics {
+	return func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+		if err := d.Set("current_id", ""); err != nil {
+			return diag.FromErr(err)
+		}
+		return next(ctx, d, m)
 	}
 }
 
