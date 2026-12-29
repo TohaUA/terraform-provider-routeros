@@ -208,6 +208,7 @@ func Provider() *schema.Provider {
 			"routeros_interface_6to4":                           ResourceInterface6to4(),
 			"routeros_interface_bonding":                        ResourceInterfaceBonding(),
 			"routeros_interface_bridge_filter":                  ResourceInterfaceBridgeFilter(),
+			"routeros_interface_bridge_host":                    ResourceInterfaceBridgeHost(),
 			"routeros_interface_bridge_port":                    ResourceInterfaceBridgePort(),
 			"routeros_interface_bridge_settings":                ResourceInterfaceBridgeSettings(),
 			"routeros_interface_bridge_vlan":                    ResourceInterfaceBridgeVlan(),
