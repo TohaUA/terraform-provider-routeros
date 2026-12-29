@@ -1,3 +1,9 @@
+## [2.14.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.13.0...v2.14.0) (2026-12-29)
+
+### Features
+
+* **routeros:** accept the RouterOS 7.26 tls_version choices ([#125](https://github.com/TohaUA/terraform-provider-routeros/issues/125)) ([a46af6d](https://github.com/TohaUA/terraform-provider-routeros/commit/a46af6d89a64d4929edc271b87d5adba1621019d))
+
 ## [2.13.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.12.0...v2.13.0) (2026-12-29)
 
 ### Features

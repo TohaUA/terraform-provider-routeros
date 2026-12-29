@@ -131,7 +131,7 @@ func ResourceIpService() *schema.Resource {
 			Type:             schema.TypeString,
 			Optional:         true,
 			Description:      "Specifies which TLS versions to allow by a particular service.",
-			ValidateFunc:     validation.StringInSlice([]string{"any", "only-1.2"}, false),
+			ValidateFunc:     validateTLSVersion(),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		KeyVrf: PropVrfRw,
@@ -196,6 +196,9 @@ func ResourceIpService() *schema.Resource {
 		CustomizeDiff: func(ctx context.Context, d *schema.ResourceDiff, m interface{}) error {
 			if m == nil {
 				return nil
+			}
+			if err := tlsVersionCustomizeDiff(ctx, d, m); err != nil {
+				return err
 			}
 			if d.Id() != "" && !d.HasChanges("disabled", "port", "address", "numbers") {
 				return nil
