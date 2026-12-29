@@ -24,17 +24,15 @@ keys generated in any other run are discarded, and the router keeps the ones it 
 
 ## Replacing the keys
 
-Replace the private keys with two applies. The tunnel is down between them, so do not manage a router through it.
-
-1. Increase `private_key_wo_version` and apply. The interfaces get new private keys, but the peers still have the old
-   public keys.
-2. Apply again without changing anything. The peers get the new public keys.
-
-To replace the preshared key, increase `preshared_key_wo_version` of both peers in a separate apply. If you increase
-both versions together, a second apply is still needed to give the peers the new public keys. With an
-`https://` host URL (REST), the first apply fails with "Provider produced inconsistent final plan" after it has changed
-the interfaces. With an `apis://` or `api://` host URL, it succeeds without a hint that the peers still have the old
+Increase `private_key_wo_version` and apply once. The interfaces get new private keys, and every peer that uses
+`public_key` of an interface gets the new public key in the same apply. The plan shows "(known after apply)" for these
 public keys.
+
+To replace the preshared key, increase `preshared_key_wo_version` of both peers, in the same apply or in a separate one.
+
+The tunnel is down from the change of the first interface until both peers are updated, so do not manage a router through
+it. If the apply fails, apply again to replace the keys that are still missing. If it failed on a peer that was to get a
+new preshared key, increase `preshared_key_wo_version` of both peers first.
 
 ## Limitations
 
