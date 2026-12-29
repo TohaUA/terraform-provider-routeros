@@ -19,9 +19,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
-// Every attribute whose unknown value must keep the Framework side from handing out a client.
-var testConnectionAttributes = []string{"hosturl", "username", "password", "ca_certificate", "tls_fingerprint"}
-
 func testClearProviderEnv(t *testing.T) {
 	t.Helper()
 
@@ -273,7 +270,7 @@ func testFrameworkConfigure(t *testing.T, sdkProvider *schema.Provider, values m
 }
 
 func TestFrameworkConfigureUnknownValues(t *testing.T) {
-	for _, name := range testConnectionAttributes {
+	for _, name := range connectionSettings {
 		t.Run(name, func(t *testing.T) {
 			testClearProviderEnv(t)
 			url, requests := testRESTRouter(t)
@@ -349,13 +346,12 @@ func TestMuxServerConfigureOpensOneConnection(t *testing.T) {
 	}
 }
 
-// Unknown values reach the SDKv2 NewClient as empty strings. The mux has to report exactly what the SDKv2 provider
-// reports on its own.
+// The SDKv2 NewClient refuses unknown values. The mux has to report exactly what the SDKv2 provider reports on its own.
 func TestMuxServerConfigureUnknownValuesMatchesSDK(t *testing.T) {
-	for _, name := range testConnectionAttributes {
+	for _, name := range connectionSettings {
 		t.Run(name, func(t *testing.T) {
 			testClearProviderEnv(t)
-			url, _ := testRESTRouter(t)
+			url, requests := testRESTRouter(t)
 
 			values := map[string]any{"hosturl": url, "username": "admin", "password": "secret"}
 			values[name] = tftypes.UnknownValue
@@ -370,8 +366,11 @@ func TestMuxServerConfigureUnknownValuesMatchesSDK(t *testing.T) {
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("mux diagnostics = %+v, want %+v", got, want)
 			}
-			if gotErr, wantErr := testHasErrorDiagnostic(got), name == "hosturl"; gotErr != wantErr {
-				t.Errorf("error diagnostic = %v, want %v: %+v", gotErr, wantErr, got)
+			if !testHasErrorDiagnostic(got) {
+				t.Errorf("no error diagnostic for an unknown %s: %+v", name, got)
+			}
+			if got := requests.Load(); got != 0 {
+				t.Errorf("the router got %d request(s), want none", got)
 			}
 			for _, d := range got {
 				t.Logf("%s: %s: %s", d.Severity, d.Summary, d.Detail)
