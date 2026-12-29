@@ -17,6 +17,8 @@ func TestAccDatasourceX509Test_basic(t *testing.T) {
 					Config: testAccDatasourceX509Config(),
 					Check: resource.ComposeTestCheckFunc(
 						testResourcePrimaryInstanceId(testDatasourceX509),
+						resource.TestCheckResourceAttr(testDatasourceX509, "common_name", "External Certificate"),
+						resource.TestCheckResourceAttr(testDatasourceX509, "serial_number", "34bb30b3bd41e732"),
 					),
 				},
 			},

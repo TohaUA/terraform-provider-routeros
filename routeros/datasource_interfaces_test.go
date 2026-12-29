@@ -22,6 +22,8 @@ func TestAccDatasourceInterfacesTest_basic(t *testing.T) {
 						Config: testAccDatasourceInterfacesConfig(),
 						Check: resource.ComposeTestCheckFunc(
 							testResourcePrimaryInstanceId(testDatasourceInterfaces),
+							// Every test router has its first Ethernet port.
+							resource.TestCheckTypeSetElemNestedAttrs(testDatasourceInterfaces, "interfaces.*", map[string]string{"name": "ether1"}),
 						),
 					},
 				},

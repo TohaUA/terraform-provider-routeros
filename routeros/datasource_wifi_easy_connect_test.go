@@ -19,6 +19,7 @@ func TestAccDatasourceWiFiEasyConnectTest_basic(t *testing.T) {
 					Config: testAccDatasourceWiFiEasyConnectConfig(),
 					Check: resource.ComposeTestCheckFunc(
 						testResourcePrimaryInstanceId(testDatasourceWiFiEasyConnect),
+						resource.TestCheckResourceAttrSet(testDatasourceWiFiEasyConnect, "qr_code"),
 					),
 				},
 			},

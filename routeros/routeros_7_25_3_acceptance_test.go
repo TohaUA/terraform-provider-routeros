@@ -18,6 +18,8 @@ func TestRouterOS7253BuildUnit(t *testing.T) {
 		valid bool
 	}{
 		{"7.25.3 (stable)", "7.25.3", true},
+		// The CHR in CI reports the bare version, without a channel.
+		{"7.25.3", "7.25.3", true},
 		{"7.25.2 (stable)", "7.25.3", false},
 		{"7.25.30 (stable)", "7.25.3", false},
 		{"7.26rc4 (testing)", "7.26", false},
@@ -87,6 +89,9 @@ func testAccCheckBuild(t *testing.T, name string, check func(Client, *terraform.
 }
 
 func TestAccRouterOS7253Build(t *testing.T) {
+	if os.Getenv("TF_ACC") != "" && os.Getenv("ROS_VERSION") == "" {
+		t.Skip("set ROS_VERSION to the router's build: this test proves the router matches it")
+	}
 	for _, name := range testNames {
 		t.Run(name, func(t *testing.T) {
 			resource.Test(t, resource.TestCase{

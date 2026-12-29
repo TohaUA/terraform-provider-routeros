@@ -15,6 +15,7 @@ func TestRouterOS726BuildIdentity(t *testing.T) {
 		{"7.26rc4 (testing)", "7.26"},
 		{"7.26 (stable)", "7.26"},
 		{"7.25.3 (stable)", "7.25.3"},
+		{"7.25.3", "7.25.3"},
 		{"7.25", "7.25"},
 		{"", ""},
 		{"not-a-version", ""},

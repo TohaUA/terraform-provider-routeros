@@ -28,14 +28,17 @@
       "skipped": 15,
       "note": "10 of the 416 passes were hardware-only placeholders that logged a message and asserted nothing. They are listed under placeholders and now report as skipped."
     },
-    "duration_seconds": 1055
+    "duration_seconds": 1055,
+    "tested_ref": "22d44122dbcd19e2fa3ff40dcee697989c366bd4 (pull/133/merge)",
+    "tested_tree": "5a4e27e5d347597a7537349d956009059a13e8e1 (same tree as merged_as)"
   },
   "reported_version": {
     "test": "TestAccRouterOS7253Build",
     "source": "/system/resource",
     "API": "7.25.3",
     "REST": "7.25.3",
-    "result": "pass"
+    "result": "pass",
+    "setup": "setup_routeros.go read version 7.25.3 from /system/resource over the API and checked it against ROS_VERSION before its first write"
   },
   "checks": [
     {
@@ -46,7 +49,7 @@
         "REST"
       ],
       "result": "pass",
-      "detail": "Compares name, remote AS, local address and local AS with the router's own row. The fixture session is recognised by its address pair; a self-peered session on CHR reports AS 0 and does not reliably establish."
+      "detail": "Compares name, remote AS, local address and local AS with the router's own row. The fixture session is recognised by its address pair because a self-peered session does not reliably establish. Both transports found the fixture session (the test was not skipped); this run did not log the session rows."
     },
     {
       "case": "Device-mode allowed_versions",
@@ -56,7 +59,7 @@
         "REST"
       ],
       "result": "pass",
-      "detail": "Compares mode and allowed_versions with the device response."
+      "detail": "Compares mode and allowed_versions with the device response. The run did not log the value, so it does not show whether the CHR reported a non-empty allowed-versions."
     },
     {
       "case": "OSPF configuration",
@@ -88,13 +91,15 @@
     },
     {
       "case": "WireGuard public key padding",
-      "test": "TestAccInterfaceWireguardPeer7252Whitespace",
       "transports": [
         "API",
         "REST"
       ],
       "result": "pass",
-      "detail": "The behaviour recorded for 7.25.2 holds on 7.25.3."
+      "detail": "Provider path only: create with ASCII padding (space, tab, newline), update to a different padded key, no-op plans, import.",
+      "tests": [
+        "TestAccInterfaceWireguardPeer7252Whitespace"
+      ]
     },
     {
       "case": "7.25 release additions",
@@ -111,6 +116,20 @@
         "REST"
       ],
       "result": "pass"
+    },
+    {
+      "case": "WiFi 7 configuration (CHR, no radio)",
+      "tests": [
+        "TestAccWifi7ProfilesAndMLD",
+        "TestAccWifi7CAP",
+        "TestAccWifi7251Distance"
+      ],
+      "transports": [
+        "API",
+        "REST"
+      ],
+      "result": "pass",
+      "detail": "Configuration only; does not certify RF operation."
     }
   ],
   "skipped": [
@@ -187,7 +206,23 @@
       "missing": "not exercised in this run; the check is the sha256sum step in the Dockerfile"
     },
     {
-      "case": "Physical hardware",
+      "case": "Direct REST probe of WireGuard public-key padding (all six ASCII whitespace code points, Unicode padding rejection)",
+      "missing": "not repeated on 7.25.3; see the 7.25.2 record"
+    },
+    {
+      "case": "WiFi /console/inspect contract comparison with 7.25.1 (12 contracts in the 7.25.2 record)",
+      "missing": "not re-captured on 7.25.3; the run only exercised the WiFi acceptance tests"
+    },
+    {
+      "case": "Physical WiFi 7 operation and hardware-specific firmware fixes",
+      "missing": "compatible hardware; CI runs CHR only"
+    },
+    {
+      "case": "Bluetooth output-power contract",
+      "missing": "compatible hardware"
+    },
+    {
+      "case": "Other physical hardware (Ethernet switch chips, W60G, RouterBOARD data)",
       "missing": "CI runs CHR only"
     }
   ],
@@ -204,6 +239,12 @@
       "TestAccInterfaceEthernetSwitchVlan_basic",
       "TestAccInterfaceW60gStationTest_basic",
       "TestAccInterfaceW60gTest_basic"
-    ]
+    ],
+    "note": "TestAccInterfaceBridgeMlagTest_basic had no backing resource and was deleted after this run; the other nine now call t.Skip."
+  },
+  "baseline": {
+    "file": "routeros-7.25-wifi7.json",
+    "sha256": "159e43d5d4478d02cdd4965ff56e54d456119c3e6e27545a4940fc0a6008b96a",
+    "use": "The offline WiFi contract tests read this 7.25.1 capture. It was not re-captured on 7.25.3."
   }
 }
