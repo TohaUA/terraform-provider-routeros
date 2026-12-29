@@ -12,7 +12,7 @@ provider "routeros" {
 }
 
 locals {
-  # Increase one of these at a time to replace the keys.
+  # Increase these to replace the keys, together or one at a time.
   private_key_version   = 1
   preshared_key_version = 1
 }

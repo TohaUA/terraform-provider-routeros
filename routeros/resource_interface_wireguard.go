@@ -1,6 +1,10 @@
 package routeros
 
 import (
+	"context"
+
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/customdiff"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
@@ -54,11 +58,29 @@ func ResourceInterfaceWireguard() *schema.Resource {
 	return &schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: DefaultUpdate(resSchema),
+		UpdateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+			diags := ResourceUpdate(ctx, resSchema, d, m)
+			if diags.HasError() {
+				// Keep the prior state. With the new private_key_wo_version in it, no later apply would send the key.
+				d.Partial(true)
+				return diags
+			}
+			if m.(Client).GetTransport() != TransportAPI {
+				return diags
+			}
+			// Unlike REST, the API does not return the changed interface with its new public key.
+			return append(diags, ResourceRead(ctx, resSchema, d, m)...)
+		},
 		DeleteContext: DefaultDelete(resSchema),
 		Importer: &schema.ResourceImporter{
 			StateContext: ImportStateCustomContext(resSchema),
 		},
+
+		// A new private key gives a new public key, and it is not known yet: an ephemeral private key differs between plan
+		// and apply. Marking it lets the peers that use public_key wait for it.
+		CustomizeDiff: customdiff.ComputedIf("public_key", func(_ context.Context, d *schema.ResourceDiff, _ interface{}) bool {
+			return d.HasChange("private_key_wo_version") || !d.NewValueKnown("private_key_wo_version")
+		}),
 
 		SchemaVersion: 1,
 
