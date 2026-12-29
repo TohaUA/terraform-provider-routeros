@@ -17,10 +17,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
 )
 
-// One object of every collection in the registry. The name of the router stays what the other tests leave behind.
+// One object of every collection in the registry. A bridge and an interface list cannot have the same name. The name of the router stays what the other tests leave behind.
 const testAccListedObjects = `
 resource "routeros_interface_bridge" "test" {
-  name = "tfacc-list"
+  name = "tfacc-list-bridge"
 }
 
 resource "routeros_interface_bridge_port" "test" {
@@ -71,7 +71,7 @@ list "routeros_interface_bridge" "test" {
   provider         = routeros
   include_resource = true
   config {
-    filter = { name = "tfacc-list" }
+    filter = { name = "tfacc-list-bridge" }
   }
 }
 
@@ -79,7 +79,7 @@ list "routeros_interface_bridge_port" "test" {
   provider         = routeros
   include_resource = true
   config {
-    filter = { bridge = "tfacc-list", disabled = "true" }
+    filter = { bridge = "tfacc-list-bridge", disabled = "true" }
   }
 }
 
@@ -122,7 +122,7 @@ list "routeros_ip_address" "test" {
   provider         = routeros
   include_resource = true
   config {
-    filter = { interface = "tfacc-list" }
+    filter = { interface = "tfacc-list-bridge" }
   }
 }
 
@@ -188,12 +188,12 @@ func testAccListSteps() []resource.TestStep {
 		typeName, displayName, attribute string
 		value                            knownvalue.Check
 	}{
-		{"routeros_interface_bridge", "tfacc-list", "name", knownvalue.StringExact("tfacc-list")},
-		{"routeros_interface_bridge_port", "tfacc-list ether1", "disabled", knownvalue.Bool(true)},
+		{"routeros_interface_bridge", "tfacc-list-bridge", "name", knownvalue.StringExact("tfacc-list-bridge")},
+		{"routeros_interface_bridge_port", "tfacc-list-bridge ether1", "disabled", knownvalue.Bool(true)},
 		{"routeros_interface_vlan", "tfacc-list-vlan", "vlan_id", knownvalue.Int64Exact(3112)},
 		{"routeros_interface_list", "tfacc-list", "comment", knownvalue.StringExact("tfacc comment")},
-		{"routeros_interface_list_member", "tfacc-list tfacc-list", "interface", knownvalue.StringExact("tfacc-list")},
-		{"routeros_ip_address", "198.51.100.1/24 tfacc-list", "address", knownvalue.StringExact("198.51.100.1/24")},
+		{"routeros_interface_list_member", "tfacc-list tfacc-list-bridge", "interface", knownvalue.StringExact("tfacc-list-bridge")},
+		{"routeros_ip_address", "198.51.100.1/24 tfacc-list-bridge", "address", knownvalue.StringExact("198.51.100.1/24")},
 		{"routeros_ip_pool", "tfacc-list", "ranges", knownvalue.ListSizeExact(2)},
 	}
 	singletons := map[string]string{
