@@ -43,7 +43,7 @@ func ResourceInterfaceBridgeHost() *schema.Resource {
 			Type:     schema.TypeBool,
 			Computed: true,
 			Description: "Whether RouterOS considers the entry invalid, for example because its interface has been " +
-				"removed.",
+				"removed or is not a member of the VLAN in `vid`.",
 		},
 		KeyMacAddress: {
 			Type:         schema.TypeString,
@@ -56,8 +56,8 @@ func ResourceInterfaceBridgeHost() *schema.Resource {
 			Type:         schema.TypeInt,
 			Optional:     true,
 			ValidateFunc: validation.IntBetween(1, 4094),
-			Description: "The VLAN ID to which the entry applies. It only has an effect when `vlan_filtering` is " +
-				"enabled on the bridge.",
+			Description: "The VLAN ID to which the entry applies. The bridge needs `vlan_filtering` and the interface has " +
+				"to be a member of this VLAN. Otherwise RouterOS adds the entry but marks it as `invalid`.",
 		},
 	}
 

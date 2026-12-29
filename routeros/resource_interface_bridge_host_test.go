@@ -631,6 +631,7 @@ resource "routeros_interface_bridge" "host2" {
 resource "routeros_interface_bridge_port" "host1" {
   bridge    = routeros_interface_bridge.host1.name
   interface = "ether3"
+  pvid      = 10 # an entry with a VLAN that its port is not a member of is invalid
 }
 
 resource "routeros_interface_bridge_port" "host2" {
