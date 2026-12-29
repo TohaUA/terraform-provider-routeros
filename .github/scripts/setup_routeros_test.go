@@ -13,6 +13,7 @@ func TestVerifyRouterOSBuild(t *testing.T) {
 		wantErr             bool
 	}{
 		{"stable", "7.25.3 (stable)", "7.25.3", false},
+		{"stable without channel", "7.25.3", "7.25.3", false},
 		{"empty", "", "7.25.3", true},
 		{"whitespace", "  ", "7.25.3", true},
 		{"older patch", "7.25.2", "7.25.3", true},

@@ -15,7 +15,7 @@ Keep `source = "terraform-routeros/routeros"` when using fork binaries from GitH
 
 ## Compatibility
 
-The provider accepts **RouterOS 7.25 and later**. Acceptance CI targets **7.25.2** over native API
+The provider accepts **RouterOS 7.25 and later**. Acceptance CI targets **7.25.3** over native API
 and REST. Individual resources may also require a specific RouterOS version, package, or hardware.
 [Coverage and migration guide](guides/routeros_7_25.md)
 
