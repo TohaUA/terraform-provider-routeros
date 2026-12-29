@@ -143,7 +143,7 @@ func testCheckResourceDestroy(resourcePath, resourceType string) resource.TestCh
 						return fmt.Errorf("destroy check for %s %s: %w", resourceType, id, err)
 					}
 					fmt.Printf("destroy check for %s %s: the router refused the lookup: %v\n", resourceType, id, err)
-					return nil
+					continue
 				}
 
 				if len(res.Re) > 0 {
