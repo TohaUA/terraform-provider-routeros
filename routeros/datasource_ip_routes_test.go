@@ -38,6 +38,7 @@ func testAccDatasourceIpRoutesConfig() string {
 
 resource "routeros_ip_route" "ds_fixture" {
   dst_address = "198.51.100.0/24"
+  gateway     = ""
   blackhole   = true
 }
 

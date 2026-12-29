@@ -172,8 +172,7 @@ func testCheckResourceDestroy(resourcePath, resourceType string) resource.TestCh
 					return fmt.Errorf("resource %v %s has been found", resourceType, id)
 				}
 			}
-
-			return nil
+			// Carry on: a configuration can hold several resources of the type.
 		}
 
 		return nil
