@@ -81,8 +81,7 @@ func removedKeys(state, config cty.Value, names, recorded []string) []string {
 
 	var removed []string
 	for _, key := range recorded {
-		mapName, _, _ := strings.Cut(key, ".") // a map that is not known yet can have any key
-		if held.has(key) && !configured.has(key) && !configured.has(mapName) {
+		if held.has(key) && !configured.has(key) {
 			removed = append(removed, key)
 		}
 	}
@@ -271,7 +270,8 @@ func packState(r *schema.Resource, state cty.Value) (*tfprotov5.DynamicValue, er
 }
 
 // ReadResource finds out which keys of a failed update the router has. It also forgets a recorded key that the new state
-// has no more, because the same key can come back later, set by somebody else.
+// has no more. That is not every key the router lost: a read keeps the old value of most attributes that the router does not
+// print, and then the key stays recorded.
 func (s *sdkServer) ReadResource(ctx context.Context, req *tfprotov5.ReadResourceRequest) (*tfprotov5.ReadResourceResponse, error) {
 	r, names := s.unsetOnRemovalOf(req.TypeName)
 	recorded := recordedKeys(req.Private)

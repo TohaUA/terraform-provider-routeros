@@ -1,5 +1,5 @@
 # routeros_wifi_configuration (Resource)
-Removing an attribute or a key of an inline map from the configuration unsets it on the router, and the plan shows it. For this the provider remembers what the configuration has set, at every successful apply that changes the resource. An imported resource and state from a provider version without this feature start without this record: until such an apply, a removal can stay without a plan, and the value stays on the router. Not unset: `deprioritize_unii_3_4`, `disabled` and `manager`.
+Removing an attribute or a key of an inline map from the configuration unsets it on the router, and the plan shows it. For this the provider remembers what the configuration has set, at every successful apply that changes the resource. An attribute has no such record after an import, after an upgrade from a provider version without this feature, or if the router already had the value when you added it. Removing it can then give an empty plan, and the value stays on the router. To avoid this, first apply another change, for example of `comment`, while the attribute is still in the configuration. Not unset: `deprioritize_unii_3_4`, `disabled` and `manager`.
 
 ## Example Usage
 ```terraform
