@@ -188,7 +188,10 @@ func validateACMEDomain(i interface{}, k string) (warnings []string, errors []er
 }
 
 func acmeCreate(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
-	client := m.(contextClient)
+	client, diags := acmeClient(m)
+	if diags.HasError() {
+		return diags
+	}
 	name := d.Get(KeyName).(string)
 
 	existing, err := acmeLookup(ctx, client, "name", name)
@@ -270,7 +273,12 @@ func acmeCreate(ctx context.Context, d *schema.ResourceData, m interface{}) diag
 }
 
 func acmeRead(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
-	item, err := acmeFind(ctx, m.(contextClient), d)
+	client, diags := acmeClient(m)
+	if diags.HasError() {
+		return diags
+	}
+
+	item, err := acmeFind(ctx, client, d)
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -283,7 +291,10 @@ func acmeRead(ctx context.Context, d *schema.ResourceData, m interface{}) diag.D
 }
 
 func acmeUpdate(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
-	client := m.(contextClient)
+	client, diags := acmeClient(m)
+	if diags.HasError() {
+		return diags
+	}
 
 	if d.HasChange(KeyName) {
 		const command = certificateMenu + "/set"
@@ -341,7 +352,10 @@ func acmeRenew(ctx context.Context, d *schema.ResourceData, client contextClient
 }
 
 func acmeDelete(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
-	client := m.(contextClient)
+	client, diags := acmeClient(m)
+	if diags.HasError() {
+		return diags
+	}
 
 	item, err := acmeFind(ctx, client, d)
 	if err != nil {
@@ -360,6 +374,15 @@ func acmeDelete(ctx context.Context, d *schema.ResourceData, m interface{}) diag
 
 	d.SetId("")
 	return nil
+}
+
+func acmeClient(m interface{}) (contextClient, diag.Diagnostics) {
+	client, ok := m.(contextClient)
+	if !ok {
+		return nil, acmeError("Unexpected client", fmt.Sprintf("Got %T.", m))
+	}
+
+	return client, nil
 }
 
 func acmeError(summary, detail string) diag.Diagnostics {
