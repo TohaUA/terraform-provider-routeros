@@ -19,6 +19,7 @@ TLS = ("ip/service", "interface/ovpn-client", "interface/ovpn-server/server",
        "interface/sstp-client", "interface/sstp-server/server")
 EXTRAS = {**dict.fromkeys(TLS, "tls-version"), "certificate": "key-size",
           "interface/bridge": "mlag-lacp-fallback"}
+PLAIN_ENUM = r"(?:alt \{ [\w.-]+: )?enum \((?:[^()]|\([^()]*\))+\)(?: \{[^{}]*\})?(?: \})?"
 
 
 class Tables(HTMLParser):
@@ -61,12 +62,17 @@ class Tables(HTMLParser):
 def field(wire, kind, description, readonly):
     # Keep the complete type expression, including numeric mappings and unions.
     result = dict(wire=wire, type=kind, readonly=readonly)
+    # An enum is the full value set only when it is the whole type. Unions with
+    # ubit or num arms, lists and composites accept more than the enum lists.
     options = re.findall(r"\benum \(((?:[^()]|\([^()]*\))+)\)", kind)
-    if options:
+    if options and re.fullmatch(PLAIN_ENUM, kind.strip()):
         result["enum"] = [v.strip() for group in options for v in group.split("|")]
     default = re.search(r"Default: (.+?)(?:\.(?: |$)|;| \(|$)|, default (\S+)|([\w.-]+) \(default\)", description)
     if default:
-        result["default"] = next(value for value in default.groups() if value)
+        value = next(value for value in default.groups() if value)
+        # A default with spaces is prose from the manual, not a wire value.
+        if " " not in value:
+            result["default"] = value
     return result
 
 

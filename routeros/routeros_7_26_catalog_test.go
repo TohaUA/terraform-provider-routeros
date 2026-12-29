@@ -111,3 +111,25 @@ func TestRouterOS726CatalogGenerator(t *testing.T) {
 		})
 	}
 }
+
+// The committed catalog must be what the generator produces from the pinned
+// snapshot, so an edit to either one without the other fails here.
+func TestRouterOS726CatalogIsFresh(t *testing.T) {
+	output := filepath.Join(t.TempDir(), "catalog.go")
+	log, err := exec.Command("go", "run", "../tools/schema_changes/generate_7_26.go",
+		"-input", "../tools/schema_changes/routeros-7.26-api.json", "-output", output).CombinedOutput()
+	if err != nil {
+		t.Fatalf("generate: %v\n%s", err, log)
+	}
+	got, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := os.ReadFile("routeros_7_26_catalog.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(want) {
+		t.Fatal("routeros_7_26_catalog.go is stale: run go generate for the 7.26 catalog")
+	}
+}
