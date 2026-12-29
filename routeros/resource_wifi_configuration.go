@@ -204,7 +204,9 @@ func ResourceWifiConfiguration() *schema.Resource {
 
 	addAPI725Fields(resSchema)
 	addWifi7Fields(resSchema)
-	return protectAddedWifi7Inputs(&schema.Resource{
+	return unsetRemoved(protectAddedWifi7Inputs(&schema.Resource{
+		Description: wifiDescription(wifiRemovedInlineKey, "`deprioritize_unii_3_4`, `disabled` and `manager`"),
+
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
 		UpdateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
@@ -222,5 +224,5 @@ func ResourceWifiConfiguration() *schema.Resource {
 		},
 
 		Schema: resSchema,
-	})
+	}))
 }

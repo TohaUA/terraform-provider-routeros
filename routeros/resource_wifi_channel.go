@@ -99,7 +99,9 @@ func ResourceWifiChannel() *schema.Resource {
 	}
 
 	addWifi7Fields(resSchema)
-	return protectAddedWifi7Inputs(&schema.Resource{
+	return unsetRemoved(protectAddedWifi7Inputs(&schema.Resource{
+		Description: wifiDescription(wifiRemovedAttribute, "`disabled`"),
+
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
 		UpdateContext: DefaultUpdate(resSchema),
@@ -110,5 +112,5 @@ func ResourceWifiChannel() *schema.Resource {
 		},
 
 		Schema: resSchema,
-	})
+	}))
 }

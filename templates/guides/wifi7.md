@@ -12,8 +12,12 @@ types, defaults, IDs, import behavior, and inline maps. There is no state migrat
 All added controls are optional, without provider defaults. Omitting a new control
 leaves its router value unmanaged, including during unrelated updates. Explicit
 `false` is sent. Setting a new optional string to `""` uses RouterOS unset; setting
-a capability set to `[]` clears that match. Returning a control to `null` stops
-managing it rather than resetting it.
+a capability set to `[]` clears that match.
+
+Removing a control from `routeros_wifi`, `routeros_wifi_channel` or
+`routeros_wifi_configuration` unsets it, if an earlier apply of the provider set it.
+On the other resources, returning a control to `null` stops managing it rather than
+resetting it.
 
 Existing `channel`, `configuration`, `security`, and other inline maps continue
 working. Named profiles now additionally expose preamble puncturing, AFC, beacon
