@@ -476,15 +476,17 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 		}
 
 		for _, tc := range []struct {
-			name, comment string
-			lostReply     bool
-			wantUpdates   int
+			name, comment, src string
+			lostReply          bool
+			wantUpdates        int
 		}{
-			{"rejected", "old", false, 2},
-			{"lost_reply", "new", true, 1},
+			{"rejected", "old", "", false, 2},
+			{"lost_reply", "new", "10.0.0.0/8", true, 1},
 		} {
 			t.Run(tName+"/mixed_update_error/"+tc.name, func(t *testing.T) {
 				client, state, cfg := mixedUpdate("*88", "*99", false)
+				// A matcher the router does not hold yet must not survive a rejected update.
+				cfg["src_address"] = "10.0.0.0/8"
 				client.updateErr = errors.New("update failed")
 				client.lostReply = tc.lostReply
 				diff, err := res.Diff(ctx, state, terraform.NewResourceConfigRaw(cfg), client)
@@ -493,7 +495,7 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 				}
 				after, diags := res.Apply(ctx, state, diff, client)
 				assertDiagHasError(t, diags, "update failed")
-				if after == nil || after.Attributes["place_before"] != "" || after.Attributes["comment"] != tc.comment || len(client.moves) != 0 {
+				if after == nil || after.Attributes["place_before"] != "" || after.Attributes["comment"] != tc.comment || after.Attributes["src_address"] != tc.src || len(client.moves) != 0 {
 					t.Fatalf("expected unresolved order and comment %q, got %+v, moves %v", tc.comment, after, client.moves)
 				}
 				client.updateErr = nil
@@ -502,7 +504,7 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 					t.Fatalf("missing order retry: %v, %v", retry, err)
 				}
 				applied, diags := res.Apply(ctx, after, retry, client)
-				if diags.HasError() || len(client.updates) != tc.wantUpdates || len(client.moves) != 1 || client.rules[0][".id"] != "*1" || client.rules[0]["comment"] != "new" {
+				if diags.HasError() || len(client.updates) != tc.wantUpdates || len(client.moves) != 1 || client.rules[0][".id"] != "*1" || client.rules[0]["comment"] != "new" || client.rules[0]["src-address"] != "10.0.0.0/8" {
 					t.Fatalf("retry: %v updates=%v moves=%v rules=%v", diags, client.updates, client.moves, client.rules)
 				}
 				assertEmptyPlan(t, applied, cfg, client)

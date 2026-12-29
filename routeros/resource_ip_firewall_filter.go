@@ -552,12 +552,23 @@ func resourceIPFirewallFilterUpdate(ctx context.Context, resSchema map[string]*s
 		// Copy via schemaWithSkipFields so resSchema stays concurrency-safe.
 		diags := ResourceUpdate(ctx, schemaWithSkipFields(resSchema, KeyPlaceBefore, "enforce_order"), d, m)
 		if diags.HasError() {
+			// The write may have been rejected or applied with a lost reply. The read
+			// only sets fields the router returns, so drop the planned values first:
+			// a matcher the router never accepted must stay planned, not in state.
+			for k := range resSchema {
+				if strings.HasPrefix(k, "___") || k == KeyPlaceBefore || k == "enforce_order" || !d.HasChange(k) {
+					continue
+				}
+				old, _ := d.GetChange(k)
+				if err := d.Set(k, old); err != nil {
+					diags = append(diags, diag.FromErr(err)...)
+				}
+			}
 			if checkOrder {
-				// The write may have been rejected or applied with a lost reply.
-				// Read back what the router holds and keep the order change pending.
+				// Keep the order change pending as well.
 				return orderPending(diags)
 			}
-			return diags
+			return append(diags, resourceIPFirewallFilterRead(ctx, resSchema, d, m)...)
 		}
 		if checkOrder {
 			// Recheck both IDs and their relative order after the property write.
