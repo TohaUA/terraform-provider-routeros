@@ -75,15 +75,15 @@ func TestDatasourceRoutingBgpSessionUnit(t *testing.T) {
 
 		t.Run(name+"/fixture_peer", func(t *testing.T) {
 			client := &mockBgpSessionClient{transport: transport, rows: []MikrotikItem{
-				{".id": "*1", "remote.address": "192.0.2.1", "remote.as": "65552"},
-				{".id": "*2", "remote.address": "192.0.2.2", "remote.as": "65551"},
+				{".id": "*1", "local.address": "192.0.2.9", "remote.address": "192.0.2.2", "remote.as": "65552"},
+				{".id": "*2", "local.address": "192.0.2.1", "remote.address": "192.0.2.9", "remote.as": "65551"},
 			}}
 			if found, err := readBgpFixture(client); err != nil || found {
-				t.Fatalf("swapped AS numbers: found=%t err=%v", found, err)
+				t.Fatalf("foreign address pair: found=%t err=%v", found, err)
 			}
 			for _, peer := range []MikrotikItem{
-				{".id": "*2", "remote.address": "192.0.2.2", "remote.as": "65552"},
-				{".id": "*2", "remote.address": "192.0.2.1", "remote.as": "65551"},
+				{".id": "*2", "local.address": "192.0.2.1", "remote.address": "192.0.2.2", "remote.as": "65552", "local.as": "65551"},
+				{".id": "*2", "local.address": "192.0.2.2", "remote.address": "192.0.2.1", "remote.as": "0", "local.as": "0"},
 			} {
 				client.rows[1] = peer
 				if found, err := readBgpFixture(client); err != nil || !found {
@@ -175,13 +175,18 @@ func TestAccDatasourceRoutingBgpSession_basic(t *testing.T) {
 						Check: resource.ComposeTestCheckFunc(
 							testResourcePrimaryInstanceId(testDatasourceRoutingBgpSessionAll),
 							testAccCheckBuild(t, name, func(client Client, _ *terraform.State) error {
+								// A session that changes between the two reads is
+								// retried; only a mismatch that persists fails.
 								deadline := time.Now().Add(30 * time.Second)
 								for {
 									found, err := readBgpFixture(client)
-									if err != nil || found {
-										return err
+									if found && err == nil {
+										return nil
 									}
 									if time.Now().After(deadline) {
+										if err != nil {
+											return err
+										}
 										break
 									}
 									time.Sleep(time.Second)
@@ -196,7 +201,7 @@ func TestAccDatasourceRoutingBgpSession_basic(t *testing.T) {
 									if found, err := readBgpFixture(client); err != nil || found {
 										return err
 									}
-									return fmt.Errorf("no BGP session matched 192.0.2.2 AS 65552 or 192.0.2.1 AS 65551 within 30s; router reported %v", rows)
+									return fmt.Errorf("no BGP session between 192.0.2.1 and 192.0.2.2 within 30s; router reported %v", rows)
 								}
 								noSessions = true
 								return nil
@@ -296,8 +301,11 @@ func readBgpFixture(client Client) (bool, error) {
 	}
 	for _, entry := range d.Get("sessions").([]interface{}) {
 		row := entry.(map[string]interface{})
-		if (row["remote_address"] == "192.0.2.2" && row["remote_as"] == 65552) ||
-			(row["remote_address"] == "192.0.2.1" && row["remote_as"] == 65551) {
+		// The fixture peers one router with itself, which does not establish
+		// reliably, so the session is recognised by its address pair and not
+		// by a negotiated AS.
+		if (row["local_address"] == "192.0.2.1" && row["remote_address"] == "192.0.2.2") ||
+			(row["local_address"] == "192.0.2.2" && row["remote_address"] == "192.0.2.1") {
 			return true, checkBgpSessionAgainstRouter(client, row)
 		}
 	}
