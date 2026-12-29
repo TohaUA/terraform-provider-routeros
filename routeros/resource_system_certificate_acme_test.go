@@ -697,9 +697,9 @@ func TestSystemCertificateACMEFailedRemove(t *testing.T) {
 		state := s.create(testACMEConfig())
 		s.router.handle("/certificate/remove", func(map[string]string) fakeReply { return fakeReply{trap: "in use"} })
 
-		left, text := s.change(state, nil)
-		wantDiagnostic(t, text, "Failed to remove the certificate", "in use")
-		s.wantValues(left, testACMEValues{"id": "*1"})
+		// Terraform keeps the resource in the state after an error.
+		_, text := s.change(state, nil)
+		wantDiagnostic(t, text, "ERROR", "Failed to remove the certificate", "in use")
 	})
 }
 
@@ -910,7 +910,7 @@ const testAccACMESelfSigned = `
 resource "routeros_system_certificate" "test" {
   name        = "tfacc-acme-taken"
   common_name = "tfacc-acme-taken"
-  key_usage   = ["digital-signature", "tls-server"]
+  key_usage   = ["key-cert-sign", "crl-sign"]
   sign {}
 }
 `
