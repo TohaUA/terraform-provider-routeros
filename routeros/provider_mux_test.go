@@ -198,8 +198,20 @@ func TestMuxServerServesFrameworkTypes(t *testing.T) {
 	}; !slices.Equal(got, want) {
 		t.Errorf("actions = %v, want %v", got, want)
 	}
-	if len(resp.ListResourceSchemas) != 0 {
-		t.Errorf("got %d list resources, want none", len(resp.ListResourceSchemas))
+	if got, want := slices.Sorted(maps.Keys(resp.ListResourceSchemas)), []string{
+		"routeros_interface_bridge",
+		"routeros_interface_bridge_port",
+		"routeros_interface_list",
+		"routeros_interface_list_member",
+		"routeros_interface_vlan",
+		"routeros_ip_address",
+		"routeros_ip_firewall_addr_list",
+		"routeros_ip_pool",
+		"routeros_snmp",
+		"routeros_system_identity",
+		"routeros_system_ntp_client",
+	}; !slices.Equal(got, want) {
+		t.Errorf("list resources = %v, want %v", got, want)
 	}
 }
 

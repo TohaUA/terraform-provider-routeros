@@ -16,7 +16,7 @@ var (
 //
 //go:generate go run ../tools/drift/main.go
 func Provider() *schema.Provider {
-	return &schema.Provider{
+	return withResourceIdentity(&schema.Provider{
 		Schema: map[string]*schema.Schema{
 			"hosturl": {
 				Type:     schema.TypeString,
@@ -449,7 +449,7 @@ func Provider() *schema.Provider {
 			"routeros_x509":                                   DatasourceX509(),
 		},
 		ConfigureContextFunc: NewClient,
-	}
+	})
 }
 
 func NewProvider() *schema.Provider {
