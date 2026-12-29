@@ -328,7 +328,7 @@ func (s *sdkServer) ReadResource(ctx context.Context, req *tfprotov5.ReadResourc
 // PlanResourceChange plans the removal of the recorded keys that the configuration does not set any more. CustomizeDiff
 // cannot do it: it neither sees the private data nor changes an attribute that is not Computed.
 func (s *sdkServer) PlanResourceChange(ctx context.Context, req *tfprotov5.PlanResourceChangeRequest) (*tfprotov5.PlanResourceChangeResponse, error) {
-	resp, err := s.ProviderServer.PlanResourceChange(ctx, req)
+	resp, err := s.planWithHostURL(ctx, req)
 	r, names := s.unsetOnRemovalOf(req.TypeName)
 	if err != nil || names == nil || resp.PlannedState == nil {
 		return resp, err

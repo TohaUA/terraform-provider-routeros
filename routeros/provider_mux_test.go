@@ -122,25 +122,33 @@ func testRESTRouter(t *testing.T) (string, *atomic.Int32) {
 }
 
 // The SDK exports a Required attribute as Optional while its DefaultFunc returns a value, so the schema the Framework
-// provider has to match depends on the environment.
+// provider has to match depends on the environment. No real attribute is Required, so the test adds one.
 func TestMuxServerProviderSchema(t *testing.T) {
 	for _, tc := range []struct {
-		name              string
-		hosturl, username string
+		name                            string
+		hosturl, username, testRequired string
 	}{
 		{name: "variables unset"},
 		{name: "ROS_HOSTURL set", hosturl: "router.local"},
 		{name: "ROS_USERNAME set", username: "admin"},
-		{name: "both set", hosturl: "router.local", username: "admin"},
+		{name: "variable of the required attribute set", testRequired: "value"},
+		{name: "all set", hosturl: "router.local", username: "admin", testRequired: "value"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			testClearProviderEnv(t)
 			t.Setenv("ROS_HOSTURL", tc.hosturl)
 			t.Setenv("ROS_USERNAME", tc.username)
+			t.Setenv("ROS_TEST_REQUIRED", tc.testRequired)
 
-			resp := testProviderSchema(t, testMuxServer(t, NewProvider()))
+			sdkProvider := NewProvider()
+			sdkProvider.Schema["test_required"] = &schema.Schema{
+				Type:        schema.TypeString,
+				Required:    true,
+				DefaultFunc: schema.EnvDefaultFunc("ROS_TEST_REQUIRED", nil),
+			}
+			resp := testProviderSchema(t, testMuxServer(t, sdkProvider))
 
-			required := map[string]bool{"hosturl": tc.hosturl == "", "username": tc.username == ""}
+			required := map[string]bool{"test_required": tc.testRequired == ""}
 			var names []string
 			for _, attr := range resp.Provider.Block.Attributes {
 				names = append(names, attr.Name)
@@ -154,7 +162,7 @@ func TestMuxServerProviderSchema(t *testing.T) {
 			}
 
 			slices.Sort(names)
-			if want := slices.Sorted(maps.Keys(Provider().Schema)); !slices.Equal(names, want) {
+			if want := slices.Sorted(maps.Keys(sdkProvider.Schema)); !slices.Equal(names, want) {
 				t.Errorf("provider attributes = %v, want %v", names, want)
 			}
 		})

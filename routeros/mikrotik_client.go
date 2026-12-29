@@ -3,7 +3,6 @@ package routeros
 import (
 	"context"
 	"crypto/sha256"
-	"crypto/subtle"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/hex"
@@ -23,6 +22,7 @@ import (
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/tlspin"
 )
 
 type Client interface {
@@ -441,6 +441,9 @@ func unknownConnectionSettings(config cty.Value) []string {
 }
 
 func NewClient(ctx context.Context, d *schema.ResourceData) (interface{}, diag.Diagnostics) {
+	if client, diags := clientWithoutConnection(d); client != nil || diags.HasError() {
+		return client, diags
+	}
 	if unknown := unknownConnectionSettings(d.GetRawConfig()); len(unknown) > 0 {
 		return nil, diag.Diagnostics{{
 			Severity: diag.Error,
@@ -682,35 +685,10 @@ func resolveConnectionEndpoint(routerUrl *url.URL) (service string, port int, ho
 	return service, port, host, nil
 }
 
-func normalizeTLSFingerprint(raw string) (string, error) {
-	clean := strings.TrimSpace(raw)
-	if len(clean) >= len("sha256:") && strings.EqualFold(clean[:len("sha256:")], "sha256:") {
-		clean = clean[len("sha256:"):]
-	}
-	clean = strings.ReplaceAll(clean, ":", "")
-	clean = strings.ReplaceAll(clean, " ", "")
-	clean = strings.ToLower(clean)
-	if len(clean) != 64 {
-		return "", fmt.Errorf("expected 64 hex characters (SHA-256), got length %d", len(clean))
-	}
-	if _, err := hex.DecodeString(clean); err != nil {
-		return "", fmt.Errorf("must be hex-encoded SHA-256: %w", err)
-	}
-	return clean, nil
-}
+func normalizeTLSFingerprint(raw string) (string, error) { return tlspin.Normalize(raw) }
 
 func verifyPeerCertificateFingerprint(expectedHex string) func(rawCerts [][]byte, _ [][]*x509.Certificate) error {
-	return func(rawCerts [][]byte, _ [][]*x509.Certificate) error {
-		if len(rawCerts) == 0 {
-			return errors.New("tls_fingerprint verification failed: server presented no certificate")
-		}
-		sum := sha256.Sum256(rawCerts[0])
-		got := hex.EncodeToString(sum[:])
-		if subtle.ConstantTimeCompare([]byte(got), []byte(expectedHex)) != 1 {
-			return fmt.Errorf("tls_fingerprint verification failed: server certificate SHA-256 %s does not match expected %s", got, expectedHex)
-		}
-		return nil
-	}
+	return tlspin.VerifyPeerCertificate(expectedHex)
 }
 
 type URL struct {

@@ -44,6 +44,8 @@ on:
     paths:
       - 'main.go'
       - 'routeros/*.go'
+      - 'internal/**'
+      - 'cmd/**'
       # The unit job builds and tests the tools too, including schema-drift.
       - 'tools/**'
       # go.mod picks the toolchain and, with go.sum, every dependency the
@@ -55,7 +57,7 @@ on:
       # The container the tests run against is built from the repository now,
       # so changes to it have to re-run the tests.
       - '.github/docker-routeros/**'
-      - '.github/scripts/*.go'
+      - '.github/scripts/**'
 jobs:
   # Needs no router: acceptance tests skip themselves without TF_ACC.
   unit:
@@ -78,10 +80,203 @@ jobs:
       - name: Build and unit test
         run: |
           go build ./...
-          go test ./routeros/ ./tools/... ./.github/scripts
+          GOOS=windows go build ./...
+          GOOS=freebsd go build ./...
+          go test ./routeros/ ./tools/... ./internal/... ./cmd/... ./.github/scripts/...
+          for target in FuzzDecodeMNDP FuzzDecodeMACTelnetPacket FuzzParseBootstrapOutput FuzzQuoteRouterOSString; do
+            go test ./internal/macboot -run '^$' -fuzz="^$target\$" -fuzztime=5s
+          done
 
       - name: Vulnerability scan
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+  # The runner and the router share a layer-2 segment on which the router has no
+  # address. Not every step can fail the job: the ones that only record how
+  # RouterOS behaves say "informative".
+  layer2-bootstrap:
+    name: Layer-2 bootstrap
+    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      ROS_USERNAME: admin
+      ROS_PASSWORD: ''
+      ROS_IP_ADDRESS: 127.0.0.1
+      L2_INTERFACE: macbootbr0
+      L2_GATEWAY: 172.30.99.1/24
+      L2_ADDRESS: 172.30.99.2/24
+    steps:
+      - name: Check out code into the Go module directory
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+
+      - name: Build the RouterOS container
+        run: |
+          docker build \
+            --build-arg "ROUTEROS_VERSION=7.25.3" \
+            --build-arg "ROUTEROS_SHA256=aa13e8edd7d6f3d0b3688f920dced84e0f0b6bca2d58c9167870f5c9093692f8" \
+            -t routeros-test .github/docker-routeros
+
+      - name: Create L2 bridge and start RouterOS
+        run: |
+          docker network create \
+            --driver bridge \
+            --subnet 172.30.99.0/24 \
+            --gateway 172.30.99.1 \
+            -o com.docker.network.bridge.name="$L2_INTERFACE" \
+            macboot-l2
+          BRIDGE_GW=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
+          docker create --name routeros \
+            --cap-add=NET_ADMIN \
+            --device /dev/net/tun \
+            --device /dev/kvm \
+            -e ROUTEROS_MEMORY=2048 \
+            -e BRIDGE_GW="$BRIDGE_GW" \
+            -p 127.0.0.1:8728:8728 \
+            --entrypoint /usr/bin/env \
+            routeros-test \
+            bash -c '
+              if ip -4 addr show dev eth0 | grep -q "172\.30\.99\."; then
+                ip link set eth0 down
+                ip link set eth1 down
+                ip link set eth0 name eth_l2
+                ip link set eth1 name eth0
+                ip link set eth_l2 name eth1
+                ip link set eth0 up
+                ip link set eth1 up
+              fi
+              if [ -n "$BRIDGE_GW" ]; then
+                ip route replace default via "$BRIDGE_GW" dev eth0
+              fi
+              ip -br addr
+              ip route
+              exec /routeros/entrypoint_with_four_interfaces.sh
+            '
+          docker network connect macboot-l2 routeros
+          docker start routeros
+
+      - name: Setup Go environment
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16  # v6.5.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+
+      - name: Build routeros-macboot CLI
+        run: |
+          go mod download
+          go build -o /tmp/routeros-macboot ./cmd/routeros-macboot
+          go build -o /tmp/l2spike ./.github/scripts/l2spike
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e  # v4.0.1
+        with:
+          terraform_wrapper: false
+
+      - name: Wait for RouterOS container banner
+        run: |
+          echo "Wait for the container to finish launching..."
+          deadline=$((SECONDS + 600))
+          while true; do
+            if docker logs routeros 2>&1 | grep MikroTik >/dev/null; then
+              echo "RouterOS is up."
+              break
+            fi
+            if ! docker inspect -f '{{.State.Running}}' routeros 2>/dev/null | grep true >/dev/null; then
+              docker logs routeros 2>&1 | tail -50
+              exit 1
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              docker logs routeros 2>&1 | tail -50
+              exit 1
+            fi
+            sleep 10
+          done
+
+      - name: Record the state before the bootstrap
+        run: |
+          ip addr show "$L2_INTERFACE"
+          /tmp/l2spike before
+
+      - name: Discover the router
+        run: |
+          echo "=== Without root ==="
+          /tmp/routeros-macboot discover --interface "$L2_INTERFACE" --timeout 6s --json
+
+          echo "=== With root ==="
+          sudo /tmp/routeros-macboot discover --interface "$L2_INTERFACE" --timeout 6s --json | tee "$RUNNER_TEMP/neighbors.json"
+          mac=$(jq -r '[.[] | select(.interface_name == "ether2")][0].mac_address // empty' "$RUNNER_TEMP/neighbors.json")
+          if [ -z "$mac" ]; then
+            echo "ether2 of the router, which has no address, was not discovered"
+            exit 1
+          fi
+          echo "L2_MAC=$mac" >> "$GITHUB_ENV"
+          echo "L2_LINK_LOCAL=$(jq -r --arg mac "$mac" '[.[] | select(.mac_address == $mac)][0].ipv6_address // empty' "$RUNNER_TEMP/neighbors.json")" >> "$GITHUB_ENV"
+
+      - name: Discover from a host without an IPv4 address (informative)
+        run: |
+          sudo ip addr del "$L2_GATEWAY" dev "$L2_INTERFACE"
+          sudo /tmp/routeros-macboot discover --interface "$L2_INTERFACE" --timeout 6s --json || echo "discovery failed"
+          sudo ip addr add "$L2_GATEWAY" dev "$L2_INTERFACE"
+
+      - name: Bootstrap three times
+        run: |
+          bootstrap() {
+            sudo --preserve-env=ROS_PASSWORD /tmp/routeros-macboot bootstrap \
+              --interface "$L2_INTERFACE" --mac "$L2_MAC" --address "$L2_ADDRESS" --target-interface ether2 \
+              --username "$ROS_USERNAME" --allow-insecure-l2 --json "$@"
+          }
+
+          echo "=== Without a pin ==="
+          bootstrap | tee "$RUNNER_TEMP/first.json"
+          fingerprint=$(jq -er .tls_fingerprint "$RUNNER_TEMP/first.json")
+          /tmp/l2spike snapshot | tee "$RUNNER_TEMP/snapshot"
+
+          echo "=== With the pin: nothing may change ==="
+          bootstrap --expected-tls-fingerprint "$fingerprint" | tee "$RUNNER_TEMP/second.json"
+          test "$(jq -er .tls_fingerprint "$RUNNER_TEMP/second.json")" = "$fingerprint"
+          /tmp/l2spike snapshot | diff "$RUNNER_TEMP/snapshot" -
+
+          echo "=== With another pin: it must fail and change nothing ==="
+          if bootstrap --expected-tls-fingerprint "$(printf '0%.0s' {1..64})" 2> "$RUNNER_TEMP/mismatch"; then
+            echo "The bootstrap accepted another fingerprint."
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/mismatch"
+          grep "fingerprint mismatch" "$RUNNER_TEMP/mismatch" >/dev/null
+          /tmp/l2spike snapshot | diff "$RUNNER_TEMP/snapshot" -
+
+          /tmp/l2spike after
+
+      - name: Ask www-ssl on the IPv6 link-local address (informative)
+        run: |
+          echo "link-local address: ${L2_LINK_LOCAL:-none}"
+          curl --insecure --silent --show-error --max-time 10 --output /dev/null --write-out '%{http_code}\n' \
+            "https://[${L2_LINK_LOCAL}%25${L2_INTERFACE}]/rest/system/resource" || echo "no answer"
+
+      # Without root, as Terraform usually runs.
+      - name: Run the layer-2 acceptance tests
+        run: |
+          go test -count=1 -timeout 10m -v -run '^TestAcc(MacBootstrap|DatasourceMNDPNeighbors)$' ./routeros 2>&1 | tee "$RUNNER_TEMP/test.log"
+          # A skipped test must not pass as a green job.
+          test "$(grep -c '^--- PASS: TestAcc' "$RUNNER_TEMP/test.log")" -eq 2
+        env:
+          TF_ACC: 1
+          ROS_L2_INTERFACE: ${{ env.L2_INTERFACE }}
+          ROS_L2_MAC: ${{ env.L2_MAC }}
+          ROS_L2_ADDRESS: ${{ env.L2_ADDRESS }}
+          ROS_L2_TARGET_INTERFACE: ether2
+
+      - name: RouterOS L2 logs
+        if: failure()
+        run: docker logs routeros 2>&1 | tail -100
+
+      - name: Cleanup L2 test container and bridge
+        if: always()
+        run: |
+          docker rm -f routeros || true
+          docker network rm macboot-l2 || true
 
   build:
     name: RouterOS ${{ matrix.routeros }}

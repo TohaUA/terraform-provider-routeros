@@ -103,6 +103,9 @@ func (p *frameworkProvider) Configure(_ context.Context, req provider.ConfigureR
 		if !ok {
 			return nil, errors.New("the provider is not configured")
 		}
+		if _, ok := client.(*unconfiguredClient); ok {
+			return nil, errNoHostURL
+		}
 
 		return client, nil
 	})

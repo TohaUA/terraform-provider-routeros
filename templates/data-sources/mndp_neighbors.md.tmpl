@@ -1,0 +1,15 @@
+# {{.Name}} ({{.Type}})
+{{ .Description | trimspace }}
+
+The data source sends its request from the computer that runs Terraform, which must run Linux or macOS. To read the neighbor table of a router, use `routeros_ip_neighbor`.
+
+~> **Security note:** Any host on the segment can forge an MNDP answer. Use the result to find a MAC address, and check that address before you use it. See the [Layer-2 MAC bootstrap security guide](../guides/l2_mac_bootstrap_security.md).
+
+---
+
+{{ if .HasExample -}}
+## Example Usage
+{{ tffile .ExampleFile }}
+{{- end }}
+
+{{ .SchemaMarkdown | trimspace }}
