@@ -2,6 +2,7 @@ package routeros
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -76,7 +77,7 @@ func TestRouterOS726TLSVersions(t *testing.T) {
 			}
 
 			// The plan itself must carry the version check, per resource.
-			plan := func(build, value string) error {
+			plan := func(build, value string, prior ...map[string]string) error {
 				raw := map[string]interface{}{"tls_version": value}
 				for k, v := range tc.config {
 					raw[k] = v
@@ -100,6 +101,14 @@ func TestRouterOS726TLSVersions(t *testing.T) {
 				config := terraform.NewResourceConfigRaw(raw)
 				config.CtyValue = cty.ObjectVal(attrs)
 				state := &terraform.InstanceState{Attributes: map[string]string{}, RawConfig: config.CtyValue}
+				if len(prior) != 0 {
+					// An existing resource: the plan is an update.
+					state.ID = "*1"
+					state.Attributes = map[string]string{"id": "*1"}
+					for k, v := range prior[0] {
+						state.Attributes[k] = v
+					}
+				}
 				_, err := r.Diff(context.Background(), state, config, &recorder726{build: build, transport: TransportREST})
 				return err
 			}
@@ -115,6 +124,18 @@ func TestRouterOS726TLSVersions(t *testing.T) {
 				if err := plan("7.25.3 (stable)", v); err != nil {
 					t.Errorf("plan with %s on 7.25.3: %v", v, err)
 				}
+			}
+
+			// An update that changes nothing but tls_version is checked too.
+			prior := map[string]string{"tls_version": "only-1.2"}
+			for k, v := range tc.config {
+				prior[k] = fmt.Sprint(v)
+			}
+			if err := plan("7.25.3 (stable)", "min-1.2", prior); err == nil || !strings.Contains(err.Error(), "requires RouterOS 7.26") {
+				t.Errorf("update to min-1.2 on 7.25.3: err = %v, want the version error", err)
+			}
+			if err := plan("7.26rc4 (testing)", "min-1.2", prior); err != nil {
+				t.Errorf("update to min-1.2 on 7.26rc4: %v", err)
 			}
 		})
 	}

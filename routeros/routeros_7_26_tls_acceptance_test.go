@@ -157,6 +157,9 @@ func TestAccRouterOS726TLSVersions(t *testing.T) {
 // a 7.26 router applies and reads back the new values, and an older router is
 // refused at plan time, before any request.
 func TestAccRouterOS726TLSVersionsPlan(t *testing.T) {
+	if os.Getenv("TF_ACC") != "" && os.Getenv("ROS_VERSION") == "" {
+		t.Skip("set ROS_VERSION to the router's build: the expected outcome depends on it")
+	}
 	const address = "routeros_interface_ovpn_client.tls"
 	config := func(version string) string {
 		return providerConfig + fmt.Sprintf(`
