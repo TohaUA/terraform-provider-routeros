@@ -198,10 +198,6 @@
       "missing": "the container package and container device mode on the CI image"
     },
     {
-      "case": "Installed package list",
-      "missing": "the run did not capture /system/package"
-    },
-    {
       "case": "Deliberately incorrect image digest failing the build",
       "missing": "not exercised in this run; the check is the sha256sum step in the Dockerfile"
     },
@@ -246,5 +242,40 @@
     "file": "routeros-7.25-wifi7.json",
     "sha256": "159e43d5d4478d02cdd4965ff56e54d456119c3e6e27545a4940fc0a6008b96a",
     "use": "The offline WiFi contract tests read this 7.25.1 capture. It was not re-captured on 7.25.3."
+  },
+  "confirming_run": {
+    "why": "First full run on main after the placeholder tests were made to skip and the job began logging the package list and the Terraform version.",
+    "workflow": "Go Client Tests",
+    "run_id": 52585276150,
+    "job": "RouterOS 7.25.3",
+    "job_id": 162712432645,
+    "url": "https://github.com/TohaUA/terraform-provider-routeros/actions/runs/52585276150/job/162712432645",
+    "provider_revision": "dcac6e1562933242c49478252fbda10b3a0e3127",
+    "date": "2026-12-29",
+    "transports": [
+      "API",
+      "REST"
+    ],
+    "top_level_tests": {
+      "passed": 430,
+      "failed": 0,
+      "skipped": 24
+    },
+    "duration_seconds": 931,
+    "reported_version": {
+      "API": "7.25.3",
+      "REST": "7.25.3"
+    },
+    "installed_packages": [
+      {
+        "name": "routeros",
+        "version": "7.25.3",
+        "build_time": "2026-12-07 12:09:26",
+        "disabled": false
+      }
+    ],
+    "terraform_cli": "1.17.3",
+    "checks": "Every test named under reported_version and checks passed again.",
+    "skipped": "The same 15 tests as under skipped, plus the nine remaining placeholders. The reasons were not re-read from this run's log."
   }
 }
