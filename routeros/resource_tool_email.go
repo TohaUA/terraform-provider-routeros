@@ -1,6 +1,9 @@
 package routeros
 
 import (
+	"context"
+
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
@@ -67,6 +70,14 @@ func ResourceToolEmail() *schema.Resource {
 			ValidateFunc:     validation.StringInSlice([]string{"yes", "no", "starttls"}, false),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
+		"tls_version": {
+			Type:     schema.TypeString,
+			Optional: true,
+			Description: "TLS protocol versions to allow, independent of the `tls` policy. " +
+				"Requires RouterOS 7.26 or later; the router's default is `min-1.2`.",
+			ValidateFunc:     validateTLSVersion(),
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+		},
 		"user": {
 			Type:        schema.TypeString,
 			Optional:    true,
@@ -75,11 +86,18 @@ func ResourceToolEmail() *schema.Resource {
 		"vrf": PropVrfRw,
 	}
 
+	// tls-version is unknown to routers older than 7.26 and would fail the
+	// whole request there, even when it only lingers in state.
+	write := func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+		return SystemResourceCreateUpdate(ctx, without726Inputs(resSchema, m, "tls_version"), d, m)
+	}
+
 	return &schema.Resource{
-		CreateContext: DefaultSystemCreate(resSchema),
+		CreateContext: write,
 		ReadContext:   DefaultSystemRead(resSchema),
-		UpdateContext: DefaultSystemUpdate(resSchema),
+		UpdateContext: write,
 		DeleteContext: DefaultSystemDelete(resSchema),
+		CustomizeDiff: require726CustomizeDiff("tls_version"),
 
 		Importer: &schema.ResourceImporter{
 			StateContext: schema.ImportStatePassthroughContext,
