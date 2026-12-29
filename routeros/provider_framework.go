@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/ephemeral"
+	"github.com/hashicorp/terraform-plugin-framework/function"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	fwschema "github.com/hashicorp/terraform-plugin-framework/provider/schema"
@@ -20,12 +22,15 @@ import (
 // where an unknown provider value or a missing client becomes an error.
 type frameworkClientFunc func() (Client, error)
 
-// frameworkProvider is the Plugin Framework half of the muxed provider. It has no resources of its own yet.
+// frameworkProvider is the Plugin Framework half of the muxed provider. It has no managed resources of its own yet.
 type frameworkProvider struct {
 	sdkProvider *schema.Provider
 }
 
-var _ provider.Provider = (*frameworkProvider)(nil)
+var (
+	_ provider.ProviderWithFunctions          = (*frameworkProvider)(nil)
+	_ provider.ProviderWithEphemeralResources = (*frameworkProvider)(nil)
+)
 
 func newFrameworkProvider(sdkProvider *schema.Provider) provider.Provider {
 	return &frameworkProvider{sdkProvider: sdkProvider}
@@ -109,4 +114,18 @@ func (p *frameworkProvider) DataSources(context.Context) []func() datasource.Dat
 
 func (p *frameworkProvider) Resources(context.Context) []func() resource.Resource {
 	return nil
+}
+
+func (p *frameworkProvider) Functions(context.Context) []func() function.Function {
+	return []func() function.Function{
+		newFormatDurationFunction,
+		newNormalizeMACFunction,
+		newParseDurationFunction,
+	}
+}
+
+func (p *frameworkProvider) EphemeralResources(context.Context) []func() ephemeral.EphemeralResource {
+	return []func() ephemeral.EphemeralResource{
+		newEphemeralWireguardKeys,
+	}
 }

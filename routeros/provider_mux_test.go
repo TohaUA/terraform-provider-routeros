@@ -178,6 +178,22 @@ func TestMuxServerServesSDKResources(t *testing.T) {
 	}
 }
 
+func TestMuxServerServesFrameworkTypes(t *testing.T) {
+	testClearProviderEnv(t)
+
+	resp := testProviderSchema(t, testMuxServer(t, NewProvider()))
+
+	if got, want := slices.Sorted(maps.Keys(resp.Functions)), []string{"format_duration", "normalize_mac", "parse_duration"}; !slices.Equal(got, want) {
+		t.Errorf("functions = %v, want %v", got, want)
+	}
+	if got, want := slices.Sorted(maps.Keys(resp.EphemeralResourceSchemas)), []string{"routeros_wireguard_keys"}; !slices.Equal(got, want) {
+		t.Errorf("ephemeral resources = %v, want %v", got, want)
+	}
+	if len(resp.ListResourceSchemas) != 0 || len(resp.ActionSchemas) != 0 {
+		t.Errorf("got %d list resources and %d actions, want none", len(resp.ListResourceSchemas), len(resp.ActionSchemas))
+	}
+}
+
 // An attribute only this SDKv2 instance has makes the mux report a schema difference if the Framework provider wraps
 // another instance, one that is never configured and has no client to share.
 func TestMuxServerSharesSDKProvider(t *testing.T) {

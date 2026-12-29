@@ -13,7 +13,8 @@ import (
 
 func ResourceWireguardKeys() *schema.Resource {
 	return &schema.Resource{
-		Description: "Creating key sets for WireGuard tunnels.",
+		Description: "Creating key sets for WireGuard tunnels. The Terraform state contains the private and preshared keys. " +
+			"To keep them out of it, use the [ephemeral resource](../ephemeral-resources/wireguard_keys.md) of the same name.",
 		Schema: map[string]*schema.Schema{
 			MetaId: {
 				Type:     schema.TypeInt,
