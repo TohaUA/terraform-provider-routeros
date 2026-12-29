@@ -7,7 +7,7 @@ import (
 const testDatasourceSystemRouterboard = "data.routeros_system_routerboard.data"
 
 func TestAccDatasourceSystemRouterboardTest_basic(t *testing.T) {
-	t.Log("The test is skipped, the resource is only available on real hardware.")
+	t.Skip("the resource is only available on real hardware")
 	/*
 		// t.Parallel()
 		for _, name := range testNames {

@@ -1,7 +1,7 @@
-# RouterOS 7.25.2 support and coverage
+# RouterOS 7.25.3 support and coverage
 
 The provider accepts **RouterOS 7.25 and later**. The current acceptance-test target
-is **RouterOS 7.25.2** over native API and REST. Check the resource's minimum
+is **RouterOS 7.25.3** over native API and REST. Check the resource's minimum
 version and package or hardware requirements before upgrading.
 
 The provider implements all additions in MikroTik's official **7.24 → 7.25 CLI
@@ -27,12 +27,18 @@ control argument; supported Bluetooth hardware is required to establish that
 contract. RouterOS 7.26
 additions are a separate milestone and are not included in the 7.25 support scope.
 
-## RouterOS 7.25.2 maintenance update
+## RouterOS 7.25.2 and 7.25.3 maintenance updates
 
 The coverage tables use the 7.25 CLI reference and the recorded 7.25.1 runtime
 captures. The resources introduced from that comparison retain their 7.25.1
 minimum version. See the [7.25.2 validation record](https://github.com/TohaUA/terraform-provider-routeros/blob/main/tools/schema_changes/routeros-7.25.2-validation.json)
 for maintenance-release runtime checks.
+
+The full acceptance suite passes on RouterOS 7.25.3 over API and REST. The
+[7.25.3 validation record](https://github.com/TohaUA/terraform-provider-routeros/blob/main/tools/schema_changes/routeros-7.25.3-validation.json)
+lists the run, the pinned image digest, every skipped test with its missing
+prerequisite, and the lab cases that a single CHR cannot cover: an OSPF adjacency,
+an OpenVPN tunnel, and veth with the container package.
 
 RouterOS 7.25.2 canonicalizes surrounding whitespace in WireGuard peer public
 keys. The provider treats that padding as equivalent while preserving actual key
@@ -176,7 +182,7 @@ unless running on every apply is intended.
 Unit tests check every release addition, exact wire keys, dotted properties,
 read-only status, versioned renames, command framing, HTTP methods, progress
 replies, sensitive logging, action lifecycle, and provider schema validity.
-Acceptance CI uses a CHR 7.25.2 image. The provider reads the RouterOS version from
+Acceptance CI uses a CHR 7.25.3 image. The provider reads the RouterOS version from
 the device at connection time.
 
 The acceptance suite exercises API and REST create, update, refresh, import,
