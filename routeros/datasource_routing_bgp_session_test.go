@@ -174,6 +174,10 @@ func TestAccDatasourceRoutingBgpSession_basic(t *testing.T) {
 									return err
 								}
 								if len(rows) != 0 {
+									// A session may have appeared after the last poll.
+									if found, err := readBgpFixture(client); err != nil || found {
+										return err
+									}
 									return fmt.Errorf("no BGP session matched 192.0.2.2 AS 65552 or 192.0.2.1 AS 65551 within 30s")
 								}
 								noSessions = true
