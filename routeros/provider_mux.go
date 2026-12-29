@@ -2,6 +2,11 @@ package routeros
 
 import (
 	"context"
+	"fmt"
+	"maps"
+	"slices"
+	"sync"
+	"time"
 
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/go-cty/cty/msgpack"
@@ -30,7 +35,108 @@ func NewMuxServer(ctx context.Context, sdkProvider *schema.Provider) (tfprotov6.
 		return nil, err
 	}
 
-	return muxServer.ProviderServer(), nil
+	server, ok := muxServer.ProviderServer().(fullProviderServer)
+	if !ok {
+		return nil, fmt.Errorf("the mux server %T lacks a part of the protocol", muxServer.ProviderServer())
+	}
+
+	return newStoppableServer(server), nil
+}
+
+// fullProviderServer is everything the mux server implements. terraform-plugin-go looks for the optional parts with type
+// assertions, so a wrapper has to keep them.
+type fullProviderServer interface {
+	tfprotov6.ProviderServer
+	tfprotov6.ActionServer
+	tfprotov6.ListResourceServer
+	tfprotov6.StateStoreServer
+}
+
+// stopGracePeriod is how long StopProvider waits for the running actions. They stop as soon as they are cancelled.
+const stopGracePeriod = 10 * time.Second
+
+// stoppableServer delivers the error of an action that Terraform interrupts. terraform-plugin-go v0.31.0 drops every
+// event of an action once StopProvider has returned, and Terraform takes the missing result for a success: after a
+// Ctrl-C it would go on with a change although the backup before it failed. So StopProvider cancels the running actions
+// and waits until they have sent their results. The Framework cancels them too, but not one that has only just started.
+type stoppableServer struct {
+	fullProviderServer
+
+	mu      sync.Mutex
+	stopped bool
+	running map[chan struct{}]context.CancelFunc // the channel is closed when the action has sent its result
+}
+
+func newStoppableServer(server fullProviderServer) *stoppableServer {
+	return &stoppableServer{fullProviderServer: server, running: map[chan struct{}]context.CancelFunc{}}
+}
+
+func (s *stoppableServer) InvokeAction(ctx context.Context, req *tfprotov6.InvokeActionRequest) (*tfprotov6.InvokeActionServerStream, error) {
+	s.mu.Lock()
+	if s.stopped {
+		s.mu.Unlock()
+		return nil, fmt.Errorf("%s did not run: Terraform is stopping the provider", req.ActionType)
+	}
+	done := make(chan struct{})
+	ctx, cancel := context.WithCancel(ctx)
+	s.running[done] = cancel
+	s.mu.Unlock()
+
+	finish := func() {
+		s.mu.Lock()
+		delete(s.running, done)
+		s.mu.Unlock()
+		cancel()
+		close(done)
+	}
+
+	// Terraform validates a configuration only while some values can still be unknown.
+	validation, err := s.ValidateActionConfig(ctx, &tfprotov6.ValidateActionConfigRequest{ActionType: req.ActionType, Config: req.Config})
+	if err != nil {
+		finish()
+		return nil, err
+	}
+	if slices.ContainsFunc(validation.Diagnostics, func(d *tfprotov6.Diagnostic) bool { return d.Severity == tfprotov6.DiagnosticSeverityError }) {
+		return &tfprotov6.InvokeActionServerStream{Events: func(push func(tfprotov6.InvokeActionEvent) bool) {
+			defer finish()
+			push(tfprotov6.InvokeActionEvent{Type: tfprotov6.CompletedInvokeActionEventType{Diagnostics: validation.Diagnostics}})
+		}}, nil
+	}
+
+	stream, err := s.fullProviderServer.InvokeAction(ctx, req)
+	if err != nil {
+		finish()
+		return nil, err
+	}
+
+	return &tfprotov6.InvokeActionServerStream{Events: func(push func(tfprotov6.InvokeActionEvent) bool) {
+		defer finish()
+		stream.Events(push)
+	}}, nil
+}
+
+func (s *stoppableServer) StopProvider(ctx context.Context, req *tfprotov6.StopProviderRequest) (*tfprotov6.StopProviderResponse, error) {
+	s.mu.Lock()
+	// For good: terraform-plugin-go drops the results until after this call has returned. Terraform only stops a provider to end.
+	s.stopped = true
+	running := slices.Collect(maps.Keys(s.running))
+	for _, cancel := range s.running {
+		cancel()
+	}
+	s.mu.Unlock()
+
+	resp, err := s.fullProviderServer.StopProvider(ctx, req)
+
+	ctx, cancel := context.WithTimeout(ctx, stopGracePeriod)
+	defer cancel()
+	for _, done := range running {
+		select {
+		case <-done:
+		case <-ctx.Done():
+		}
+	}
+
+	return resp, err
 }
 
 // sdkServer replaces the configuration that terraform-plugin-sdk v2.41 generates for `terraform plan -generate-config-out`.
