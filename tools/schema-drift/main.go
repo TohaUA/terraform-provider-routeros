@@ -5,6 +5,9 @@
 //
 //	ROS_HOSTURL=https://router ROS_USERNAME=admin ROS_PASSWORD=... go run ./tools/schema-drift -md report.md -json report.json
 //
+// With -capture it writes a schema-only fixture of the device's hardware menus instead, and with
+// -fixture it compares the provider with such a file without a device.
+//
 // See tools/schema-drift/README.md for the full recipe.
 package main
 
@@ -16,6 +19,7 @@ import (
 	"log"
 	"os"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -36,30 +40,47 @@ func main() {
 		failOnDrift  = flag.Bool("fail-on-missing", false, "exit 2 when any field is classified as missing")
 		timeout      = flag.Duration("timeout", 60*time.Second, "HTTP timeout per request")
 		concurrency  = flag.Int("concurrency", 4, "parallel GET requests")
+		captureFile  = flag.String("capture", "", "write a schema-only fixture of the device's Ethernet, PoE, switch and Wi-Fi menus to this file ('-' = stdout) and exit")
+		fixtureFile  = flag.String("fixture", "", "compare with this fixture instead of a live device")
 	)
 	flag.Parse()
 	log.SetFlags(0)
 	log.SetOutput(os.Stderr)
 
-	code, err := run(*schemaFile, *inspectFile, *resources, *statusFields, *mdOut, *jsonOut, *all, *failOnDrift, *timeout, *concurrency)
+	var code int
+	var err error
+	switch {
+	case *captureFile != "" && *fixtureFile != "":
+		err = errors.New("-capture reads a device and -fixture replaces one; use one of them")
+	case *captureFile != "":
+		code, err = runCapture(*captureFile, *timeout)
+	case *fixtureFile != "" && *inspectFile != "":
+		err = errors.New("-fixture already says which fields are writable; leave -inspect out")
+	case *fixtureFile != "":
+		code, err = runFixture(*fixtureFile, *schemaFile, *resources, *mdOut, *jsonOut, *all, *failOnDrift)
+	default:
+		code, err = run(*schemaFile, *inspectFile, *resources, *statusFields, *mdOut, *jsonOut, *all, *failOnDrift, *timeout, *concurrency)
+	}
 	if err != nil {
 		log.Fatalf("schema-drift: %v", err)
 	}
 	os.Exit(code)
 }
 
-func run(schemaFile, inspectFile, resources, statusFields, mdOut, jsonOut string, all, failOnDrift bool,
-	timeout time.Duration, concurrency int) (int, error) {
+func newReport(all bool) *Report {
+	return &Report{GeneratedAt: time.Now(), IncludeCovered: all, SchemaSource: "compiled provider" + buildRevision()}
+}
 
-	report := &Report{GeneratedAt: time.Now(), IncludeCovered: all, SchemaSource: "compiled provider" + buildRevision()}
-
-	// 1. Provider side: menu mapping always comes from the compiled provider; attributes
-	//    optionally from a schema JSON so that a released binary can be checked too.
-	mapping := ProviderResources(routeros.Provider())
+// selectMenus returns the provider side of a run: the menus chosen by -resources with the schemas to
+// compare. The menu mapping always comes from the compiled provider; attributes optionally from a
+// schema JSON so that a released binary can be checked too.
+func selectMenus(report *Report, schemaFile, resources string) ([]*MenuGroup, error) {
+	provider := routeros.Provider()
+	mapping := ProviderResources(provider)
 	if schemaFile != "" {
 		attrs, err := LoadSchemaJSON(schemaFile)
 		if err != nil {
-			return 1, err
+			return nil, err
 		}
 		report.SchemaSource = "`" + schemaFile + "`"
 		filtered := make(map[string]*Resource, len(attrs))
@@ -70,7 +91,10 @@ func run(schemaFile, inspectFile, resources, statusFields, mdOut, jsonOut string
 				continue
 			}
 			cp := *r
-			cp.Attrs = a
+			// The same attributes that ProviderResources leaves out.
+			cp.Attrs = slices.DeleteFunc(a, func(attr Attr) bool {
+				return routeros.IsWriteOnlyVersionAttr(provider.ResourcesMap[name].Schema, attr.Name)
+			})
 			filtered[name] = &cp
 		}
 		sort.Strings(report.Unmapped)
@@ -92,7 +116,19 @@ func run(schemaFile, inspectFile, resources, statusFields, mdOut, jsonOut string
 		}
 	}
 	if len(selected) == 0 {
-		return 1, fmt.Errorf("no resource matched -resources %q", resources)
+		return nil, fmt.Errorf("no resource matched -resources %q", resources)
+	}
+	return selected, nil
+}
+
+func run(schemaFile, inspectFile, resources, statusFields, mdOut, jsonOut string, all, failOnDrift bool,
+	timeout time.Duration, concurrency int) (int, error) {
+
+	// 1. Provider side.
+	report := newReport(all)
+	selected, err := selectMenus(report, schemaFile, resources)
+	if err != nil {
+		return 1, err
 	}
 
 	// 2. Oracle for writability (optional).
@@ -164,9 +200,14 @@ func run(schemaFile, inspectFile, resources, statusFields, mdOut, jsonOut string
 	for _, cmps := range results {
 		report.Menus = append(report.Menus, cmps...)
 	}
-	report.Summarize()
 
 	// 4. Output.
+	return finish(report, mdOut, jsonOut, failOnDrift)
+}
+
+// finish writes the reports and turns the summary into the exit code.
+func finish(report *Report, mdOut, jsonOut string, failOnDrift bool) (int, error) {
+	report.Summarize()
 	if mdOut != "" {
 		if err := writeTo(mdOut, report.WriteMarkdown); err != nil {
 			return 1, err
@@ -180,10 +221,17 @@ func run(schemaFile, inspectFile, resources, statusFields, mdOut, jsonOut string
 	s := report.Summary
 	log.Printf("menus %d (compared %d, skipped %d of which failed %d): missing %d, read-only %d, schema-only %d, covered %d",
 		s.Menus, s.Compared, s.Skipped, s.Failed, s.Missing, s.ReadOnly, s.SchemaOnly, s.Covered)
+	if report.Fixture != nil {
+		log.Printf("unsupported on this board: %d", s.Unsupported)
+	}
 	// A menu the device does not have is a normal skip; a menu that could not be read (401 after a
 	// session change, 403, 5xx, timeout, TLS reset, malformed body) makes the comparison incomplete,
 	// so the run fails even when nothing was classified as missing. The reports are already written.
-	if s.Failed > 0 {
+	// A fixture says itself which menus the capture could not observe; running again changes nothing.
+	switch {
+	case s.Failed > 0 && report.Fixture != nil:
+		log.Printf("warning: the fixture says nothing about %d menus: %s", s.Failed, failedMenus(report.Menus))
+	case s.Failed > 0:
 		return 1, fmt.Errorf("%d of %d menus could not be read: %s", s.Failed, s.Menus, failedMenus(report.Menus))
 	}
 	if s.Compared == 0 {

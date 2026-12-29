@@ -1,0 +1,65 @@
+{
+  "format": 1,
+  "synthetic": true,
+  "board": "synthetic",
+  "routeros": "7.25.3 (stable)",
+  "packages": [
+    "routeros"
+  ],
+  "menus": {
+    "/interface/ethernet": {
+      "status": "observed",
+      "writable": [
+        "mtu",
+        "name"
+      ],
+      "read_only": [
+        "running"
+      ],
+      "withheld_menus": 1
+    },
+    "/interface/ethernet/poe": {
+      "status": "unobserved",
+      "reason": "http-500"
+    },
+    "/interface/ethernet/poe/settings": {
+      "status": "observed",
+      "writable": [
+        "psu1-max-power"
+      ]
+    },
+    "/interface/ethernet/switch": {
+      "status": "observed",
+      "writable": [
+        "mirror-egress-target",
+        "name",
+        "psu1-max-power"
+      ],
+      "read_only": [
+        "invalid"
+      ]
+    },
+    "/interface/ethernet/switch/port": {
+      "status": "observed",
+      "writable": [
+        "name",
+        "vlan-mode"
+      ],
+      "withheld": 1
+    },
+    "/interface/ethernet/switch/rule": {
+      "status": "observed",
+      "writable": [
+        "place-before",
+        "ports"
+      ],
+      "read_only_unobserved": "http-400"
+    },
+    "/interface/ethernet/switch/rule/reset-counters": {
+      "status": "command"
+    },
+    "/interface/wifi": {
+      "status": "absent"
+    }
+  }
+}
