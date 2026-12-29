@@ -168,6 +168,14 @@ func TestRouterOS726EmailTLSVersion(t *testing.T) {
 		if v, ok := item["tls-version"]; ok {
 			t.Fatalf("tls-version=%q sent to 7.25.3 on update: %v", v, item)
 		}
+		// State last refreshed on 7.26, router since downgraded or replaced.
+		item = write(t, "7.25.3 (stable)", map[string]string{"server": "old", "tls_version": "only-1.3"}, map[string]cty.Value{"server": str("smtp.example.com")})
+		if v, ok := item["tls-version"]; ok {
+			t.Fatalf("stale tls-version=%q sent to 7.25.3: %v", v, item)
+		}
+		if item["server"] != "smtp.example.com" {
+			t.Fatalf("payload = %v", item)
+		}
 	})
 	t.Run("configured on an older router is refused at plan", func(t *testing.T) {
 		for _, v := range []string{"any", "min-1.2"} {
