@@ -53,13 +53,19 @@ func TestAccRouterOS726CertificateProbe(t *testing.T) {
 							}
 						}()
 						for _, curve := range []string{"secp256r1", "prime256v1", "secp384r1", "2048"} {
-							row, err := CreateItem(context.Background(), MikrotikItem{"name": "tf-probe-" + curve,
-								"common-name": "tf-probe-" + curve, "key-size": curve}, path, c)
-							if err != nil {
+							certName := strings.ToLower("tf-probe-" + name + "-" + curve)
+							if _, err := CreateItem(context.Background(), MikrotikItem{"name": certName,
+								"common-name": certName, "key-size": curve}, path, c); err != nil {
 								obs("add key-size="+curve, fmt.Sprintf("rejected err=%q", err.Error()))
 								continue
 							}
-							id := row[".id"]
+							// The API reply to a create carries no row; look the entry up by name.
+							found, err := ReadItemsFiltered([]string{"name=" + certName}, path, c)
+							if err != nil || found == nil || len(*found) != 1 {
+								obs("add key-size="+curve, fmt.Sprintf("accepted but not found err=%v", err))
+								continue
+							}
+							id := (*found)[0][".id"]
 							ids = append(ids, id)
 							obs("add key-size="+curve, "accepted template "+shape(read(id)))
 							url := &URL{Path: path}
