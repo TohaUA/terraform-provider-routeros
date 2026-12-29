@@ -1,3 +1,22 @@
+## [2.21.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.20.2...v2.21.0) (2026-12-29)
+
+### Features
+
+* **actions:** add an action that removes a Wi-Fi client from the registration table ([#161](https://github.com/TohaUA/terraform-provider-routeros/issues/161)) ([cd9ddd7](https://github.com/TohaUA/terraform-provider-routeros/commit/cd9ddd7d61e7641651557d9c592a6a09ecb6bb8d)), closes [#144](https://github.com/TohaUA/terraform-provider-routeros/issues/144)
+* add resource identity and list resources for terraform query ([#166](https://github.com/TohaUA/terraform-provider-routeros/issues/166)) ([bec1edc](https://github.com/TohaUA/terraform-provider-routeros/commit/bec1edc75231e5d24a427b7008791ec12e27ce14)), closes [#112](https://github.com/TohaUA/terraform-provider-routeros/issues/112)
+* **bridge:** add a resource for static bridge host entries ([#159](https://github.com/TohaUA/terraform-provider-routeros/issues/159)) ([14452b9](https://github.com/TohaUA/terraform-provider-routeros/commit/14452b98fb35fe563899aea7e34752431e52bfea)), closes [#141](https://github.com/TohaUA/terraform-provider-routeros/issues/141)
+* **file:** add write-only contents to routeros_file ([#162](https://github.com/TohaUA/terraform-provider-routeros/issues/162)) ([d6d4ba2](https://github.com/TohaUA/terraform-provider-routeros/commit/d6d4ba2ac9873f723275f600110ca6b02ff8f14e)), closes [#143](https://github.com/TohaUA/terraform-provider-routeros/issues/143)
+* **macboot:** add layer-2 discovery and TLS bootstrap over MAC-Telnet ([#164](https://github.com/TohaUA/terraform-provider-routeros/issues/164)) ([1509c51](https://github.com/TohaUA/terraform-provider-routeros/commit/1509c5111c31a1cc2cbbc663a7caf67bae312861)), closes [#60](https://github.com/TohaUA/terraform-provider-routeros/issues/60)
+* **routing:** add place_before and enforce_order to routeros_routing_rule ([#160](https://github.com/TohaUA/terraform-provider-routeros/issues/160)) ([d3edbad](https://github.com/TohaUA/terraform-provider-routeros/commit/d3edbadc881c1796a664fd84d3dc7d808443043c)), closes [#142](https://github.com/TohaUA/terraform-provider-routeros/issues/142)
+* **tool:** add RoMON settings and ports ([#158](https://github.com/TohaUA/terraform-provider-routeros/issues/158)) ([45852ce](https://github.com/TohaUA/terraform-provider-routeros/commit/45852cea2bb76cced2baf22caddd293bc090350c)), closes [#140](https://github.com/TohaUA/terraform-provider-routeros/issues/140)
+
+### Bug Fixes
+
+* **actions:** keep the last answer about the file when the time runs out ([#156](https://github.com/TohaUA/terraform-provider-routeros/issues/156)) ([c58404a](https://github.com/TohaUA/terraform-provider-routeros/commit/c58404aff43cfc7b0ae0279d7ba33e28f8f448fe))
+* **routeros:** read microseconds and a leading zero in durations correctly ([#155](https://github.com/TohaUA/terraform-provider-routeros/issues/155)) ([41b101a](https://github.com/TohaUA/terraform-provider-routeros/commit/41b101a3812a022129f80cda2e59023c46d43fac)), closes [#128](https://github.com/TohaUA/terraform-provider-routeros/issues/128)
+* **wifi:** unset attributes that are removed from the configuration ([#165](https://github.com/TohaUA/terraform-provider-routeros/issues/165)) ([0b005de](https://github.com/TohaUA/terraform-provider-routeros/commit/0b005ded5d6a0a7952ed4fd94be835d8aa4dacbf)), closes [#145](https://github.com/TohaUA/terraform-provider-routeros/issues/145)
+* **wireguard:** replace private keys and update the peers in one apply ([#157](https://github.com/TohaUA/terraform-provider-routeros/issues/157)) ([6b57acc](https://github.com/TohaUA/terraform-provider-routeros/commit/6b57acc62ad71fb6acd512929df8aa62c0f21753)), closes [#127](https://github.com/TohaUA/terraform-provider-routeros/issues/127)
+
 ## [2.20.2](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.20.1...v2.20.2) (2026-12-29)
 
 ### Bug Fixes
