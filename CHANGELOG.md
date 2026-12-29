@@ -1,3 +1,9 @@
+## [2.19.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.18.0...v2.19.0) (2026-12-29)
+
+### Features
+
+* **framework:** add provider functions and ephemeral WireGuard keys ([#131](https://github.com/TohaUA/terraform-provider-routeros/issues/131)) ([31de51d](https://github.com/TohaUA/terraform-provider-routeros/commit/31de51d90fdc93a4f000c690b5e6287e2a415e07)), closes [#111](https://github.com/TohaUA/terraform-provider-routeros/issues/111)
+
 ## [2.18.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.17.0...v2.18.0) (2026-12-29)
 
 ### Features
