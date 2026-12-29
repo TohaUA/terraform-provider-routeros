@@ -1,5 +1,5 @@
 # routeros_wireguard_keys (Resource)
-Creating key sets for WireGuard tunnels.
+Creating key sets for WireGuard tunnels. The Terraform state contains the private and preshared keys. To keep them out of it, use the [ephemeral resource](../ephemeral-resources/wireguard_keys.md) of the same name.
 
 ## Example Usage
 ```terraform
