@@ -4,6 +4,9 @@ Saves the configuration to a binary backup file on the router (`/system/backup/s
 The file stays on the router, so copy it to another place. It is meant for the router that made it. RouterOS writes an
 unencrypted backup when the password is missing. This action refuses that unless `dont_encrypt` is `true`.
 
+On a router with a `flash` directory, files outside it are lost at a reboot, which includes the one of an update. Start the
+name with `flash/` there. The action warns if the name does not.
+
 ## Example Usage
 ```terraform
 variable "backup_password" {
@@ -61,7 +64,7 @@ file has changed.
 
 ### Required
 
-- `name` (String) Name of the file on the router, without the `.backup` extension that RouterOS adds.
+- `name` (String) Name of the file on the router, without the `.backup` extension that RouterOS adds. If the router has a `flash` directory, start the name with `flash/`, or the file is lost at the next reboot.
 
 ### Optional
 

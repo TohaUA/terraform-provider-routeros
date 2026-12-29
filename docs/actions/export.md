@@ -4,6 +4,9 @@ Exports the configuration as RouterOS commands to a file on the router (`/export
 The file stays on the router. The user needs the `ftp` policy to write it. An export contains neither user accounts nor
 certificates. For a complete copy, use [`routeros_system_backup_save`](system_backup_save.md).
 
+On a router with a `flash` directory, files outside it are lost at a reboot, which includes the one of an update. Start the
+name with `flash/` there. The action warns if the name does not.
+
 ## Example Usage
 ```terraform
 action "routeros_export" "before_firewall_change" {
@@ -45,6 +48,10 @@ If the connection breaks before the router replies, or you interrupt Terraform w
 that the command may have run. The provider never sends a command twice, so check the router before you run the action
 again.
 
+**An export can be incomplete although the action succeeds.** If a menu does not answer in time, RouterOS writes a line such
+as `#error exporting "/ip/firewall" (timeout)` in its place and goes on. The action does not read the file, so search it
+for `#error` before you rely on it.
+
 RouterOS overwrites a file of the same name. The action succeeds only when the time of the
 file has changed.
 
@@ -53,7 +60,7 @@ file has changed.
 
 ### Required
 
-- `file` (String) Name of the file on the router, without the `.rsc` extension that RouterOS adds.
+- `file` (String) Name of the file on the router, without the `.rsc` extension that RouterOS adds. If the router has a `flash` directory, start the name with `flash/`, or the file is lost at the next reboot.
 
 ### Optional
 

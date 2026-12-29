@@ -20,16 +20,14 @@ type systemRebootActionModel struct {
 	Timeout types.String `tfsdk:"timeout"`
 }
 
-const (
-	systemRebootTimeout = "5m"
-
-	// restartReadTimeout limits one attempt to read the uptime of a router that may be down.
-	restartReadTimeout = 10 * time.Second
-)
+const systemRebootTimeout = "5m"
 
 // Variables for the tests.
 var (
 	restartPollInterval = 2 * time.Second
+
+	// lookupTimeout limits one attempt to read the result of a command from a router that may not answer.
+	lookupTimeout = 10 * time.Second
 
 	// rebootReplyTimeout leaves time to look for the restart if the router goes down without closing the connection.
 	rebootReplyTimeout = 30 * time.Second
@@ -151,7 +149,7 @@ func waitForRestart(ctx context.Context, client contextClient, before time.Durat
 	state := "it did not answer"
 
 	err := waitUntil(ctx, restartPollInterval, func() (bool, error) {
-		readCtx, cancel := context.WithTimeout(ctx, restartReadTimeout)
+		readCtx, cancel := context.WithTimeout(ctx, lookupTimeout)
 		defer cancel()
 
 		elapsed := time.Since(sent)

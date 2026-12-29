@@ -302,6 +302,8 @@ func TestActionsValidate(t *testing.T) {
 		{"backup with an unknown password", "routeros_system_backup_save", map[string]any{"name": "a", "password": tftypes.UnknownValue}, ""},
 		{"backup name with the extension", "routeros_system_backup_save", map[string]any{"name": "a.backup", "password": "p"}, ".backup"},
 		{"export name with the extension", "routeros_export", map[string]any{"file": "a.rsc"}, ".rsc"},
+		{"export name with a leading slash", "routeros_export", map[string]any{"file": "/flash/a"}, "start with /"},
+		{"backup name with a leading slash", "routeros_system_backup_save", map[string]any{"name": "/a", "password": "p"}, "start with /"},
 		{"export without a name", "routeros_export", map[string]any{"file": ""}, "must not be empty"},
 		{"certificate without a name", "routeros_system_certificate_sign", map[string]any{"certificate": ""}, "must not be empty"},
 		{"timeout without a unit", "routeros_system_reboot", map[string]any{"timeout": "300"}, "timeout"},
@@ -318,17 +320,63 @@ func TestActionsValidate(t *testing.T) {
 	}
 }
 
-// A password that is unknown during the validation can turn out to be null. RouterOS would then write the backup without
-// encryption.
-func TestActionBackupRefusesANullPassword(t *testing.T) {
-	r := newFakeRouter(t)
-	r.handle("/system/backup/save", addFile(r, "name", ".backup"))
-	s := newTestActionServer(t, "API", r)
+// A value that is unknown during the validation can turn out to be invalid. With an empty password, for example, the
+// backup would probably not be encrypted.
+func TestActionsValidateFinalValues(t *testing.T) {
+	for _, tc := range []struct {
+		name, action string
+		values       map[string]any
+		want         string
+	}{
+		{"null password", "routeros_system_backup_save", map[string]any{"name": "a"}, "Missing password"},
+		{"empty password", "routeros_system_backup_save", map[string]any{"name": "a", "password": ""}, "must not be empty"},
+		{"unknown algorithm", "routeros_system_backup_save", map[string]any{"name": "a", "password": "p", "encryption": "des"}, "aes-sha256"},
+		{"backup extension", "routeros_system_backup_save", map[string]any{"name": "a.backup", "password": "p"}, ".backup"},
+		{"empty export name", "routeros_export", map[string]any{"file": ""}, "must not be empty"},
+		{"empty authority", "routeros_system_certificate_sign", map[string]any{"certificate": "root", "ca": ""}, "must not be empty"},
+		{"negative timeout", "routeros_system_reboot", map[string]any{"timeout": "-5m"}, "timeout"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newFakeRouter(t)
+			r.certs = []MikrotikItem{{".id": "*2", "name": "root"}}
+			s := newTestActionServer(t, "API", r)
 
-	got, _ := s.invoke(context.Background(), "routeros_system_backup_save", map[string]any{"name": "a"})
-	wantDiagnostic(t, got, "ERROR", "Missing password")
-	if len(r.sent()) != 0 {
-		t.Errorf("commands = %v, want none", r.sent())
+			got, _ := s.invoke(context.Background(), tc.action, tc.values)
+			wantDiagnostic(t, got, "ERROR", tc.want)
+			if len(r.sent()) != 0 {
+				t.Errorf("commands = %v, want none", r.sent())
+			}
+		})
+	}
+}
+
+// With a flash directory, RouterOS loses every other file at a reboot, for example the one after an update.
+func TestActionsWarnAboutTheRAMDisk(t *testing.T) {
+	for _, tc := range []struct{ action, path, argument, extension string }{
+		{"routeros_system_backup_save", "/system/backup/save", "name", ".backup"},
+		{"routeros_export", "/export", "file", ".rsc"},
+	} {
+		t.Run(tc.action, func(t *testing.T) {
+			testActionTransports(t, func(t *testing.T, transport string) {
+				r := newFakeRouter(t)
+				r.files = []MikrotikItem{{".id": "*1", "name": "flash", "type": "directory"}}
+				r.handle(tc.path, addFile(r, tc.argument, tc.extension))
+				s := newTestActionServer(t, transport, r)
+
+				values := maps.Clone(testActionConfigs[tc.action])
+				values[tc.argument] = "a"
+				got, _ := s.invoke(context.Background(), tc.action, values)
+				wantDiagnostic(t, got, "WARNING", "flash/a")
+				if strings.Contains(got, "ERROR") {
+					t.Errorf("diagnostics = %q, want only a warning", got)
+				}
+
+				values[tc.argument] = "flash/a"
+				if got, _ := s.invoke(context.Background(), tc.action, values); got != "" {
+					t.Errorf("diagnostics = %q", got)
+				}
+			})
+		})
 	}
 }
 
@@ -473,6 +521,32 @@ func TestActionCertificateSign(t *testing.T) {
 		}
 		if got := r.paths(); !slices.Equal(got, []string{"/certificate/sign"}) {
 			t.Errorf("commands = %v, want one", got)
+		}
+	})
+}
+
+// The connection breaks without a word while the router signs. A lookup that gets no answer must not use up the timeout.
+func TestActionCertificateSignSurvivesAStuckLookup(t *testing.T) {
+	previous := lookupTimeout
+	lookupTimeout = 200 * time.Millisecond
+	t.Cleanup(func() { lookupTimeout = previous })
+
+	testActionTransports(t, func(t *testing.T, transport string) {
+		r := newFakeRouter(t)
+		r.certs = []MikrotikItem{{".id": "*2", "name": "root"}}
+		sign := signCertificate(r)
+		r.handle("/certificate/sign", func(args map[string]string) fakeReply {
+			sign(args)
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			r.stalled = 1
+			return fakeReply{closed: true}
+		})
+		s := newTestActionServer(t, transport, r)
+
+		got, _ := s.invoke(context.Background(), "routeros_system_certificate_sign", map[string]any{"certificate": "root", "timeout": "2500ms"})
+		if got != "" {
+			t.Errorf("diagnostics = %q", got)
 		}
 	})
 }

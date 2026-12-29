@@ -114,3 +114,46 @@ func TestInterruptedActionReportsItsError(t *testing.T) {
 		}
 	})
 }
+
+// lateServer is a server that is stopped before it knows how to cancel the action.
+type lateServer struct{ fullProviderServer }
+
+func (lateServer) ValidateActionConfig(context.Context, *tfprotov6.ValidateActionConfigRequest) (*tfprotov6.ValidateActionConfigResponse, error) {
+	return &tfprotov6.ValidateActionConfigResponse{}, nil
+}
+
+func (lateServer) StopProvider(context.Context, *tfprotov6.StopProviderRequest) (*tfprotov6.StopProviderResponse, error) {
+	return &tfprotov6.StopProviderResponse{}, nil
+}
+
+func (lateServer) InvokeAction(ctx context.Context, _ *tfprotov6.InvokeActionRequest) (*tfprotov6.InvokeActionServerStream, error) {
+	return &tfprotov6.InvokeActionServerStream{Events: func(push func(tfprotov6.InvokeActionEvent) bool) {
+		select {
+		case <-ctx.Done():
+		case <-time.After(3 * time.Second):
+		}
+		push(tfprotov6.InvokeActionEvent{Type: tfprotov6.CompletedInvokeActionEventType{}})
+	}}, nil
+}
+
+func TestStopProviderCancelsAnActionThatJustStarted(t *testing.T) {
+	server := newStoppableServer(lateServer{})
+	stream, err := server.InvokeAction(context.Background(), &tfprotov6.InvokeActionRequest{ActionType: "a"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		stream.Events(func(tfprotov6.InvokeActionEvent) bool { return true })
+	}()
+
+	start := time.Now()
+	if _, err := server.StopProvider(context.Background(), &tfprotov6.StopProviderRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Errorf("the action went on for %s", elapsed)
+	}
+	<-ended
+}

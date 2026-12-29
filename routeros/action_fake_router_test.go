@@ -25,6 +25,7 @@ type fakeRouter struct {
 	handlers  map[string]func(args map[string]string) fakeReply
 	commands  []fakeCommand // everything but print
 	reads     int
+	stalled   int // how many of the next reads get no answer
 	uptime    time.Duration
 	booted    time.Time
 	downUntil time.Time
@@ -149,6 +150,11 @@ func (r *fakeRouter) execute(path string, args, query map[string]string) fakeRep
 	menu, isRead := strings.CutSuffix(path, "/print")
 
 	r.mu.Lock()
+	if isRead && r.stalled > 0 {
+		r.stalled--
+		r.mu.Unlock()
+		return fakeReply{closed: true, delay: 3 * time.Second}
+	}
 	if !isRead {
 		r.commands = append(r.commands, fakeCommand{path, args})
 		handler := r.handlers[path]

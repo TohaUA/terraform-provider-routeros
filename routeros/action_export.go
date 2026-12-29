@@ -32,7 +32,7 @@ func (*exportAction) Schema(_ context.Context, _ action.SchemaRequest, resp *act
 		Attributes: map[string]schema.Attribute{
 			"file": schema.StringAttribute{
 				Required:            true,
-				MarkdownDescription: "Name of the file on the router, without the `.rsc` extension that RouterOS adds.",
+				MarkdownDescription: "Name of the file on the router, without the `.rsc` extension that RouterOS adds." + flashNote,
 				Validators:          []validator.String{notEmptyValidator{extension: ".rsc"}},
 			},
 			"show_sensitive": schema.BoolAttribute{
@@ -63,5 +63,5 @@ func (a *exportAction) Invoke(ctx context.Context, req action.InvokeRequest, res
 	if data.ShowSensitive.ValueBool() {
 		args = MikrotikItem{"file": data.File.ValueString(), "show-sensitive": ""}
 	}
-	a.writeFile(ctx, client, "/export", args, data.File.ValueString()+".rsc", resp)
+	a.writeFile(ctx, client, "/export", args, data.File.ValueString(), ".rsc", resp)
 }

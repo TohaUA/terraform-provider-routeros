@@ -41,7 +41,7 @@ func (*systemBackupSaveAction) Schema(_ context.Context, _ action.SchemaRequest,
 		Attributes: map[string]schema.Attribute{
 			"name": schema.StringAttribute{
 				Required:            true,
-				MarkdownDescription: "Name of the file on the router, without the `.backup` extension that RouterOS adds.",
+				MarkdownDescription: "Name of the file on the router, without the `.backup` extension that RouterOS adds." + flashNote,
 				Validators:          []validator.String{notEmptyValidator{extension: ".backup"}},
 			},
 			"password": schema.StringAttribute{
@@ -104,11 +104,6 @@ func (a *systemBackupSaveAction) Invoke(ctx context.Context, req action.InvokeRe
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	// The values that were unknown during the validation are final now.
-	resp.Diagnostics.Append(data.checkEncryption()...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
 
 	ctx, cancel, client := a.start(ctx, data.Timeout, systemBackupSaveTimeout, &resp.Diagnostics)
 	if client == nil {
@@ -124,7 +119,7 @@ func (a *systemBackupSaveAction) Invoke(ctx context.Context, req action.InvokeRe
 			args["encryption"] = data.Encryption.ValueString()
 		}
 	}
-	a.writeFile(ctx, client, "/system/backup/save", args, name+".backup", resp, password)
+	a.writeFile(ctx, client, "/system/backup/save", args, name, ".backup", resp, password)
 }
 
 type backupEncryptionValidator struct{}

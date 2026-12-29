@@ -4,6 +4,9 @@
 The file stays on the router, so copy it to another place. It is meant for the router that made it. RouterOS writes an
 unencrypted backup when the password is missing. This action refuses that unless `dont_encrypt` is `true`.
 
+On a router with a `flash` directory, files outside it are lost at a reboot, which includes the one of an update. Start the
+name with `flash/` there. The action warns if the name does not.
+
 ## Example Usage
 {{ tffile .ExampleFile }}
 

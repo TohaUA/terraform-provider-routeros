@@ -164,9 +164,18 @@ func waitUntil(ctx context.Context, interval time.Duration, check func() (done b
 // resultGracePeriod is how long the result of a command that reported success may take to show up in the menus.
 const resultGracePeriod = 10 * time.Second
 
+// flashNote is about https://manual.mikrotik.com/docs/system-information-and-utilities/files/ (Storage details).
+const flashNote = " If the router has a `flash` directory, start the name with `flash/`, or the file is lost at the next reboot."
+
 // writeFile runs a command that writes a file on the router and checks that the file is there and is a new one.
-func (a *routerAction) writeFile(ctx context.Context, client contextClient, path string, args MikrotikItem, file string, resp *action.InvokeResponse, secrets ...string) {
+func (a *routerAction) writeFile(ctx context.Context, client contextClient, path string, args MikrotikItem, name, extension string, resp *action.InvokeResponse, secrets ...string) {
+	file := name + extension
 	before, err := findFile(ctx, client, file)
+	if err != nil {
+		resp.Diagnostics.AddError("The router does not answer", fmt.Sprintf("%s did not run: %s", path, err))
+		return
+	}
+	flash, err := findFile(ctx, client, "flash")
 	if err != nil {
 		resp.Diagnostics.AddError("The router does not answer", fmt.Sprintf("%s did not run: %s", path, err))
 		return
@@ -198,6 +207,11 @@ func (a *routerAction) writeFile(ctx context.Context, client contextClient, path
 	switch {
 	case err == nil:
 		sendProgress(ctx, resp, "Wrote %s (size %s)", file, written["size"])
+		if flash["type"] == "directory" && !strings.HasPrefix(file, "flash/") {
+			resp.Diagnostics.AddWarning("The file may not survive a reboot", fmt.Sprintf("The router has a flash directory. "+
+				"RouterOS keeps files outside it in memory and loses them at a reboot, unless they are on another disk. "+
+				"Use the name \"flash/%s\" to keep the file, or copy it away first.", name))
+		}
 	case lastErr != nil:
 		resp.Diagnostics.AddError("The file was not found",
 			fmt.Sprintf("%s reported no error, but the file %q could not be looked up: %s", path, file, lastErr))
@@ -214,7 +228,7 @@ func (a *routerAction) writeFile(ctx context.Context, client contextClient, path
 // findFile returns nil if there is no such file. Without the property list, RouterOS sends the contents of a small file
 // along.
 func findFile(ctx context.Context, client contextClient, name string) (MikrotikItem, error) {
-	files, err := ReadItemsFilteredWithProplist([]string{"name=" + name}, []string{"name", "size", "last-modified"}, "/file", client.withContext(ctx))
+	files, err := ReadItemsFilteredWithProplist([]string{"name=" + name}, []string{"name", "type", "size", "last-modified"}, "/file", client.withContext(ctx))
 	if err != nil || len(*files) == 0 {
 		return nil, err
 	}
@@ -240,12 +254,13 @@ func (v timeoutValidator) ValidateString(ctx context.Context, req validator.Stri
 	}
 }
 
-// notEmptyValidator rejects an empty value and, for the name of a file, the extension RouterOS adds to it.
+// notEmptyValidator rejects an empty value. For the name of a file, it also rejects the extension RouterOS adds to it and
+// a leading slash, which the names in /file do not have: the action would not find the file.
 type notEmptyValidator struct{ extension string }
 
 func (v notEmptyValidator) Description(context.Context) string {
 	if v.extension != "" {
-		return "value must not be empty or end with " + v.extension + ", which RouterOS adds itself"
+		return "value must not be empty, start with / or end with " + v.extension + ", which RouterOS adds itself"
 	}
 
 	return "value must not be empty"
@@ -258,7 +273,7 @@ func (v notEmptyValidator) ValidateString(ctx context.Context, req validator.Str
 		return
 	}
 	value := req.ConfigValue.ValueString()
-	if value == "" || (v.extension != "" && strings.HasSuffix(value, v.extension)) {
+	if value == "" || (v.extension != "" && (strings.HasPrefix(value, "/") || strings.HasSuffix(value, v.extension))) {
 		// The value can be a password.
 		resp.Diagnostics.AddAttributeError(req.Path, "Invalid Attribute Value", "The "+v.Description(ctx)+".")
 	}

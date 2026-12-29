@@ -40,7 +40,7 @@ func NewMuxServer(ctx context.Context, sdkProvider *schema.Provider) (tfprotov6.
 		return nil, fmt.Errorf("the mux server %T lacks a part of the protocol", muxServer.ProviderServer())
 	}
 
-	return &stoppableServer{fullProviderServer: server, running: map[chan struct{}]struct{}{}}, nil
+	return newStoppableServer(server), nil
 }
 
 // fullProviderServer is everything the mux server implements. terraform-plugin-go looks for the optional parts with type
@@ -57,14 +57,18 @@ const stopGracePeriod = 10 * time.Second
 
 // stoppableServer delivers the error of an action that Terraform interrupts. terraform-plugin-go v0.31.0 drops every
 // event of an action once StopProvider has returned, and Terraform takes the missing result for a success: after a
-// Ctrl-C it would go on with a change although the backup before it failed. The Framework cancels the action within
-// StopProvider, so it is enough to wait there until the action has sent its result.
+// Ctrl-C it would go on with a change although the backup before it failed. So StopProvider cancels the running actions
+// and waits until they have sent their results. The Framework cancels them too, but not one that has only just started.
 type stoppableServer struct {
 	fullProviderServer
 
 	mu       sync.Mutex
 	stopping int
-	running  map[chan struct{}]struct{} // closed when the action has sent its result
+	running  map[chan struct{}]context.CancelFunc // the channel is closed when the action has sent its result
+}
+
+func newStoppableServer(server fullProviderServer) *stoppableServer {
+	return &stoppableServer{fullProviderServer: server, running: map[chan struct{}]context.CancelFunc{}}
 }
 
 func (s *stoppableServer) InvokeAction(ctx context.Context, req *tfprotov6.InvokeActionRequest) (*tfprotov6.InvokeActionServerStream, error) {
@@ -74,14 +78,29 @@ func (s *stoppableServer) InvokeAction(ctx context.Context, req *tfprotov6.Invok
 		return nil, fmt.Errorf("%s did not run: Terraform is stopping the provider", req.ActionType)
 	}
 	done := make(chan struct{})
-	s.running[done] = struct{}{}
+	ctx, cancel := context.WithCancel(ctx)
+	s.running[done] = cancel
 	s.mu.Unlock()
 
 	finish := func() {
 		s.mu.Lock()
 		delete(s.running, done)
 		s.mu.Unlock()
+		cancel()
 		close(done)
+	}
+
+	// Terraform validates a configuration only while some values can still be unknown.
+	validation, err := s.ValidateActionConfig(ctx, &tfprotov6.ValidateActionConfigRequest{ActionType: req.ActionType, Config: req.Config})
+	if err != nil {
+		finish()
+		return nil, err
+	}
+	if slices.ContainsFunc(validation.Diagnostics, func(d *tfprotov6.Diagnostic) bool { return d.Severity == tfprotov6.DiagnosticSeverityError }) {
+		return &tfprotov6.InvokeActionServerStream{Events: func(push func(tfprotov6.InvokeActionEvent) bool) {
+			defer finish()
+			push(tfprotov6.InvokeActionEvent{Type: tfprotov6.CompletedInvokeActionEventType{Diagnostics: validation.Diagnostics}})
+		}}, nil
 	}
 
 	stream, err := s.fullProviderServer.InvokeAction(ctx, req)
@@ -100,6 +119,9 @@ func (s *stoppableServer) StopProvider(ctx context.Context, req *tfprotov6.StopP
 	s.mu.Lock()
 	s.stopping++
 	running := slices.Collect(maps.Keys(s.running))
+	for _, cancel := range s.running {
+		cancel()
+	}
 	s.mu.Unlock()
 	defer func() {
 		s.mu.Lock()

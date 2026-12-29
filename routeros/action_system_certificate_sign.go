@@ -113,9 +113,14 @@ func (a *systemCertificateSignAction) Invoke(ctx context.Context, req action.Inv
 		waitCtx, cancelWait = context.WithTimeout(ctx, resultGracePeriod)
 		defer cancelWait()
 	}
+	if cmdErr != nil {
+		client.dropConnections()
+	}
 	var signed MikrotikItem
 	err = waitUntil(waitCtx, time.Second, func() (bool, error) {
-		signed, err = findCertificate(waitCtx, client, ".id", template[".id"])
+		readCtx, cancelRead := context.WithTimeout(waitCtx, lookupTimeout)
+		defer cancelRead()
+		signed, err = findCertificate(readCtx, client, ".id", template[".id"])
 		return err == nil && signed["fingerprint"] != "", nil
 	})
 	switch {
