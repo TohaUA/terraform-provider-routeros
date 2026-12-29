@@ -558,9 +558,9 @@ func TestToolRomonCurrentID(t *testing.T) {
 			romon.apply(map[string]any{"enabled": true, "romon_id": idB})
 			romon.wantState(map[string]any{"current_id": idB})
 			romon.apply(map[string]any{"enabled": false, "romon_id": idB})
-			romon.wantState(map[string]any{"current_id": nil})
+			romon.wantState(map[string]any{"current_id": ""})
 			romon.refresh()
-			romon.wantState(map[string]any{"current_id": nil})
+			romon.wantState(map[string]any{"current_id": ""})
 			romon.apply(map[string]any{"enabled": true, "romon_id": idB})
 			romon.wantState(map[string]any{"current_id": idB})
 

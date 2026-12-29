@@ -42,11 +42,10 @@ func ResourceToolRomon() *schema.Resource {
 
 		CreateContext: DefaultSystemCreate(resSchema),
 		ReadContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
-			// An ID that the router no longer reports must not stay in the state.
-			if d.Get("current_id") != "" {
-				if err := d.Set("current_id", nil); err != nil {
-					return diag.FromErr(err)
-				}
+			// An ID that the router no longer reports must not stay in the state. After an update d.Get does not show the
+			// old ID, because it is planned as unknown, so it is always cleared.
+			if err := d.Set("current_id", ""); err != nil {
+				return diag.FromErr(err)
 			}
 			return SystemResourceRead(ctx, resSchema, d, m)
 		},
