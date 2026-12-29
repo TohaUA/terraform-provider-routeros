@@ -215,6 +215,8 @@ func TestFunctionFormatDuration(t *testing.T) {
 	if remainder.Sign() == 0 {
 		t.Fatal("0.3 - 0.1 - 0.2 leaves no remainder, so it does not test anything")
 	}
+	tripled := new(big.Float).SetPrec(512).Mul(big.NewFloat(86400.1), testNumber(t, "3"))
+	added := new(big.Float).SetPrec(512).Add(big.NewFloat(86400.1), testNumber(t, "0.1"))
 
 	for name, tc := range map[string]struct {
 		in   *big.Float
@@ -229,6 +231,10 @@ func TestFunctionFormatDuration(t *testing.T) {
 		"from a float64, over a day":  {big.NewFloat(86400.1), "1d100ms"},
 		"from a float64, upper limit": {big.NewFloat(4294967294.000001), "7101w3d6h28m14s1us"},
 		"every unit":                  {testNumber(t, "694861.001001"), "1w1d1h1m1s1ms1us"},
+		// pow(86400.1, 1) * 3 in Terraform: the result keeps the rounding error of the float64, but is not one itself.
+		"float64, multiplied":     {tripled, "3d300ms"},
+		"float64, added to":       {added, "1d200ms"},
+		"float64, 100 days added": {new(big.Float).SetPrec(512).Add(big.NewFloat(8640000.1), testNumber(t, "0.1")), "14w2d200ms"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got, funcErr := testFormatDuration(t, tc.in)

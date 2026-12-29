@@ -95,12 +95,15 @@ func formatDuration(seconds *big.Float) (string, error) {
 
 	// A decimal fraction has no exact binary form, so a whole number of microseconds is only met approximately. That
 	// includes zero: 0.3 - 0.1 - 0.2 leaves a remainder.
-	const tolerance = 1e-6
+	const minTolerance, maxTolerance = 1e-6, 0.01
 	exact := new(big.Float).SetPrec(numberPrecision).Mul(seconds, big.NewFloat(1e6))
-	if exact.Cmp(big.NewFloat(-tolerance)) < 0 {
+	if exact.Cmp(big.NewFloat(-minTolerance)) < 0 {
 		return "", errDurationNegative
 	}
 	total, _ := new(big.Float).Add(exact, big.NewFloat(0.5)).Int64()
+	// The rounding error of a float64 grows with the number, and later arithmetic keeps it: allow for a few of its steps.
+	// The upper limit still tells a fraction of a microsecond from an error.
+	tolerance := min(max(float64(total)*0x1p-50, minTolerance), maxTolerance)
 	diff, _ := new(big.Float).Sub(exact, new(big.Float).SetInt64(total)).Float64()
 	if diff > tolerance || diff < -tolerance {
 		return "", errDurationResolution
