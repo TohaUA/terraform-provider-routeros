@@ -334,8 +334,13 @@ func TestRouterOS726CertificateCurveAlias(t *testing.T) {
 		if _, err := plan("7.25.3 (stable)", nil, "prime256v1"); err != nil {
 			t.Errorf("prime256v1 on 7.25.3: %v", err)
 		}
-		if _, err := plan("7.26rc4 (testing)", nil, "secp256r1"); err != nil {
-			t.Errorf("secp256r1 on 7.26rc4: %v", err)
+		diff, err := plan("7.26rc4 (testing)", nil, "secp256r1")
+		if err != nil {
+			t.Fatalf("secp256r1 on 7.26rc4: %v", err)
+		}
+		// The name the user chose is what a create sends.
+		if diff == nil || diff.Attributes["key_size"] == nil || diff.Attributes["key_size"].New != "secp256r1" {
+			t.Errorf("create plan = %v, want key_size secp256r1", diff)
 		}
 	})
 	t.Run("the reported name does not plan a replacement", func(t *testing.T) {

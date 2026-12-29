@@ -205,7 +205,7 @@ func ResourceSystemCertificate() *schema.Resource {
 			// The router stores secp256r1 as prime256v1; without this the alias
 			// would plan a replacement on every run.
 			DiffSuppressFunc: func(_, old, new string, _ *schema.ResourceData) bool {
-				return old == new || certificateCurve(old) == certificateCurve(new)
+				return certificateCurve(old) == certificateCurve(new)
 			},
 		},
 		"key_usage": {

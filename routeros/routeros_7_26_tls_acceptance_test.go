@@ -324,6 +324,7 @@ resource "routeros_system_certificate" "curve" {
 	step := resource.TestStep{Config: config, Check: resource.ComposeTestCheckFunc(
 		resource.TestCheckResourceAttr(address, "key_size", "prime256v1"),
 		resource.TestCheckResourceAttr(address, "key_type", "ec"),
+		resource.TestCheckResourceAttrSet(address, "fingerprint"),
 	)}
 	steps := []resource.TestStep{step, {Config: config, PlanOnly: true}}
 	if strings.HasPrefix(os.Getenv("ROS_VERSION"), "7.25") {
