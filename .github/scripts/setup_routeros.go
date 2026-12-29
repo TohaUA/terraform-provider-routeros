@@ -21,6 +21,8 @@ var (
 		"/interface/wireguard/add name=wg1",
 		"/interface/list/add name=list",
 		"/interface/print",
+		// Recorded in the job log as part of each run's evidence.
+		"/system/package/print",
 	}
 )
 
@@ -45,7 +47,7 @@ func main() {
 	var client *routeros.Client
 	for i := 0; i < 12; i++ {
 		log.Printf("Connection attempt #%v... ", i)
-		client, err = routeros.Dial(host+":8728", username, password)
+		client, err = routeros.DialTimeout(host+":8728", username, password, 10*time.Second)
 		if err == nil {
 			break
 		}
