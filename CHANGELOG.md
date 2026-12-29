@@ -1,3 +1,9 @@
+## [2.11.1](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.11.0...v2.11.1) (2026-12-29)
+
+### Bug Fixes
+
+* **deps:** bump Go to 1.27.5 and golang.org/x/net to v0.64.0 ([#117](https://github.com/TohaUA/terraform-provider-routeros/issues/117)) ([32c7ebd](https://github.com/TohaUA/terraform-provider-routeros/commit/32c7ebd709f6839dd818ff6f87e089e47a42d67c))
+
 ## [2.11.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.10.0...v2.11.0) (2026-11-27)
 
 ### Features
