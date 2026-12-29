@@ -196,6 +196,7 @@ func TestMuxServerServesFrameworkTypes(t *testing.T) {
 	}
 	if got, want := slices.Sorted(maps.Keys(resp.ActionSchemas)), []string{
 		"routeros_export",
+		"routeros_interface_wifi_radio_provision",
 		"routeros_interface_wifi_registration_table_remove",
 		"routeros_system_backup_save",
 		"routeros_system_certificate_sign",
