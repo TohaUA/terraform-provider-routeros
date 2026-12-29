@@ -22,7 +22,7 @@ type commandError struct {
 	text  string
 	state commandState
 	cause error
-	// replied is set when an HTTP reply arrived, so the connection did not just end.
+	// replied is set when the result is unknown although a reply arrived, so the connection did not just end.
 	replied bool
 }
 

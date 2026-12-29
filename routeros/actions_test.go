@@ -3,6 +3,7 @@ package routeros
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"maps"
 	"net"
 	"net/http"
@@ -352,14 +353,15 @@ func TestActionsValidateFinalValues(t *testing.T) {
 
 // With a flash directory, RouterOS loses every other file at a reboot, for example the one after an update.
 func TestActionsWarnAboutTheRAMDisk(t *testing.T) {
-	for _, tc := range []struct{ action, path, argument, extension string }{
-		{"routeros_system_backup_save", "/system/backup/save", "name", ".backup"},
-		{"routeros_export", "/export", "file", ".rsc"},
+	for _, tc := range []struct{ action, path, argument, extension, flash string }{
+		{"routeros_system_backup_save", "/system/backup/save", "name", ".backup", "directory"},
+		{"routeros_system_backup_save", "/system/backup/save", "name", ".backup", "disk"},
+		{"routeros_export", "/export", "file", ".rsc", "disk"},
 	} {
-		t.Run(tc.action, func(t *testing.T) {
+		t.Run(tc.action+"/"+tc.flash, func(t *testing.T) {
 			testActionTransports(t, func(t *testing.T, transport string) {
 				r := newFakeRouter(t)
-				r.files = []MikrotikItem{{".id": "*1", "name": "flash", "type": "directory"}}
+				r.files = []MikrotikItem{{".id": "*1", "name": "flash", "type": tc.flash}}
 				r.handle(tc.path, addFile(r, tc.argument, tc.extension))
 				s := newTestActionServer(t, transport, r)
 
@@ -884,6 +886,10 @@ func TestActionPackageUpdateInstall(t *testing.T) {
 			"check with an unclear status", []MikrotikItem{{"status": "Downloaded, please reboot router to upgrade it", "latest-version": "7.26"}},
 			fakeReply{}, "", "", "please reboot router", []string{check},
 		},
+		{
+			"check that recovers", append([]MikrotikItem{{"status": "ERROR: IPv6: server is not responding"}}, available...),
+			fakeReply{closed: true}, "7.26 (stable)", "", "", []string{check, install},
+		},
 		{"installed", available, fakeReply{closed: true}, "7.26 (stable)", "", "", []string{check, install}},
 		{"reply before the restart", available, fakeReply{rows: []MikrotikItem{{"status": "Downloaded, rebooting..."}}}, "7.26 (stable)", "", "", []string{check, install}},
 		{"old version after the restart", available, fakeReply{closed: true}, "7.25.3 (stable)", "", "7.25.3", []string{check, install}},
@@ -921,6 +927,111 @@ func TestActionPackageUpdateInstall(t *testing.T) {
 			})
 		})
 	}
+}
+
+// The router starts to reboot while the command still runs, and interrupts it.
+func TestActionPackageUpdateInstallInterruptedByTheRestart(t *testing.T) {
+	const menu = "/system/package/update"
+	r := newFakeRouter(t)
+	r.handle(menu+"/check-for-updates", func(map[string]string) fakeReply {
+		return fakeReply{rows: []MikrotikItem{{"status": "New version is available", "latest-version": "7.26"}}}
+	})
+	r.handle(menu+"/install", func(map[string]string) fakeReply {
+		time.AfterFunc(50*time.Millisecond, func() {
+			r.mu.Lock()
+			r.version = "7.26 (stable)"
+			r.mu.Unlock()
+			r.restart(100 * time.Millisecond)
+		})
+		return fakeReply{trap: "interrupted", category: "2"}
+	})
+	s := newTestActionServer(t, "API", r)
+
+	if got, _ := s.invoke(context.Background(), "routeros_system_package_update_install", map[string]any{"timeout": "5s"}); got != "" {
+		t.Errorf("diagnostics = %q", got)
+	}
+}
+
+// Right after the restart, a request can still be lost.
+func TestActionPackageUpdateInstallReadsTheVersionAgain(t *testing.T) {
+	previous := lookupTimeout
+	lookupTimeout = 200 * time.Millisecond
+	t.Cleanup(func() { lookupTimeout = previous })
+
+	const menu = "/system/package/update"
+	testActionTransports(t, func(t *testing.T, transport string) {
+		r := newFakeRouter(t)
+		r.stalled, r.stallOnly = 1, "version"
+		r.handle(menu+"/check-for-updates", func(map[string]string) fakeReply {
+			return fakeReply{rows: []MikrotikItem{{"status": "New version is available", "latest-version": "7.26"}}}
+		})
+		r.handle(menu+"/install", func(map[string]string) fakeReply {
+			r.mu.Lock()
+			r.version = "7.26 (stable)"
+			r.mu.Unlock()
+			r.restart(0)
+			return fakeReply{closed: true}
+		})
+		s := newTestActionServer(t, transport, r)
+
+		if got, _ := s.invoke(context.Background(), "routeros_system_package_update_install", map[string]any{"timeout": "2500ms"}); got != "" {
+			t.Errorf("diagnostics = %q", got)
+		}
+	})
+}
+
+// Terraform runs the triggers of independent resources in parallel. One restart is enough for all of them.
+func TestActionRebootOnceForParallelTriggers(t *testing.T) {
+	for _, first := range []map[string]any{nil, {"wait": false}} {
+		t.Run(fmt.Sprint(first), func(t *testing.T) {
+			testActionTransports(t, func(t *testing.T, transport string) {
+				r := newFakeRouter(t)
+				received := make(chan struct{}, 2)
+				r.handle("/system/reboot", func(map[string]string) fakeReply {
+					received <- struct{}{}
+					time.AfterFunc(300*time.Millisecond, func() { r.restart(200 * time.Millisecond) })
+					return fakeReply{delay: 200 * time.Millisecond}
+				})
+				s := newTestActionServer(t, transport, r)
+
+				result := make(chan string, 1)
+				go func() {
+					got, _ := s.invoke(context.Background(), "routeros_system_reboot", first)
+					result <- got
+				}()
+				<-received
+				if got, _ := s.invoke(context.Background(), "routeros_system_reboot", nil); got != "" {
+					t.Errorf("diagnostics of the second = %q", got)
+				}
+				if r.isDown() {
+					t.Error("the second action returned while the router was down")
+				}
+				if got := <-result; got != "" {
+					t.Errorf("diagnostics of the first = %q", got)
+				}
+				if got := r.paths(); !slices.Equal(got, []string{"/system/reboot"}) {
+					t.Errorf("commands = %v, want one reboot", got)
+				}
+			})
+		})
+	}
+}
+
+// With a full disk, the router can leave an empty file behind.
+func TestActionsRefuseAnEmptyFile(t *testing.T) {
+	r := newFakeRouter(t)
+	r.handle("/system/backup/save", func(args map[string]string) fakeReply {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.files = []MikrotikItem{{".id": "*1", "name": args["name"] + ".backup", "size": "0", "last-modified": "2026-12-29 10:00:00"}}
+		return fakeReply{}
+	})
+	s := newTestActionServer(t, "API", r)
+
+	values := maps.Clone(testActionConfigs["routeros_system_backup_save"])
+	values["timeout"] = "500ms"
+	got, _ := s.invoke(context.Background(), "routeros_system_backup_save", values)
+	wantDiagnostic(t, got, "ERROR", "empty")
 }
 
 // The router ends a long download over REST after 60 seconds. The error has to name the way out.

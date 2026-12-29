@@ -25,7 +25,8 @@ type fakeRouter struct {
 	handlers  map[string]func(args map[string]string) fakeReply
 	commands  []fakeCommand // everything but print
 	reads     int
-	stalled   int // how many of the next reads get no answer
+	stalled   int    // how many of the next reads get no answer
+	stallOnly string // if set, only reads of exactly this property list count for stalled
 	uptime    time.Duration
 	booted    time.Time
 	downUntil time.Time
@@ -45,12 +46,13 @@ type fakeCommand struct {
 
 // fakeReply is the answer to one command. The zero value is an empty success.
 type fakeReply struct {
-	rows   []MikrotikItem
-	trap   string        // the router rejects the command
-	closed bool          // the connection ends without a reply; REST can also answer "Session closed"
-	delay  time.Duration // before the reply
-	status int           // REST only: the status of an error reply, 400 for a trap by default
-	cut    bool          // REST only: the connection ends in the middle of the reply
+	rows     []MikrotikItem
+	trap     string        // the router rejects the command
+	category string        // API only: the category of the trap
+	closed   bool          // the connection ends without a reply; REST can also answer "Session closed"
+	delay    time.Duration // before the reply
+	status   int           // REST only: the status of an error reply, 400 for a trap by default
+	cut      bool          // REST only: the connection ends in the middle of the reply
 }
 
 func newFakeRouter(t *testing.T) *fakeRouter {
@@ -150,7 +152,7 @@ func (r *fakeRouter) execute(path string, args, query map[string]string) fakeRep
 	menu, isRead := strings.CutSuffix(path, "/print")
 
 	r.mu.Lock()
-	if isRead && r.stalled > 0 {
+	if isRead && r.stalled > 0 && (r.stallOnly == "" || r.stallOnly == args[".proplist"]) {
 		r.stalled--
 		r.mu.Unlock()
 		return fakeReply{closed: true, delay: 3 * time.Second}
@@ -252,7 +254,11 @@ func (r *fakeRouter) serveAPI(conn net.Conn) {
 			send("!re", row)
 		}
 		if reply.trap != "" {
-			send("!trap", MikrotikItem{"message": reply.trap})
+			trap := MikrotikItem{"message": reply.trap}
+			if reply.category != "" {
+				trap["category"] = reply.category
+			}
+			send("!trap", trap)
 		}
 		send("!done", nil)
 	}

@@ -22,6 +22,9 @@ By default, the action waits until the router answers again and its uptime prove
 the restart does not count. If that does not happen within `timeout`, the action fails, although the router may still
 restart later. Interrupting Terraform with Ctrl-C is a failure too. The provider never sends the command twice.
 
+If several resources trigger a reboot at the same time, the router restarts once for all of them. A trigger that comes after
+that restart causes another one.
+
 With `wait = false`, the action ends when the router accepts the command. If the router closes the connection without a
 reply, the action succeeds with a warning. Other operations in the same run can then fail while the router is down.
 

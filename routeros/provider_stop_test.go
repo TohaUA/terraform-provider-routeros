@@ -44,27 +44,27 @@ func TestInterruptedActionReportsItsError(t *testing.T) {
 
 	testActionTransports(t, func(t *testing.T, transport string) {
 		r := newFakeRouter(t)
-		s := newTestActionServer(t, transport, r)
-
-		listener, server := bufconn.Listen(1<<20), grpc.NewServer()
-		plugin := &tf6server.GRPCProviderPlugin{GRPCProvider: func() tfprotov6.ProviderServer { return s.ProviderServer }, Name: "routeros"}
-		if err := plugin.GRPCServer(nil, server); err != nil {
-			t.Fatal(err)
-		}
-		go func() { _ = server.Serve(listener) }()
-		t.Cleanup(server.Stop)
-		conn, err := grpc.NewClient("passthrough:///provider", grpc.WithTransportCredentials(insecure.NewCredentials()),
-			grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return listener.DialContext(ctx) }))
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = conn.Close() })
-
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
 
 		// Without the wait in StopProvider the result is lost in a race, so once is not enough.
 		for range 10 {
+			s := newTestActionServer(t, transport, r)
+
+			listener, server := bufconn.Listen(1<<20), grpc.NewServer()
+			plugin := &tf6server.GRPCProviderPlugin{GRPCProvider: func() tfprotov6.ProviderServer { return s.ProviderServer }, Name: "routeros"}
+			if err := plugin.GRPCServer(nil, server); err != nil {
+				t.Fatal(err)
+			}
+			go func() { _ = server.Serve(listener) }()
+			t.Cleanup(server.Stop)
+			conn, err := grpc.NewClient("passthrough:///provider", grpc.WithTransportCredentials(insecure.NewCredentials()),
+				grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return listener.DialContext(ctx) }))
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = conn.Close() })
+
 			running := make(chan struct{})
 			r.handle("/system/backup/save", func(map[string]string) fakeReply {
 				close(running)
@@ -156,4 +156,9 @@ func TestStopProviderCancelsAnActionThatJustStarted(t *testing.T) {
 		t.Errorf("the action went on for %s", elapsed)
 	}
 	<-ended
+
+	// terraform-plugin-go would drop the result of an action that arrives now.
+	if _, err := server.InvokeAction(context.Background(), &tfprotov6.InvokeActionRequest{ActionType: "a"}); err == nil {
+		t.Error("the stopped provider accepted an action")
+	}
 }

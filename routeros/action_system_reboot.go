@@ -33,6 +33,44 @@ var (
 	rebootReplyTimeout = 30 * time.Second
 )
 
+// restart is a restart that an action caused: the uptime before it and the time of the command.
+type restart struct {
+	before time.Duration
+	sent   time.Time
+}
+
+// restartQueue lets one action at a time restart the router, because Terraform runs the triggers of independent resources
+// in parallel. It is global: Terraform runs a provider process for each provider configuration.
+type restartQueue struct {
+	slot     chan struct{}
+	last     restart
+	finished time.Time
+}
+
+var restarts = &restartQueue{slot: make(chan struct{}, 1)}
+
+// enter waits for its turn. If another action restarted the router meanwhile, it returns that restart. The caller has to
+// call leave, with its own restart if it caused one.
+func (q *restartQueue) enter(ctx context.Context) (previous *restart, leave func(*restart), err error) {
+	arrived := time.Now()
+	select {
+	case q.slot <- struct{}{}:
+	case <-ctx.Done():
+		return nil, nil, ctx.Err()
+	}
+	if q.finished.After(arrived) {
+		last := q.last
+		previous = &last
+	}
+
+	return previous, func(own *restart) {
+		if own != nil {
+			q.last, q.finished = *own, time.Now()
+		}
+		<-q.slot
+	}, nil
+}
+
 func newSystemRebootAction() action.Action { return &systemRebootAction{} }
 
 func (*systemRebootAction) Metadata(_ context.Context, req action.MetadataRequest, resp *action.MetadataResponse) {
@@ -72,6 +110,26 @@ func (a *systemRebootAction) Invoke(ctx context.Context, req action.InvokeReques
 	defer cancel()
 
 	const command = "/system/reboot"
+	wait := data.Wait.IsNull() || data.Wait.ValueBool()
+
+	previous, leave, err := restarts.enter(ctx)
+	if err != nil {
+		resp.Diagnostics.AddError("The command was not sent", fmt.Sprintf("%s did not run: another action was still restarting the router: %s", command, err))
+		return
+	}
+	var own *restart
+	defer func() { leave(own) }()
+
+	if previous != nil {
+		sendProgress(ctx, resp, "Another action has just restarted the router, so this one does not")
+		if wait {
+			if _, err := waitForRestart(ctx, client, previous.before, previous.sent, nil); err != nil {
+				resp.Diagnostics.AddError("The restart is not confirmed", err.Error())
+			}
+		}
+		return
+	}
+
 	before, err := readRouterUptime(ctx, client)
 	if err != nil {
 		resp.Diagnostics.AddError("The router does not answer", fmt.Sprintf("%s did not run: %s", command, err))
@@ -89,7 +147,7 @@ func (a *systemRebootAction) Invoke(ctx context.Context, req action.InvokeReques
 	}
 	client.dropConnections()
 
-	if !data.Wait.IsNull() && !data.Wait.ValueBool() {
+	if !wait {
 		var netErr net.Error
 		var cmdErr *commandError
 		switch {
@@ -101,6 +159,9 @@ func (a *systemRebootAction) Invoke(ctx context.Context, req action.InvokeReques
 			resp.Diagnostics.AddWarning("The reboot is not confirmed", fmt.Sprintf("The router ended the connection without a "+
 				"reply to %s, as it does when it goes down: %s. With wait = true, the action makes sure that it restarted.",
 				command, commandCause(err)))
+		}
+		if !resp.Diagnostics.HasError() {
+			own = &restart{before, sent}
 		}
 		return
 	}
@@ -115,6 +176,7 @@ func (a *systemRebootAction) Invoke(ctx context.Context, req action.InvokeReques
 		resp.Diagnostics.AddError("The restart is not confirmed", detail)
 		return
 	}
+	own = &restart{before, sent}
 	sendProgress(ctx, resp, "The router restarted and has been up for %s", uptime)
 }
 

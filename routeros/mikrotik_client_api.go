@@ -2,9 +2,12 @@ package routeros
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
+
+	"github.com/go-routeros/routeros/v3"
 )
 
 type ApiClient struct {
@@ -26,6 +29,13 @@ func (c *ApiClient) withContext(ctx context.Context) Client {
 	bound.ctx, bound.requestCtx = ctx, ctx
 
 	return &bound
+}
+
+// apiInterrupted tells whether the router ended a command that was already running, which is category 2 of an error reply:
+// https://manual.mikrotik.com/docs/developer-guides/api/
+func apiInterrupted(err error) bool {
+	var deviceErr *routeros.DeviceError
+	return errors.As(err, &deviceErr) && deviceErr.Sentence != nil && deviceErr.Sentence.Map["category"] == "2"
 }
 
 func (c *ApiClient) dropConnections() { c.pool.expire() }
@@ -99,11 +109,13 @@ func (c *ApiClient) SendRequest(method crudMethod, url *URL, item MikrotikItem, 
 	c.pool.release(session, usable)
 	if err != nil {
 		if privateBody {
-			state := commandUnknown
-			if sessionUsable(err) {
+			state, interrupted := commandUnknown, apiInterrupted(err)
+			if sessionUsable(err) && !interrupted {
 				state = commandRejected
 			}
-			return &commandError{text: fmt.Sprintf("RouterOS command %s failed", url.Path), state: state, cause: err}
+			return &commandError{
+				text: fmt.Sprintf("RouterOS command %s failed", url.Path), state: state, cause: err, replied: interrupted,
+			}
 		}
 		return err
 	}

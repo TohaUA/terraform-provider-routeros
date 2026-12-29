@@ -84,7 +84,7 @@ func sendProgress(ctx context.Context, resp *action.InvokeResponse, format strin
 	}
 }
 
-// runCommand sends a command once. A reply that reports a failure in one of its rows is an error too.
+// runCommand sends a command once. A reply that ends with a failure in its rows is an error too.
 func runCommand(ctx context.Context, client contextClient, path string, args MikrotikItem) ([]MikrotikItem, error) {
 	rows := []MikrotikItem{}
 	if err := client.withContext(ctx).SendRequest(crudExecute, &URL{Path: path}, args, &rows); err != nil {
@@ -95,15 +95,12 @@ func runCommand(ctx context.Context, client contextClient, path string, args Mik
 }
 
 // rowFailure finds the failure RouterOS reports as progress instead of an error, as in
-// "status: ERROR: IPv4: server is not responding".
+// "status: ERROR: IPv4: server is not responding". Only the last value counts: a command can go on after an error.
 func rowFailure(path string, rows []MikrotikItem) error {
-	for _, row := range rows {
-		for _, name := range []string{"status", "progress"} {
-			if text := strings.ToLower(row[name]); strings.HasPrefix(text, "error") || strings.HasPrefix(text, "fail") {
-				return &commandError{
-					text: "RouterOS command " + path + " failed", state: commandFailed, cause: errors.New(row[name]),
-				}
-			}
+	for _, name := range []string{"status", "progress"} {
+		value := lastValue(rows, name)
+		if text := strings.ToLower(value); strings.HasPrefix(text, "error") || strings.HasPrefix(text, "fail") {
+			return &commandError{text: "RouterOS command " + path + " failed", state: commandFailed, cause: errors.New(value)}
 		}
 	}
 
@@ -202,19 +199,24 @@ func (a *routerAction) writeFile(ctx context.Context, client contextClient, path
 	var lastErr error
 	err = waitUntil(ctx, time.Second, func() (bool, error) {
 		written, lastErr = findFile(ctx, client, file)
-		return lastErr == nil && written != nil && (before == nil || written["last-modified"] != before["last-modified"]), nil
+		isNew := lastErr == nil && written != nil && (before == nil || written["last-modified"] != before["last-modified"])
+		return isNew && written["size"] != "0", nil
 	})
 	switch {
 	case err == nil:
 		sendProgress(ctx, resp, "Wrote %s (size %s)", file, written["size"])
-		if flash["type"] == "directory" && !strings.HasPrefix(file, "flash/") {
-			resp.Diagnostics.AddWarning("The file may not survive a reboot", fmt.Sprintf("The router has a flash directory. "+
+		// MikroTik shows it as a directory or as a disk.
+		if flash != nil && !strings.HasPrefix(file, "flash/") {
+			resp.Diagnostics.AddWarning("The file may not survive a reboot", fmt.Sprintf("The router has a flash storage. "+
 				"RouterOS keeps files outside it in memory and loses them at a reboot, unless they are on another disk. "+
 				"Use the name \"flash/%s\" to keep the file, or copy it away first.", name))
 		}
 	case lastErr != nil:
 		resp.Diagnostics.AddError("The file was not found",
 			fmt.Sprintf("%s reported no error, but the file %q could not be looked up: %s", path, file, lastErr))
+	case written != nil && written["size"] == "0":
+		resp.Diagnostics.AddError("The file is empty", fmt.Sprintf(
+			"%s reported no error, but the file %q is empty. The router may have no space left.", path, file))
 	case written != nil:
 		resp.Diagnostics.AddError("The file was not written", fmt.Sprintf(
 			"%s reported no error, but the file %q is still the one from before the command, last modified %q.",

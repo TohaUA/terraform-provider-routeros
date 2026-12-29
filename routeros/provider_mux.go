@@ -62,9 +62,9 @@ const stopGracePeriod = 10 * time.Second
 type stoppableServer struct {
 	fullProviderServer
 
-	mu       sync.Mutex
-	stopping int
-	running  map[chan struct{}]context.CancelFunc // the channel is closed when the action has sent its result
+	mu      sync.Mutex
+	stopped bool
+	running map[chan struct{}]context.CancelFunc // the channel is closed when the action has sent its result
 }
 
 func newStoppableServer(server fullProviderServer) *stoppableServer {
@@ -73,7 +73,7 @@ func newStoppableServer(server fullProviderServer) *stoppableServer {
 
 func (s *stoppableServer) InvokeAction(ctx context.Context, req *tfprotov6.InvokeActionRequest) (*tfprotov6.InvokeActionServerStream, error) {
 	s.mu.Lock()
-	if s.stopping > 0 {
+	if s.stopped {
 		s.mu.Unlock()
 		return nil, fmt.Errorf("%s did not run: Terraform is stopping the provider", req.ActionType)
 	}
@@ -117,17 +117,13 @@ func (s *stoppableServer) InvokeAction(ctx context.Context, req *tfprotov6.Invok
 
 func (s *stoppableServer) StopProvider(ctx context.Context, req *tfprotov6.StopProviderRequest) (*tfprotov6.StopProviderResponse, error) {
 	s.mu.Lock()
-	s.stopping++
+	// For good: terraform-plugin-go drops the results until after this call has returned. Terraform only stops a provider to end.
+	s.stopped = true
 	running := slices.Collect(maps.Keys(s.running))
 	for _, cancel := range s.running {
 		cancel()
 	}
 	s.mu.Unlock()
-	defer func() {
-		s.mu.Lock()
-		s.stopping--
-		s.mu.Unlock()
-	}()
 
 	resp, err := s.fullProviderServer.StopProvider(ctx, req)
 

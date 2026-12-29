@@ -1,6 +1,7 @@
 package routeros
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"strings"
@@ -62,6 +63,20 @@ func (a *systemPackageUpdateInstallAction) Invoke(ctx context.Context, req actio
 	const menu = "/system/package/update"
 	const check, install = menu + "/check-for-updates", menu + "/install"
 
+	previous, leave, err := restarts.enter(ctx)
+	if err != nil {
+		resp.Diagnostics.AddError("The command was not sent", fmt.Sprintf("%s did not run: another action was still restarting the router: %s", install, err))
+		return
+	}
+	var own *restart
+	defer func() { leave(own) }()
+	if previous != nil {
+		if _, err := waitForRestart(ctx, client, previous.before, previous.sent, nil); err != nil {
+			resp.Diagnostics.AddError("The router does not answer", fmt.Sprintf("%s did not run: %s", install, err))
+			return
+		}
+	}
+
 	sendProgress(ctx, resp, "Checking for updates")
 	rows, err := runCommand(ctx, client, check, MikrotikItem{})
 	if err != nil {
@@ -119,13 +134,26 @@ func (a *systemPackageUpdateInstallAction) Invoke(ctx context.Context, req actio
 		return
 	}
 
-	resources, err := ReadItemsFilteredWithProplist(nil, []string{"version"}, "/system/resource", client.withContext(ctx))
-	if err != nil || len(*resources) == 0 {
-		resp.Diagnostics.AddError("The update is not confirmed", fmt.Sprintf("The router restarted, but its version could not be read: %v", err))
+	own = &restart{before, sent}
+
+	// The router has just started, so a request can still get lost.
+	var version string
+	var readErr error
+	if err := waitUntil(ctx, restartPollInterval, func() (bool, error) {
+		readCtx, cancelRead := context.WithTimeout(ctx, lookupTimeout)
+		defer cancelRead()
+		var resources *[]MikrotikItem
+		resources, readErr = ReadItemsFilteredWithProplist(nil, []string{"version"}, "/system/resource", client.withContext(readCtx))
+		if readErr != nil || len(*resources) == 0 {
+			return false, nil
+		}
+		version, _, _ = strings.Cut((*resources)[0]["version"], " ") // "7.25.3 (stable)"
+		return version != "", nil
+	}); err != nil {
+		resp.Diagnostics.AddError("The update is not confirmed", fmt.Sprintf("The router restarted, but its version could not be read: %v", cmp.Or(readErr, err)))
 		return
 	}
-	// "7.25.3 (stable)"
-	if version, _, _ := strings.Cut((*resources)[0]["version"], " "); version != latest {
+	if version != latest {
 		resp.Diagnostics.AddError("The update was not installed", fmt.Sprintf(
 			"The router restarted with RouterOS %s instead of %s. Its log tells why.", version, latest))
 		return
