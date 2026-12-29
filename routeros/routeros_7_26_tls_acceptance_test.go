@@ -255,3 +255,51 @@ resource "routeros_tool_email" "tls" {
 		})
 	}
 }
+
+// TestAccRouterOS726FetchTLSVersion runs Fetch with each TLS choice against
+// this router's own REST API. No external service is contacted. Before 7.26
+// the plan is refused.
+func TestAccRouterOS726FetchTLSVersion(t *testing.T) {
+	if os.Getenv("TF_ACC") != "" && os.Getenv("ROS_VERSION") == "" {
+		t.Skip("set ROS_VERSION to the router's build: the expected outcome depends on it")
+	}
+	const address = "routeros_tool_fetch.tls"
+	config := func(version string) string {
+		return providerConfig + fmt.Sprintf(`
+resource "routeros_tool_fetch" "tls" {
+  url               = "https://127.0.0.1/rest/system/identity"
+  user              = "admin"
+  password          = ""
+  check_certificate = "no"
+  output            = "user"
+  tls_version       = %q
+}
+`, version)
+	}
+	var steps []resource.TestStep
+	if strings.HasPrefix(os.Getenv("ROS_VERSION"), "7.25") {
+		steps = []resource.TestStep{{
+			Config:      config("min-1.2"),
+			ExpectError: regexp.MustCompile(`tls_version requires RouterOS 7\.26 or later`),
+		}}
+	} else {
+		for _, v := range []string{"any", "only-1.2", "only-1.3", "min-1.2", "min-1.3"} {
+			steps = append(steps, resource.TestStep{Config: config(v), Check: resource.ComposeTestCheckFunc(
+				resource.TestCheckResourceAttr(address, "tls_version", v),
+				resource.TestCheckResourceAttr(address, "status", "finished"),
+			)})
+		}
+	}
+	for _, name := range testNames {
+		t.Run(name, func(t *testing.T) {
+			resource.Test(t, resource.TestCase{
+				PreCheck: func() {
+					testAccPreCheck(t)
+					testSetTransportEnv(t, name)
+				},
+				ProviderFactories: testAccProviderFactories,
+				Steps:             steps,
+			})
+		})
+	}
+}

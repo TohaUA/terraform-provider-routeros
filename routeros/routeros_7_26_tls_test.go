@@ -215,3 +215,83 @@ func TestRouterOS726EmailTLSVersion(t *testing.T) {
 		}
 	})
 }
+
+// Fetch tls-version exists only from 7.26. Observed on CHR over API and REST:
+// 7.25.3 refuses any fetch that carries it; 7.26rc4 completes the fetch with
+// each of the five choices and refuses an invalid one.
+func TestRouterOS726FetchTLSVersion(t *testing.T) {
+	r := ResourceToolFetch()
+	str := cty.StringVal
+	url := str("https://example.test/")
+	plan := func(build string, values map[string]cty.Value) error {
+		raw, legacy := map[string]cty.Value{}, map[string]interface{}{}
+		for attr, typ := range r.CoreConfigSchema().ImpliedType().AttributeTypes() {
+			raw[attr] = cty.NullVal(typ)
+		}
+		for name, value := range values {
+			raw[name] = value
+			legacy[name] = legacyValue726(value)
+		}
+		config := terraform.NewResourceConfigRaw(legacy)
+		config.CtyValue = cty.ObjectVal(raw)
+		state := &terraform.InstanceState{Attributes: map[string]string{}, RawConfig: config.CtyValue}
+		_, err := r.Diff(context.Background(), state, config, &recorder726{build: build, transport: TransportREST})
+		return err
+	}
+
+	t.Run("validator", func(t *testing.T) {
+		validate := r.Schema["tls_version"].ValidateFunc
+		for _, v := range []string{"any", "only-1.2", "only-1.3", "min-1.2", "min-1.3"} {
+			if _, errs := validate(v, "tls_version"); len(errs) != 0 {
+				t.Errorf("%s rejected: %v", v, errs)
+			}
+		}
+		if _, errs := validate("only-1.1", "tls_version"); len(errs) == 0 {
+			t.Error("only-1.1 accepted")
+		}
+	})
+	t.Run("sent on 7.26, omitted when not configured", func(t *testing.T) {
+		c := &recorder726{build: "7.26rc4 (testing)", transport: TransportREST}
+		if _, diags := apply726(t, r, nil, map[string]cty.Value{"url": url, "tls_version": str("only-1.3")}, c); diags.HasError() {
+			t.Fatal(diags)
+		}
+		if len(c.writes) != 1 || c.writes[0]["tls-version"] != "only-1.3" {
+			t.Fatalf("writes = %v", c.writes)
+		}
+		for _, build := range []string{"7.25.3 (stable)", "7.26rc4 (testing)"} {
+			c := &recorder726{build: build, transport: TransportREST}
+			// A value left in state by an earlier run must not be sent again.
+			if _, diags := apply726(t, r, map[string]string{"url": "https://old.test/", "tls_version": "only-1.3"}, map[string]cty.Value{"url": url}, c); diags.HasError() {
+				t.Fatal(diags)
+			}
+			if len(c.writes) != 1 {
+				t.Fatalf("%s: writes = %v", build, c.writes)
+			}
+			if v, ok := c.writes[0]["tls-version"]; ok {
+				t.Fatalf("%s: tls-version=%q sent though not configured", build, v)
+			}
+		}
+	})
+	t.Run("refused at plan before 7.26", func(t *testing.T) {
+		values := map[string]cty.Value{"url": url, "tls_version": str("any")}
+		if err := plan("7.25.3 (stable)", values); err == nil || !strings.Contains(err.Error(), "tls_version requires RouterOS 7.26") {
+			t.Errorf("7.25.3: err = %v, want the version error", err)
+		}
+		if err := plan("7.26rc4 (testing)", values); err != nil {
+			t.Errorf("7.26rc4: %v", err)
+		}
+		if err := plan("7.25.3 (stable)", map[string]cty.Value{"url": url}); err != nil {
+			t.Errorf("7.25.3 without tls_version: %v", err)
+		}
+	})
+	t.Run("typed and generic together are refused at plan", func(t *testing.T) {
+		generic := cty.MapVal(map[string]cty.Value{"tls-version": str("min-1.3")})
+		err := plan("7.26rc4 (testing)", map[string]cty.Value{"url": url, "tls_version": str("only-1.3"), "arguments": generic})
+		if err == nil || !strings.Contains(err.Error(), "configured twice") {
+			t.Errorf("err = %v, want the duplicate error", err)
+		}
+		if err := plan("7.26rc4 (testing)", map[string]cty.Value{"url": url, "arguments": generic}); err != nil {
+			t.Errorf("generic argument alone: %v", err)
+		}
+	})
+}
