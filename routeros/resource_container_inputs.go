@@ -224,8 +224,11 @@ func containerInputs(d *schema.ResourceData) MikrotikItem {
 	case isConfigured(d, "mounts") || d.HasChange("mounts"):
 		item["mountlists"] = set("mounts")
 	}
-	if isConfigured(d, "envlists") {
+	switch {
+	case isConfigured(d, "envlists"):
 		item["envlists"] = set("envlists")
+	case isConfigured(d, "envlist") || d.HasChange("envlist"):
+		item["envlists"] = d.Get("envlist").(string)
 	}
 	for _, name := range []string{"cmd", "entrypoint"} {
 		if isConfigured(d, name+"_args") {
@@ -262,6 +265,9 @@ func setContainerInputs(item MikrotikItem, d *schema.ResourceData) {
 	// manage would show a difference, and a generated configuration would have both cmd and cmd_args.
 	if d.Get("mounts").(*schema.Set).Len() != 0 {
 		_ = d.Set("mounts", split(item["mountlists"]))
+	}
+	if d.Get("envlist") != "" {
+		_ = d.Set("envlist", item["envlists"])
 	}
 	for _, name := range []string{"cmd", "entrypoint"} {
 		if len(d.Get(name+"_args").([]interface{})) != 0 {

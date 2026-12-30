@@ -42,7 +42,7 @@ func ResourceContainer() *schema.Resource {
 			"default_healthcheck_cmd", "default_healthcheck_interval", "default_healthcheck_timeout", "default_healthcheck_start_period",
 			"default_healthcheck_start_interval", "default_healthcheck_retries",
 			// See containerInputs and setContainerInputs.
-			"mounts", "mountlists", "envlists", "cmd_args", "entrypoint_args", "env", "env_wo", "env_wo_version", "hosts", "labels", "repull_triggers"),
+			"mounts", "mountlists", "envlist", "envlists", "cmd_args", "entrypoint_args", "env", "env_wo", "env_wo_version", "hosts", "labels", "repull_triggers"),
 
 		"arch": {
 			Type:        schema.TypeString,

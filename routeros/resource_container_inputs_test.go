@@ -318,6 +318,26 @@ func TestContainerFormerAttributes(t *testing.T) {
 	})
 }
 
+// Without the attributes, the router keeps its lists. The former names stay empty, as a generated configuration must not
+// have both.
+func TestContainerListsStay(t *testing.T) {
+	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
+		core.apply(containerConfig(unsetConfig{"mountlists": textSet("a"), "envlists": textSet("e")}))
+		core.read()
+		if former := core.state.GetAttr("envlist"); !former.IsNull() && former.AsString() != "" {
+			t.Errorf("envlist = %#v", former)
+		}
+		core.wantNoChange(containerConfig(nil))
+		if row := core.router.row(); row["mountlists"] != "a" || row["envlists"] != "e" {
+			t.Errorf("row = %v", row)
+		}
+		core.apply(containerConfig(unsetConfig{"mountlists": textSet(), "envlists": textSet()}))
+		if row := core.router.row(); row["mountlists"] != "" || row["envlists"] != "" {
+			t.Errorf("not cleared: %v", row)
+		}
+	})
+}
+
 func TestContainerFormerState(t *testing.T) {
 	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
 		// Somebody has set at the console what the former provider could not.
