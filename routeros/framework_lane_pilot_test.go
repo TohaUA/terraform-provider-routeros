@@ -117,4 +117,6 @@ output "addresses" {
 
 func TestAccUpgradePilot(t *testing.T) { testUpgrades(t, pilotUpgrades) }
 
-func TestLanePilotIsCovered(t *testing.T) { testLaneIsCovered(t, frameworkLanePilot, pilotUpgrades, nil) }
+func TestLanePilotIsCovered(t *testing.T) {
+	testLaneIsCovered(t, frameworkLanePilot, pilotUpgrades, nil)
+}

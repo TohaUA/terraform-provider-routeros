@@ -11,6 +11,17 @@ import (
 
 const releasedVersion = "2.23.0"
 
+const releasedBlock = `
+terraform {
+  required_providers {
+    routeros = {
+      source  = "TohaUA/routeros"
+      version = "` + releasedVersion + `"
+    }
+  }
+}
+`
+
 // upgradeCase is an existing configuration of a moved resource or data source. Set arguments to empty values too, such as
 // `comment = ""`: they are where the libraries differ.
 type upgradeCase struct {
@@ -50,7 +61,8 @@ func testUpgrades(t *testing.T, cases []upgradeCase) {
 					all["imported"] = []resource.TestStep{
 						created,
 						{
-							ExternalProviders: released, Config: config, ResourceName: tc.importOf,
+							// The test library adds no terraform block to the configuration of an import.
+							ExternalProviders: released, Config: releasedBlock + config, ResourceName: tc.importOf,
 							ImportState: true, ImportStateId: tc.importID, ImportStatePersist: true,
 						},
 						// If v2.23.0 plans a change itself here, the case says nothing about the upgrade.

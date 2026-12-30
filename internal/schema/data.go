@@ -263,6 +263,9 @@ func (d *values) Set(key string, value any) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", key, err)
 	}
+	if s.ReadOnly() {
+		converted = s.filled(converted)
+	}
 	d.set[key] = converted
 	return nil
 }

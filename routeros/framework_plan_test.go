@@ -139,7 +139,25 @@ var planCases = []planCase{
 
 // planDifferences are the cases that differ between the libraries for a known reason. The key is the case, or the path of an
 // attribute and the case.
-var planDifferences = map[string]string{}
+var planDifferences = map[string]string{
+	// The write-only value in the configuration makes the SDK plan an update, which then shows null -> false too. That is no
+	// change on the router, and the Framework plans nothing.
+	"routeros_interface_sstp_client.add_default_route,add_sni,authentication null to zero": "write-only value",
+	"routeros_tool_romon.enabled,romon_id,secrets_wo_version null to zero":                 "write-only value",
+
+	// AlwaysPresentNotUserProvided hides the elements that the router reports. For an empty map the SDK still plans to
+	// remove them, although the serializer skips an empty map, so the plan comes back. The Framework plans nothing. The
+	// elements that a configuration did have are in the record of resource_unset_removed.go, the same for both libraries.
+	"routeros_capsman_configuration.channel zeroed":   "empty inline map",
+	"routeros_capsman_configuration.datapath zeroed":  "empty inline map",
+	"routeros_capsman_configuration.rates zeroed":     "empty inline map",
+	"routeros_capsman_configuration.security zeroed":  "empty inline map",
+	"routeros_capsman_interface.channel zeroed":       "empty inline map",
+	"routeros_capsman_interface.configuration zeroed": "empty inline map",
+	"routeros_capsman_interface.datapath zeroed":      "empty inline map",
+	"routeros_capsman_interface.rates zeroed":         "empty inline map",
+	"routeros_capsman_interface.security zeroed":      "empty inline map",
+}
 
 // The plans of both libraries for every attribute of every resource: the same action, and for a configured value the same
 // plan. A value of the router that is not known yet can be null in the plan of the SDK, which is not bound to it.
@@ -168,7 +186,7 @@ func TestPlansAreTheSame(t *testing.T) {
 	for _, name := range names.resources {
 		r := p.ResourcesMap[name]
 		types := r.ImpliedType().AttributeTypes()
-		empty := map[string]cty.Value{}
+		empty, required, stored := map[string]cty.Value{}, map[string]cty.Value{}, map[string]cty.Value{}
 		var together []string
 		var groups [][]string
 		for _, attribute := range slices.Sorted(maps.Keys(types)) {
@@ -182,7 +200,10 @@ func TestPlansAreTheSame(t *testing.T) {
 				_, _, empty[attribute] = samples(s, attributeType)
 			}
 			if s.Required {
-				empty[attribute], _, _ = samples(s, attributeType)
+				required[attribute], _, _ = samples(s, attributeType)
+			}
+			if s.Computed && attributeType.IsCollectionType() { // the SDK stores no null here after a read
+				_, _, stored[attribute] = samples(s, attributeType)
 			}
 			switch {
 			case s.ReadOnly() || attribute == "id" || strings.HasPrefix(attribute, "___"):
@@ -198,6 +219,13 @@ func TestPlansAreTheSame(t *testing.T) {
 		for _, attributes := range groups {
 			for _, c := range planCases {
 				config, prior := maps.Clone(empty), maps.Clone(empty)
+				maps.Copy(config, required)
+				maps.Copy(prior, stored)
+				for name, value := range required {
+					if !r.Schema[name].WriteOnly {
+						prior[name] = value
+					}
+				}
 				prior["id"] = cty.StringVal("*1")
 				for other, o := range r.Schema { // a state of v2.23.0 has the defaults
 					if o.Default != nil && !strings.HasPrefix(other, "___") {
@@ -219,6 +247,9 @@ func TestPlansAreTheSame(t *testing.T) {
 					config[attribute] = configured
 					if c.prior != nil {
 						prior[attribute] = c.prior(a, b, zero, null)
+						if empty, ok := stored[attribute]; ok && prior[attribute].IsNull() {
+							prior[attribute] = empty
+						}
 					}
 					tested = append(tested, attribute)
 				}
@@ -260,7 +291,7 @@ func TestPlansAreTheSame(t *testing.T) {
 	t.Logf("%d plans of each library", count)
 	for _, difference := range slices.Sorted(maps.Keys(found)) {
 		paths := found[difference]
-		t.Errorf("%s: %d attributes, such as %v", difference, len(paths), paths[:min(4, len(paths))])
+		t.Errorf("%s: %d attributes, such as %v", difference, len(paths), paths[:min(20, len(paths))])
 	}
 }
 

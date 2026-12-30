@@ -51,6 +51,8 @@ func (r *Resource) Read(ctx context.Context, v Values, meta any) Result {
 		if emptied || s.DiffSuppressOnRefresh && !prior.IsNull() && !value.IsNull() &&
 			(&planner{d: r.NewData(Values{State: v.State})}).suppressed(s, name, value, prior) {
 			state = withAttr(state, name, prior)
+		} else {
+			state = withAttr(state, name, s.asEmptyAs(value, prior))
 		}
 	}
 
@@ -179,5 +181,9 @@ func (r *Resource) ReadData(ctx context.Context, config cty.Value, meta any) Res
 	if diags.HasError() {
 		return r.result(d, cty.NullVal(r.ImpliedType()), diags)
 	}
-	return r.result(d, r.keepPlanned(d.object(planned.Planned), planned.Planned), diags)
+	state := r.keepPlanned(d.object(planned.Planned), planned.Planned)
+	for name, s := range r.Schema {
+		state = withAttr(state, name, s.filled(state.GetAttr(name)))
+	}
+	return r.result(d, state, diags)
 }

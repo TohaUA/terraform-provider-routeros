@@ -249,6 +249,59 @@ func (s *Schema) elementFromGo(item any) (cty.Value, error) {
 	return cty.ObjectVal(values), nil
 }
 
+// filled replaces each null inside a block by the zero value. terraform-plugin-sdk stores blocks this way, and an output of
+// the user can depend on it.
+func (s *Schema) filled(value cty.Value) cty.Value {
+	block, ok := s.Elem.(*Resource)
+	if !ok || s.Type == TypeMap || value.IsNull() || !value.IsKnown() {
+		return value
+	}
+	var elements []cty.Value
+	for _, element := range value.AsValueSlice() {
+		attributes := element.AsValueMap()
+		for name, nested := range block.Schema {
+			attributes[name] = nested.filled(attributes[name])
+			if zero, err := nested.fromGo(nested.toGo(attributes[name])); attributes[name].IsNull() && !nested.WriteOnly && err == nil {
+				attributes[name] = zero
+			}
+		}
+		elements = append(elements, cty.ObjectVal(attributes))
+	}
+	return s.collection(elements)
+}
+
+// asEmptyAs gives what is empty inside a block the form that it has in prior: null or the zero value.
+func (s *Schema) asEmptyAs(value, prior cty.Value) cty.Value {
+	block, ok := s.Elem.(*Resource)
+	if !ok || s.Type == TypeMap || value.IsNull() || prior == cty.NilVal || prior.IsNull() {
+		return value
+	}
+	before := prior.AsValueSlice()
+	var elements []cty.Value
+	for i, element := range value.AsValueSlice() {
+		if s.Type == TypeSet {
+			same := s.filled(s.collection([]cty.Value{element}))
+			i = slices.IndexFunc(before, func(other cty.Value) bool {
+				return s.filled(s.collection([]cty.Value{other})).RawEquals(same)
+			})
+		}
+		if i >= 0 && i < len(before) {
+			attributes := element.AsValueMap()
+			for name, nested := range block.Schema {
+				was := before[i].GetAttr(name)
+				if isZero(attributes[name]) && isZero(was) {
+					attributes[name] = was
+				} else {
+					attributes[name] = nested.asEmptyAs(attributes[name], was)
+				}
+			}
+			element = cty.ObjectVal(attributes)
+		}
+		elements = append(elements, element)
+	}
+	return s.collection(elements)
+}
+
 // asString is the form in which DiffSuppressFunc gets a value. Null is "".
 func asString(value cty.Value) string {
 	if value == cty.NilVal || value.IsNull() || !value.IsKnown() {
