@@ -2,7 +2,7 @@ package routeros
 
 import (
 	"fmt"
-	"maps"
+	"os"
 	"slices"
 	"testing"
 
@@ -46,12 +46,13 @@ resource "routeros_wifi_access_list" "test" {
   radius_accounting         = false
   signal_range              = "-120..-85"
   ssid_regexp               = ""
-  time                      = "0s-1d,sun,mon"
+  time                      = "6m-20m,sun,sat"
   vlan_id                   = 7
 }
 `,
 		importOf: "routeros_wifi_access_list.test", importID: "comment=upgrade",
-		change: [2]string{`"-120..-85"`, `"-120..-80"`},
+		change:        [2]string{`"-120..-85"`, `"-120..-80"`},
+		importUpdates: []string{"passphrase_wo_version"},
 	},
 	{
 		name: "routeros_wifi_access_list",
@@ -175,7 +176,8 @@ resource "routeros_wifi_security" "test" {
 }
 `,
 		importOf: "routeros_wifi_security.test", importID: "name=security-upgrade",
-		change: [2]string{`["gcmp", "ccmp"]`, `["ccmp"]`},
+		change:        [2]string{`["gcmp", "ccmp"]`, `["ccmp"]`},
+		importUpdates: []string{"comment", "eap_password_wo_version", "passphrase_wo_version"},
 	},
 	{
 		name: "routeros_wifi_security",
@@ -200,7 +202,8 @@ resource "routeros_wifi_security_multi_passphrase" "test" {
 }
 `,
 		importOf: "routeros_wifi_security_multi_passphrase.test", importID: "comment=upgrade",
-		change: [2]string{"= 7", "= 8"},
+		change:        [2]string{"= 7", "= 8"},
+		importUpdates: []string{"passphrase_wo_version"},
 	},
 	{
 		name: "routeros_wifi_configuration",
@@ -334,17 +337,6 @@ resource "routeros_interface_wifi_network" "test" {
 		config: wifiNetworkRadioUpgrade,
 		change: [2]string{`"1.2345"`, `"2"`},
 	},
-	{
-		name: "routeros_interface_wifi_radio_settings",
-		config: `
-resource "routeros_interface_wifi_radio_settings" "test" {
-  external_antenna = false
-  wifi_band        = ""
-}
-`,
-		importOf: "routeros_interface_wifi_radio_settings.test", importID: ".",
-		change: [2]string{"= false", "= true"},
-	},
 }
 
 const wifiNetworkRadioUpgrade = `
@@ -476,7 +468,7 @@ resource "routeros_capsman_configuration" "test" {
 }
 `,
 		importOf: "routeros_capsman_configuration.test", importID: "name=configuration-upgrade",
-		change: [2]string{"    frequency = \"2412\"\n", ""},
+		change: [2]string{`"2412"`, `"2437"`},
 	},
 	{
 		name: "routeros_capsman_datapath",
@@ -541,7 +533,7 @@ resource "routeros_capsman_manager" "test" {
 	{
 		name:   "routeros_capsman_manager_interface",
 		config: capsManManagerInterfaceUpgrade,
-		change: [2]string{"= true", "= false"},
+		change: [2]string{"forbid    = true", "forbid    = false"},
 	},
 	{
 		name: "routeros_capsman_provisioning",
@@ -649,26 +641,6 @@ resource "routeros_interface_wireless_cap" "test" {
 		change: [2]string{`["192.0.2.1"]`, `["192.0.2.1", "192.0.2.2"]`},
 	},
 	{
-		name: "routeros_interface_wireless_connect_list",
-		config: `
-resource "routeros_interface_wireless_connect_list" "test" {
-  allow_signal_out_of_range = "10s"
-  area_prefix               = ""
-  comment                   = "upgrade"
-  connect                   = true
-  disabled                  = false
-  interface                 = "all"
-  mac_address               = "02:00:00:00:52:05"
-  signal_range              = "-100..100"
-  ssid                      = "upgrade"
-  three_gpp                 = ""
-  wireless_protocol         = "any"
-}
-`,
-		importOf: "routeros_interface_wireless_connect_list.test", importID: "comment=upgrade",
-		change: [2]string{`"-100..100"`, `"-90..100"`},
-	},
-	{
 		name: "routeros_interface_wireless_security_profiles",
 		config: `
 resource "routeros_interface_wireless_security_profiles" "test" {
@@ -711,7 +683,17 @@ resource "routeros_capsman_manager_interface" "test" {
 }
 `
 
-func TestAccUpgradeWifi(t *testing.T) { testUpgrades(t, wifiUpgrades) }
+func TestAccUpgradeWifi(t *testing.T) {
+	testUpgrades(t, wifiUpgrades)
+	if os.Getenv("TF_ACC") == "" {
+		return
+	}
+	// A destroy leaves the settings of the CAP, and TestAccWifi7CAP needs the router without them.
+	clean := MikrotikItem{"caps-man-addresses": "", "discovery-interfaces": "", "slaves-datapath": ""}
+	if err := configureTestAccClient(t).SendRequest(crudPost, &URL{Path: "/interface/wifi/cap/set"}, clean, nil); err != nil {
+		t.Error(err)
+	}
+}
 
 func TestAccUpgradeWifiWireless(t *testing.T) {
 	testAccPreCheck(t)
@@ -767,17 +749,68 @@ func testUpgradeOfImportByID(t *testing.T, name, menu, config string, row Mikrot
 	}
 }
 
-// The offline replacement of an upgrade case, because a wireless interface needs a radio: the SDK adopts the interface of a
-// radio or adds a virtual one, and the Framework takes over the state. The router prints what a real board does.
-func TestWirelessInterfaceMovesToFramework(t *testing.T) {
+// testMoveOffline replaces an upgrade case for an object that the test router cannot have: the SDK creates it, and the Framework
+// takes over the state. Then it plans nothing, and the change is an update. printed is what the router adds to each object.
+func testMoveOffline(t *testing.T, typeName, transport string, rows map[string]MikrotikItem, printed MikrotikItem, before, after map[string]cty.Value) {
+	t.Helper()
+	sdk, framework := newLife(t, typeName, transport, false), newLife(t, typeName, transport, true)
+	sdk.router.rows, sdk.router.always = rows, printed
+	apply := func(l *life, arguments map[string]cty.Value, want string) {
+		t.Helper()
+		config := l.config(arguments)
+		action, planned, private, err := l.plan(config)
+		if err == nil && action != "nothing" {
+			err = l.apply(planned, private, config)
+		}
+		if err == nil {
+			err = l.read()
+		}
+		if err != nil || action != want {
+			t.Fatalf("the plan is %q, want %q, error %v", action, want, err)
+		}
+	}
+	apply(sdk, before, "create")
+	apply(sdk, before, "nothing")
+
+	framework.router.rows, framework.router.always = sdk.router.rows, sdk.router.always
+	framework.state, framework.private = sdk.state, sdk.private
+	if err := framework.read(); err != nil {
+		t.Fatal(err)
+	}
+	apply(framework, before, "nothing")
+	apply(framework, after, "update")
+	apply(framework, after, "nothing")
+}
+
+func TestWifiRadioSettingsMoveOffline(t *testing.T) {
+	testClearProviderEnv(t)
+	for _, transport := range testNames {
+		settings := func(antenna bool) map[string]cty.Value {
+			return map[string]cty.Value{"external_antenna": cty.BoolVal(antenna), "wifi_band": cty.StringVal("")}
+		}
+		testMoveOffline(t, "routeros_interface_wifi_radio_settings", transport, map[string]MikrotikItem{"*1": {}},
+			MikrotikItem{"external-antenna": "false", "wifi-band": ""}, settings(false), settings(true))
+	}
+}
+
+// A wireless interface needs a radio, and an entry of the connect list needs a wireless interface. The SDK adopts the interface
+// of a radio and adds a virtual one. The router prints what a real board does.
+func TestWirelessInterfaceMovesOffline(t *testing.T) {
 	testClearProviderEnv(t)
 	printed := MikrotikItem{
 		"ampdu-priorities": "0", "amsdu-limit": "8192", "antenna-gain": "3", "area": "", "arp": "enabled", "band": "2ghz-b/g/n",
 		"basic-rates-a/g": "6Mbps", "country": "etsi", "default-name": "wlan1", "disabled": "true", "distance": "indoors",
-		"frequency": "auto", "hide-ssid": "false", "hw-retries": "7", "l2mtu": "1600", "mac-address": "D4:01:C3:30:E2:87",
-		"mode": "ap-bridge", "mtu": "1500", "nv2-preshared-key": "", "radio-name": "D401C330E287", "running": "false",
-		"rx-chains": "0,1,2", "secondary-frequency": "", "security-profile": "default", "ssid": "MikroTik-30E287", "vlan-id": "1",
-		"vlan-mode": "no-tag", "wds-ignore-ssid": "false",
+		"frequency": "auto", "hide-ssid": "false", "hw-retries": "7", "interface-type": "virtual", "l2mtu": "1600",
+		"mac-address": "D4:01:C3:30:E2:87", "mode": "ap-bridge", "mtu": "1500", "nv2-preshared-key": "", "radio-name": "D401C330E287",
+		"running": "false", "rx-chains": "0,1,2", "secondary-frequency": "", "security-profile": "default", "ssid": "MikroTik-30E287",
+		"vlan-id": "1", "vlan-mode": "no-tag", "wds-ignore-ssid": "false",
+	}
+	wireless := func(ssid string) map[string]cty.Value {
+		return map[string]cty.Value{
+			"name": cty.StringVal("wlan1"), "ssid": cty.StringVal(ssid), "comment": cty.StringVal(""), "area": cty.StringVal(""),
+			"disabled": cty.False, "hide_ssid": cty.False, "vlan_id": cty.NumberIntVal(1),
+			"basic_rates_ag": cty.SetVal([]cty.Value{cty.StringVal("9Mbps"), cty.StringVal("6Mbps")}),
+		}
 	}
 	for _, transport := range testNames {
 		for name, rows := range map[string]map[string]MikrotikItem{
@@ -785,53 +818,45 @@ func TestWirelessInterfaceMovesToFramework(t *testing.T) {
 			"virtual":  {},
 		} {
 			t.Run(name+"/"+transport, func(t *testing.T) {
-				const typeName = "routeros_interface_wireless"
-				sdk, framework := newLife(t, typeName, transport, false), newLife(t, typeName, transport, true)
-				sdk.router.rows, sdk.router.always = rows, maps.Clone(printed)
-				sdk.router.always["interface-type"] = "virtual"
-				config := func(ssid string) cty.Value {
-					return sdk.config(map[string]cty.Value{
-						"name": cty.StringVal("wlan1"), "ssid": cty.StringVal(ssid), "comment": cty.StringVal(""), "area": cty.StringVal(""),
-						"disabled": cty.False, "hide_ssid": cty.False, "vlan_id": cty.NumberIntVal(1),
-						"basic_rates_ag": cty.SetVal([]cty.Value{cty.StringVal("9Mbps"), cty.StringVal("6Mbps")}),
-					})
-				}
-				apply := func(l *life, config cty.Value, want string) {
-					t.Helper()
-					action, planned, private, err := l.plan(config)
-					if err == nil && action != "nothing" {
-						err = l.apply(planned, private, config)
-					}
-					if err == nil {
-						err = l.read()
-					}
-					if err != nil || action != want {
-						t.Fatalf("the plan is %s for %s, want %s, error %v", action, changedNames(l.state, planned), want, err)
-					}
-				}
-				apply(sdk, config("a"), "create")
-				apply(sdk, config("a"), "nothing")
-
-				framework.router.rows, framework.router.always = sdk.router.rows, sdk.router.always
-				framework.state, framework.private = sdk.state, sdk.private
-				if err := framework.read(); err != nil {
-					t.Fatal(err)
-				}
-				apply(framework, config("a"), "nothing")
-				apply(framework, config("b"), "update")
-				apply(framework, config("b"), "nothing")
-				if row := framework.router.rows["*1"]; len(framework.router.rows) != 1 || row["ssid"] != "b" {
-					t.Errorf("the router has %v", framework.router.rows)
+				testMoveOffline(t, "routeros_interface_wireless", transport, rows, printed, wireless("a"), wireless("b"))
+				if len(rows) != 1 || rows["*1"]["ssid"] != "b" {
+					t.Errorf("the router has %v", rows)
 				}
 			})
 		}
 	}
 }
 
+func TestWirelessConnectListMovesOffline(t *testing.T) {
+	testClearProviderEnv(t)
+	printed := MikrotikItem{ // the iw values are from the comment at the resource
+		"3gpp": "", "allow-signal-out-of-range": "10s", "area-prefix": "", "connect": "true", "disabled": "false", "interworking": "any",
+		"iw-asra": "any", "iw-esr": "any", "iw-hessid": "00:00:00:00:00:00", "iw-hotspot20": "any", "iw-hotspot20-dgaf": "any",
+		"iw-internet": "any", "iw-ipv4-availability": "any", "iw-ipv6-availability": "any", "iw-network-type": "wildcard",
+		"iw-roaming-ois": "", "iw-uesa": "any", "iw-venue": "any", "mac-address": "00:00:00:00:00:00", "security-profile": "none",
+		"signal-range": "-120..120", "ssid": "", "wireless-protocol": "any",
+	}
+	entry := func(signal string) map[string]cty.Value {
+		return map[string]cty.Value{
+			"interface": cty.StringVal("wlan1"), "signal_range": cty.StringVal(signal), "comment": cty.StringVal(""),
+			"area_prefix": cty.StringVal(""), "allow_signal_out_of_range": cty.StringVal("10000ms"), "connect": cty.True,
+			"disabled": cty.False, "mac_address": cty.StringVal("00:00:00:00:00:00"), "three_gpp": cty.StringVal(""),
+		}
+	}
+	for _, transport := range testNames {
+		t.Run(transport, func(t *testing.T) {
+			testMoveOffline(t, "routeros_interface_wireless_connect_list", transport, map[string]MikrotikItem{}, printed,
+				entry("-100..100"), entry("-90..100"))
+		})
+	}
+}
+
 func TestLaneWifiIsCovered(t *testing.T) {
 	testLaneIsCovered(t, frameworkLaneWifi, slices.Concat(wifiUpgrades, wirelessUpgrades), map[string]string{
-		"routeros_interface_wireless":                  "a wireless interface needs a radio, see TestWirelessInterfaceMovesToFramework",
+		"routeros_interface_wireless":                  "it needs a radio, see TestWirelessInterfaceMovesOffline",
+		"routeros_interface_wireless_connect_list":     "it needs a wireless interface, see TestWirelessConnectListMovesOffline",
 		"routeros_capsman_manager_interface import":    "TestAccUpgradeWifiWirelessImportByID has it, because only the router knows the id",
+		"routeros_interface_wifi_radio_settings":       "the test router answers every set with \"Not supported\", see TestWifiRadioSettingsMoveOffline",
 		"routeros_interface_wifi_sniffer":              "RouterOS has no such settings, so every create, update and import fails",
 		"routeros_interface_wifi_network_radio import": "TestAccUpgradeWifiImportByID has it, because only the router knows the id",
 	})
