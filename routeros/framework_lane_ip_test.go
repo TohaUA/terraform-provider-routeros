@@ -1257,11 +1257,6 @@ func TestIPValuesOfTheRouterFollowTheUpdate(t *testing.T) {
 			arguments{"address": text("192.0.2.9"), "interface": text("b"), "mac_address": text("00:00:5E:00:53:01")}, "failed", "permanent",
 		},
 		{
-			"routeros_ip_cloud", "dns_name", "dns-name",
-			arguments{"ddns_enabled": text("auto")},
-			arguments{"ddns_enabled": text("yes")}, "", "test.example",
-		},
-		{
 			"routeros_ip_route", "ecmp", "ecmp",
 			arguments{"gateway": text("192.0.2.1"), "distance": cty.NumberIntVal(2)},
 			arguments{"gateway": text("192.0.2.1"), "distance": cty.NumberIntVal(1)}, "false", "true",

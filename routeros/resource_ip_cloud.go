@@ -67,9 +67,8 @@ func ResourceIpCloud() *schema.Resource {
 			},
 		},
 		"dns_name": {
-			Type:         schema.TypeString,
-			Computed:     true,
-			ComputedWhen: []string{"ddns_enabled", "back_to_home_vpn"},
+			Type:     schema.TypeString,
+			Computed: true,
 			Description: "Shows the DNS name of the device: its serial number followed by `.sn.mynetname.net`. This field is " +
 				"visible only after the name is registered.",
 		},
