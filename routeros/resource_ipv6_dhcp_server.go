@@ -112,7 +112,7 @@ func ResourceIpv6DhcpServer() *schema.Resource {
 			Required:    true,
 			Description: "The interface on which server will be running.",
 		},
-		KeyInvalid: PropInvalidRo,
+		KeyInvalid: computedWhen(PropInvalidRo, KeyInterface),
 		"lease_time": {
 			Type:     schema.TypeString,
 			Optional: true,

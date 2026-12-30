@@ -157,6 +157,9 @@ var planDifferences = map[string]string{
 	"routeros_capsman_interface.datapath zeroed":      "empty inline map",
 	"routeros_capsman_interface.rates zeroed":         "empty inline map",
 	"routeros_capsman_interface.security zeroed":      "empty inline map",
+
+	// The prefix comes from from_pool, which is removed too. The SDK plans to keep the old address.
+	"routeros_ipv6_address.address removed": "the router changes it with from_pool",
 }
 
 // The plans of both libraries for every attribute of every resource: the same action, and for a configured value the same

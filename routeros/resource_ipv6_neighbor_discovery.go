@@ -75,7 +75,7 @@ func ResourceIPv6NeighborDiscovery() *schema.Resource {
 			Description: "The interface on which to run neighbor discovery. `all` - run " +
 				"ND on all running interfaces.",
 		},
-		KeyInvalid: computedWhen(PropInvalidRo, KeyDisabled),
+		KeyInvalid: computedWhen(PropInvalidRo, KeyInterface, KeyDisabled),
 		"managed_address_configuration": {
 			Type:        schema.TypeBool,
 			Optional:    true,

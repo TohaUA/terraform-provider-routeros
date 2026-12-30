@@ -7,6 +7,11 @@ import (
 
 // ResourceIPv6Route https://manual.mikrotik.com/docs/cli-reference/ipv6/route/
 func ResourceIPv6Route() *schema.Resource {
+	// The router selects the active route with these.
+	selection := []string{
+		"blackhole", "check_gateway", KeyDisabled, "distance", "dst_address", "gateway", "pref_src", "routing_table", "scope",
+		"target_scope",
+	}
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ipv6/route"),
 		MetaId:           PropId(Id),
@@ -14,7 +19,7 @@ func ResourceIPv6Route() *schema.Resource {
 		"active": {
 			Type:         schema.TypeBool,
 			Computed:     true,
-			ComputedWhen: []string{"gateway", KeyDisabled},
+			ComputedWhen: selection,
 			Description:  "A flag indicates whether the route is elected as Active and eligible to be added to the FIB.",
 		},
 		// If the parameter is present in the request, the MT automatically marks the route as a blackhole.
@@ -50,9 +55,10 @@ func ResourceIPv6Route() *schema.Resource {
 		},
 		KeyDynamic: PropDynamicRo,
 		"ecmp": {
-			Type:        schema.TypeBool,
-			Computed:    true,
-			Description: "A flag indicates whether the route is added as an Equal-Cost Multi-Path route in the FIB.",
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: selection,
+			Description:  "A flag indicates whether the route is added as an Equal-Cost Multi-Path route in the FIB.",
 		},
 		"gateway": {
 			Type:     schema.TypeString,
@@ -60,14 +66,14 @@ func ResourceIPv6Route() *schema.Resource {
 			Description: "Array of IP addresses or interface names. Specifies which host or interface packets should " +
 				"be sent to (IP | interface | IP%interface | IP@table[, IP | string, [..]]).",
 		},
-		KeyHwOffloaded: PropHwOffloadedRo,
+		KeyHwOffloaded: computedWhen(PropHwOffloadedRo, append([]string{"suppress_hw_offload"}, selection...)...),
 		"immediate_gw": {
 			Type:         schema.TypeString,
 			Computed:     true,
-			ComputedWhen: []string{"gateway", "target_scope", KeyDisabled},
+			ComputedWhen: []string{"blackhole", "gateway", "target_scope"},
 			Description:  "Shows actual (resolved) gateway and interface that will be used for packet forwarding.",
 		},
-		KeyInactive: computedWhen(PropInactiveRo, "gateway", KeyDisabled),
+		KeyInactive: computedWhen(PropInactiveRo, selection...),
 		"pref_src": {
 			Type:     schema.TypeString,
 			Optional: true,
