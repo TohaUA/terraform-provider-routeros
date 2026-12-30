@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -150,19 +151,7 @@ resource "routeros_ipv6_firewall_mangle" "test" {
 	systemRead("routeros_system_routerboard", "", "data.routeros_system_routerboard.test"),
 	systemRead("routeros_wifi_easy_connect", "  type     = \"WPA2\"\n  ssid     = \"test\"\n  password = \"password12345\"",
 		"data.routeros_wifi_easy_connect.test.qr_code"),
-	systemRead("routeros_x509", `  data = <<-EOT
-    -----BEGIN CERTIFICATE-----
-    MIIBlTCCATugAwIBAgIINLsws71B5zIwCgYIKoZIzj0EAwIwHzEdMBsGA1UEAwwU
-    RXh0ZXJuYWwgQ2VydGlmaWNhdGUwHhcNMjQwNTE3MjEyOTUzWhcNMjUwNTE3MjEy
-    OTUzWjAfMR0wGwYDVQQDDBRFeHRlcm5hbCBDZXJ0aWZpY2F0ZTBZMBMGByqGSM49
-    AgEGCCqGSM49AwEHA0IABKE1g0Qj4ujIold9tklu2z4BUu/K7xDFF5YmedtOfJyM
-    1/80APNboqn71y4m4XNE1JNtQuR2bSZPHVrzODkR16ujYTBfMA8GA1UdEwEB/wQF
-    MAMBAf8wDgYDVR0PAQH/BAQDAgG2MB0GA1UdJQQWMBQGCCsGAQUFBwMBBggrBgEF
-    BQcDAjAdBgNVHQ4EFgQUNXd5bvluIV9YAhGc5yMHc6OzXpMwCgYIKoZIzj0EAwID
-    SAAwRQIhAODte/qS6CE30cvnQpxP/ObWBPIPZnHtkFHIIC1AOSXwAiBGCGQE+aJY
-    W72Rw0Y1ckvlt6sU0urkzGuj5wxVF/gSYA==
-    -----END CERTIFICATE-----
-  EOT`, "data.routeros_x509.test"),
+	systemRead("routeros_x509", "  data = "+systemPEM, "data.routeros_x509.test"),
 	{
 		name: "routeros_disk_settings",
 		config: `
@@ -582,12 +571,184 @@ resource "routeros_system_routerboard_usb" "test" {
 	},
 }
 
-func TestAccUpgradeSystem(t *testing.T) {
-	testUpgrades(t, append(systemUpgrades, userAndBoardUpgrades...))
+const systemPEM = `<<-EOT
+    -----BEGIN CERTIFICATE-----
+    MIIBlTCCATugAwIBAgIINLsws71B5zIwCgYIKoZIzj0EAwIwHzEdMBsGA1UEAwwU
+    RXh0ZXJuYWwgQ2VydGlmaWNhdGUwHhcNMjQwNTE3MjEyOTUzWhcNMjUwNTE3MjEy
+    OTUzWjAfMR0wGwYDVQQDDBRFeHRlcm5hbCBDZXJ0aWZpY2F0ZTBZMBMGByqGSM49
+    AgEGCCqGSM49AwEHA0IABKE1g0Qj4ujIold9tklu2z4BUu/K7xDFF5YmedtOfJyM
+    1/80APNboqn71y4m4XNE1JNtQuR2bSZPHVrzODkR16ujYTBfMA8GA1UdEwEB/wQF
+    MAMBAf8wDgYDVR0PAQH/BAQDAgG2MB0GA1UdJQQWMBQGCCsGAQUFBwMBBggrBgEF
+    BQcDAjAdBgNVHQ4EFgQUNXd5bvluIV9YAhGc5yMHc6OzXpMwCgYIKoZIzj0EAwID
+    SAAwRQIhAODte/qS6CE30cvnQpxP/ObWBPIPZnHtkFHIIC1AOSXwAiBGCGQE+aJY
+    W72Rw0Y1ckvlt6sU0urkzGuj5wxVF/gSYA==
+    -----END CERTIFICATE-----
+  EOT`
+
+const systemCA = `
+resource "routeros_system_certificate" "ca" {
+  name        = "upgrade-ca"
+  common_name = "Upgrade CA"
+  key_size    = "prime256v1"
+  key_usage   = ["key-cert-sign", "crl-sign"]
+  trusted     = true
+  sign {
+  }
+}
+`
+
+var fileAndCertificateUpgrades = []upgradeCase{
+	{
+		name: "routeros_system_certificate", // a CA, and a certificate that it has signed
+		config: systemCA + `
+resource "routeros_system_certificate" "signed" {
+  name             = "upgrade-signed"
+  common_name      = "upgrade.example.com"
+  key_size         = "prime256v1"
+  key_usage        = ["digital-signature", "tls-server"]
+  subject_alt_name = "DNS:upgrade.example.com"
+  sign {
+    ca = routeros_system_certificate.ca.name
+  }
+}
+`,
+		change: [2]string{"trusted     = true", "trusted     = false"},
+	},
+	{
+		name: "routeros_system_certificate", // not signed yet
+		config: `
+resource "routeros_system_certificate" "template" {
+  name        = "upgrade-template"
+  common_name = "template.example.com"
+  days_valid  = 100
+  key_size    = "prime256v1"
+}
+`,
+		importOf: "routeros_system_certificate.template", importID: "name=upgrade-template",
+		change: [2]string{`"upgrade-template"`, `"upgrade-renamed"`},
+	},
+	{
+		name: "routeros_system_certificate", // from a file
+		config: `
+resource "routeros_system_certificate" "external" {
+  name        = "upgrade-external"
+  common_name = "External Certificate"
+  trusted     = true
+  import {
+    cert_file_content = ` + systemPEM + `
+  }
+}
+`,
+		change: [2]string{"trusted     = true", "trusted     = false"},
+	},
+	{
+		name: "routeros_system_certificate_scep_server",
+		config: systemCA + `
+resource "routeros_system_certificate_scep_server" "test" {
+  ca_cert          = routeros_system_certificate.ca.name
+  path             = "/scep/upgrade"
+  days_valid       = 30
+  request_lifetime = "2h"
+  disabled         = false
+}
+`,
+		importOf: "routeros_system_certificate_scep_server.test", importID: "path=/scep/upgrade",
+		change: [2]string{"= 30", "= 31"},
+	},
+	{
+		name: "routeros_ovpn_server",
+		config: systemCA + `
+resource "routeros_ovpn_server" "test" {
+  name             = "upgrade"
+  comment          = ""
+  disabled         = true
+  port             = 1195
+  certificate      = routeros_system_certificate.ca.name
+  auth             = ["sha256", "sha512"]
+  redirect_gateway = ["def1", "ipv6"]
+  tls_version      = "only-1.2"
+}
+`,
+		importOf: "routeros_ovpn_server.test", importID: "name=upgrade",
+		change: [2]string{"= 1195", "= 1196"},
+	},
+	{
+		name: "routeros_file",
+		config: `
+resource "routeros_file" "test" {
+  name     = "upgrade.txt"
+  contents = "upgrade"
+}
+`,
+		importOf: "routeros_file.test", importID: "name=upgrade.txt",
+		change:        [2]string{`"upgrade.txt"`, `"upgrade-renamed.txt"`},
+		importUpdates: []string{"contents", "last_modified", "size"}, // an import does not read the contents
+	},
+	{
+		name: "routeros_file",
+		config: `
+resource "routeros_file" "empty" {
+  name = "upgrade-empty.txt"
+}
+`,
+		importOf: "routeros_file.empty", importID: "name=upgrade-empty.txt",
+		change: [2]string{`"upgrade-empty.txt"`, `"upgrade-empty-renamed.txt"`},
+	},
+	{
+		name: "routeros_file",
+		config: `
+resource "routeros_file" "secret" {
+  name                = "upgrade-secret.txt"
+  contents_wo         = "upgrade-file-secret"
+  contents_wo_version = 1
+}
+`,
+		change: [2]string{"contents_wo_version = 1", "contents_wo_version = 2"},
+	},
+	{
+		name: "routeros_move_items",
+		config: `
+resource "routeros_ip_firewall_filter" "one" {
+  chain    = "forward"
+  action   = "accept"
+  comment  = "upgrade-one"
+  disabled = true
 }
 
+resource "routeros_ip_firewall_filter" "two" {
+  chain    = "forward"
+  action   = "accept"
+  comment  = "upgrade-two"
+  disabled = true
+}
+
+resource "routeros_move_items" "test" {
+  resource_name = "routeros_ip_firewall_filter"
+  sequence      = [routeros_ip_firewall_filter.two.id, routeros_ip_firewall_filter.one.id]
+}
+`,
+		change: [2]string{
+			"[routeros_ip_firewall_filter.two.id, routeros_ip_firewall_filter.one.id]",
+			"[routeros_ip_firewall_filter.one.id, routeros_ip_firewall_filter.two.id]",
+		},
+	},
+}
+
+func allSystemUpgrades() []upgradeCase {
+	return slices.Concat(systemUpgrades, userAndBoardUpgrades, fileAndCertificateUpgrades)
+}
+
+func TestAccUpgradeSystem(t *testing.T) { testUpgrades(t, allSystemUpgrades()) }
+
 func TestLaneSystemIsCovered(t *testing.T) {
-	testLaneIsCovered(t, frameworkLaneSystem, append(systemUpgrades, userAndBoardUpgrades...), map[string]string{
+	const noContainers = "the test router does not have the container package"
+	testLaneIsCovered(t, frameworkLaneSystem, allSystemUpgrades(), map[string]string{
+		"routeros_app": noContainers, "routeros_app_settings": noContainers,
+		"routeros_container": noContainers, "routeros_container_config": noContainers,
+		"routeros_container_envs": noContainers, "routeros_container_mounts": noContainers,
+		"routeros_mac_bootstrap":              "it needs a layer-2 segment, which only the layer-2 job has: see TestAccMacBootstrap",
+		"routeros_move_items import":          "it has no import",
+		"routeros_system_certificate_acme":    "it needs an ACME server that can reach the router",
 		"routeros_system_user_sshkeys import": "the router does not show the key, so v2.24.0 replaces the object after its import",
 	})
 }
