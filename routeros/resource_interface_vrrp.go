@@ -122,7 +122,7 @@ func ResourceInterfaceVrrp() *schema.Resource {
 			Type:     schema.TypeBool,
 			Computed: true,
 		},
-		KeyMacAddress: PropMacAddressRo,
+		KeyMacAddress: computedWhen(PropMacAddressRo, "vrid", "v3_protocol"),
 		KeyMtu:        PropL2MtuRo,
 		KeyName:       PropNameForceNewRw,
 		"on_fail": {

@@ -135,7 +135,7 @@ func ResourceInterfaceVxlan() *schema.Resource {
 		KeyLoopProtect:             PropLoopProtectRw,
 		KeyLoopProtectDisableTime:  PropLoopProtectDisableTimeRw,
 		KeyLoopProtectSendInterval: PropLoopProtectSendIntervalRw,
-		KeyLoopProtectStatus:       PropLoopProtectStatusRo,
+		KeyLoopProtectStatus:       computedWhen(PropLoopProtectStatusRo, KeyLoopProtect),
 		KeyMacAddress:              PropMacAddressRw("Static MAC address of the interface. A randomly generated MAC address will be assigned when not specified.", false),
 		"max_fdb_size": {
 			Type:     schema.TypeInt,
