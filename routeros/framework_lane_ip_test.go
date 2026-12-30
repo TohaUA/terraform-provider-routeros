@@ -1287,7 +1287,7 @@ func TestIPValuesOfTheRouterFollowTheUpdate(t *testing.T) {
 					arguments arguments
 					reported  string
 				}{{tc.before, tc.old}, {tc.after, tc.new}} {
-					l.router.hook = func(_ string, sent map[string]string) (string, bool) { // it takes no value for these
+					l.router.hook = func(_ string, sent map[string]string) (string, bool) { // it computes the value itself, whatever the update sends
 						delete(sent, tc.property)
 						if sent != nil && step.reported != "" {
 							sent[tc.property] = step.reported
