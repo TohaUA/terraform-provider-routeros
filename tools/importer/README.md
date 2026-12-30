@@ -13,6 +13,10 @@ go run ./tools/importer \
 
 If neither `ROS_PASSWORD` nor `MIKROTIK_PASSWORD` is set (or is empty), the tool prompts interactively on the terminal with echo disabled.
 
+## Import IDs
+
+The tool searches for each entry by its main fields. If several entries have the same values there, it also uses the other exported fields, except sensitive ones. If this does not leave exactly one entry, the import ID is `?`, and a warning and a comment above the `import` block name the problem. Set this ID by hand before you run Terraform.
+
 ## Flags
 
 | Flag | Default | Description |
