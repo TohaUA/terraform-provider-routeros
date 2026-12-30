@@ -9,7 +9,7 @@ func ResourceContainerConfig() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/container/config"),
 		MetaId:           PropId(Name),
-		MetaSkipFields:   PropSkipFields("assumed_registry_url", "memory_current"),
+		MetaSkipFields:   PropSkipFields("assumed_registry_url", "memory_current", "swap_current"),
 
 		"registry_url": {
 			Type:        schema.TypeString,
@@ -35,6 +35,18 @@ func ResourceContainerConfig() *schema.Resource {
 			Description:      "RAM usage limit.",
 			DiffSuppressFunc: BytesEqual,
 		},
+		"memory_max": {
+			Type:             schema.TypeString,
+			Optional:         true,
+			Description:      "Hard memory limit for each container, for example `512M`. A container that exceeds it is killed. If the container has its own limit, the lower one applies.",
+			DiffSuppressFunc: containerBytesEqual,
+		},
+		"swap_max": {
+			Type:             schema.TypeString,
+			Optional:         true,
+			Description:      "Swap limit for each container. If the container has its own limit, the lower one applies. The router needs swap space.",
+			DiffSuppressFunc: containerBytesEqual,
+		},
 		"tmpdir": {
 			Type:        schema.TypeString,
 			Optional:    true,
@@ -47,7 +59,7 @@ func ResourceContainerConfig() *schema.Resource {
 		},
 	}
 
-	return &schema.Resource{
+	return protectWifi7Inputs(&schema.Resource{
 		CreateContext: DefaultSystemCreate(resSchema),
 		ReadContext:   DefaultSystemRead(resSchema),
 		UpdateContext: DefaultSystemUpdate(resSchema),
@@ -58,5 +70,5 @@ func ResourceContainerConfig() *schema.Resource {
 		},
 
 		Schema: resSchema,
-	}
+	}, []string{"memory_max", "swap_max"})
 }
