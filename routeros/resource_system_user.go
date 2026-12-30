@@ -33,9 +33,10 @@ func ResourceUser() *schema.Resource {
 		KeyComment:  PropCommentRw,
 		KeyDisabled: PropDisabledRw,
 		"expired": {
-			Type:        schema.TypeBool,
-			Computed:    true,
-			Description: "Password expired.",
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{"password_wo_version"},
+			Description:  "Password expired.",
 		},
 		"group": {
 			Type:        schema.TypeString,
