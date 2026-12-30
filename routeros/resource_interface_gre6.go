@@ -10,7 +10,7 @@ func ResourceInterfaceGre6() *schema.Resource {
 		MetaResourcePath: PropResourcePath("/interface/gre6"),
 		MetaId:           PropId(Id),
 
-		KeyActualMtu:     PropActualMtuRo,
+		KeyActualMtu:     computedWhen(PropActualMtuRo, KeyMtu),
 		KeyClampTcpMss:   PropClampTcpMssRw,
 		KeyComment:       PropCommentRw,
 		KeyDisabled:      PropDisabledRw,

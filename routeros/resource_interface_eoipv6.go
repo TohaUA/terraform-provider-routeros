@@ -4,5 +4,7 @@ import "github.com/terraform-routeros/terraform-provider-routeros/internal/schem
 
 // https://manual.mikrotik.com/docs/7.25/cli-reference/interface/eoipv6/
 func ResourceInterfaceEoipv6() *schema.Resource {
-	return newAPI725Resource("/interface/eoipv6", "list")
+	r := newAPI725Resource("/interface/eoipv6", "list")
+	r.Schema[KeyActualMtu] = computedWhen(r.Schema[KeyActualMtu], KeyMtu)
+	return r
 }

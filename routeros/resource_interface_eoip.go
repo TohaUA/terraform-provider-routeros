@@ -11,7 +11,7 @@ func ResourceInterfaceEoip() *schema.Resource {
 		MetaResourcePath: PropResourcePath("/interface/eoip"),
 		MetaId:           PropId(Id),
 
-		KeyActualMtu:               PropActualMtuRo,
+		KeyActualMtu:               computedWhen(PropActualMtuRo, KeyMtu),
 		KeyArp:                     PropArpRw,
 		KeyArpTimeout:              PropArpTimeoutRw,
 		KeyAllowFastPath:           PropAllowFastPathRw,

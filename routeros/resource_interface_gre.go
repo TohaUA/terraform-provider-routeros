@@ -11,7 +11,7 @@ func ResourceInterfaceGre() *schema.Resource {
 		MetaResourcePath: PropResourcePath("/interface/gre"),
 		MetaId:           PropId(Id),
 
-		KeyActualMtu:     PropActualMtuRo,
+		KeyActualMtu:     computedWhen(PropActualMtuRo, KeyMtu),
 		KeyAllowFastPath: PropAllowFastPathRw,
 		KeyClampTcpMss:   PropClampTcpMssRw,
 		KeyComment:       PropCommentRw,

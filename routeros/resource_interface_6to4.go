@@ -26,7 +26,7 @@ func ResourceInterface6to4() *schema.Resource {
 		MetaResourcePath: PropResourcePath("/interface/6to4"),
 		MetaId:           PropId(Id),
 
-		KeyActualMtu:     PropActualMtuRo,
+		KeyActualMtu:     computedWhen(PropActualMtuRo, KeyMtu),
 		KeyClampTcpMss:   PropClampTcpMssRw,
 		KeyComment:       PropCommentRw,
 		KeyDisabled:      PropDisabledRw,
