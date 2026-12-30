@@ -1,6 +1,11 @@
 package routeros
 
-import "testing"
+import (
+	"maps"
+	"testing"
+
+	"github.com/hashicorp/go-cty/cty"
+)
 
 var interfacesUpgrades = []upgradeCase{
 	{
@@ -90,7 +95,10 @@ resource "routeros_interface_bridge_settings" "test" {
 }
 `,
 		importOf: "routeros_interface_bridge_settings.test", importID: ".",
-		change: [2]string{"allow_fast_path          = false", "allow_fast_path          = true"},
+		change: [2]string{ // with the IP firewall there is no fast path
+			"= true\n  use_ip_firewall_for_vlan = false\n  allow_fast_path          = false",
+			"= false\n  use_ip_firewall_for_vlan = false\n  allow_fast_path          = true",
+		},
 	},
 	{
 		name: "routeros_interface_bridge_vlan",
@@ -224,4 +232,38 @@ func TestLaneInterfacesIsCovered(t *testing.T) {
 		"routeros_user_manager_user_group":         noUserManager,
 		"routeros_user_manager_user_profile":       noUserManager,
 	})
+}
+
+// A change of the argument makes the read-only attribute unknown in the plan, so the state does not keep an old value.
+func TestInterfacesReadOnlyFollowsArgument(t *testing.T) {
+	for _, tc := range []struct{ name, argument, readOnly string }{
+		{"routeros_interface_bridge", "admin_mac", "mac_address"},
+		{"routeros_interface_bridge", "mtu", "actual_mtu"},
+		{"routeros_interface_bridge_settings", "allow_fast_path", "bridge_fast_path_active"},
+		{"routeros_interface_bridge_vlan", "tagged", "current_tagged"},
+	} {
+		l := newLife(t, tc.name, "REST", true)
+		arguments := map[string]cty.Value{}
+		for attribute, s := range l.r.Schema {
+			if s.Required {
+				arguments[attribute], _, _ = samples(s, s.AttributeType())
+			}
+		}
+		s := l.r.Schema[tc.argument]
+		before, after, _ := samples(s, s.AttributeType())
+		arguments[tc.argument] = before
+		prior := maps.Clone(arguments)
+		prior["id"] = cty.StringVal("*1")
+		prior[tc.readOnly], _, _ = samples(nil, l.r.Schema[tc.readOnly].AttributeType())
+		l.state = l.config(prior)
+		arguments[tc.argument] = after
+		action, planned, _, err := l.plan(l.config(arguments))
+		if err != nil || action != "update" {
+			t.Errorf("%s %s: %s, error %v", tc.name, tc.argument, action, err)
+			continue
+		}
+		if value := planned.GetAttr(tc.readOnly); value.IsKnown() {
+			t.Errorf("%s: a change of %s plans %s = %#v", tc.name, tc.argument, tc.readOnly, value)
+		}
+	}
 }
