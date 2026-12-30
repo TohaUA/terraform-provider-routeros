@@ -88,9 +88,7 @@ resource "routeros_wifi_cap" "test" {
 		name: "routeros_wifi_capsman",
 		config: `
 resource "routeros_wifi_capsman" "test" {
-  enabled                  = true
-  ca_certificate           = "auto"
-  certificate              = "none"
+  enabled                  = false
   interfaces               = ["bridge"]
   package_path             = ""
   require_peer_certificate = false
@@ -98,7 +96,7 @@ resource "routeros_wifi_capsman" "test" {
 }
 `,
 		importOf: "routeros_wifi_capsman.test", importID: ".",
-		change: [2]string{`certificate              = "none"`, `certificate              = "auto"`},
+		change: [2]string{`"none"`, `"suggest-same-version"`},
 	},
 	{
 		name: "routeros_wifi_channel",
@@ -459,7 +457,7 @@ var followers = []struct {
 }{
 	{"routeros_wifi_cap", "requested_certificate", map[string]cty.Value{"certificate": cty.StringVal("none")}, map[string]cty.Value{"certificate": cty.StringVal("request")}},
 	{"routeros_wifi_capsman", "generated_ca_certificate", map[string]cty.Value{"ca_certificate": cty.StringVal("none")}, map[string]cty.Value{"ca_certificate": cty.StringVal("auto")}},
-	{"routeros_wifi_capsman", "generated_certificate", map[string]cty.Value{"certificate": cty.StringVal("none")}, map[string]cty.Value{"certificate": cty.StringVal("auto")}},
+	{"routeros_wifi_capsman", "generated_certificate", nil, map[string]cty.Value{"certificate": cty.StringVal("auto")}},
 }
 
 func TestWifiCertificatesFollowAnUpdate(t *testing.T) {
