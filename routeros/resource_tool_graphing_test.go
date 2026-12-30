@@ -57,6 +57,7 @@ func TestAccToolGraphingQueueTest_basic(t *testing.T) {
 							resource.TestCheckResourceAttr(testToolGraphingQueueTask, "store_on_disk", "true"),
 						),
 					},
+					{ResourceName: testToolGraphingQueueTask, ImportState: true, ImportStateVerify: true},
 				},
 			})
 
@@ -84,6 +85,7 @@ func TestAccToolGraphingResourceTest_basic(t *testing.T) {
 							resource.TestCheckResourceAttr(testToolGraphingResourceTask, "store_on_disk", "true"),
 						),
 					},
+					{ResourceName: testToolGraphingResourceTask, ImportState: true, ImportStateVerify: true},
 				},
 			})
 

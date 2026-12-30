@@ -788,7 +788,6 @@ resource "routeros_tool_graphing_queue" "test" {
   store_on_disk = false
 }
 `,
-		importOf: "routeros_tool_graphing_queue.test", importID: "allow-target=false",
 		change: [2]string{`"0.0.0.0/0"`, `"192.0.2.0/24"`},
 	},
 	{
@@ -799,7 +798,6 @@ resource "routeros_tool_graphing_resource" "test" {
   store_on_disk = false
 }
 `,
-		importOf: "routeros_tool_graphing_resource.test", importID: "store-on-disk=false",
 		change: [2]string{"store_on_disk = false", "store_on_disk = true"},
 	},
 	{
@@ -939,5 +937,8 @@ resource "routeros_tool_sniffer" "stopped" {
 func TestAccUpgradeRouting(t *testing.T) { testUpgrades(t, routingUpgrades) }
 
 func TestLaneRoutingIsCovered(t *testing.T) {
-	testLaneIsCovered(t, frameworkLaneRouting, routingUpgrades, nil)
+	testLaneIsCovered(t, frameworkLaneRouting, routingUpgrades, map[string]string{
+		"routeros_tool_graphing_queue import":    "it takes only the ID, which this test cannot know: TestAccToolGraphingQueueTest_basic has it",
+		"routeros_tool_graphing_resource import": "it takes only the ID, which this test cannot know: TestAccToolGraphingResourceTest_basic has it",
+	})
 }
