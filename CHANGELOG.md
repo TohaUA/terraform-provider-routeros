@@ -1,3 +1,16 @@
+## [2.23.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.22.0...v2.23.0) (2026-12-30)
+
+### Features
+
+* **files:** add include_contents to the routeros_files data source ([#184](https://github.com/TohaUA/terraform-provider-routeros/issues/184)) ([7a8b81a](https://github.com/TohaUA/terraform-provider-routeros/commit/7a8b81ac0291ff2dd401dc44bea5273d226522ec)), closes [#175](https://github.com/TohaUA/terraform-provider-routeros/issues/175)
+
+### Bug Fixes
+
+* **client:** do not change the filter of the caller in ReadItemsFiltered ([#183](https://github.com/TohaUA/terraform-provider-routeros/issues/183)) ([f4d6e5a](https://github.com/TohaUA/terraform-provider-routeros/commit/f4d6e5a629f2b2e022a8cb83a9957914939bf611)), closes [#176](https://github.com/TohaUA/terraform-provider-routeros/issues/176)
+* **importer:** find the ID of entries that share their main fields ([#181](https://github.com/TohaUA/terraform-provider-routeros/issues/181)) ([d6be836](https://github.com/TohaUA/terraform-provider-routeros/commit/d6be83617c9de8dc0c0196bd4051aed99deb0911)), closes [#174](https://github.com/TohaUA/terraform-provider-routeros/issues/174)
+* **provider:** keep the old secret version when an update fails ([#180](https://github.com/TohaUA/terraform-provider-routeros/issues/180)) ([da78703](https://github.com/TohaUA/terraform-provider-routeros/commit/da78703d21b284466f52303864f66074112188af)), closes [#172](https://github.com/TohaUA/terraform-provider-routeros/issues/172)
+* **queue:** read the last number of a clock time as seconds ([#182](https://github.com/TohaUA/terraform-provider-routeros/issues/182)) ([f88a647](https://github.com/TohaUA/terraform-provider-routeros/commit/f88a647e38d15f56cb7f7d1d2c3442000be480ae)), closes [#173](https://github.com/TohaUA/terraform-provider-routeros/issues/173)
+
 ## [2.22.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.21.0...v2.22.0) (2026-12-30)
 
 ### Features
