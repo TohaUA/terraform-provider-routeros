@@ -433,6 +433,12 @@ func (s *sdkServer) warnOfDestroy(r *schema.Resource, names []string, req *tfpro
 		return nil
 	}
 
+	if client, ok := s.provider.Meta().(*unconfiguredClient); ok && slices.Contains(client.unknown, "reset_settings_on_destroy") {
+		resp.Diagnostics = append(resp.Diagnostics, protoWarning("It is not known yet if the destroy resets the settings of "+menu,
+			"The value of the provider setting `reset_settings_on_destroy` is not known yet."))
+		return nil
+	}
+
 	summary, detail := keepsSettingsWarning(menu)
 	if extra.ResetSettingsOnDestroy {
 		summary, detail = planDestroyReset(r, names, recordedKeys(req.PriorPrivate), prior).warning(menu)

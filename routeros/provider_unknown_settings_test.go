@@ -107,7 +107,69 @@ func (r *tlsRouter) caFile(t *testing.T) string {
 	return path
 }
 
-// The provider must not connect with only a part of its settings, neither on its own nor behind the mux.
+// testUnknownSettingsUse sends what Terraform sends after it has configured the provider, and returns the answers.
+func testUnknownSettingsUse(t *testing.T, server tfprotov6.ProviderServer) map[string][]*tfprotov6.Diagnostic {
+	t.Helper()
+	ctx, schemas := context.Background(), testProviderSchema(t, server)
+	pack := func(s *tfprotov6.Schema, values map[string]any) *tfprotov6.DynamicValue {
+		value := tftypes.NewValue(s.ValueType(), nil)
+		if values != nil {
+			value = testProviderConfigValue(t, s, values)
+		}
+		packed, err := tfprotov6.NewDynamicValue(value.Type(), value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &packed
+	}
+	const typeName, sourceName = "routeros_system_identity", "routeros_system_resource"
+	identity := schemas.ResourceSchemas[typeName]
+	state, null := pack(identity, map[string]any{"id": "system.identity", "name": "old"}), pack(identity, nil)
+
+	answers := map[string][]*tfprotov6.Diagnostic{}
+	read, err := server.ReadResource(ctx, &tfprotov6.ReadResourceRequest{TypeName: typeName, CurrentState: state})
+	if err != nil {
+		t.Fatal(err)
+	}
+	answers["read"] = read.Diagnostics
+	source, err := server.ReadDataSource(ctx, &tfprotov6.ReadDataSourceRequest{
+		TypeName: sourceName, Config: pack(schemas.DataSourceSchemas[sourceName], map[string]any{}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	answers["data source"] = source.Diagnostics
+	config := pack(identity, map[string]any{"name": "new"})
+	for name, prior := range map[string]*tfprotov6.DynamicValue{"plan of a create": null, "plan of an update": state} {
+		plan, err := server.PlanResourceChange(ctx, &tfprotov6.PlanResourceChangeRequest{
+			TypeName: typeName, PriorState: prior, Config: config, ProposedNewState: config,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		answers[name] = plan.Diagnostics
+	}
+	destroy, err := server.PlanResourceChange(ctx, &tfprotov6.PlanResourceChangeRequest{
+		TypeName: typeName, PriorState: state, Config: null, ProposedNewState: null,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	answers["plan of a destroy"] = destroy.Diagnostics
+	applied, err := server.ApplyResourceChange(ctx, &tfprotov6.ApplyResourceChangeRequest{
+		TypeName: typeName, PriorState: state, Config: null, PlannedState: null,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	answers["destroy"] = applied.Diagnostics
+
+	return answers
+}
+
+// The provider must not connect with only a part of its settings, neither on its own nor behind the mux. Every use of a
+// router fails and names the settings. Only the plan of a destroy works: Terraform can make it while a value is unknown that
+// it knows again when it destroys.
 func TestProviderRefusesUnknownSettings(t *testing.T) {
 	unknown := any(tftypes.UnknownValue)
 
@@ -158,20 +220,30 @@ func TestProviderRefusesUnknownSettings(t *testing.T) {
 				if err != nil {
 					t.Fatalf("UpgradeServer() failed: %v", err)
 				}
-				for server, diags := range map[string][]*tfprotov6.Diagnostic{
-					"SDK": testConfigureServer(t, sdkOnly, values),
-					"mux": testConfigureServer(t, testMuxServer(t, NewProvider()), values),
-				} {
-					if len(diags) != 1 || diags[0].Severity != tfprotov6.DiagnosticSeverityError {
-						t.Errorf("%s: diagnostics = %s, want one error", server, testDiagnosticText(diags))
-						continue
+				for name, server := range map[string]tfprotov6.ProviderServer{"SDK": sdkOnly, "mux": testMuxServer(t, NewProvider())} {
+					if diags := testConfigureServer(t, server, values); len(diags) != 0 {
+						t.Errorf("%s: ConfigureProvider() returned %s", name, testDiagnosticText(diags))
 					}
-					if want := ": " + strings.Join(tc.want, ", "); !strings.HasSuffix(diags[0].Summary, want) {
-						t.Errorf("%s: summary = %q, want it to end with %q", server, diags[0].Summary, want)
-					}
-					for _, want := range []string{"-target", "separate root module"} {
-						if !strings.Contains(diags[0].Detail, want) {
-							t.Errorf("%s: detail = %q, want it to contain %q", server, diags[0].Detail, want)
+					for use, diags := range testUnknownSettingsUse(t, server) {
+						use := name + ", " + use
+						if strings.HasSuffix(use, "plan of a destroy") {
+							if testHasErrorDiagnostic(diags) {
+								t.Errorf("%s: diagnostics = %s, want no error", use, testDiagnosticText(diags))
+							}
+							continue
+						}
+						if name == "SDK" && strings.Contains(use, "plan of") {
+							continue // only the mux checks plans; the SDK never connects for one
+						}
+						if len(diags) != 1 || diags[0].Severity != tfprotov6.DiagnosticSeverityError {
+							t.Errorf("%s: diagnostics = %s, want one error", use, testDiagnosticText(diags))
+							continue
+						}
+						got := diags[0].Summary + ". " + diags[0].Detail
+						for _, want := range []string{"not known yet: " + strings.Join(tc.want, ", ") + ". ", "-target", "separate root module"} {
+							if !strings.Contains(got, want) {
+								t.Errorf("%s: error = %q, want it to contain %q", use, got, want)
+							}
 						}
 					}
 				}

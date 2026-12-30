@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -30,7 +31,7 @@ func testAccMenuHas(menu string, filter []string, want MikrotikItem) resource.Te
 		if !ok {
 			return errors.New("the provider was not configured")
 		}
-		rows, err := ReadItemsFiltered(filter, menu, client)
+		rows, err := ReadItemsFiltered(slices.Clone(filter), menu, client) // it writes the prefix of the API into its argument
 		if err != nil {
 			return err
 		}

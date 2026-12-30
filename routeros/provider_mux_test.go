@@ -369,7 +369,7 @@ func TestMuxServerConfigureOpensOneConnection(t *testing.T) {
 	}
 }
 
-// The SDKv2 NewClient refuses unknown values. The mux has to report exactly what the SDKv2 provider reports on its own.
+// With unknown values the SDKv2 provider refuses every use of the router. The mux has to report exactly what the SDKv2 provider reports on its own.
 func TestMuxServerConfigureUnknownValuesMatchesSDK(t *testing.T) {
 	for _, name := range connectionSettings {
 		t.Run(name, func(t *testing.T) {
@@ -383,9 +383,14 @@ func TestMuxServerConfigureUnknownValuesMatchesSDK(t *testing.T) {
 			if err != nil {
 				t.Fatalf("UpgradeServer() failed: %v", err)
 			}
+			muxServer := testMuxServer(t, NewProvider())
 			want := testConfigureServer(t, sdkServer, values)
-			got := testConfigureServer(t, testMuxServer(t, NewProvider()), values)
+			got := testConfigureServer(t, muxServer, values)
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("mux diagnostics = %+v, want %+v", got, want)
+			}
 
+			want, got = testUnknownSettingsUse(t, sdkServer)["read"], testUnknownSettingsUse(t, muxServer)["read"]
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("mux diagnostics = %+v, want %+v", got, want)
 			}

@@ -449,14 +449,9 @@ func NewClient(ctx context.Context, d *schema.ResourceData) (interface{}, diag.D
 		return client, diags
 	}
 	if unknown := unknownConnectionSettings(d.GetRawConfig()); len(unknown) > 0 {
-		return nil, diag.Diagnostics{{
-			Severity: diag.Error,
-			Summary:  "Provider settings are not known yet: " + strings.Join(unknown, ", "),
-			Detail: "The provider connects to the router only when all its connection settings are known. " +
-				"These values come from something that Terraform has not created or changed yet. " +
-				"Apply that part first, for example with terraform apply -target=ADDRESS, and then run Terraform again. " +
-				"You can also move it to a separate root module and apply that one first.",
-		}}
+		// Not an error yet: Terraform configures the provider for the plan of a destroy too, and in no fixed order with the
+		// plan for the source of the value. The value is unknown if that one comes first.
+		return &unconfiguredClient{extra: extraParamsWithoutConnection(d), unknown: unknown}, nil
 	}
 
 	tlsConf := tls.Config{

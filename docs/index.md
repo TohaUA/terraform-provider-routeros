@@ -80,7 +80,8 @@ a trusted channel and coordinate the certificate and Terraform configuration cha
 ### Settings that are not known yet
 
 A provider setting can come from a resource or a data source that Terraform has not applied yet.
-The provider then stops with an error that names the setting and does not connect to the router.
+The provider then does not connect to the router, and everything that needs the router stops with an
+error that names the setting. Only the plan of a destroy works without the value.
 Without this, a plan with an unknown `tls_fingerprint` would connect without checking the pin. The
 rule covers every provider setting except `suppress_syso_del_warn`.
 

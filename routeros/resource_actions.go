@@ -348,6 +348,11 @@ func SystemResourceCreateUpdate(ctx context.Context, s map[string]*schema.Schema
 // No delete functionality provided by API for System Resources. With reset_settings_on_destroy it resets the attributes
 // that the configuration had set.
 func SystemResourceDelete(ctx context.Context, s map[string]*schema.Schema, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+	// Unknown settings can also hide that this destroy has to reset something.
+	if client, ok := m.(*unconfiguredClient); ok && len(client.unknown) != 0 {
+		return diag.FromErr(client.err())
+	}
+
 	if plan, ok := ctx.Value(destroyResetKey{}).(destroyReset); ok {
 		return resetOnDestroy(ctx, s, d, plan, m.(Client))
 	}
