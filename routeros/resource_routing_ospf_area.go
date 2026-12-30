@@ -38,7 +38,7 @@ func ResourceRoutingOspfArea() *schema.Resource {
 			Description: "Default cost of injected LSAs into the area.",
 		},
 		KeyDisabled: PropDisabledRw,
-		KeyInactive: PropInactiveRo,
+		KeyInactive: computedWhen(PropInactiveRo, KeyDisabled),
 		"instance": {
 			Type:        schema.TypeString,
 			Required:    true,

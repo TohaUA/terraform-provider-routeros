@@ -49,7 +49,7 @@ func ResourceRoutingBfdConfiguration() *schema.Resource {
 			Optional:    true,
 			Description: "Whether the BFD sessions that match this entry are forbidden.",
 		},
-		KeyInactive: PropInactiveRo,
+		KeyInactive: computedWhen(PropInactiveRo, KeyDisabled),
 		"interfaces": {
 			Type:        schema.TypeSet,
 			Optional:    true,
