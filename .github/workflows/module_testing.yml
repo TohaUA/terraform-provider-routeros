@@ -48,6 +48,8 @@ on:
       - 'cmd/**'
       # The unit job builds and tests the tools too, including schema-drift.
       - 'tools/**'
+      # The unit and layer-2 jobs read the stage 2 example.
+      - 'examples/guides/l2_mac_bootstrap/**'
       # go.mod picks the toolchain and, with go.sum, every dependency the
       # provider is built and tested with. Dependabot's gomod PRs touch
       # nothing else, so without these they merge with no run at all.
@@ -278,13 +280,15 @@ jobs:
             "$RUNNER_TEMP/provider" > "$RUNNER_TEMP/stage2.tfrc"
           cp examples/guides/l2_mac_bootstrap/stage2_lockdown.tf "$RUNNER_TEMP/stage2/"
           export TF_CLI_CONFIG_FILE="$RUNNER_TEMP/stage2.tfrc" TF_IN_AUTOMATION=1
-          export TF_VAR_router_address="${L2_ADDRESS%/*}" TF_VAR_admin_password="$ROS_PASSWORD"
+          TF_VAR_router_address=$(jq -er .router_address "$RUNNER_TEMP/first.json")
           TF_VAR_tls_fingerprint=$(jq -er .tls_fingerprint "$RUNNER_TEMP/first.json")
-          export TF_VAR_tls_fingerprint
+          export TF_VAR_router_address TF_VAR_tls_fingerprint TF_VAR_admin_password="$ROS_PASSWORD"
+          # Without the variables of this job, which the provider would use for a value that the example lacks.
+          tf() { env -u ROS_USERNAME -u ROS_PASSWORD -u ROS_IP_ADDRESS terraform "$@" -input=false -no-color; }
           cd "$RUNNER_TEMP/stage2"
 
           echo "=== Another pin: the provider must not connect ==="
-          if TF_VAR_tls_fingerprint=$(printf '0%.0s' {1..64}) terraform plan -input=false -no-color > "$RUNNER_TEMP/wrong-pin" 2>&1; then
+          if TF_VAR_tls_fingerprint=$(printf '0%.0s' {1..64}) tf plan > "$RUNNER_TEMP/wrong-pin" 2>&1; then
             cat "$RUNNER_TEMP/wrong-pin"
             echo "The provider accepted another fingerprint."
             exit 1
@@ -292,25 +296,26 @@ jobs:
           tr -s '\n│ ' ' ' < "$RUNNER_TEMP/wrong-pin" | grep "does not match expected" >/dev/null || { cat "$RUNNER_TEMP/wrong-pin"; exit 1; }
 
           echo "=== Apply, then a plan over the same connection: nothing may change ==="
-          terraform apply -input=false -auto-approve -no-color
-          terraform plan -input=false -detailed-exitcode -no-color
+          tf apply -auto-approve
+          tf plan -detailed-exitcode
 
           echo "=== MNDP must no longer find the router ==="
           sudo /tmp/routeros-macboot discover --interface "$L2_INTERFACE" --timeout 6s --json | tee "$RUNNER_TEMP/hidden.json"
           jq -e 'length == 0' "$RUNNER_TEMP/hidden.json" >/dev/null
 
+          # Not even the first packet gets an answer. A later step of a login would give another error.
           echo "=== MAC-Telnet must no longer answer ==="
           if sudo --preserve-env=ROS_PASSWORD /tmp/routeros-macboot bootstrap \
             --interface "$L2_INTERFACE" --mac "$L2_MAC" --address "$L2_ADDRESS" --target-interface ether2 \
-            --username "$ROS_USERNAME" --allow-insecure-l2 --timeout 10s 2> "$RUNNER_TEMP/telnet"; then
+            --username "$ROS_USERNAME" --allow-insecure-l2 --timeout 5s 2> "$RUNNER_TEMP/telnet"; then
             echo "The router accepted a MAC-Telnet login."
             exit 1
           fi
           cat "$RUNNER_TEMP/telnet"
-          grep "MAC-Telnet ACK timeout" "$RUNNER_TEMP/telnet" >/dev/null
+          grep "start session: MAC-Telnet ACK timeout" "$RUNNER_TEMP/telnet" >/dev/null
 
           echo "=== The router still answers over TLS ==="
-          terraform plan -input=false -detailed-exitcode -no-color
+          tf plan -detailed-exitcode
 
       - name: RouterOS L2 logs
         if: failure()
