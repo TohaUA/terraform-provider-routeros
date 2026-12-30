@@ -21,10 +21,7 @@ import (
 
 // removalDiffers has a reason for each attribute whose removal leaves another value on the router than with SDKv2:
 // "resource attribute" or "resource block.attribute".
-var removalDiffers = map[string]string{
-	"routeros_interface_ethernet_switch_rule mirror_ports":  "SDKv2 plans the removal and sends the old value again",
-	"routeros_interface_ethernet_switch_rule new_dst_ports": "the same; the switch drops the packets for an empty value, so the resource must leave the property out when it moves",
-}
+var removalDiffers = map[string]string{}
 
 // removalNotReached are resources, or "resource attribute", that the router of the tests cannot create or update like this:
 // it has no commands for certificates, and no other rule for the anchor.
