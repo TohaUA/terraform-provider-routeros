@@ -515,6 +515,7 @@ func ResourceContainer() *schema.Resource {
 		repull := d.HasChange(triggers) && len(wanted.(map[string]interface{})) != 0
 		onlyTriggers := d.HasChange(triggers) && !d.HasChangesExcept(triggers)
 		if onlyTriggers && !repull {
+			keepFormerNames(d)
 			return resRead(ctx, d, m)
 		}
 		if repull {
@@ -538,6 +539,7 @@ func ResourceContainer() *schema.Resource {
 				return diags
 			}
 		}
+		keepFormerNames(d)
 
 		start := d.Get("running").(bool)
 		if repull {
@@ -570,7 +572,6 @@ func ResourceContainer() *schema.Resource {
 			}
 		}
 
-		keepFormerNames(d)
 		return resRead(ctx, d, m)
 	}
 

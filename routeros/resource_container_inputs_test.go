@@ -428,6 +428,19 @@ func TestContainerFormerNamesRemovedAfterImport(t *testing.T) {
 	})
 }
 
+// An update that only removes the triggers sends nothing, but it is the first update after the import.
+func TestContainerFormerNamesWithoutTriggers(t *testing.T) {
+	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
+		triggers := stringMap(map[string]string{"date": "1"})
+		core.apply(containerConfig(unsetConfig{"mountlists": textSet("a"), "envlists": textSet("e"), "repull_triggers": triggers}))
+		core.apply(containerConfig(unsetConfig{"mounts": textSet("a"), "envlist": cty.StringVal("e")}))
+		core.apply(containerConfig(nil))
+		if row := core.router.row(); row["mountlists"] != "" || row["envlists"] != "" {
+			t.Errorf("row after the removal = %v", row)
+		}
+	})
+}
+
 func TestContainerFormerState(t *testing.T) {
 	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
 		// Somebody has set at the console what the former provider could not.
