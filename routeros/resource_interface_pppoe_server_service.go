@@ -152,7 +152,7 @@ func ResourceInterfacePPPoEServerService() *schema.Resource {
 			Optional: true,
 			Description: "VLAN IDs of the 802.1Q tagged packets that the server accepts, as IDs and ranges separated by commas. " +
 				"For example: `100-115,120,122,128-130`. The server replies on the same VLAN. Untagged packets are accepted too, " +
-				"unless `accept_untagged` is `false`. On a VLAN interface this gives a QinQ setup.",
+				"unless `accept_untagged` is `false`. On a VLAN interface this gives a QinQ setup, where the inner VLAN tag should be 802.1Q.",
 			ValidateFunc: validateParsed(normalizeVLANRanges),
 			DiffSuppressFunc: func(_, old, new string, _ *schema.ResourceData) bool {
 				normalized, err := normalizeVLANRanges(new)

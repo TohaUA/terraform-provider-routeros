@@ -1,6 +1,7 @@
 package routeros
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"regexp"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-cty/cty"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -191,6 +193,32 @@ func TestInterfacePppoeServerReportsInterface(t *testing.T) {
 			core.apply(config)
 			if args, _ := core.router.lastSet(t); args["interface"] != "" {
 				t.Errorf("the update sent interface=%q", args["interface"])
+			}
+		})
+	}
+}
+
+// The row is that of RouterOS 7.25.3 and 7.26rc4 while a client is connected.
+func TestInterfacePppoeServerReadsASessionWithoutWarnings(t *testing.T) {
+	for _, transport := range testNames {
+		t.Run(transport, func(t *testing.T) {
+			core := newUnsetCore(t, transport, "routeros_interface_pppoe_server", &unsetRouter{})
+			core.apply(unsetConfig{"name": cty.StringVal("pppoe-in1"), "user": cty.StringVal("user"), "service": cty.StringVal("isp")})
+			core.router.hand(MikrotikItem{
+				"encoding": "", "interface": "ether2", "mru": "1492", "mtu": "1492", "remote-address": "00:00:5E:00:53:01",
+				"running": "true", "uptime": "12s",
+			})
+			resp, err := core.server.ReadResource(context.Background(), &tfprotov5.ReadResourceRequest{
+				TypeName: core.typeName, CurrentState: core.pack(core.state), Private: core.private,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, d := range resp.Diagnostics {
+				t.Errorf("%s: %s", d.Severity, d.Summary)
+			}
+			if got := core.unpack(resp.NewState).GetAttr("interface"); !got.RawEquals(cty.StringVal("ether2")) {
+				t.Errorf("interface = %#v, want ether2", got)
 			}
 		})
 	}
