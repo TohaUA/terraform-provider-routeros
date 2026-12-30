@@ -40,28 +40,35 @@ func testUpgrades(t *testing.T, cases []upgradeCase) {
 					PreApply:             []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				}
+				created := resource.TestStep{ExternalProviders: released, Config: config}
 				upgraded := resource.TestStep{
 					ProtoV6ProviderFactories: testAccProtoV6ProviderFactories, Config: config, ConfigPlanChecks: nothing,
 				}
-				steps := []resource.TestStep{{ExternalProviders: released, Config: config}, upgraded}
+				// One test cannot go back to the released provider after the new code: Terraform has locked another one then.
+				all := map[string][]resource.TestStep{"created": {created, upgraded}}
 				if tc.importID != "" {
-					steps = append(steps,
-						resource.TestStep{
+					all["imported"] = []resource.TestStep{
+						created,
+						{
 							ExternalProviders: released, Config: config, ResourceName: tc.importOf,
 							ImportState: true, ImportStateId: tc.importID, ImportStatePersist: true,
 						},
 						// If v2.23.0 plans a change itself here, the case says nothing about the upgrade.
-						resource.TestStep{ExternalProviders: released, Config: config, PlanOnly: true},
+						{ExternalProviders: released, Config: config, PlanOnly: true},
 						upgraded,
-					)
+					}
 				}
-				resource.Test(t, resource.TestCase{
-					PreCheck: func() {
-						testAccPreCheck(t)
-						testSetTransportEnv(t, transport)
-					},
-					Steps: steps,
-				})
+				for name, steps := range all {
+					t.Run(name, func(t *testing.T) {
+						resource.Test(t, resource.TestCase{
+							PreCheck: func() {
+								testAccPreCheck(t)
+								testSetTransportEnv(t, transport)
+							},
+							Steps: steps,
+						})
+					})
+				}
 			})
 		}
 	}

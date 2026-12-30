@@ -370,6 +370,9 @@ type (
 // withResets makes every update of the provider able to send the resets of its plan.
 func withResets(p *schema.Provider) *schema.Provider {
 	for _, r := range p.ResourcesMap {
+		if name, ok := rowSelectors[resourceMenu(r)]; ok {
+			r.OtherObjectWhen = []string{name}
+		}
 		update := r.UpdateContext
 		if update == nil {
 			continue

@@ -43,7 +43,7 @@ func planOf(t *testing.T, server tfprotov6.ProviderServer, announced *tfprotov6.
 		t.Fatal(err)
 	}
 	if testHasErrorDiagnostic(resp.Diagnostics) {
-		return "error", cty.NullVal(r.ImpliedType())
+		return "error " + resp.Diagnostics[0].Summary, cty.NullVal(r.ImpliedType())
 	}
 	planned, err = msgpack.Unmarshal(resp.PlannedState.MsgPack, r.ImpliedType())
 	if err != nil {
@@ -65,6 +65,21 @@ func planOf(t *testing.T, server tfprotov6.ProviderServer, announced *tfprotov6.
 	return "update", planned
 }
 
+// changedNames says what an update is about.
+func changedNames(prior, planned cty.Value) string {
+	if prior.IsNull() || planned.IsNull() {
+		return ""
+	}
+	var names []string
+	for name, value := range planned.AsValueMap() {
+		if before := prior.GetAttr(name); !before.RawEquals(value) {
+			names = append(names, fmt.Sprintf("%s %#v -> %#v", name, before, value))
+		}
+	}
+	slices.Sort(names)
+	return fmt.Sprint(names[:min(len(names), 3)])
+}
+
 // samples returns two values and the zero value of an attribute.
 func samples(s *schema.Schema, t cty.Type) (a, b, zero cty.Value) {
 	switch {
@@ -78,15 +93,21 @@ func samples(s *schema.Schema, t cty.Type) (a, b, zero cty.Value) {
 		a, b, _ := samples(nil, t.ElementType())
 		return cty.MapVal(map[string]cty.Value{"k": a}), cty.MapVal(map[string]cty.Value{"k": b}), cty.MapValEmpty(t.ElementType())
 	case t.IsListType():
-		a, b, _ := samples(nil, t.ElementType())
+		a, b, _ := samples(s, t.ElementType())
 		return cty.ListVal([]cty.Value{a}), cty.ListVal([]cty.Value{b}), cty.ListValEmpty(t.ElementType())
 	case t.IsSetType():
-		a, b, _ := samples(nil, t.ElementType())
+		a, b, _ := samples(s, t.ElementType())
 		return cty.SetVal([]cty.Value{a}), cty.SetVal([]cty.Value{b}), cty.SetValEmpty(t.ElementType())
 	}
 	first, second, empty := map[string]cty.Value{}, map[string]cty.Value{}, map[string]cty.Value{}
 	for name, nested := range t.AttributeTypes() {
 		first[name], second[name], empty[name] = samples(nil, nested)
+		if s != nil {
+			if block, ok := s.Elem.(*schema.Resource); ok && block.Schema[name].WriteOnly { // it is never in a state
+				null := cty.NullVal(nested)
+				first[name], second[name], empty[name] = null, null, null
+			}
+		}
 	}
 	return cty.ObjectVal(first), cty.ObjectVal(second), cty.ObjectVal(empty)
 }
@@ -165,7 +186,8 @@ func TestPlansAreTheSame(t *testing.T) {
 			}
 			switch {
 			case s.ReadOnly() || attribute == "id" || strings.HasPrefix(attribute, "___"):
-			case s.ForceNew: // a replacement plans every attribute anew
+			case s.ForceNew, // a replacement plans every attribute anew
+				len(s.ConflictsWith)+len(s.ExactlyOneOf) != 0: // no configuration has both
 				groups = append(groups, []string{attribute})
 			default:
 				together = append(together, attribute)
@@ -209,6 +231,11 @@ func TestPlansAreTheSame(t *testing.T) {
 				}
 				count++
 				wantAction, want := planOf(t, sdkServer, ofSDK[name].Block, name, r, state, cty.ObjectVal(config))
+				for block := range blocksAsAttributes { // an attribute without blocks is null
+					if resourceName, attribute, _ := strings.Cut(block, "."); resourceName == name && config[attribute].LengthInt() == 0 {
+						config[attribute] = cty.NullVal(types[attribute])
+					}
+				}
 				gotAction, got := planOf(t, framework, ofFramework[name].Block, name, r, state, cty.ObjectVal(config))
 				note := func(path, difference string) {
 					if planDifferences[c.name] == "" && planDifferences[path+" "+c.name] == "" {
@@ -217,9 +244,9 @@ func TestPlansAreTheSame(t *testing.T) {
 					}
 				}
 				if gotAction != wantAction {
-					note(name+"."+strings.Join(tested[:min(3, len(tested))], ","), gotAction+", SDK "+wantAction)
+					note(name+"."+strings.Join(tested[:min(3, len(tested))], ","), fmt.Sprintf("%s %s, SDK %s %s", gotAction, changedNames(state, got), wantAction, changedNames(state, want)))
 				}
-				if gotAction == "error" || wantAction == "error" || gotAction == "nothing" && wantAction == "nothing" {
+				if got.IsNull() || want.IsNull() || gotAction == "nothing" && wantAction == "nothing" {
 					continue
 				}
 				for _, attribute := range tested {

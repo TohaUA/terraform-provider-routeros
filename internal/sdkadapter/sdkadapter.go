@@ -322,6 +322,12 @@ func sdkValue(value any) any {
 			result[i] = sdkValue(item)
 		}
 		return result
+	case []map[string]any:
+		result := make([]any, len(value))
+		for i, item := range value {
+			result[i] = sdkValue(item)
+		}
+		return result
 	case map[string]any:
 		result := make(map[string]any, len(value))
 		for name, item := range value {

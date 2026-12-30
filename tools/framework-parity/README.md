@@ -1,51 +1,111 @@
 # Moving resources from terraform-plugin-sdk to terraform-plugin-framework
 
-## Design
+Refs #113 and #114. The first part is the recipe for a lane, the second explains how it works and why.
 
-**One declaration, two engines.** `internal/schema` has our own `Schema`, `Resource`, `ResourceData`, `ResourceDiff` and
-`Set`. They have the names, fields and meaning of the SDK types that this provider uses, and nothing else, and they do not
-import the SDK. `internal/diag`, `internal/validation`, `internal/customdiff` and `internal/retry` do the same for the
-helpers. All 271 resources and 33 data sources are declared with these types from the start: only the import lines change.
+## Move a resource or a data source
 
-Two adapters read a declaration:
+1. Create `routeros/framework_lane_<lane>.go` once, with `var frameworkLane<Lane> = servedNames{...}`, and add the lane to
+   `frameworkLanes` in `routeros/framework_lanes.go`.
+2. Add the name to the list. The declaration of the resource stays as it is.
+3. Add an upgrade case to `routeros/framework_lane_<lane>_test.go`, next to `TestAccUpgrade<Lane>` and
+   `TestLane<Lane>IsCovered`. Copy `framework_lane_pilot_test.go`. Take the configuration of the acceptance test and add
+   some empty values (`comment = ""`, `disabled = false`, `limit = 0`). Add `importID` where an import works. If the test
+   router cannot have the object, give the reason in the map of `testLaneIsCovered`.
+4. Run the offline tests of the resource. They use the library that serves it, through `newUnsetCore` or
+   `testAccProtoV6ProviderFactories`, and they fail for a plan or a result that Terraform would refuse.
+5. Run it live over both transports:
+   `gh workflow run module_testing.yml --ref BRANCH -f run='^TestAcc(Upgrade<Lane>|<tests of the resources>)'`
 
-| | used for | removed by #114 |
+Before and after, for a resource that needs nothing else:
+
+```diff
+ var frameworkLaneExample = servedNames{
+ 	resources: []string{
+ 		"routeros_interface_list",
++		"routeros_interface_list_member",
+ 	},
+ }
+```
+
+### When a check fails
+
+| what you see | why | what to do |
 |---|---|---|
-| `internal/sdkadapter` | names not moved yet: builds an SDK resource, its functions get our `ResourceData` around the one of the SDK | yes |
-| `internal/fwadapter` | moved names: one generic framework resource and one generic data source | no |
+| a read-only attribute is one read behind after an update | the plan promised the old value, and Terraform holds the provider to it | `ComputedWhen: []string{"the attributes that change it"}` on the read-only attribute |
+| a test sees the configured map or text after an apply, not the one of the router | Terraform refuses any other result | read before the comparison; the next plan must still be empty |
+| "Provider produced inconsistent result after apply" for an attribute that is not in the configuration | the plan had a known value for it | `Computed: true` or `ComputedWhen` |
+| code tells `null` in the state from `""` (`GetRawState`) | SDKv2 stores `""` where the Framework stores null for an absent argument | decide with the configuration or with another attribute |
+| an update depends on `HasChange` for a value that no router reported | the function sees the same view as with SDKv2, see "Planning" | compare `GetRawState` and `GetRawConfig` |
+| `Invalid Attribute/Block Name` | the Framework allows no name that begins with a digit | see `refusedByFramework` in `framework_parity_test.go` |
 
-So a **move is one line**: the name goes into the list of a lane. The declaration, the serializer, CRUD, import, resets,
-redaction, catalogs, version checks and the tools read one kind of schema, whichever engine serves the resource.
+Never loosen a check to get a name through. `planDifferences` and `newSinceRelease` take a single attribute and a reason.
 
-Why not a second set of helpers with framework attributes? It would need a copy of the serializer and of about 1,100
-suppressions while both live, six lanes would edit it at once, and every resource would be written anew.
+### Code that comes from an older branch
 
-**Planning.** Terraform allows less from a framework provider than from the SDK. The value planned for an attribute must be
-the configured one, or the prior one, or anything if the attribute is Computed and not configured. After an apply every
-planned value that was known must come back unchanged. The engine keeps to that:
+A file that still imports the SDK types needs other import lines, and nothing else:
 
-1. Every Optional attribute is announced as Optional and Computed, except a write-only one. This is the only planned
-   difference in the schema. It allows a prior `""`, `0` or `false` to stay without a difference to an absent argument.
-2. Configured: the prior value if `DiffSuppressFunc` calls both the same, else the configured value.
-3. Not configured: the `Default`; else the prior value if it is empty or suppressed; else null. For a new object it is
-   unknown if there is a suppression (the router fills it in), and null if there is none.
-4. Read-only: the prior value, unknown for a new object. `CustomizeDiff` with `SetNewComputed`, or `ComputedWhen`, makes it
-   unknown in an update.
-5. After an apply the planned value wins over the one the router printed. A real difference shows in the next plan, where
-   the SDK showed it too.
-6. `ForceNew` gives RequiresReplace if the planned value differs from the prior one.
+```sh
+sed -i.bak -E 's#hashicorp/terraform-plugin-sdk/v2/(helper/(schema|validation|customdiff|retry)|diag)"#terraform-routeros/terraform-provider-routeros/internal/@\1"#; s#internal/@(helper/)?#internal/#' FILE
+```
 
-**Blocks** stay blocks. Terraform forbids a planned block that is not configured, so an Optional *and Computed* block (only
-`output` of the BGP connection and template) becomes an attribute of the same type, which still takes the block syntax.
+A test that calls `Diff`, `Apply`, `Data` or `InternalValidate` of the SDK wraps the resource: `onSDK(r).Diff(...)`,
+`dataOnSDK(r, state)`, `providerOnSDK(p)`. See `routeros/sdk_testing_test.go`.
 
-**State.** Same types, same names, same schema version, so the state of v2.23.0 loads as it is. There were never state
-upgraders: a lower version is read with the current schema.
+## The checks
 
-**Resets, `hosturl` check, generated configuration.** They work on the protocol, not on the SDK. They move from the SDK
-server to a wrapper around the whole mux (`routerServer`, protocol 6), so they serve both engines.
+| check | where | what it proves |
+|---|---|---|
+| schema | `TestSchemaIsTheReleasedOne` | names, types, blocks, flags, limits, versions and identities are those of v2.23.0, for **every** name and with both libraries |
+| plans | `TestPlansAreTheSame` | both libraries plan the same action and value for every attribute: new, changed, removed, empty, null |
+| Terraform's rules | `refusedPlan`, `refusedResult` | no plan or result that Terraform refuses |
+| upgrade, live | `TestAccUpgrade<Lane>` | an object of v2.23.0 from the registry has an empty plan with the new code, also after an import by v2.23.0 |
 
-**Registration.** `routeros/framework_lane_<lane>.go` holds the names of a lane. The SDK map drops them. A test fails for a
-name that is in two lanes or in none of the maps.
+`routeros/testdata/schema_v2.23.0.json.gz` is a record of the release. Do not generate it anew.
 
-**Parity.** `testdata/v2.23.0.json` is the schema of the released provider. The offline test compares every name with it.
-The live test creates objects with v2.23.0 from the registry and needs an empty plan from the new code, over API and REST.
+## How it works
+
+**One declaration, two adapters.** `internal/schema` has our own `Schema`, `Resource`, `ResourceData`, `ResourceDiff` and
+`Set`. They have the names and the meaning of the SDK types that this provider uses, and do not import the SDK.
+`internal/diag`, `validation`, `customdiff` and `retry` do the same for the helpers. `internal/sdkadapter` serves a
+declaration with SDKv2 and goes away with #114. `internal/fwadapter` serves it with the Framework: one generic resource and
+one generic data source, which leave every decision to `internal/schema`.
+
+A second set of helpers with Framework attributes would need a copy of the serializer and of about 1,100 suppressions while
+both live, six lanes would edit it at once, and every resource would be written anew.
+
+**Planning** (`internal/schema/plan.go`). Terraform allows less from the Framework than from SDKv2. The planned value has to
+be the configured one, or the prior one if both are not null, or anything if the attribute is Computed and not configured.
+A known planned value must come back unchanged from the apply.
+
+1. An Optional attribute is announced as Optional and Computed, unless it is write-only. Only this allows a prior `""`, `0`
+   or `false` to stay where the configuration has nothing. It is the only general difference in the schema.
+2. Configured: the prior value if `DiffSuppressFunc` or `StateFunc` takes both for the same, else the configured one.
+3. Not configured: the default; else the prior value if the attribute is Computed or suppressed, or the value is empty; else
+   null. For a new object it is unknown if the router fills it in, that is, if it is Computed or suppressed.
+4. Read-only: the prior value; unknown for a new object, after `SetNewComputed`, and with `ComputedWhen`.
+5. After a successful apply the planned value wins over the one that the router printed. The next read finds the difference,
+   and the next plan shows it. After an error the state is what the function left.
+6. `ForceNew` replaces if the value really changes. null and an empty value are the same here.
+
+The functions of a resource do not see all of this. Where the plan had to have a value that SDKv2 would have hidden, such as
+a configured map without the elements of the router, `effective` gives them the view of SDKv2.
+
+**A plan that changes nothing but null to empty.** After an import by v2.23.0 the state has no comment, and the
+configuration has `comment = ""`. SDKv2 plans nothing. The rules above need an update. `routerServer` then answers with the
+prior state and `UnsafeToUseLegacyTypeSystem`, which SDKv2 always sets. It does so only if the whole plan means the same as
+the prior state, so nothing is ever applied under this flag.
+
+**Blocks** stay blocks. Terraform forbids a planned block that is not configured, so a block that is Optional *and Computed*
+(`output` of the BGP connection and template) becomes an attribute of the same type. The block syntax still works for it, see
+[Attributes as Blocks](https://developer.hashicorp.com/terraform/language/attr-as-blocks).
+
+**`routerServer`** stands around both libraries and works on the protocol: the record of what the configuration sets, the
+resets, the warning before a destroy, the check for `hosturl`, the generated configuration, and the limits of blocks, which
+the Framework does not announce. It alone uses the private data. The Framework cannot decode what SDKv2 or `routerServer`
+stored there, so `privateFilter` hides it.
+
+**State.** Same types, names and schema version, so the state of v2.23.0 loads as it is. There were never state upgraders: a
+lower version is read with the current schema.
+
+**A new object** can show "(known after apply)" for an argument that is not configured, where SDKv2 showed nothing. A
+`count` or `for_each` that depends on such an attribute of a new object no longer plans. That belongs in the release notes.

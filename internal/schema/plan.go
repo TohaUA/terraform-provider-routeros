@@ -50,19 +50,15 @@ type Plan struct {
 func (r *Resource) Plan(ctx context.Context, prior, config cty.Value, meta any) (Plan, error) {
 	p := planner{d: r.NewData(Values{State: prior, Config: config}), create: !isObject(prior)}
 
-	// Another object has other values, although the resource stays the same.
-	otherObject := !p.create && slices.ContainsFunc(r.OtherObjectWhen, func(name string) bool {
-		return !sameValue(attribute(prior, name), config.GetAttr(name)) && !config.GetAttr(name).IsNull()
-	})
 	planned := map[string]cty.Value{}
 	for name, s := range r.Schema {
-		planned[name] = p.plan(s, name, attribute(prior, name), config.GetAttr(name), p.create || otherObject)
+		planned[name] = p.plan(s, name, attribute(prior, name), config.GetAttr(name), p.create)
 	}
 	planned["id"] = config.GetAttr("id")
 	switch {
 	case r.Schema["id"] != nil:
 		planned["id"] = p.plan(r.Schema["id"], "id", attribute(prior, "id"), config.GetAttr("id"), p.create)
-	case (p.create || otherObject) && planned["id"].IsNull():
+	case p.create && planned["id"].IsNull():
 		planned["id"] = cty.UnknownVal(cty.String)
 	case !p.create:
 		planned["id"] = prior.GetAttr("id")
@@ -87,10 +83,17 @@ func (r *Resource) Plan(ctx context.Context, prior, config cty.Value, meta any) 
 	if p.create {
 		return Plan{Planned: cty.ObjectVal(planned)}, nil
 	}
-	for name, s := range r.Schema { // not a change in itself, so it never replaces the resource
-		if s.Computed && config.GetAttr(name).IsNull() && slices.ContainsFunc(s.ComputedWhen, diff.changes) {
+	// Another object has other values, although the resource stays the same. An unknown value here is no change in itself, so
+	// it never replaces the resource.
+	otherObject := slices.ContainsFunc(r.OtherObjectWhen, diff.changes)
+	for name, s := range r.Schema {
+		byRouter := s.Computed || s.DiffSuppressFunc != nil && s.Default == nil
+		if config.GetAttr(name).IsNull() && (otherObject && byRouter && !s.WriteOnly || s.Computed && slices.ContainsFunc(s.ComputedWhen, diff.changes)) {
 			planned[name] = cty.UnknownVal(s.AttributeType())
 		}
+	}
+	if otherObject {
+		planned["id"] = cty.UnknownVal(cty.String)
 	}
 	result := Plan{Planned: cty.ObjectVal(planned)}
 	for _, name := range slices.Sorted(maps.Keys(r.Schema)) {
@@ -189,6 +192,9 @@ func (p *planner) plan(s *Schema, key string, prior, config cty.Value, isNew boo
 	}
 	if prior.RawEquals(config) || p.equivalent(s, key, prior, config) {
 		return prior
+	}
+	if s.Computed && s.Type == TypeString && config.AsString() == "" {
+		return prior // as in terraform-plugin-sdk: an empty text leaves the value to the router
 	}
 	return config
 }
