@@ -274,8 +274,7 @@ func ResourceRoutingBgpConnection() *schema.Resource {
 		"keepalive_time": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Default:          "3m",
-			Description:      "Interval between the keepalive messages. This provider sends `3m` when it is not set. The usual value is 1/3 of `hold_time`.",
+			Description:      "Interval between the keepalive messages. If it is not set, RouterOS uses 1/3 of `hold_time`. Provider versions up to 2.23.0 sent `3m` in that case, and an update of the provider keeps this value on the router. Set an empty string to remove it.",
 			DiffSuppressFunc: TimeEqual,
 		},
 		"listen": {
