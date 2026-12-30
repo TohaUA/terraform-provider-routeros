@@ -392,6 +392,25 @@ func TestCaptureRefusesUselessAnswers(t *testing.T) {
 	}
 }
 
+// Properties that CHR has and no resource of the menu supports yet, in the form of fixtures/known-missing.txt. That file is
+// only for committed captures of hardware.
+const (
+	chrMissing = `
+/interface/wifi/access-list days
+/interface/wifi/access-list multi-passphrase-group
+/interface/wifi/interworking 3gpp-info-raw
+/interface/wifi/steering 2g-probe-delay
+/interface/wifi/steering transition-request-count
+/interface/wifi/steering transition-request-period
+/interface/wifi/steering transition-threshold
+/interface/wifi/steering transition-threshold-time
+/interface/wifi/steering transition-time
+`
+	chrMissing726 = `
+/interface/ethernet/pon disabled
+`
+)
+
 // Runs in CI against CHR. It checks the console answers the capture relies on; CHR itself has no PoE
 // and no switch chip, so both must come out as absent menus.
 func TestAccCapture(t *testing.T) {
@@ -445,11 +464,11 @@ func TestAccCapture(t *testing.T) {
 	}
 
 	// The check that TestCommittedFixtures makes for a committed file.
-	known, err := os.ReadFile(filepath.Join("fixtures", "known-missing.txt"))
-	if err != nil {
-		t.Fatal(err)
+	known := chrMissing
+	if strings.HasPrefix(f.RouterOS, "7.26") {
+		known += chrMissing726
 	}
-	if err := os.WriteFile(filepath.Join(filepath.Dir(dest), "known-missing.txt"), known, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(filepath.Dir(dest), "known-missing.txt"), []byte(known), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	n, problems := fixtureProblems(t, filepath.Dir(dest))
@@ -457,8 +476,10 @@ func TestAccCapture(t *testing.T) {
 		t.Errorf("%d fixtures compared, want 1", n)
 	}
 	for _, p := range problems {
-		if !strings.HasPrefix(p, "known-missing.txt: ") { // such a line is about another board
-			t.Error(p)
+		if strings.HasPrefix(p, "known-missing.txt: ") {
+			t.Log(p) // whoever adds a property need not know this list
+			continue
 		}
+		t.Error(p)
 	}
 }
