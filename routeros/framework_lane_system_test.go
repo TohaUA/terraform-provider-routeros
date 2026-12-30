@@ -1,9 +1,14 @@
 package routeros
 
 import (
+	"context"
 	"fmt"
+	"maps"
 	"strings"
 	"testing"
+
+	"github.com/hashicorp/go-cty/cty"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 )
 
 // systemRead is a case for a data source. value is what an output takes from it, without anything that changes on its own:
@@ -391,4 +396,109 @@ func TestAccUpgradeSystem(t *testing.T) { testUpgrades(t, systemUpgrades) }
 
 func TestLaneSystemIsCovered(t *testing.T) {
 	testLaneIsCovered(t, frameworkLaneSystem, systemUpgrades, nil)
+}
+
+// systemLife is a life with a client instead of a router.
+func systemLife(t *testing.T, name string, client any) *life {
+	t.Helper()
+	testClearProviderEnv(t)
+	p := NewProvider()
+	p.SetMeta(client)
+	server, err := newRouterServer(context.Background(), p, servedNames{resources: []string{name}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := server.GetProviderSchema(context.Background(), &tfprotov6.GetProviderSchemaRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := p.ResourcesMap[name]
+	return &life{
+		t: t, server: server, name: name, r: r, announced: resp.ResourceSchemas[name].Block, state: cty.NullVal(r.ImpliedType()),
+	}
+}
+
+// The ID of routeros_move_items is the path, so another path gives another ID.
+func TestMoveItemsToAnotherPath(t *testing.T) {
+	const filter, nat = "/ip/firewall/filter", "/ip/firewall/nat"
+	client := &mockMoveTableClient{transport: TransportAPI, items: map[string][]MikrotikItem{
+		filter: {{".id": "*2"}, {".id": "*1"}}, nat: {{".id": "*2"}, {".id": "*1"}},
+	}}
+	l := systemLife(t, "routeros_move_items", client)
+	for _, path := range []string{filter, nat} {
+		config := l.config(map[string]cty.Value{"resource_path": cty.StringVal(path), "sequence": textList("*1", "*2")})
+		_, planned, private, err := l.plan(config)
+		if err == nil {
+			err = l.apply(planned, private, config)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if id, want := l.state.GetAttr("id").AsString(), strings.ReplaceAll(path[1:], "/", "."); id != want {
+			t.Errorf("id = %q after a move in %s, want %q", id, path, want)
+		}
+	}
+}
+
+// Without an unknown value in the plan, these keep the one from before the update until the next refresh.
+func TestPlanDoesNotPromiseOldValues(t *testing.T) {
+	text := cty.StringVal
+	for name, tc := range map[string]struct {
+		resource     string
+		prior        map[string]cty.Value
+		changed      map[string]cty.Value
+		unknown, old []string
+	}{
+		"deployed App": {
+			"routeros_app", map[string]cty.Value{"yaml": text("name: a\nservices: {a: {image: a}}"), "disabled": cty.True},
+			map[string]cty.Value{"disabled": cty.False}, []string{"running", "status", "ui_url", "ip_address"}, []string{"adopted", "name"},
+		},
+		"App with another switch": {
+			"routeros_app", map[string]cty.Value{"yaml": text("name: a\nservices: {a: {image: a}}"), "disabled": cty.True},
+			map[string]cty.Value{"cleanup_on_destroy": cty.True}, nil, []string{"running", "status", "ui_url", "name"},
+		},
+		"App settings": {
+			"routeros_app_settings", map[string]cty.Value{"router_ip": text("192.0.2.1")},
+			map[string]cty.Value{"router_ip": text("192.0.2.2")}, []string{"assumed_router_ip"}, []string{"assumed_lan_bridge"},
+		},
+		"new image": {
+			"routeros_container", map[string]cty.Value{"interface": text("veth1"), "remote_image": text("a:1"), "repull_triggers": stringMap(map[string]string{"a": "1"})},
+			map[string]cty.Value{"repull_triggers": stringMap(map[string]string{"a": "2"})}, []string{"image_id", "tag", "healthcheck_status"}, []string{"name"},
+		},
+		"stopped container": {
+			"routeros_container", map[string]cty.Value{"interface": text("veth1"), "remote_image": text("a:1"), "running": cty.True},
+			map[string]cty.Value{"running": cty.False}, []string{"status", "healthcheck_status"}, []string{"image_id"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l := systemLife(t, tc.resource, device726())
+			prior := maps.Clone(tc.prior)
+			prior["id"] = text("*1")
+			for attribute, s := range l.r.Schema {
+				if s.ReadOnly() || s.Computed && prior[attribute] == cty.NilVal {
+					_, prior[attribute], _ = samples(s, s.AttributeType())
+				}
+			}
+			if tc.resource == "routeros_app" {
+				prior["custom"], prior["adopted"], prior["from_app_store"] = cty.True, cty.False, cty.False
+			}
+			l.state = l.config(prior)
+			config := maps.Clone(tc.prior)
+			maps.Copy(config, tc.changed)
+			_, planned, _, err := l.plan(l.config(config))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, attribute := range tc.unknown {
+				if planned.GetAttr(attribute).IsKnown() {
+					t.Errorf("the plan promises the old %s", attribute)
+				}
+			}
+			for _, attribute := range tc.old {
+				if !planned.GetAttr(attribute).RawEquals(l.state.GetAttr(attribute)) {
+					t.Errorf("the plan changes %s", attribute)
+				}
+			}
+		})
+	}
 }

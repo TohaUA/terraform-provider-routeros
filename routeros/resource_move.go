@@ -204,6 +204,9 @@ func ResourceMoveItems() *schema.Resource {
 		DeleteContext: DefaultSystemDelete(resSchema),
 
 		Schema: resSchema,
+
+		// The ID is the path.
+		OtherObjectWhen: []string{"resource_name", "resource_path"},
 	}
 }
 

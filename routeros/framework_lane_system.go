@@ -2,6 +2,19 @@ package routeros
 
 var frameworkLaneSystem = servedNames{
 	resources: []string{
+		"routeros_app",
+		"routeros_app_settings",
+		"routeros_container",
+		"routeros_container_config",
+		"routeros_container_envs",
+		"routeros_container_mounts",
+		"routeros_file",
+		"routeros_mac_bootstrap",
+		"routeros_move_items",
+		"routeros_ovpn_server",
+		"routeros_system_certificate",
+		"routeros_system_certificate_acme",
+		"routeros_system_certificate_scep_server",
 		"routeros_disk_settings",
 		"routeros_system_clock",
 		"routeros_system_identity",
