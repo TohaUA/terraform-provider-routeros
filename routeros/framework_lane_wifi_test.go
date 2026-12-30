@@ -2,7 +2,9 @@ package routeros
 
 import (
 	"fmt"
+	"maps"
 	"os"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -89,9 +91,7 @@ resource "routeros_wifi_cap" "test" {
 		name: "routeros_wifi_capsman",
 		config: `
 resource "routeros_wifi_capsman" "test" {
-  enabled                  = true
-  ca_certificate           = "auto"
-  certificate              = "none"
+  enabled                  = false
   interfaces               = ["bridge"]
   package_path             = ""
   require_peer_certificate = false
@@ -99,7 +99,7 @@ resource "routeros_wifi_capsman" "test" {
 }
 `,
 		importOf: "routeros_wifi_capsman.test", importID: ".",
-		change: [2]string{`certificate              = "none"`, `certificate              = "auto"`},
+		change: [2]string{`"none"`, `"suggest-same-version"`},
 	},
 	{
 		name: "routeros_wifi_channel",
@@ -470,6 +470,7 @@ resource "routeros_capsman_configuration" "test" {
 }
 `,
 		importOf: "routeros_capsman_configuration.test", importID: "name=configuration-upgrade",
+		// Not a removal of the key: v2.24.0 plans nothing for it, and neither does the new code.
 		change: [2]string{`"2412"`, `"2437"`},
 	},
 	{
@@ -755,11 +756,17 @@ func testUpgradeOfImportByID(t *testing.T, name, menu, config string, row Mikrot
 }
 
 // testMoveOffline replaces an upgrade case for an object that the test router cannot have: the SDK creates it, and the Framework
-// takes over the state. Then it plans nothing, and the change is an update. printed is what the router adds to each object.
+// takes over the state. Then it plans nothing, and the change is an update. A create by the Framework has to
+// do the same. printed is what the router adds to each object.
 func testMoveOffline(t *testing.T, typeName, transport string, rows map[string]MikrotikItem, printed MikrotikItem, before, after map[string]cty.Value) {
 	t.Helper()
 	sdk, framework := newLife(t, typeName, transport, false), newLife(t, typeName, transport, true)
 	sdk.router.rows, sdk.router.always = rows, printed
+	created := newLife(t, typeName, transport, true)
+	created.router.rows, created.router.always = map[string]MikrotikItem{}, printed
+	for id, row := range rows {
+		created.router.rows[id] = maps.Clone(row)
+	}
 	apply := func(l *life, arguments map[string]cty.Value, want string) {
 		t.Helper()
 		config := l.config(arguments)
@@ -776,6 +783,11 @@ func testMoveOffline(t *testing.T, typeName, transport string, rows map[string]M
 	}
 	apply(sdk, before, "create")
 	apply(sdk, before, "nothing")
+	apply(created, before, "create")
+	apply(created, before, "nothing")
+	if !reflect.DeepEqual(created.router.rows, sdk.router.rows) || !reflect.DeepEqual(created.router.sets, sdk.router.sets) {
+		t.Errorf("a create by the Framework leaves %v, by the SDK %v", created.router.rows, sdk.router.rows)
+	}
 
 	framework.router.rows, framework.router.always = sdk.router.rows, sdk.router.always
 	framework.state, framework.private = sdk.state, sdk.private
@@ -866,7 +878,7 @@ var followers = []struct {
 	{"routeros_interface_wireless_cap", "requested_certificate", map[string]cty.Value{"certificate": cty.StringVal("none")}, map[string]cty.Value{"certificate": cty.StringVal("request")}},
 	{"routeros_wifi_cap", "requested_certificate", map[string]cty.Value{"certificate": cty.StringVal("none")}, map[string]cty.Value{"certificate": cty.StringVal("request")}},
 	{"routeros_wifi_capsman", "generated_ca_certificate", map[string]cty.Value{"ca_certificate": cty.StringVal("none")}, map[string]cty.Value{"ca_certificate": cty.StringVal("auto")}},
-	{"routeros_wifi_capsman", "generated_certificate", map[string]cty.Value{"certificate": cty.StringVal("none")}, map[string]cty.Value{"certificate": cty.StringVal("auto")}},
+	{"routeros_wifi_capsman", "generated_certificate", nil, map[string]cty.Value{"certificate": cty.StringVal("auto")}},
 }
 
 func TestWifiCertificatesFollowAnUpdate(t *testing.T) {
