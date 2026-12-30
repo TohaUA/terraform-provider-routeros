@@ -29,7 +29,7 @@ func ResourceInterfacePppoeServer() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/pppoe-server"),
 		MetaId:           PropId(Id),
-		MetaSkipFields:   PropSkipFields("encoding", "mru", "mtu", "remote_address", "uptime"), // only while a client is connected
+		MetaSkipFields:   PropSkipFields("encoding", "mru", "mtu", "remote_address", "uptime", "vid"), // only while a client is connected
 
 		"authentication": {
 			Type:        schema.TypeSet,

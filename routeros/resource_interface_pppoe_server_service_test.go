@@ -198,7 +198,7 @@ func TestInterfacePppoeServerReportsInterface(t *testing.T) {
 	}
 }
 
-// The row is that of RouterOS 7.25.3 and 7.26rc4 while a client is connected.
+// The row is that of RouterOS 7.25.3 and 7.26rc4 while a client is connected. Only vid is from the manual: no logged row has it.
 func TestInterfacePppoeServerReadsASessionWithoutWarnings(t *testing.T) {
 	for _, transport := range testNames {
 		t.Run(transport, func(t *testing.T) {
@@ -206,7 +206,7 @@ func TestInterfacePppoeServerReadsASessionWithoutWarnings(t *testing.T) {
 			core.apply(unsetConfig{"name": cty.StringVal("pppoe-in1"), "user": cty.StringVal("user"), "service": cty.StringVal("isp")})
 			core.router.hand(MikrotikItem{
 				"encoding": "", "interface": "ether2", "mru": "1492", "mtu": "1492", "remote-address": "00:00:5E:00:53:01",
-				"running": "true", "uptime": "12s",
+				"running": "true", "uptime": "12s", "vid": "100",
 			})
 			resp, err := core.server.ReadResource(context.Background(), &tfprotov5.ReadResourceRequest{
 				TypeName: core.typeName, CurrentState: core.pack(core.state), Private: core.private,
