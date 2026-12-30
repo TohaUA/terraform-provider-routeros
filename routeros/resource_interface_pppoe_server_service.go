@@ -86,9 +86,10 @@ func ResourceInterfacePPPoEServerService() *schema.Resource {
 			Description: "Interface that the clients are connected to.",
 		},
 		KeyInvalid: {
-			Type:        schema.TypeBool,
-			Computed:    true,
-			Description: "Whether RouterOS considers the server configuration invalid.",
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{KeyDisabled}, // a server that was just enabled can be invalid for a moment
+			Description:  "Whether RouterOS considers the server configuration invalid.",
 		},
 		"keepalive_timeout": {
 			Type:     schema.TypeString,
