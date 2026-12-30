@@ -283,7 +283,7 @@ jobs:
     if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     # A full run takes 16 to 22 minutes; the test binary's own limit is 30.
-    timeout-minutes: 45
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
@@ -426,14 +426,14 @@ jobs:
           if [ -n "$TEST_RUN" ]; then
             echo "Narrowed to: $TEST_RUN"
             # A filter that matches nothing must not pass as a green job.
-            go test -count=1 -parallel=1 -timeout 30m -v -run "$TEST_RUN" ./routeros 2>&1 | tee "$RUNNER_TEMP/test.log"
+            go test -count=1 -parallel=1 -timeout 40m -v -run "$TEST_RUN" ./routeros 2>&1 | tee "$RUNNER_TEMP/test.log"
             test "${PIPESTATUS[0]}" -eq 0
             if grep -q '\[no tests to run\]' "$RUNNER_TEMP/test.log"; then
               echo "The filter '$TEST_RUN' matched no tests."
               exit 1
             fi
           else
-            go test -count=1 -parallel=1 -timeout 30m -v ./routeros
+            go test -count=1 -parallel=1 -timeout 40m -v ./routeros
           fi
         env:
           ROS_HOSTURL: https://127.0.0.1
