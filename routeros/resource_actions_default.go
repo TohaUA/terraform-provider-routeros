@@ -75,7 +75,7 @@ func DefaultCreateUpdate(s map[string]*schema.Schema) func(context.Context, *sch
 		if err != nil {
 			// API/REST client error.
 			ColorizedDebug(ctx, fmt.Sprintf(ErrorMsgPatch, err))
-			return diag.FromErr(err)
+			return updateFailed(s, d, err)
 		}
 
 		// Resource not found.
@@ -95,7 +95,7 @@ func DefaultCreateUpdate(s map[string]*schema.Schema) func(context.Context, *sch
 
 		err = m.(Client).SendRequest(crudPost, &URL{Path: metadata.Path + resUrl}, item, nil)
 		if err != nil {
-			return diag.FromErr(err)
+			return updateFailed(s, d, err)
 		}
 
 		return ResourceRead(ctx, s, d, m)

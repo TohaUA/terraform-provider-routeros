@@ -59,6 +59,31 @@ func TestParseDuration(t *testing.T) {
 	}
 }
 
+// The base unit belongs to a number alone. The last number of a clock time is always in seconds.
+func TestParseDurationBaseUnit(t *testing.T) {
+	for in, want := range map[string]time.Duration{
+		"10":            10 * time.Millisecond,
+		"0.1":           100 * time.Microsecond,
+		"1s10":          1010 * time.Millisecond,
+		"10s":           10 * time.Second,
+		"00:00:10":      10 * time.Second,
+		"00:00:10.5":    10500 * time.Millisecond,
+		"01:02:03":      time.Hour + 2*time.Minute + 3*time.Second,
+		"00:00:10ms":    10 * time.Millisecond,
+		"1d00:00:10":    24*time.Hour + 10*time.Second,
+		"1d 00:00:10":   24*time.Hour + 10*time.Second,
+		"5 00:00:10":    10*time.Second + 5*time.Millisecond,
+		"00:00:10 5":    10*time.Second + 5*time.Millisecond,
+		"1w 1d 0:00:10": 8*24*time.Hour + 10*time.Second,
+	} {
+		t.Run(in, func(t *testing.T) {
+			if got, err := ParseDuration(in, time.Millisecond); err != nil || got != want {
+				t.Errorf("ParseDuration() = %v, %v, want %v", got, err, want)
+			}
+		})
+	}
+}
+
 // ParseDuration and the parser of the parse_duration function are separate: ParseDuration has to accept what existing
 // configurations contain, the function is strict. This table records where they differ. One difference is not in it:
 // ParseDuration can be a nanosecond short for a fraction with many digits, such as "0.00100000000000000000s".

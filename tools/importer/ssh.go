@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -137,47 +138,90 @@ func GetMikrotikConfig(conn *SshConnection) (string, error) {
 	return conn.Run("/export terse")
 }
 
-func GetResourceId(conn *SshConnection, path string, requiredFields []string) string {
-	var id string
-	var filter = strings.Join(requiredFields, " ")
+type commandRunner interface {
+	Run(cmd string) (string, error)
+}
 
-	cmd := fmt.Sprintf(":put [%v get [ find %v ]]", path, filter)
-	log.Debug("Searching id in ", path, " with command: ", cmd)
-	res, err := conn.Run(cmd)
-	if err != nil {
-		log.Error("Error running command: ", err)
-		return "?"
+// GetResourceId returns the ID of the only entry that has requiredFields. If several entries have them, it adds "dynamic=no"
+// and the extraFields one by one until one entry is left. It returns "?" if there is no such entry.
+func GetResourceId(conn commandRunner, path string, requiredFields, extraFields []string) string {
+	filter := strings.Join(requiredFields, " ")
+
+	// A value can be a secret, so the log only has the names.
+	var fields []string
+	for _, field := range requiredFields {
+		name, _, _ := strings.Cut(field, "=")
+		fields = append(fields, name)
 	}
+	names := strings.Join(fields, ", ")
 
-	ss := reId.FindStringSubmatch(res)
-	log.Debug("ss is ", ss)
-	if len(ss) == 2 {
-		id = ss[1]
-		log.Info("Found id ", id, " for ", filter)
+	log.Debugf("Searching id in %v by: %v", path, names)
+	if id := findID(conn, path, filter); id != "" {
+		log.Infof("Found id %v in %v by: %v", id, path, names)
 		return id
 	}
 
-	// Let's try with dynamic=no
-	cmd = fmt.Sprintf(":put [%v get [ find %v dynamic=no ]]", path, filter)
-	log.Debug("Searching id in ", path, " with command: ", cmd)
-	res, err = conn.Run(cmd)
+	count, err := countEntries(conn, path, filter)
 	if err != nil {
-		log.Error("Error running command: ", err)
+		log.Errorf("Error searching in %v: %v", path, err)
+		return "?"
+	}
+	if count == 0 {
+		log.Warnf("Id not found in %v by: %v", path, names)
 		return "?"
 	}
 
-	ss = reId.FindStringSubmatch(res)
-	log.Debug("ss is ", ss)
-	if len(ss) == 2 {
-		id = ss[1]
-		log.Info("Found id ", id, " for ", filter)
-		return id
+	for _, field := range append([]string{"dynamic=no"}, extraFields...) {
+		if count == 1 {
+			break
+		}
+		// The menu may not have the property, or a search may need another form of the value than the export has.
+		narrowed := filter + " " + field
+		n, err := countEntries(conn, path, narrowed)
+		name, _, _ := strings.Cut(field, "=")
+		log.Debugf("Searching id in %v also by %v: %v entries, error: %v", path, name, n, err)
+		if err != nil || n == 0 {
+			continue
+		}
+		filter, count = narrowed, n
 	}
 
+	if count > 1 {
+		log.Warnf("%v entries in %v have the same exported fields", count, path)
+		return "?"
+	}
+
+	id := findID(conn, path, filter)
 	if id == "" {
-		log.Warnf("Id not found for %v (filter: %v)", requiredFields, filter)
+		log.Warnf("Id not found in %v", path)
 		return "?"
 	}
-
+	log.Info("Found id ", id, " in ", path)
 	return id
+}
+
+// findID returns "" if filter does not match exactly one entry, because "get" accepts only one.
+func findID(conn commandRunner, path, filter string) string {
+	res, err := conn.Run(fmt.Sprintf(":put [%v get [ find %v ]]", path, filter))
+	if err != nil {
+		log.Debug("Error running command: ", err)
+		return ""
+	}
+	if ss := reId.FindStringSubmatch(res); len(ss) == 2 {
+		return ss[1]
+	}
+	return ""
+}
+
+func countEntries(conn commandRunner, path, filter string) (int, error) {
+	res, err := conn.Run(fmt.Sprintf(":put [:len [%v find %v]]", path, filter))
+	if err != nil {
+		return 0, err
+	}
+	count, err := strconv.Atoi(strings.TrimSpace(res))
+	if err != nil {
+		// The reply can quote the command, so it is not part of the error.
+		return 0, fmt.Errorf("the router did not return a number")
+	}
+	return count, nil
 }

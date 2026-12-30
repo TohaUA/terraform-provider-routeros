@@ -13,9 +13,15 @@ go run ./tools/importer \
 
 If neither `ROS_PASSWORD` nor `MIKROTIK_PASSWORD` is set (or is empty), the tool prompts interactively on the terminal with echo disabled.
 
+## Import IDs
+
+The tool searches for each entry by its main fields. If several entries have the same values there, it also uses the other exported fields, except sensitive ones. If this does not leave exactly one entry, the import ID is `?`, and a warning and a comment above the `import` block name the problem. Set this ID by hand before you run Terraform.
+
+## Check the result
+
 Check the generated file before you use it:
 
-- `id = "?"` means that the tool did not find the `.id` of the object.
+- `id = "?"` means that the tool did not find a single matching object, see [Import IDs](#import-ids).
 - A required attribute that the export does not have gets a placeholder: `"?"`, `false`, `0` or `[]`, depending on its type. The log has no message about it.
 - `hosturl` is `https://` followed by the value of `-host`. If you gave an SSH port there, remove it.
 

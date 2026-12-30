@@ -39,14 +39,6 @@ func init() {
 	}
 }
 
-// testAccProviderFactories bypasses the mux. It only keeps tests from branches older than the mux compiling; new tests use
-// testAccProtoV6ProviderFactories. Remove it once no open branch needs it.
-var testAccProviderFactories = map[string]func() (*schema.Provider, error){
-	"routeros": func() (*schema.Provider, error) {
-		return testAccProvider, nil
-	},
-}
-
 func testSetTransportEnv(t *testing.T, testName string) {
 	host := reHost.FindStringSubmatch(os.Getenv("ROS_HOSTURL"))
 	switch {

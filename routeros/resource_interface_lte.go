@@ -119,7 +119,7 @@ func ResourceInterfaceLte() *schema.Resource {
 		if err != nil {
 			// API/REST client error.
 			ColorizedDebug(ctx, fmt.Sprintf(ErrorMsgPatch, err))
-			return diag.FromErr(err)
+			return updateFailed(resSchema, d, err)
 		}
 
 		// Resource not found.

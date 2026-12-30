@@ -160,7 +160,7 @@ func TestHCLRoundTrip(t *testing.T) {
 	}, "\n")
 
 	provider := routeros.NewProvider()
-	hclText := generateHCL(export, provider, func(path string, filter []string) string {
+	hclText := generateHCL(export, provider, func(path string, filter, _ []string) string {
 		// Also return an ID with special characters to verify importTemplate id escaping.
 		return `*1"a\b${x}%{y}`
 	}, `router"1`, `ad\min${u}%{v}`)
