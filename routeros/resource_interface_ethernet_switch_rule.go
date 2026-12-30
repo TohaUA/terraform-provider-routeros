@@ -190,12 +190,15 @@ func ResourceInterfaceEthernetSwitchRule() *schema.Resource {
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
 		UpdateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
-			// An empty list drops the packets, so a removed argument is left out and the router keeps its ports. The next plan
-			// shows the removal again.
-			if rawConfigAttr(d.GetRawConfig(), "new_dst_ports").IsNull() {
-				return ResourceUpdate(ctx, schemaWithSkipFields(resSchema, "new_dst_ports"), d, m)
+			// A rule with an empty new-dst-ports drops the packets, and what an empty mirror-ports does is not known. So a removed
+			// argument is left out, and the router keeps its ports. The next plan shows the removal again.
+			var removed []string
+			for _, name := range []string{"mirror_ports", "new_dst_ports"} {
+				if rawConfigAttr(d.GetRawConfig(), name).IsNull() {
+					removed = append(removed, name)
+				}
 			}
-			return ResourceUpdate(ctx, resSchema, d, m)
+			return ResourceUpdate(ctx, schemaWithSkipFields(resSchema, removed...), d, m)
 		},
 		DeleteContext: DefaultDelete(resSchema),
 

@@ -3,6 +3,7 @@ package routeros
 import (
 	"fmt"
 	"maps"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
@@ -412,8 +413,9 @@ func TestInterfacesReadOnlyFollowsArgument(t *testing.T) {
 	}
 }
 
-// For RouterOS an empty new-dst-ports means that the rule drops the packets, so only a configured [] may send it. After the
-// removal of the argument the router keeps its ports, as with v2.24.0, and every plan shows the removal again.
+// For RouterOS an empty new-dst-ports means that the rule drops the packets, so only a configured [] may send it. What an empty
+// mirror-ports does is not known, so it is the same there. After the removal of the argument the router keeps its ports, as
+// with v2.24.0, and every plan shows the removal again.
 func TestSwitchRuleKeepsRemovedPorts(t *testing.T) {
 	null := cty.NullVal(cty.Set(cty.String))
 	empty, ether2 := cty.SetValEmpty(cty.String), cty.SetVal([]cty.Value{cty.StringVal("ether2")})
@@ -428,59 +430,120 @@ func TestSwitchRuleKeepsRemovedPorts(t *testing.T) {
 		{"emptied", ether2, empty, true, "", "nothing"},
 		{"never configured", null, null, false, "", "nothing"},
 	} {
-		for _, transport := range testNames {
-			for _, framework := range []bool{false, true} {
-				t.Run(fmt.Sprintf("%s/%s/framework=%t", tc.name, transport, framework), func(t *testing.T) {
-					l := newLife(t, "routeros_interface_ethernet_switch_rule", transport, framework)
-					config := func(ports cty.Value, comment string) cty.Value {
-						return l.config(map[string]cty.Value{
-							"switch": cty.StringVal("switch1"), "ports": cty.ListVal([]cty.Value{cty.StringVal("ether1")}),
-							"new_dst_ports": ports, "comment": cty.StringVal(comment),
-						})
-					}
-					run := func(config cty.Value) string {
-						t.Helper()
+		for _, attribute := range []string{"mirror_ports", "new_dst_ports"} {
+			property := SnakeToKebab(attribute)
+			for _, transport := range testNames {
+				for _, framework := range []bool{false, true} {
+					t.Run(fmt.Sprintf("%s/%s/%s/framework=%t", attribute, tc.name, transport, framework), func(t *testing.T) {
+						l := newLife(t, "routeros_interface_ethernet_switch_rule", transport, framework)
+						config := func(ports cty.Value, comment string) cty.Value {
+							return l.config(map[string]cty.Value{
+								"switch": cty.StringVal("switch1"), "ports": cty.ListVal([]cty.Value{cty.StringVal("ether1")}),
+								attribute: ports, "comment": cty.StringVal(comment),
+							})
+						}
+						run := func(config cty.Value) string {
+							t.Helper()
+							if err := l.read(); err != nil {
+								t.Fatal(err)
+							}
+							action, planned, private, err := l.plan(config)
+							if err == nil && action != "nothing" {
+								err = l.apply(planned, private, config)
+							}
+							if err != nil {
+								t.Fatal(err)
+							}
+							return action
+						}
+						run(config(tc.before, "a"))
+						// The comment changes too, so there is always an update.
+						if action := run(config(tc.after, "b")); action != "update" || len(l.router.sets) != 1 {
+							t.Fatalf("%s with %v", action, l.router.sets)
+						}
+						value, sent := l.router.sets[0][property]
+						if sent != tc.sent || value != "" {
+							t.Errorf("sent %t %q, want %t", sent, value, tc.sent)
+						}
+						for id, row := range l.router.rows {
+							if row["comment"] == "b" && row[property] != tc.ports {
+								t.Errorf("the router has the ports %q in %s, want %q", row[property], id, tc.ports)
+							}
+						}
+						if left := l.state.GetAttr(attribute); !left.IsNull() && left.LengthInt() != 0 {
+							t.Errorf("the state has %#v after the update", left)
+						}
 						if err := l.read(); err != nil {
 							t.Fatal(err)
 						}
-						action, planned, private, err := l.plan(config)
-						if err == nil && action != "nothing" {
-							err = l.apply(planned, private, config)
+						read := l.state.GetAttr(attribute)
+						if tc.ports != "" && !read.RawEquals(ether2) || tc.ports == "" && !read.IsNull() && read.LengthInt() != 0 {
+							t.Errorf("the next read gives %#v", read)
 						}
-						if err != nil {
-							t.Fatal(err)
+						if again := run(config(tc.after, "b")); again != tc.again {
+							t.Errorf("the next plan: %s, want %s", again, tc.again)
 						}
-						return action
-					}
-					run(config(tc.before, "a"))
-					// The comment changes too, so there is always an update.
-					if action := run(config(tc.after, "b")); action != "update" || len(l.router.sets) != 1 {
-						t.Fatalf("%s with %v", action, l.router.sets)
-					}
-					value, sent := l.router.sets[0]["new-dst-ports"]
-					if sent != tc.sent || value != "" {
-						t.Errorf("sent %t %q, want %t", sent, value, tc.sent)
-					}
-					for id, row := range l.router.rows {
-						if row["comment"] == "b" && row["new-dst-ports"] != tc.ports {
-							t.Errorf("the router has the ports %q in %s, want %q", row["new-dst-ports"], id, tc.ports)
-						}
-					}
-					if left := l.state.GetAttr("new_dst_ports"); !left.IsNull() && left.LengthInt() != 0 {
-						t.Errorf("the state has %#v after the update", left)
-					}
-					if err := l.read(); err != nil {
-						t.Fatal(err)
-					}
-					read := l.state.GetAttr("new_dst_ports")
-					if tc.ports != "" && !read.RawEquals(ether2) || tc.ports == "" && !read.IsNull() && read.LengthInt() != 0 {
-						t.Errorf("the next read gives %#v", read)
-					}
-					if again := run(config(tc.after, "b")); again != tc.again {
-						t.Errorf("the next plan: %s, want %s", again, tc.again)
-					}
-				})
+					})
+				}
 			}
+		}
+	}
+}
+
+// The removal of an argument sends the same with both libraries. TestLivesAreTheSame cannot show it for these resources: its
+// router has no such port, so it refuses every update.
+func TestEthernetRemovalsAreTheSame(t *testing.T) {
+	for name, updates := range map[string]bool{
+		"routeros_interface_ethernet":     true,
+		"routeros_interface_ethernet_pon": false, // both arguments keep the value of the router
+	} {
+		removals := 0
+		for attribute, s := range NewProvider().ResourcesMap[name].Schema {
+			if s.ReadOnly() || s.Required || s.WriteOnly || strings.HasPrefix(attribute, "___") {
+				continue
+			}
+			first, second, _ := samples(s, s.AttributeType())
+			for _, value := range []cty.Value{first, second} {
+				for _, transport := range testNames {
+					var lives [2]string
+					for i, framework := range []bool{false, true} {
+						l := newLife(t, name, transport, framework)
+						l.router.rows["*1"] = MikrotikItem{".id": "*1", "name": "7", "default-name": "7"}
+						arguments := map[string]cty.Value{}
+						for required, s := range l.r.Schema {
+							if s.Required {
+								arguments[required], _, _ = samples(s, s.AttributeType())
+							}
+						}
+						arguments[attribute] = value
+						for step := range 3 {
+							if err := l.read(); err != nil {
+								t.Fatalf("%s %s: %v", name, attribute, err)
+							}
+							config := l.config(arguments)
+							l.router.sets = nil
+							action, planned, private, err := l.plan(config)
+							if err == nil && action != "nothing" {
+								err = l.apply(planned, private, config)
+							}
+							if err != nil {
+								t.Fatalf("%s %s: %v", name, attribute, err)
+							}
+							if step == 1 && len(l.router.sets) != 0 {
+								removals++
+							}
+							lives[i] += fmt.Sprintln(action, l.router.sets, l.router.rows["*1"])
+							delete(arguments, attribute)
+						}
+					}
+					if lives[0] != lives[1] {
+						t.Errorf("%s %s = %#v, removed, over %s:\nSDKv2\n%sFramework\n%s", name, attribute, value, transport, lives[0], lives[1])
+					}
+				}
+			}
+		}
+		if removals != 0 != updates {
+			t.Errorf("%s: %d removals sent an update", name, removals)
 		}
 	}
 }
