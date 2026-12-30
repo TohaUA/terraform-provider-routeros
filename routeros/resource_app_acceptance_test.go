@@ -3,6 +3,7 @@ package routeros
 import (
 	"fmt"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -72,7 +73,7 @@ func TestAccApp7251Deployment(t *testing.T) {
 	}
 	for _, transport := range testNames {
 		t.Run(transport, func(t *testing.T) {
-			base := func(disabled bool) string {
+			config := func(disabled bool, description string) string {
 				return providerConfig + fmt.Sprintf(`
 resource "routeros_app_settings" "test" {
   router_ip = "192.0.2.1"
@@ -81,8 +82,11 @@ resource "routeros_app" "test" {
   network = "internal"
   disabled = %t
   use_https = false
+  wait_for_running = true
+  cleanup_on_destroy = true
   yaml = <<-YAML
 name: tf-acc-app-running7251
+descr: %s
 services:
   worker:
     image: docker.io/library/alpine:3.22
@@ -92,7 +96,36 @@ services:
       ROUTER: "[networkRouterIP]"
 YAML
 }
-`, disabled)
+`, disabled, description)
+			}
+			base := func(disabled bool) string { return config(disabled, "created") }
+			// Logs how the state changes from just before an update, to see how long the old one stays.
+			stopWatch := func() {}
+			watch := func() {
+				client := testAccProvider.Meta().(Client)
+				stop, stopped, start := make(chan struct{}), make(chan struct{}), time.Now()
+				stopWatch = sync.OnceFunc(func() { close(stop); <-stopped })
+				t.Cleanup(stopWatch)
+				go func() {
+					defer close(stopped)
+					last := ""
+					for {
+						state := "no answer"
+						if rows, err := ReadItems(&ItemId{Name, "tf-acc-app-running7251"}, "/app", client); err == nil && len(*rows) == 1 {
+							row := (*rows)[0]
+							state = fmt.Sprintf("running=%q status=%q disabled=%q app-size=%q data-size=%q", row["running"], row["status"], row["disabled"], row["app-size"], row["data-size"])
+						}
+						if state != last {
+							t.Logf("%s after %s: %s", transport, time.Since(start).Round(time.Millisecond), state)
+							last = state
+						}
+						select {
+						case <-stop:
+							return
+						case <-time.After(100 * time.Millisecond):
+						}
+					}
+				}()
 			}
 			waitRunning := func(_ *terraform.State) error {
 				deadline := time.Now().Add(5 * time.Minute)
@@ -119,11 +152,68 @@ resource "routeros_app_%s" "%s" {
 				PreCheck: func() { testSetTransportEnv(t, transport) }, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				CheckDestroy: testCheckResourceDestroy("/app", "routeros_app"),
 				Steps: []resource.TestStep{
-					{Config: base(false), Check: waitRunning},
+					{Config: base(false), Check: resource.ComposeTestCheckFunc(
+						resource.TestCheckResourceAttr("routeros_app.test", "running", "true"),
+						resource.TestCheckResourceAttr("routeros_app.test", "status", ""),
+					)},
+					{PreConfig: watch, Config: config(false, "updated"), Check: func(*terraform.State) error {
+						time.Sleep(10 * time.Second)
+						stopWatch()
+						return nil
+					}},
 					{Config: base(false) + action("restart"), Check: waitRunning},
 					{Config: base(false) + action("restart") + action("update"), Check: waitRunning},
 					{Config: base(true)},
 					{Config: base(true) + action("cleanup")},
+				},
+			})
+		})
+	}
+}
+
+// The App stays disabled, so nothing is downloaded.
+func TestAccAppCatalog(t *testing.T) {
+	testAccPreCheck(t)
+	if os.Getenv("ROS_APP_TESTS") != "1" {
+		t.Skip("set ROS_APP_TESTS=1 on a disposable router with container package and container device mode enabled")
+	}
+	for _, transport := range testNames {
+		t.Run(transport, func(t *testing.T) {
+			config := func(outgoing bool) string {
+				return providerConfig + fmt.Sprintf(`
+data "routeros_apps" "catalog" {
+  filter = { custom = "false" }
+}
+resource "routeros_app" "test" {
+  name = nonsensitive(data.routeros_apps.catalog.data[0].name)
+  network_outgoing_access = %t
+}
+`, outgoing)
+			}
+			var name string
+			resource.Test(t, resource.TestCase{
+				PreCheck: func() { testSetTransportEnv(t, transport) }, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy: func(*terraform.State) error {
+					rows, err := ReadItems(&ItemId{Name, name}, "/app", testAccProvider.Meta().(Client))
+					if err != nil {
+						return err
+					}
+					if len(*rows) != 1 {
+						return fmt.Errorf("found %d catalog Apps %q after the destroy, want 1", len(*rows), name)
+					}
+					return nil
+				},
+				Steps: []resource.TestStep{
+					{Config: config(false), Check: resource.ComposeTestCheckFunc(
+						resource.TestCheckResourceAttr("routeros_app.test", "custom", "false"),
+						resource.TestCheckResourceAttr("routeros_app.test", "disabled", "true"),
+						resource.TestCheckResourceAttrWith("routeros_app.test", "name", func(value string) error {
+							name = value
+							return nil
+						}),
+					)},
+					{Config: config(true), Check: resource.TestCheckResourceAttr("routeros_app.test", "network_outgoing_access", "true")},
+					{ResourceName: "routeros_app.test", ImportState: true, ImportStateVerify: true},
 				},
 			})
 		})

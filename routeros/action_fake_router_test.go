@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"io"
 	"maps"
 	"net"
 	"net/http"
@@ -33,6 +34,7 @@ type fakeRouter struct {
 	version   string
 	files     []MikrotikItem
 	certs     []MikrotikItem
+	apps      []MikrotikItem
 	clients   []MikrotikItem // of the Wi-Fi interfaces
 	radios    []MikrotikItem
 	update    MikrotikItem
@@ -186,6 +188,8 @@ func (r *fakeRouter) execute(path string, args, query map[string]string) fakeRep
 		rows = r.certs
 	case wifiRegistrationTable:
 		rows = r.clients
+	case "/app":
+		rows = r.apps
 	case wifiRadio:
 		rows = r.radios
 	default:
@@ -286,7 +290,7 @@ func (r *fakeRouter) serveREST(w http.ResponseWriter, req *http.Request) {
 				query[name] = values[0]
 			}
 		}
-	} else if err := json.NewDecoder(req.Body).Decode(&args); err != nil {
+	} else if err := json.NewDecoder(req.Body).Decode(&args); err != nil && (req.Method != http.MethodDelete || err != io.EOF) {
 		http.Error(w, `{"error":400,"message":"Bad Request","detail":"no JSON object"}`, http.StatusBadRequest)
 		return
 	}

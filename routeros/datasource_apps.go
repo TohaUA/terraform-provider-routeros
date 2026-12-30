@@ -10,6 +10,9 @@ import (
 
 func DatasourceApps() *schema.Resource {
 	fields := ResourceApp().Schema
+	for _, name := range appSwitches {
+		delete(fields, name)
+	}
 	for name, field := range fields {
 		if strings.HasPrefix(name, "___") {
 			delete(fields, name)
@@ -17,7 +20,7 @@ func DatasourceApps() *schema.Resource {
 		}
 		field.Optional, field.Required, field.Computed = false, false, true
 		field.Default, field.ValidateFunc, field.DiffSuppressFunc = nil, nil, nil
-		field.DiffSuppressOnRefresh = false
+		field.DiffSuppressOnRefresh, field.ForceNew, field.ExactlyOneOf = false, false, nil
 	}
 	fields["id"] = &schema.Schema{Type: schema.TypeString, Computed: true}
 	s := map[string]*schema.Schema{
