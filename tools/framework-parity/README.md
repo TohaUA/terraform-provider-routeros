@@ -37,6 +37,7 @@ Before and after, for a resource that needs nothing else:
 | what you see | why | what to do |
 |---|---|---|
 | `STALE <menu> <attribute>` at the end of a run: a read-only attribute is one read behind after an update | the plan promised the old value, and Terraform holds the provider to it | `ComputedWhen: []string{"the attributes that change it"}` on the read-only attribute, or `computedWhen(PropMacAddressRo, KeyInterface)` for a shared one. A counter or a state such as `running` goes into `staleIsFine` |
+| the result of a command (`result_json`, `output`, `status`) is unknown in the plan of an update | every change runs the command again, and no read corrects a result that the plan has promised. `newCatalogAction` and `newAPI725Action` do this themselves | nothing. A resource with a `Read` that does nothing needs the same: `ComputedWhen` with every argument, on each read-only attribute that the update sets |
 | a test sees the configured map or text after an apply, not the one of the router | Terraform refuses any other result | read before the comparison; the next plan must still be empty |
 | "Provider produced inconsistent result after apply" for an attribute that is not in the configuration | the plan had a known value for it | `Computed: true` or `ComputedWhen` |
 | `TestCheckResourceAttr` sees the configured text after the first apply (`secp256r1`), not the form of the router (`prime256v1`) | the same reason; the next refresh stores the form of the router | in the test, check the value in a second step with the same configuration. An `ImportStateVerify` straight after it needs the same step before it |
@@ -63,7 +64,8 @@ These tests failed and still do, so whoever moves the resource has to deal with 
 | the same, but it changes on its own | `/interface/pppoe-server running`, `/ipv6/dhcp-client status`, `/ipv6/firewall/mangle invalid` | `staleIsFine`, if the resource shows no better reason |
 
 `routeros_mac_bootstrap`, `routeros_app`, `routeros_container`, `routeros_container_mounts`, `routeros_ip_ipsec_key` and
-`routeros_wireguard_keys` are not in `TestLivesAreTheSame`, so look at them by hand.
+`routeros_wireguard_keys` are not in `TestLivesAreTheSame` and `TestReadOnlyAttributesSettle`, so look at them by hand.
+In the tests nothing updates the resources in `noUpdateInLifeTest` and `noReadOnlyChange`, so look at those too.
 
 Two resources cannot move yet: `routeros_ipv6_nd_prefix` and `routeros_wifi_interworking` have attributes that begin with a
 digit, which the Framework refuses. The branch `feat/framework-digit-names` has a wrapper that serves them without a change for users. #114
@@ -87,6 +89,8 @@ A test that calls `Diff`, `Apply`, `Data` or `InternalValidate` of the SDK wraps
 | schema | `TestSchemaIsTheReleasedOne` | names, types, blocks, flags, limits, versions and identities are those of v2.24.0, for **every** name and with both libraries |
 | plans | `TestPlansAreTheSame` | both libraries plan the same action and value for every attribute: new, changed, removed, empty, null |
 | lives | `TestLivesAreTheSame` | create, change, change and plan with random configurations: both libraries plan the same action, send the same values and leave the same entry on the router of the tests |
+| commands | `TestCommandsSaveTheResultOfEachRun` | every command saves the result of each run, keeps the last one after a failed run, and shows an unknown result only if the command runs |
+| read-only attributes | `TestReadOnlyAttributesSettle` | if the router reports other values after an update, both libraries have the same ones in the state after the next read |
 | Terraform's rules | `refusedPlan`, `refusedResult` | no plan or result that Terraform refuses |
 | upgrade, live | `TestAccUpgrade<Lane>` | an object of v2.24.0 from the registry has an empty plan with the new code, also after an import by v2.24.0. The pilots also start from v2.23.0 |
 
