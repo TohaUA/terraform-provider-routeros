@@ -90,6 +90,13 @@ type values struct {
 // NewData returns the data for one operation of r.
 func (r *Resource) NewData(v Values) *ResourceData { return &ResourceData{Backend: r.newValues(v)} }
 
+func (d *values) identityValues() map[string]string {
+	if d.identity == nil {
+		return nil
+	}
+	return d.identity.Values
+}
+
 func (r *Resource) newValues(v Values) *values {
 	null := cty.NullVal(r.ImpliedType())
 	for _, object := range []*cty.Value{&v.State, &v.Plan, &v.Config} {

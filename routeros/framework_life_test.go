@@ -245,9 +245,8 @@ var notInLifeTest = []string{
 
 // The router of the tests refuses every update of these, so only their plans are compared.
 var noUpdateInLifeTest = []string{
-	"routeros_interface_ethernet", "routeros_interface_ethernet_pon", "routeros_interface_ethernet_switch_port",
-	"routeros_interface_ethernet_switch_port_isolation", "routeros_ip_hotspot_service_port", "routeros_ip_service",
-	"routeros_ip_ssh_known_hosts", "routeros_system_certificate_acme",
+	"routeros_interface_ethernet", "routeros_interface_ethernet_pon", "routeros_ip_ssh_known_hosts",
+	"routeros_system_certificate_acme",
 }
 
 // clearedByFramework are properties that only the Framework clears for an explicit [] in a block without another value. The SDK
@@ -274,11 +273,23 @@ func TestLivesAreTheSame(t *testing.T) {
 			updates := 0
 			for seed := range 4 {
 				sdk, framework := newLife(t, name, testNames[seed%2], false), newLife(t, name, testNames[seed%2], true)
+				if seed/2%2 == 1 {
+					sdk.resetRemoved()
+					framework.resetRemoved()
+				}
 				random := rand.New(rand.NewSource(int64(seed)))
-				config := randomConfig(random, sdk.r, cty.NilVal)
+				next := func(prior cty.Value) cty.Value { return randomConfig(random, sdk.r, prior) }
+				if selector, ok := rowSelectors[resourceMenu(sdk.r)]; ok {
+					sdk.twoRows()
+					framework.twoRows()
+					next = func(prior cty.Value) cty.Value {
+						return withAttribute(randomConfig(random, sdk.r, prior), selector, cty.StringVal([]string{"a", "b"}[random.Intn(2)]))
+					}
+				}
+				config := next(cty.NilVal)
 				for step := range 4 {
 					if step == 1 || step == 2 {
-						config = randomConfig(random, sdk.r, config)
+						config = next(config)
 					}
 					steps++
 					action := sameStep(t, fmt.Sprintf("seed %d, step %d", seed, step), sdk, framework, config)
@@ -447,9 +458,91 @@ func TestIgnoredAttributeOfCustomizeDiff(t *testing.T) {
 	}
 }
 
+// rowOf is an entry with a value for each attribute.
+func rowOf(r *schema.Resource, id, name string) MikrotikItem {
+	row := MikrotikItem{}
+	for attribute, s := range r.Schema {
+		if strings.HasPrefix(attribute, "___") || attribute == "id" || attribute == "dynamic" {
+			continue
+		}
+		switch s.Type {
+		case schema.TypeBool:
+			row[wireName(r.Schema, attribute)] = "true"
+		case schema.TypeInt, schema.TypeFloat:
+			row[wireName(r.Schema, attribute)] = "7"
+		case schema.TypeString:
+			row[wireName(r.Schema, attribute)] = "7"
+		default:
+			row[wireName(r.Schema, attribute)] = "1,2"
+		}
+	}
+	row[".id"], row["name"], row["dynamic"] = id, name, "false"
+	return row
+}
+
+// resetRemoved sets reset_removed_attributes = true.
+func (l *life) resetRemoved() {
+	l.server.provider.SetMeta(resetTestClient{Client: l.server.provider.Meta().(Client), extra: &ExtraParams{ResetRemovedAttributes: true}})
+}
+
+func (l *life) twoRows() {
+	l.router.rows = map[string]MikrotikItem{"*1": rowOf(l.r, "*1", "a"), "*2": rowOf(l.r, "*2", "b")}
+}
+
+// A change of a row selector makes what is not configured unknown. The other entry must not get zero values for it.
+func TestOtherRowGetsNoZeroValues(t *testing.T) {
+	tested := map[string]bool{}
+	for name, r := range NewProvider().ResourcesMap {
+		selector, ok := rowSelectors[resourceMenu(r)]
+		if !ok {
+			continue
+		}
+		for _, transport := range testNames {
+			t.Run(name+"/"+transport, func(t *testing.T) {
+				var sent [2][]MikrotikItem
+				for i := range sent {
+					l := newLife(t, name, transport, i == 1)
+					l.twoRows()
+					for _, row := range []string{"a", "b"} {
+						l.router.sets = nil
+						config := map[string]cty.Value{selector: cty.StringVal(row)}
+						for attribute, s := range l.r.Schema {
+							if s.Required && attribute != selector {
+								config[attribute], _, _ = samples(s, s.AttributeType())
+							}
+						}
+						_, planned, private, err := l.plan(l.config(config))
+						if err == nil {
+							err = l.apply(planned, private, l.config(config))
+						}
+						if err != nil {
+							t.Fatalf("framework %v, row %s: %v", i == 1, row, err)
+						}
+						if err := l.read(); err != nil {
+							t.Fatal(err)
+						}
+					}
+					sent[i] = l.router.sets
+				}
+				if len(sent[0]) == 0 || !reflect.DeepEqual(sent[0], sent[1]) {
+					t.Errorf("sent %v, SDK %v", sent[1], sent[0])
+				}
+				tested[resourceMenu(r)] = true
+			})
+		}
+	}
+	if len(tested) != len(rowSelectors) {
+		t.Errorf("tested only %v", tested)
+	}
+}
+
 func TestVlanMacAddressFollowsTheInterface(t *testing.T) {
-	for _, framework := range []bool{false, true} {
-		l := newLife(t, "routeros_interface_vlan", "REST", framework)
+	// SDKv2 has the old address after an update over the API.
+	for _, c := range []struct {
+		transport string
+		framework bool
+	}{{"REST", false}, {"REST", true}, {"API", true}} {
+		l := newLife(t, "routeros_interface_vlan", c.transport, c.framework)
 		l.router.hook = func(_ string, arguments map[string]string) (string, bool) {
 			if parent := arguments["interface"]; parent != "" {
 				for _, row := range l.router.rows {
@@ -469,8 +562,97 @@ func TestVlanMacAddressFollowsTheInterface(t *testing.T) {
 				t.Fatal(err)
 			}
 			if mac := l.state.GetAttr("mac_address"); !mac.RawEquals(cty.StringVal("mac of " + parent)) {
-				t.Errorf("framework %v: mac_address is %#v on %s", framework, mac, parent)
+				t.Errorf("%+v: mac_address is %#v on %s", c, mac, parent)
 			}
+		}
+	}
+}
+
+// The other entry does not print everything. What the first one had is no value of it.
+func TestOtherRowKeepsNoReportedValue(t *testing.T) {
+	for _, transport := range testNames {
+		l := newLife(t, "routeros_ip_hotspot_service_port", transport, true)
+		l.twoRows()
+		delete(l.router.rows["*2"], "ports")
+		for _, row := range []string{"a", "b"} {
+			config := l.config(map[string]cty.Value{"name": cty.StringVal(row)})
+			_, planned, private, err := l.plan(config)
+			if err == nil {
+				err = l.apply(planned, private, config)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ports := l.state.GetAttr("ports"); ports.IsNull() != (row == "b") {
+				t.Errorf("%s: ports of row %s is %#v", transport, row, ports)
+			}
+		}
+	}
+}
+
+// A block that an update adds can have a value that only the router knows.
+func TestUnknownValueInBlockIsRead(t *testing.T) {
+	for _, transport := range testNames {
+		l := newLife(t, "routeros_routing_bgp_connection", transport, true)
+		l.router.always = MikrotikItem{"local.default-address": "192.0.2.1"}
+		block := func(name string, values map[string]cty.Value) cty.Value {
+			attributes := map[string]cty.Value{}
+			for attribute, s := range l.r.Schema[name].Elem.(*schema.Resource).Schema {
+				attributes[attribute] = cty.NullVal(s.AttributeType())
+			}
+			maps.Copy(attributes, values)
+			return cty.ListVal([]cty.Value{cty.ObjectVal(attributes)})
+		}
+		values := map[string]cty.Value{"name": cty.StringVal("a"), "as": cty.StringVal("1")}
+		for _, role := range []string{"", "ebgp"} {
+			if role != "" {
+				values["local"] = block("local", map[string]cty.Value{"role": cty.StringVal(role)})
+			}
+			_, planned, private, err := l.plan(l.config(values))
+			if err == nil {
+				err = l.apply(planned, private, l.config(values))
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		local := l.state.GetAttr("local").AsValueSlice()
+		if len(local) != 1 || !local[0].GetAttr("default_address").RawEquals(cty.StringVal("192.0.2.1")) {
+			t.Errorf("%s: local is %#v", transport, local)
+		}
+	}
+}
+
+// The reset of a removed attribute comes into the plan after the attributes that depend on it.
+func TestResetMakesComputedWhenUnknown(t *testing.T) {
+	forEachResetTransport(t, "routeros_interface_vlan", resetRemoved, nil, func(t *testing.T, core *unsetCore, _ *ExtraParams) {
+		core.router.hook = func(command string, arguments map[string]string) (string, bool) {
+			if mtu := arguments["mtu"]; mtu != "" {
+				core.router.always = MikrotikItem{"l2mtu": map[string]string{"1400": "11", "1500": "22"}[mtu]}
+			}
+			return "", false
+		}
+		config := unsetConfig{"name": cty.StringVal("a"), "vlan_id": cty.NumberIntVal(5), "interface": cty.StringVal("ether1"), "mtu": cty.StringVal("1400")}
+		core.apply(config)
+		if got := core.state.GetAttr("l2mtu"); !got.RawEquals(cty.NumberIntVal(11)) {
+			t.Fatalf("l2mtu is %#v", got)
+		}
+		delete(config, "mtu")
+		if planned, _ := core.plan(config); planned.GetAttr("l2mtu").IsKnown() {
+			t.Errorf("mtu: %#v -> %#v, but the plan promises the old l2mtu", core.state.GetAttr("mtu"), planned.GetAttr("mtu"))
+		}
+		core.apply(config)
+		if got := core.state.GetAttr("l2mtu"); !got.RawEquals(cty.NumberIntVal(22)) {
+			t.Errorf("l2mtu is %#v after the reset", got)
+		}
+	})
+}
+
+// A reset cannot select another entry, so it needs no other unknown values.
+func TestRowSelectorsAreNeverReset(t *testing.T) {
+	for name, r := range NewProvider().ResourcesMap {
+		if selector, ok := rowSelectors[resourceMenu(r)]; ok && !r.Schema[selector].Required {
+			t.Errorf("%s: %s can be removed", name, selector)
 		}
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"crypto/ed25519"
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -186,7 +187,18 @@ resource "routeros_tool_fetch" "test725" {
 `
 			resource.Test(t, resource.TestCase{
 				PreCheck: func() { testAccPreCheck(t); testSetTransportEnv(t, transport) }, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
-				Steps: []resource.TestStep{{Config: config, Check: resource.TestCheckResourceAttr("routeros_tool_fetch.test725", "status", "finished")}},
+				Steps: []resource.TestStep{
+					{Config: config, Check: resource.ComposeTestCheckFunc(
+						resource.TestCheckResourceAttr("routeros_tool_fetch.test725", "status", "finished"),
+						resource.TestMatchResourceAttr("routeros_tool_fetch.test725", "data", regexp.MustCompile(`"name"`)),
+					)},
+					// The command runs again and has another result.
+					{Config: strings.Replace(config, "/system/identity", "/system/resource", 1), Check: resource.ComposeTestCheckFunc(
+						resource.TestCheckResourceAttr("routeros_tool_fetch.test725", "status", "finished"),
+						resource.TestMatchResourceAttr("routeros_tool_fetch.test725", "data", regexp.MustCompile(`"board-name"`)),
+						resource.TestMatchResourceAttr("routeros_tool_fetch.test725", "result_json", regexp.MustCompile(`board-name`)),
+					)},
+				},
 			})
 		})
 	}
