@@ -830,13 +830,379 @@ resource "routeros_ip_traffic_flow_target" "test" {
 		importOf: "routeros_ip_traffic_flow_target.test", importID: "dst_address=192.0.2.1",
 		change: [2]string{"2055", "2056"},
 	},
+
+	{
+		name: "routeros_ip_address",
+		config: `
+resource "routeros_ip_address" "test" {
+  interface = "bridge"
+  address   = "172.16.255.1/24"
+  comment   = ""
+  disabled  = false
+}
+`,
+		importOf: "routeros_ip_address.test", importID: "address=172.16.255.1/24",
+		change: [2]string{`comment   = ""`, `comment   = "changed"`},
+	},
+	{
+		name: "routeros_ip_address",
+		config: `
+resource "routeros_ip_address" "moved" {
+  interface = "bridge"
+  address   = "172.16.254.1/24"
+}
+`,
+		change: [2]string{`"bridge"`, `"ether4"`},
+	},
+	{
+		name: "routeros_ip_address",
+		config: `
+resource "routeros_ip_address" "renumbered" {
+  interface = "bridge"
+  address   = "172.16.252.1/24"
+}
+`,
+		change: [2]string{"252.1/24", "251.1/24"},
+	},
+	{
+		name: "routeros_ip_address",
+		config: `
+resource "routeros_ip_address" "point" {
+  interface = "bridge"
+  address   = "172.16.253.1/32"
+  network   = "172.16.253.2"
+}
+`,
+		importOf: "routeros_ip_address.point", importID: "address=172.16.253.1/32",
+		change: [2]string{"253.2", "253.3"},
+	},
+	{
+		name: "routeros_ip_arp",
+		config: `
+resource "routeros_ip_arp" "test" {
+  address     = "192.0.2.50"
+  interface   = "bridge"
+  mac_address = "00:11:22:33:44:aa"
+  comment     = ""
+  disabled    = false
+  published   = false
+}
+`,
+		importOf: "routeros_ip_arp.test", importID: "192.0.2.50,bridge",
+		change: [2]string{"44:aa", "44:bb"},
+	},
+	{
+		name: "routeros_ip_cloud",
+		config: `
+resource "routeros_ip_cloud" "test" {
+  ddns_enabled         = true
+  ddns_update_interval = "600"
+  update_time          = "false"
+}
+`,
+		importOf: "routeros_ip_cloud.test", importID: ".",
+		change: [2]string{`"600"`, `"15m"`},
+	},
+	{
+		name: "routeros_ip_cloud_advanced",
+		config: `
+resource "routeros_ip_cloud_advanced" "test" {
+  use_local_address = false
+}
+`,
+		importOf: "routeros_ip_cloud_advanced.test", importID: ".",
+		change: [2]string{"false", "true"},
+	},
+	{
+		name: "routeros_ip_route",
+		config: `
+resource "routeros_ip_route" "test" {
+  dst_address   = "198.51.100.0/24"
+  gateway       = "192.0.2.1"
+  check_gateway = "ping"
+  comment       = ""
+  disabled      = false
+  distance      = 1
+}
+`,
+		importOf: "routeros_ip_route.test", importID: "dst_address=198.51.100.0/24",
+		change: [2]string{"192.0.2.1", "bridge"},
+	},
+	{
+		name: "routeros_ip_route",
+		config: `
+resource "routeros_ip_route" "minimal" {
+  dst_address = "203.0.113.0/24"
+  gateway     = "bridge"
+}
+`,
+		importOf: "routeros_ip_route.minimal", importID: "dst_address=203.0.113.0/24",
+		change: [2]string{`"bridge"`, `"ether4"`},
+	},
+	{
+		// Telnet, because the tests need the API and REST.
+		name: "routeros_ip_service",
+		config: `
+resource "routeros_ip_service" "test" {
+  numbers  = "telnet"
+  port     = 23
+  disabled = true
+  address  = ""
+}
+`,
+		importOf: "routeros_ip_service.test", importID: "telnet",
+		change:        [2]string{"= 23", "= 2323"},
+		importUpdates: []string{"numbers"}, // an import sets only the name
+	},
+	{
+		name: "routeros_ip_smb",
+		config: `
+resource "routeros_ip_smb" "test" {
+  enabled    = "no"
+  domain     = "UPGRADE"
+  comment    = "upgrade"
+  interfaces = ["bridge"]
+}
+`,
+		importOf: "routeros_ip_smb.test", importID: ".",
+		change: [2]string{`"UPGRADE"`, `"CHANGED"`},
+	},
+	{
+		name: "routeros_ip_ssh_known_hosts",
+		config: `
+resource "routeros_ip_ssh_known_hosts" "test" {
+  host    = "192.0.2.10"
+  key     = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDtqJ7zOtqQtYqOo0CpvDXNlMhV3HeJDpjrASKGLWdop"
+  comment = ""
+}
+`,
+	},
+	{
+		name: "routeros_ip_ssh_known_hosts",
+		config: `
+resource "routeros_ip_ssh_known_hosts" "commented" {
+  host    = "192.0.2.11"
+  key     = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDtqJ7zOtqQtYqOo0CpvDXNlMhV3HeJDpjrASKGLWdop"
+  comment = "known-host-upgrade"
+}
+`,
+		importOf: "routeros_ip_ssh_known_hosts.commented", importID: "comment=known-host-upgrade", // host=192.0.2.11 finds nothing
+	},
+	{
+		name: "routeros_ip_ssh_server",
+		config: `
+resource "routeros_ip_ssh_server" "test" {
+  strong_crypto           = false
+  password_authentication = "yes-if-no-key"
+  forwarding_enabled      = "no"
+}
+`,
+		importOf: "routeros_ip_ssh_server.test", importID: ".",
+		change: [2]string{`"no"`, `"both"`},
+	},
+	{
+		// No import: RouterOS 7.26 does not report the size, so v2.24.0 updates it after an import, on 7.26 only.
+		name: "routeros_ip_ssh_server",
+		config: `
+resource "routeros_ip_ssh_server" "key" {
+  host_key_size = 2048
+}
+`,
+		change: [2]string{"2048", "1024"},
+	},
+	{
+		name: "routeros_ip_ipsec_identity",
+		config: `
+resource "routeros_ip_ipsec_peer" "of_identity" {
+  name    = "peer-of-identity"
+  address = "192.0.2.1/32"
+}
+
+resource "routeros_ip_ipsec_identity" "test" {
+  peer              = routeros_ip_ipsec_peer.of_identity.name
+  auth_method       = "pre-shared-key"
+  secret            = "12345678"
+  secret_wo_version = 1
+  certificate       = ""
+  comment           = ""
+  disabled          = false
+  generate_policy   = "no"
+}
+`,
+		change: [2]string{`comment           = ""`, `comment           = "changed"`},
+	},
+	{
+		name: "routeros_ip_ipsec_identity",
+		config: `
+resource "routeros_ip_ipsec_peer" "of_minimal" {
+  name    = "peer-of-minimal"
+  address = "192.0.2.1/32"
+}
+
+resource "routeros_ip_ipsec_identity" "minimal" {
+  peer = routeros_ip_ipsec_peer.of_minimal.name
+}
+`,
+		importOf: "routeros_ip_ipsec_identity.minimal", importID: "peer=peer-of-minimal",
+	},
+	{
+		name: "routeros_ip_ipsec_key",
+		config: `
+resource "routeros_ip_ipsec_key" "test" {
+  name     = "key-upgrade"
+  key_size = 2048
+}
+`,
+		importOf: "routeros_ip_ipsec_key.test", importID: "name=key-upgrade",
+	},
+	{
+		name: "routeros_ip_ipsec_mode_config",
+		config: `
+resource "routeros_ip_ipsec_mode_config" "test" {
+  name             = "mode-config-upgrade"
+  address          = "192.0.2.1"
+  split_include    = ["192.0.2.0/24", "198.51.100.0/24"]
+  split_dns        = []
+  src_address_list = ""
+  static_dns       = ""
+}
+`,
+		importOf: "routeros_ip_ipsec_mode_config.test", importID: "name=mode-config-upgrade",
+		change: [2]string{`, "198.51.100.0/24"`, ""},
+	},
+	{
+		name: "routeros_ip_ipsec_mode_config",
+		config: `
+resource "routeros_ip_ipsec_mode_config" "minimal" {
+  name      = "mode-config-upgrade-min"
+  responder = false
+}
+`,
+		importOf: "routeros_ip_ipsec_mode_config.minimal", importID: "name=mode-config-upgrade-min",
+	},
+	{
+		name: "routeros_ip_ipsec_peer",
+		config: `
+resource "routeros_ip_ipsec_peer" "test" {
+  name          = "peer-upgrade"
+  address       = "192.0.2.1/32"
+  exchange_mode = "ike2"
+  comment       = ""
+  disabled      = false
+  passive       = false
+}
+`,
+		importOf: "routeros_ip_ipsec_peer.test", importID: "name=peer-upgrade",
+		change: [2]string{"passive       = false", "passive       = true"},
+	},
+	{
+		name: "routeros_ip_ipsec_peer",
+		config: `
+resource "routeros_ip_ipsec_peer" "minimal" {
+  name = "peer-upgrade-min"
+}
+`,
+		importOf: "routeros_ip_ipsec_peer.minimal", importID: "name=peer-upgrade-min",
+	},
+	{
+		name: "routeros_ip_ipsec_policy",
+		config: `
+resource "routeros_ip_ipsec_policy" "test" {
+  src_address = "192.0.2.0/24"
+  dst_address = "198.51.100.0/24"
+  group       = "default"
+  proposal    = "default"
+  template    = true
+  comment     = ""
+  disabled    = false
+}
+`,
+		importOf: "routeros_ip_ipsec_policy.test", importID: "dst_address=198.51.100.0/24",
+		change: [2]string{"198.51.100.0", "203.0.113.0"},
+	},
+	{
+		name: "routeros_ip_ipsec_policy_group",
+		config: `
+resource "routeros_ip_ipsec_policy_group" "test" {
+  name    = "group-upgrade"
+  comment = ""
+}
+`,
+		importOf: "routeros_ip_ipsec_policy_group.test", importID: "name=group-upgrade",
+		change: [2]string{`comment = ""`, `comment = "changed"`},
+	},
+	{
+		name: "routeros_ip_ipsec_profile",
+		config: `
+resource "routeros_ip_ipsec_profile" "test" {
+  name           = "profile-upgrade"
+  hash_algorithm = "sha256"
+  enc_algorithm  = ["aes-192", "aes-256"]
+  dh_group       = ["ecp384", "ecp521"]
+  dpd_interval   = "120"
+  lifebytes      = 0
+  nat_traversal  = false
+}
+`,
+		importOf: "routeros_ip_ipsec_profile.test", importID: "name=profile-upgrade",
+		change: [2]string{`"aes-192", `, ""},
+	},
+	{
+		name: "routeros_ip_ipsec_profile",
+		config: `
+resource "routeros_ip_ipsec_profile" "minimal" {
+  name = "profile-upgrade-min"
+}
+`,
+		importOf: "routeros_ip_ipsec_profile.minimal", importID: "name=profile-upgrade-min",
+	},
+	{
+		name: "routeros_ip_ipsec_proposal",
+		config: `
+resource "routeros_ip_ipsec_proposal" "test" {
+  name            = "proposal-upgrade"
+  auth_algorithms = ["sha256", "sha512"]
+  lifetime        = "2700"
+  pfs_group       = "none"
+  comment         = ""
+  disabled        = false
+}
+`,
+		importOf: "routeros_ip_ipsec_proposal.test", importID: "name=proposal-upgrade",
+		change: [2]string{`, "sha512"`, ""},
+	},
+	{
+		name: "routeros_ip_ipsec_proposal",
+		config: `
+resource "routeros_ip_ipsec_proposal" "minimal" {
+  name = "proposal-upgrade-min"
+}
+`,
+		importOf: "routeros_ip_ipsec_proposal.minimal", importID: "name=proposal-upgrade-min",
+	},
+	{
+		name: "routeros_ip_ipsec_settings",
+		config: `
+resource "routeros_ip_ipsec_settings" "test" {
+  accounting       = false
+  interim_update   = "60"
+  xauth_use_radius = false
+}
+`,
+		importOf: "routeros_ip_ipsec_settings.test", importID: ".",
+		change: [2]string{`"60"`, `"2m"`},
+	},
 }
 
 func TestAccUpgradeIP(t *testing.T) { testUpgrades(t, ipUpgrades) }
 
 func TestLaneIPIsCovered(t *testing.T) {
 	testLaneIsCovered(t, frameworkLaneIP, ipUpgrades, map[string]string{
-		"routeros_ip_dns import": "the resource has no import",
+		"routeros_ip_cloud_back_to_home_file_settings_remove_certificate": "a virtual router has no certificate to remove, and refuses the command",
+		"routeros_ip_cloud_back_to_home_user":                             "a virtual router does not have the menu: \"no such command prefix\"",
+		"routeros_ip_dns import":                                          "the resource has no import",
+		"routeros_ip_ipsec_key change":                                    "v2.24.0 and the new code send key_size with a new name, which RouterOS refuses; a new size replaces the key",
+		"routeros_ip_ssh_known_hosts change":                              "RouterOS cannot change an entry, so every change replaces it",
 	})
 }
 
@@ -884,6 +1250,31 @@ func TestIPValuesOfTheRouterFollowTheUpdate(t *testing.T) {
 			"routeros_ip_firewall_mangle", "passthrough", "passthrough",
 			arguments{"chain": text("forward"), "action": text("accept")},
 			arguments{"chain": text("forward"), "action": text("mark-connection"), "new_connection_mark": text("a")}, "", "true",
+		},
+		{
+			"routeros_ip_arp", "status", "status",
+			arguments{"address": text("192.0.2.9"), "interface": text("a"), "mac_address": text("00:00:5E:00:53:01")},
+			arguments{"address": text("192.0.2.9"), "interface": text("b"), "mac_address": text("00:00:5E:00:53:01")}, "failed", "permanent",
+		},
+		{
+			"routeros_ip_cloud", "dns_name", "dns-name",
+			arguments{"ddns_enabled": text("auto")},
+			arguments{"ddns_enabled": text("yes")}, "", "test.example",
+		},
+		{
+			"routeros_ip_route", "ecmp", "ecmp",
+			arguments{"gateway": text("192.0.2.1"), "distance": cty.NumberIntVal(2)},
+			arguments{"gateway": text("192.0.2.1"), "distance": cty.NumberIntVal(1)}, "false", "true",
+		},
+		{
+			"routeros_ip_route", "hw_offloaded", "hw-offloaded",
+			arguments{"gateway": text("192.0.2.1")},
+			arguments{"gateway": text("192.0.2.1"), "suppress_hw_offload": cty.True}, "true", "false",
+		},
+		{
+			"routeros_ip_address", "network", "network",
+			arguments{"interface": text("bridge"), "address": text("192.0.2.1/24")},
+			arguments{"interface": text("bridge"), "address": text("198.51.100.1/24")}, "192.0.2.0", "198.51.100.0",
 		},
 	} {
 		for _, c := range []struct {

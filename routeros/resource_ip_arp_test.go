@@ -228,6 +228,9 @@ func TestAccIpArpTest_basic(t *testing.T) {
 							resource.TestCheckResourceAttr(testIpArpEther3, "interface", "arp-test-br2"),
 						),
 					},
+					{ // the refresh stores the MAC address in the form of the router, for the comparison with the import
+						Config: testAccIpArpConfigUpdated(),
+					},
 					{
 						ResourceName:      testIpArpEther2,
 						ImportState:       true,

@@ -328,8 +328,12 @@ func TestResetRemovedIPService(t *testing.T) {
 		core.apply(config(set))
 
 		planned, private := core.plan(unsetConfig{"numbers": cty.StringVal("www"), "port": cty.NumberIntVal(443)})
-		if got := privateKeys(private, resetKeysField); len(got) != 0 || !planned.GetAttr("max_sessions").RawEquals(cty.NumberIntVal(5)) {
+		if got := privateKeys(private, resetKeysField); len(got) != 0 {
 			t.Errorf("the plan resets %v on a service that never had it", got)
+		}
+		// The other service has a value of its own.
+		if got := planned.GetAttr("max_sessions"); got.IsKnown() {
+			t.Errorf("max_sessions = %#v", got)
 		}
 
 		wantText(t, core.planWarnings(config(nil)), "certificate, vrf")

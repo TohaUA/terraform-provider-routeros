@@ -67,8 +67,9 @@ func ResourceIpCloud() *schema.Resource {
 			},
 		},
 		"dns_name": {
-			Type:     schema.TypeString,
-			Computed: true,
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"ddns_enabled", "back_to_home_vpn"},
 			Description: "Shows the DNS name of the device: its serial number followed by `.sn.mynetname.net`. This field is " +
 				"visible only after the name is registered.",
 		},
@@ -85,8 +86,9 @@ func ResourceIpCloud() *schema.Resource {
 				"after at least one IP Cloud request was successfully completed.",
 		},
 		"status": {
-			Type:     schema.TypeString,
-			Computed: true,
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"ddns_enabled", "back_to_home_vpn"},
 			Description: "State of the last request to the cloud server, for example `updating...` (no reply yet), `updated` (the " +
 				"cloud server confirmed the request) or `failed to connect` (the cloud server did not answer).",
 		},

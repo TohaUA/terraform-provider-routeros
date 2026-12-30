@@ -95,7 +95,7 @@ func ResourceIpService() *schema.Resource {
 		},
 		KeyDisabled:   PropDisabledRw,
 		KeyDynamic:    PropDynamicRo,
-		KeyInvalid:    PropInvalidRo,
+		KeyInvalid:    computedWhen(PropInvalidRo, KeyDisabled, "certificate"),
 		KeyLockoutAck: PropLockoutAck,
 		"max_sessions": {
 			Type:             schema.TypeInt,

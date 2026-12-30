@@ -95,6 +95,7 @@ func ResourceIpSSHServer() *schema.Resource {
 	}
 
 	addAPI725Fields(resSchema)
+	resSchema["host_key_fingerprint"] = computedWhen(resSchema["host_key_fingerprint"], "host_key_size", "host_key_type")
 	return &schema.Resource{
 		CreateContext: DefaultSystemCreate(resSchema),
 		ReadContext:   DefaultSystemRead(resSchema),
