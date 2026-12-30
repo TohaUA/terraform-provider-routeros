@@ -164,8 +164,8 @@ func systemClockReadKeepingApplied(ctx context.Context, s map[string]*schema.Sch
 // systemClockCapture records the date and time the resource data holds before a
 // read replaces them with the router's: the planned values during an apply, the
 // stored ones during a refresh. An empty planned value is a field the
-// configuration leaves out, and the router's reading may stand in for it. An
-// empty stored value means nothing has been applied, and it has to stay empty:
+// configuration leaves out: a new resource gets the router's reading, an update
+// keeps the empty value of the plan. An empty stored value means nothing has been applied, and it has to stay empty:
 // the router's reading would pass for an applied value on the next plan.
 func systemClockCapture(d *schema.ResourceData, refresh bool) map[string]string {
 	applied := map[string]string{}
