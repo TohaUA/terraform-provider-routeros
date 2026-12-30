@@ -36,7 +36,7 @@ Before and after, for a resource that needs nothing else:
 
 | what you see | why | what to do |
 |---|---|---|
-| `STALE <menu> <attribute>` at the end of a run: a read-only attribute is one read behind after an update | the plan promised the old value, and Terraform holds the provider to it | `ComputedWhen: []string{"the attributes that change it"}` on the read-only attribute, or `computedWhen(PropMacAddressRo, KeyInterface)` for a shared one. A counter or a state such as `running` goes into `staleIsFine` |
+| `STALE <menu> <attribute>` at the end of a run: a read-only attribute, or a `Computed` one that is not configured, is one read behind after an update | the plan promised the old value, and Terraform holds the provider to it | `ComputedWhen: []string{"the attributes that change it"}` on the attribute (a configured value still wins), or `computedWhen(PropMacAddressRo, KeyInterface)` for a shared one. A counter or a state such as `running` goes into `staleIsFine` |
 | the result of a command (`result_json`, `output`, `status`) is unknown in the plan of an update | every change runs the command again, and no read corrects a result that the plan has promised. `newCatalogAction` and `newAPI725Action` do this themselves | nothing. A resource with a `Read` that does nothing needs the same: `ComputedWhen` with every argument, on each read-only attribute that the update sets |
 | an update does one more `print` | RouterOS answers a `set` over the native API without the entry, and over REST without a property that has no value, so `Apply` reads the attributes and blocks that were unknown in the plan and that the update did not set. A failed read is a warning, and the old values stay | nothing |
 | a test sees the configured map or text after an apply, not the one of the router | Terraform refuses any other result | read before the comparison; the next plan must still be empty |
@@ -90,6 +90,7 @@ A test that calls `Diff`, `Apply`, `Data` or `InternalValidate` of the SDK wraps
 | schema | `TestSchemaIsTheReleasedOne` | names, types, blocks, flags, limits, versions and identities are those of v2.24.0, for **every** name and with both libraries |
 | plans | `TestPlansAreTheSame` | both libraries plan the same action and value for every attribute: new, changed, removed, empty, null |
 | lives | `TestLivesAreTheSame` | create, change, change and plan with random configurations: both libraries plan the same action, send the same values and leave the same entry on the router of the tests |
+| removals | `TestRemovalsAreTheSame` | the removal of an attribute, also in a block, leaves the same on the router with both libraries. A difference needs a reason in `removalDiffers` |
 | commands | `TestCommandsSaveTheResultOfEachRun` | every command saves the result of each run, keeps the last one after a failed run, and shows an unknown result only if the command runs |
 | read-only attributes | `TestReadOnlyAttributesSettle` | if the router reports other values after an update, both libraries have the same ones in the state after the next read |
 | Terraform's rules | `refusedPlan`, `refusedResult` | no plan or result that Terraform refuses |
@@ -121,16 +122,20 @@ What no check covers:
   next refresh.
 - A `CustomizeDiff` that looks at a removed attribute runs before its reset, with both libraries.
 - A failed update of a resource that is no command, compared with SDKv2, and an ID that changes with the row.
+- `TestLivesAreTheSame` runs only a few random configurations for each resource, so it can miss a removal that differs.
+  `TestRemovalsAreTheSame` removes each attribute for that reason, but with one value for each, or both of a bool. It does not test an explicit
+  empty value such as `x = ""`, commands, what a replacement sends, and what is in `removalNotReached` or `notInLifeTest`.
 - Attributes that an update of the test router does not reach: see `noUpdateInLifeTest`, `noReadOnlyChange` and `notInLifeTest`.
 
 Known differences, found with more random configurations than the tests run:
 
 | resource | SDKv2 | Framework |
 |---|---|---|
-| `routeros_interface_ethernet_switch_rule`, `mirror_ports` or `new_dst_ports` removed | plans the removal, but sends the old value | sends an empty value. **For `new_dst_ports` RouterOS takes that as "drop the packet"**, so it needs an unset before the resource moves |
+| `routeros_interface_ethernet_switch_rule`, `mirror_ports` or `new_dst_ports` removed | plans the removal, but sends the old value | sends an empty value. **For `new_dst_ports` RouterOS takes that as "drop the packet"**, so the resource has to leave the property out of the update when it moves |
 | `routeros_interface_ipip`, `allow_fast_path` removed with an `ipsec_secret` and a reset | sends both, although they exclude each other | error before the update |
 | `routeros_routing_bgp_vpn`, `filter_chain = ""` in a block | sends nothing | sends the empty value |
 | `routeros_interface_ethernet_switch` for a switch that does not exist | no error, and no object in the state | "the object is gone after the create" |
+| an update leads to another row, and the read after it fails | read-only attributes keep the values of the old row | they are null until the next refresh. The old ones could stay for ever if the new row does not print them |
 | a command whose reply lacks a text such as `status` | `""` | null |
 
 ## How it works
@@ -180,3 +185,8 @@ lower version is read with the current schema.
 
 **A new object** can show "(known after apply)" for an argument that is not configured, where SDKv2 showed nothing. A
 `count` or `for_each` that depends on such an attribute of a new object no longer plans. That belongs in the release notes.
+
+**An update** shows "(known after apply)" for each attribute with `ComputedWhen` as soon as one of its arguments changes, even
+if the value stays the same in the end. Then a `for_each` on it no longer plans, and an argument with `ForceNew` that gets it
+plans a replacement of its resource. So `ComputedWhen` lists only arguments that can really change the value, and an attribute
+that people reference, such as a name or an address, deserves the most care.

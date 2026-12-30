@@ -89,7 +89,8 @@ func (r *Resource) Apply(ctx context.Context, v Values, meta any) Result {
 		reported := state
 		state = r.keepPlanned(state, planned)
 		for name, s := range r.Schema {
-			if Stale != nil && !d.isNew && s.ReadOnly() && !sameValue(state.GetAttr(name), reported.GetAttr(name)) {
+			if Stale != nil && !d.isNew && s.Computed && v.Config.GetAttr(name).IsNull() &&
+				sameValue(attribute(v.State, name), planned.GetAttr(name)) && !sameValue(state.GetAttr(name), reported.GetAttr(name)) {
 				Stale(r, name)
 			}
 		}
@@ -131,8 +132,8 @@ func (r *Resource) readUnset(ctx context.Context, d *values, state, planned cty.
 	return state, diags
 }
 
-// Stale is a hook for tests. An update calls it for a read-only attribute that the router changed although the plan had
-// promised the old value. Such an attribute can need ComputedWhen.
+// Stale is a hook for tests. An update calls it for a Computed attribute that is not configured, and that the router changed
+// although the plan had promised the old value. Such an attribute can need ComputedWhen.
 var Stale func(r *Resource, attribute string)
 
 // keepPlanned puts the planned values back where the router reports others: Terraform refuses a result that differs from
