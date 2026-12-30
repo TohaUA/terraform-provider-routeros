@@ -12,7 +12,8 @@ const testCapsManManagerAddress = "routeros_capsman_manager.test_manager"
 const testCapsManManagerInterfaceAddress = "routeros_capsman_manager_interface.test_manager_interface"
 
 func TestAccCapsManManagerTest_basic(t *testing.T) {
-	t.Skip("legacy wireless/CAPsMAN v1 requires the optional wireless package not installed on RouterOS 7.25 CHR")
+	testAccPreCheck(t)
+	skipWithoutWirelessPackage(t)
 
 	for _, name := range testNames {
 		t.Run(name, func(t *testing.T) {

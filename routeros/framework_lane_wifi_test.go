@@ -2,6 +2,7 @@ package routeros
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -359,7 +360,370 @@ resource "routeros_interface_wifi_network_radio" "test" {
 }
 `
 
+// wirelessUpgrades need the optional wireless package.
+var wirelessUpgrades = []upgradeCase{
+	{
+		name: "routeros_capsman_aaa",
+		config: `
+resource "routeros_capsman_aaa" "test" {
+  called_format  = "ssid"
+  interim_update = "disabled"
+  mac_caching    = "disabled"
+  mac_mode       = "as-username-and-password"
+}
+`,
+		importOf: "routeros_capsman_aaa.test", importID: ".",
+		change: [2]string{`"ssid"`, `"mac"`},
+	},
+	{
+		name: "routeros_capsman_access_list",
+		config: `
+resource "routeros_capsman_access_list" "test" {
+  action                      = "accept"
+  allow_signal_out_of_range   = "20s"
+  ap_tx_limit                 = 0
+  client_to_client_forwarding = false
+  comment                     = "upgrade"
+  disabled                    = false
+  interface                   = "any"
+  mac_address                 = "02:00:00:00:52:01"
+  mac_mask                    = "FF:FF:FF:00:00:00"
+  private_passphrase          = "tf-acc-upgrade"
+  radius_accounting           = false
+  signal_range                = "-120..-85"
+  ssid_regexp                 = ""
+  vlan_id                     = 7
+  vlan_mode                   = "use-tag"
+}
+`,
+		importOf: "routeros_capsman_access_list.test", importID: "comment=upgrade",
+		change: [2]string{`"-120..-85"`, `"-120..-80"`},
+	},
+	{
+		name: "routeros_capsman_access_list",
+		config: `
+resource "routeros_capsman_access_list" "minimal" {
+  comment = "upgrade-min"
+}
+`,
+		importOf: "routeros_capsman_access_list.minimal", importID: "comment=upgrade-min",
+	},
+	{
+		name: "routeros_capsman_channel",
+		config: `
+resource "routeros_capsman_channel" "test" {
+  name                  = "channel-upgrade"
+  band                  = "2ghz-b/g/n"
+  comment               = ""
+  control_channel_width = "10mhz"
+  extension_channel     = "eCee"
+  frequency             = [2412]
+  reselect_interval     = "1h"
+  save_selected         = false
+  secondary_frequency   = ["disabled"]
+  skip_dfs_channels     = true
+  tx_power              = 0
+}
+`,
+		importOf: "routeros_capsman_channel.test", importID: "name=channel-upgrade",
+		change: [2]string{"[2412]", "[2412, 2437]"},
+	},
+	{
+		name: "routeros_capsman_configuration",
+		config: `
+resource "routeros_capsman_channel" "configuration" {
+  name = "channel-upgrade-configuration"
+}
+
+resource "routeros_capsman_security" "configuration" {
+  name = "security-upgrade-configuration"
+}
+
+resource "routeros_capsman_configuration" "test" {
+  name                 = "configuration-upgrade"
+  comment              = ""
+  country              = "no_country_set"
+  disconnect_timeout   = "1s150ms"
+  distance             = "indoors"
+  frame_lifetime       = "0.12"
+  guard_interval       = "long"
+  hide_ssid            = false
+  hw_protection_mode   = "rts-cts"
+  hw_retries           = 0
+  keepalive_frames     = "enabled"
+  load_balancing_group = ""
+  max_sta_count        = 1
+  mode                 = "ap"
+  rx_chains            = [1, 3]
+  ssid                 = "upgrade"
+  tx_chains            = [0, 2]
+  channel = {
+    config    = routeros_capsman_channel.configuration.name
+    frequency = "2412"
+  }
+  datapath = {
+    vlan_id = "7"
+  }
+  rates = {
+    basic = "1Mbps,6Mbps"
+  }
+  security = {
+    config     = routeros_capsman_security.configuration.name
+    passphrase = "tf-acc-upgrade"
+  }
+}
+`,
+		importOf: "routeros_capsman_configuration.test", importID: "name=configuration-upgrade",
+		change: [2]string{"    frequency = \"2412\"\n", ""},
+	},
+	{
+		name: "routeros_capsman_datapath",
+		config: `
+resource "routeros_capsman_datapath" "test" {
+  name                        = "datapath-upgrade"
+  arp                         = "local-proxy-arp"
+  bridge                      = "bridge"
+  bridge_cost                 = 100
+  bridge_horizon              = 200
+  client_to_client_forwarding = false
+  comment                     = ""
+  interface_list              = "static"
+  l2mtu                       = 1450
+  local_forwarding            = false
+  mtu                         = 1500
+  vlan_id                     = 101
+  vlan_mode                   = "no-tag"
+}
+`,
+		importOf: "routeros_capsman_datapath.test", importID: "name=datapath-upgrade",
+		change: [2]string{"= 101", "= 102"},
+	},
+	{
+		name: "routeros_capsman_interface",
+		config: `
+resource "routeros_capsman_channel" "interface" {
+  name = "channel-upgrade-interface"
+}
+
+resource "routeros_capsman_interface" "test" {
+  name        = "cap-upgrade"
+  comment     = ""
+  disabled    = true
+  mac_address = "02:00:00:00:52:02"
+  radio_mac   = "02:00:00:00:52:03"
+  channel = {
+    config    = routeros_capsman_channel.interface.name
+    frequency = "2412"
+  }
+  security = {
+    passphrase = "tf-acc-upgrade"
+  }
+}
+`,
+		importOf: "routeros_capsman_interface.test", importID: "name=cap-upgrade",
+		change: [2]string{`"2412"`, `"2437"`},
+	},
+	{
+		name: "routeros_capsman_manager",
+		config: `
+resource "routeros_capsman_manager" "test" {
+  enabled                  = false
+  package_path             = ""
+  require_peer_certificate = false
+  upgrade_policy           = "require-same-version"
+}
+`,
+		importOf: "routeros_capsman_manager.test", importID: ".",
+		change: [2]string{`"require-same-version"`, `"suggest-same-version"`},
+	},
+	{
+		name:   "routeros_capsman_manager_interface",
+		config: capsManManagerInterfaceUpgrade,
+		change: [2]string{"= true", "= false"},
+	},
+	{
+		name: "routeros_capsman_provisioning",
+		config: `
+resource "routeros_capsman_configuration" "provisioning" {
+  name = "configuration-upgrade-provisioning"
+}
+
+resource "routeros_capsman_provisioning" "test" {
+  action               = "create-disabled"
+  comment              = "upgrade"
+  common_name_regexp   = ""
+  disabled             = false
+  hw_supported_modes   = ["gn", "an"]
+  ip_address_ranges    = []
+  master_configuration = routeros_capsman_configuration.provisioning.name
+  name_prefix          = "cap-"
+  slave_configurations = [routeros_capsman_configuration.provisioning.name]
+}
+`,
+		importOf: "routeros_capsman_provisioning.test", importID: "comment=upgrade",
+		change: [2]string{`["gn", "an"]`, `["gn"]`},
+	},
+	{
+		name: "routeros_capsman_rates",
+		config: `
+resource "routeros_capsman_rates" "test" {
+  name              = "rates-upgrade"
+  basic             = ["6Mbps", "1Mbps", "5.5Mbps"]
+  comment           = ""
+  ht_basic_mcs      = ["mcs-7", "mcs-0"]
+  ht_supported_mcs  = ["mcs-3", "mcs-8"]
+  supported         = ["9Mbps", "2Mbps"]
+  vht_basic_mcs     = "none"
+  vht_supported_mcs = "mcs0-9,mcs0-7"
+}
+`,
+		importOf: "routeros_capsman_rates.test", importID: "name=rates-upgrade",
+		change: [2]string{`["mcs-3", "mcs-8"]`, `["mcs-3"]`},
+	},
+	{
+		name: "routeros_capsman_security",
+		config: `
+resource "routeros_capsman_security" "test" {
+  name                  = "security-upgrade"
+  authentication_types  = ["wpa2-psk", "wpa-eap"]
+  comment               = ""
+  disable_pmkid         = false
+  eap_methods           = "eap-tls,passthrough"
+  eap_radius_accounting = false
+  encryption            = ["tkip", "aes-ccm"]
+  group_encryption      = "aes-ccm"
+  group_key_update      = "60m"
+  passphrase            = "tf-acc-upgrade"
+  tls_certificate       = "none"
+  tls_mode              = "verify-certificate"
+}
+`,
+		importOf: "routeros_capsman_security.test", importID: "name=security-upgrade",
+		change: [2]string{`["tkip", "aes-ccm"]`, `["aes-ccm"]`},
+	},
+	{
+		name: "routeros_interface_wireless_access_list",
+		config: `
+resource "routeros_interface_wireless_access_list" "test" {
+  allow_signal_out_of_range = "10s"
+  ap_tx_limit               = 0
+  authentication            = true
+  comment                   = "upgrade"
+  disabled                  = false
+  forwarding                = false
+  mac_address               = "02:00:00:00:52:04"
+  management_protection_key = ""
+  private_pre_shared_key    = "tf-acc-upgrade"
+  signal_range              = "-100..100"
+  time                      = "3h3m-5h,mon,tue,wed,thu,fri"
+  vlan_mode                 = "default"
+}
+`,
+		importOf: "routeros_interface_wireless_access_list.test", importID: "comment=upgrade",
+		change: [2]string{`"-100..100"`, `"-90..100"`},
+	},
+	{
+		name: "routeros_interface_wireless_access_list",
+		config: `
+resource "routeros_interface_wireless_access_list" "minimal" {
+  comment = "upgrade-min"
+}
+`,
+		importOf: "routeros_interface_wireless_access_list.minimal", importID: "comment=upgrade-min",
+	},
+	{
+		name: "routeros_interface_wireless_cap",
+		config: `
+resource "routeros_interface_wireless_cap" "test" {
+  caps_man_addresses   = ["192.0.2.1"]
+  caps_man_names       = []
+  discovery_interfaces = ["ether1"]
+  enabled              = false
+  lock_to_caps_man     = false
+  static_virtual       = false
+}
+`,
+		importOf: "routeros_interface_wireless_cap.test", importID: ".",
+		change: [2]string{`["192.0.2.1"]`, `["192.0.2.1", "192.0.2.2"]`},
+	},
+	{
+		name: "routeros_interface_wireless_connect_list",
+		config: `
+resource "routeros_interface_wireless_connect_list" "test" {
+  allow_signal_out_of_range = "10s"
+  area_prefix               = ""
+  comment                   = "upgrade"
+  connect                   = true
+  disabled                  = false
+  interface                 = "all"
+  mac_address               = "02:00:00:00:52:05"
+  signal_range              = "-100..100"
+  ssid                      = "upgrade"
+  three_gpp                 = ""
+  wireless_protocol         = "any"
+}
+`,
+		importOf: "routeros_interface_wireless_connect_list.test", importID: "comment=upgrade",
+		change: [2]string{`"-100..100"`, `"-90..100"`},
+	},
+	{
+		name: "routeros_interface_wireless_security_profiles",
+		config: `
+resource "routeros_interface_wireless_security_profiles" "test" {
+  name                      = "profile-upgrade"
+  authentication_types      = ["wpa2-psk", "wpa-psk"]
+  comment                   = ""
+  disable_pmkid             = false
+  group_key_update          = "300s"
+  interim_update            = "0s"
+  management_protection_key = ""
+  mode                      = "dynamic-keys"
+  mschapv2_username         = ""
+  radius_eap_accounting     = false
+  static_key_0              = ""
+  supplicant_identity       = "upgrade"
+  wpa_pre_shared_key        = "tf-acc-upgrade"
+  wpa2_pre_shared_key       = "tf-acc-upgrade2"
+}
+`,
+		importOf: "routeros_interface_wireless_security_profiles.test", importID: "name=profile-upgrade",
+		change: [2]string{`["wpa2-psk", "wpa-psk"]`, `["wpa2-psk"]`},
+	},
+	{
+		name: "routeros_interface_wireless_security_profiles",
+		config: `
+resource "routeros_interface_wireless_security_profiles" "minimal" {
+  name = "profile-upgrade-min"
+}
+`,
+		importOf: "routeros_interface_wireless_security_profiles.minimal", importID: "name=profile-upgrade-min",
+	},
+}
+
+const capsManManagerInterfaceUpgrade = `
+resource "routeros_capsman_manager_interface" "test" {
+  comment   = ""
+  disabled  = false
+  forbid    = true
+  interface = "ether2"
+}
+`
+
 func TestAccUpgradeWifi(t *testing.T) { testUpgrades(t, wifiUpgrades) }
+
+func TestAccUpgradeWifiWireless(t *testing.T) {
+	testAccPreCheck(t)
+	skipWithoutWirelessPackage(t)
+	testUpgrades(t, wirelessUpgrades)
+}
+
+func TestAccUpgradeWifiWirelessImportByID(t *testing.T) {
+	testAccPreCheck(t)
+	skipWithoutWirelessPackage(t)
+	testUpgradeOfImportByID(t, "routeros_capsman_manager_interface", "/caps-man/manager/interface", capsManManagerInterfaceUpgrade, MikrotikItem{
+		"forbid": "yes", "interface": "ether2",
+	})
+}
 
 // An import of these takes only an id, and only the router knows the id.
 func TestAccUpgradeWifiImportByID(t *testing.T) {
@@ -402,7 +766,9 @@ func testUpgradeOfImportByID(t *testing.T, name, menu, config string, row Mikrot
 }
 
 func TestLaneWifiIsCovered(t *testing.T) {
-	testLaneIsCovered(t, frameworkLaneWifi, wifiUpgrades, map[string]string{
+	testLaneIsCovered(t, frameworkLaneWifi, slices.Concat(wifiUpgrades, wirelessUpgrades), map[string]string{
+		"routeros_interface_wireless":                  "a wireless interface needs a radio, and the test router has none",
+		"routeros_capsman_manager_interface import":    "TestAccUpgradeWifiWirelessImportByID has it, because only the router knows the id",
 		"routeros_interface_wifi_sniffer":              "RouterOS has no such settings, so every create, update and import fails",
 		"routeros_interface_wifi_network_radio import": "TestAccUpgradeWifiImportByID has it, because only the router knows the id",
 	})
