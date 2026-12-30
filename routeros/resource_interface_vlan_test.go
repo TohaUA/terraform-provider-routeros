@@ -2,6 +2,7 @@ package routeros
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
@@ -35,6 +36,42 @@ func TestAccInterfaceVlanTest(t *testing.T) {
 				},
 			})
 
+		})
+	}
+}
+
+// The address follows the interface, and the state has the new one without another refresh.
+func TestAccInterfaceVlanFollowsTheInterface(t *testing.T) {
+	config := func(parent string) string {
+		return providerConfig + fmt.Sprintf(`
+resource "routeros_interface_bridge" "a" {
+  name      = "tf-vlan-a"
+  auto_mac  = false
+  admin_mac = "02:00:00:00:0A:01"
+}
+resource "routeros_interface_bridge" "b" {
+  name      = "tf-vlan-b"
+  auto_mac  = false
+  admin_mac = "02:00:00:00:0B:01"
+}
+resource "routeros_interface_vlan" "test" {
+  name      = "tf-vlan-moves"
+  vlan_id   = 904
+  interface = routeros_interface_bridge.%s.name
+}
+`, parent)
+	}
+	for _, name := range testNames {
+		t.Run(name, func(t *testing.T) {
+			resource.Test(t, resource.TestCase{
+				PreCheck:                 func() { testAccPreCheck(t); testSetTransportEnv(t, name) },
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/interface/vlan", "routeros_interface_vlan"),
+				Steps: []resource.TestStep{
+					{Config: config("a"), Check: resource.TestCheckResourceAttr("routeros_interface_vlan.test", "mac_address", "02:00:00:00:0A:01")},
+					{Config: config("b"), Check: resource.TestCheckResourceAttr("routeros_interface_vlan.test", "mac_address", "02:00:00:00:0B:01")},
+				},
+			})
 		})
 	}
 }
