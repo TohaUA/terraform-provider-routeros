@@ -529,7 +529,7 @@ func ResourceInterfaceBridgePort() *schema.Resource {
 		"point_to_point_port":    {"point_to_point"},
 		"port_id":                {"priority"},
 		"role":                   tree,
-		"root_path_cost":         {"internal_path_cost", "path_cost"},
+		"root_path_cost":         {"path_cost"},
 		"sending_rstp":           nil,
 		"status":                 nil,
 	} {

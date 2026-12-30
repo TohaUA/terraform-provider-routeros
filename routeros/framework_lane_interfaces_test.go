@@ -388,7 +388,7 @@ func TestInterfacesReadOnlyFollowsArgument(t *testing.T) {
 			"edge_port": port + " edge", "edge_port_discovery": port + " edge", "external_fdb_status": port + " learn", "forwarding": port + " auto_isolate" + tree,
 			"hw": "disabled", "hw_offload": port + " horizon hw tag_stacking", "hw_offload_group": port + " horizon hw tag_stacking", "inactive": port,
 			"last_topology_change": port + tree, "learning": port + " auto_isolate learn" + tree, "point_to_point_port": port + " point_to_point",
-			"port_id": port + " priority", "role": port + tree, "root_path_cost": port + " internal_path_cost path_cost",
+			"port_id": port + " priority", "role": port + tree, "root_path_cost": port + " path_cost",
 			"sending_rstp": port, "status": port,
 		},
 		"routeros_interface_ethernet":             {"loop_protect_status": "loop_protect", "running": "disable_running_check disabled"},
