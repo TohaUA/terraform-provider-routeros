@@ -458,7 +458,8 @@ func (s *sdkServer) PlanResourceChange(ctx context.Context, req *tfprotov5.PlanR
 	if extra.ResetRemovedAttributes && len(resp.RequiresReplace) == 0 && !selectsOtherRow(r, prior, planned) {
 		var kept []string
 		planned = withPriorElements(planned, prior, slices.DeleteFunc(slices.Clone(names), func(name string) bool {
-			return r.Schema[name].DiffSuppressFunc == nil
+			// The recordedSkips show the removal of an element themselves.
+			return r.Schema[name].DiffSuppressFunc == nil || slices.Contains(recordedSkips[menu], name)
 		}))
 		if planned, resets, kept = planResets(r, names, recorded, prior, planned, config); len(kept) != 0 {
 			resp.Diagnostics = append(resp.Diagnostics, protoWarning(

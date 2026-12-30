@@ -69,12 +69,19 @@ var sameProperty = map[string]map[string]string{
 		"cmd": "cmd_args", "cmd_args": "cmd", "entrypoint": "entrypoint_args", "entrypoint_args": "entrypoint",
 		"envlist": "envlists", "envlists": "envlist", "mounts": "mountlists", "mountlists": "mounts",
 	},
+	"/container/mounts": {"list": KeyName},
 }
 
 // configuresProperty also finds a key that the configuration sets under its other name.
 func configuresProperty(r *schema.Resource, config cty.Value, configured keyValues, key string) bool {
 	other, ok := sameProperty[resourceMenu(r)][key]
 	return configured.configures(key) || ok && r.Schema[other] != nil && !config.GetAttr(other).IsNull()
+}
+
+// removesProperty says that the plan already shows the removal of the property under its other name.
+func removesProperty(r *schema.Resource, prior, planned cty.Value, key string) bool {
+	other, ok := sameProperty[resourceMenu(r)][key]
+	return ok && r.Schema[other] != nil && !prior.GetAttr(other).RawEquals(planned.GetAttr(other))
 }
 
 // rowAttributes name the entry that a resource manages. They are no settings of it.
@@ -262,7 +269,9 @@ func planResets(r *schema.Resource, names, recorded []string, prior, planned, co
 			}
 		case atReset(r, prior, key, value):
 		case !ok || never:
-			kept = append(kept, key)
+			if !removesProperty(r, prior, planned, key) {
+				kept = append(kept, key)
+			}
 		default:
 			planned = withKey(planned, config, key, reset.planned)
 			resets = append(resets, key)

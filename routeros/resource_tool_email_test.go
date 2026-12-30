@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
 const testToolEmail = "routeros_tool_email.email"
@@ -19,8 +20,17 @@ func TestAccToolEmailTest_basic(t *testing.T) {
 					testSetTransportEnv(t, name)
 				},
 				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
-				// No destroy check: the e-mail settings are a single menu that cannot be
-				// removed, and destroying the resource only drops it from state.
+				// The e-mail settings are a single menu that cannot be removed, and destroying
+				// the resource only drops it from state. A user that stays on the router is a
+				// difference for the next test.
+				CheckDestroy: func(*terraform.State) error {
+					c := testAccProvider.Meta().(Client)
+					path := "/tool/e-mail"
+					if c.GetTransport() == TransportREST {
+						path += "/set"
+					}
+					return c.SendRequest(crudPost, &URL{Path: path}, MikrotikItem{"user": ""}, nil)
+				},
 				Steps: []resource.TestStep{
 					{
 						Config: testAccToolEmailConfig("password", 1),
