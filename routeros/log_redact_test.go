@@ -302,6 +302,7 @@ func TestSensitiveSecretsInventory(t *testing.T) {
 		{false, "routeros_interface_wireless_security_profiles", "mschapv2_password"},
 		{false, "routeros_system_ntp_server", "auth_key"},
 		{false, "routeros_file", "contents"},
+		{false, "routeros_zerotier", "identity"},
 		{true, "routeros_files", "files.contents"},
 		{true, "routeros_wifi_easy_connect", "qr_code"},
 	} {
