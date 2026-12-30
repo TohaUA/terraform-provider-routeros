@@ -9,7 +9,8 @@ Refs #113 and #114. The first part is the recipe for a lane, the second explains
 2. Add the name to the list. The declaration of the resource stays as it is.
 3. Add an upgrade case to `routeros/framework_lane_<lane>_test.go`, next to `TestAccUpgrade<Lane>` and
    `TestLane<Lane>IsCovered`. Copy `framework_lane_pilot_test.go`. Take the configuration of the acceptance test and add
-   some empty values (`comment = ""`, `disabled = false`, `limit = 0`). Add `importID` where an import works. If the test
+   some empty values (`comment = ""`, `disabled = false`, `limit = 0`). Add `importID` where an import works, and `importUpdates` if v2.23.0
+   itself updates attributes after its own import. If the test
    router cannot have the object, give the reason in the map of `testLaneIsCovered`.
 4. Run the offline tests of the resource. They use the library that serves it, through `newUnsetCore` or
    `testAccProtoV6ProviderFactories`, and they fail for a plan or a result that Terraform would refuse.

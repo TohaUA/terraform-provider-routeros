@@ -86,6 +86,7 @@ resource "routeros_routing_bgp_vpn" "test" {
 }
 `,
 		importOf: "routeros_routing_bgp_vpn.test", importID: "name=bgp-vpn-upgrade",
+		importUpdates: []string{"export", "import"}, // an import does not read the blocks
 	},
 	{
 		name: "routeros_interface_wireguard",

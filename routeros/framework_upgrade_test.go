@@ -24,6 +24,10 @@ type upgradeCase struct {
 
 	// importID also checks a state that v2.23.0 has imported, for the resource address in importOf.
 	importOf, importID string
+
+	// importUpdates are the attributes that v2.23.0 itself updates in the first apply after its import. The new code still has
+	// to plan nothing after that.
+	importUpdates []string
 }
 
 // testUpgrades creates each object with the released provider from the Terraform Registry. Then the new code has to read this
@@ -58,8 +62,7 @@ func testUpgrades(t *testing.T, cases []upgradeCase) {
 						{
 							ExternalProviders: released,
 							Config:            config + fmt.Sprintf("\nimport {\n  to = %s\n  id = %q\n}\n", tc.importOf, tc.importID),
-							// If v2.23.0 plans a change itself, the case says nothing about the upgrade.
-							ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{noChange{}}},
+							ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{noChange{except: tc.importUpdates}}},
 						},
 						upgraded,
 					}
@@ -80,10 +83,10 @@ func testUpgrades(t *testing.T, cases []upgradeCase) {
 	}
 }
 
-// noChange refuses every change of a resource and names the attributes, never their values: one can be a secret.
-type noChange struct{}
+// noChange refuses every change of a resource, except for the update of exactly these attributes. It names the attributes, never their values: one can be a secret.
+type noChange struct{ except []string }
 
-func (noChange) CheckPlan(_ context.Context, req plancheck.CheckPlanRequest, resp *plancheck.CheckPlanResponse) {
+func (c noChange) CheckPlan(_ context.Context, req plancheck.CheckPlanRequest, resp *plancheck.CheckPlanResponse) {
 	var errs []error
 	for _, r := range req.Plan.ResourceChanges {
 		if r.Change.Actions.NoOp() || r.Change.Actions.Read() {
@@ -103,7 +106,10 @@ func (noChange) CheckPlan(_ context.Context, req plancheck.CheckPlanRequest, res
 			names[name] = names[name] || value == true
 		}
 		maps.DeleteFunc(names, func(_ string, changed bool) bool { return !changed })
-		errs = append(errs, fmt.Errorf("%s: the plan is %v, for %v", r.Address, r.Change.Actions, slices.Sorted(maps.Keys(names))))
+		changed := slices.Sorted(maps.Keys(names))
+		if len(c.except) == 0 || !r.Change.Actions.Update() || !slices.Equal(changed, c.except) {
+			errs = append(errs, fmt.Errorf("%s: the plan is %v, for %v", r.Address, r.Change.Actions, changed))
+		}
 	}
 	resp.Error = errors.Join(errs...)
 }
