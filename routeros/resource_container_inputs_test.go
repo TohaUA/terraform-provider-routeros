@@ -338,6 +338,40 @@ func TestContainerListsStay(t *testing.T) {
 	})
 }
 
+// An import only fills the new names. A configuration with the former ones must not restart the container for that.
+func TestContainerFormerNamesAfterImport(t *testing.T) {
+	forEachContainer(t, func(t *testing.T, core *unsetCore, commands *[]string) {
+		core.apply(containerConfig(unsetConfig{"mountlists": textSet("a", "b"), "envlists": textSet("e")}))
+		core.read()
+		*commands = nil
+
+		config := containerConfig(unsetConfig{"mounts": textSet("b", "a"), "envlist": cty.StringVal("e")})
+		core.wantEmptyPlan(config)
+		if len(*commands) != 0 {
+			t.Errorf("commands %v", *commands)
+		}
+
+		config["comment"] = cty.StringVal("new")
+		core.apply(config)
+		if row := core.router.row(); row["mountlists"] != "a,b" || row["envlists"] != "e" || row["comment"] != "new" {
+			t.Errorf("row after an unrelated update = %v", row)
+		}
+		core.wantNoChange(config)
+
+		config["mounts"], config["envlist"] = textSet("a"), cty.StringVal("f")
+		core.apply(config)
+		if row := core.router.row(); row["mountlists"] != "a" || row["envlists"] != "f" {
+			t.Errorf("row after a change = %v", row)
+		}
+		core.wantNoChange(config)
+		core.router.hand(MikrotikItem{"envlists": "x"})
+		core.apply(config)
+		if row := core.router.row(); row["envlists"] != "f" {
+			t.Errorf("row after a change on the router = %v", row)
+		}
+	})
+}
+
 func TestContainerFormerState(t *testing.T) {
 	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
 		// Somebody has set at the console what the former provider could not.

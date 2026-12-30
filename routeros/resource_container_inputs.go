@@ -47,6 +47,61 @@ func replacedBy(newer string) schema.SchemaDiffSuppressFunc {
 	}
 }
 
+// formerName is replacedBy for a list attribute that has a new name. An import only fills the new name, so it also hides
+// the difference as long as the router has exactly the lists that the configuration names.
+func formerName(newer string) schema.SchemaDiffSuppressFunc {
+	return func(k, old, new string, d *schema.ResourceData) bool {
+		name, _, _ := strings.Cut(k, ".")
+		if !isConfigured(d, name) {
+			return isConfigured(d, newer)
+		}
+		if former, _ := d.GetChange(name); len(listNames(former)) != 0 {
+			return false
+		}
+		configured, known := configuredLists(d, name)
+		current, _ := d.GetChange(newer)
+		return known && len(configured) != 0 && slices.Equal(configured, listNames(current))
+	}
+}
+
+// listNames returns the sorted names of a text or a set.
+func listNames(value interface{}) []string {
+	var names []string
+	switch value := value.(type) {
+	case string:
+		if value != "" {
+			names = strings.Split(value, ",")
+		}
+	case *schema.Set:
+		for _, name := range value.List() {
+			names = append(names, name.(string))
+		}
+	}
+	slices.Sort(names)
+	return names
+}
+
+// configuredLists returns the sorted names that the configuration has. The planned value has none while formerName hides
+// the difference.
+func configuredLists(d *schema.ResourceData, name string) (names []string, known bool) {
+	value := rawConfigAttr(d.GetRawConfig(), name)
+	switch {
+	case !value.IsWhollyKnown():
+		return nil, false
+	case value.IsNull():
+		return nil, true
+	case value.Type() == cty.String:
+		return listNames(value.AsString()), true
+	}
+	for _, element := range value.AsValueSlice() {
+		if !element.IsNull() {
+			names = append(names, element.AsString())
+		}
+	}
+	slices.Sort(names)
+	return names, true
+}
+
 func argumentsProperty(text, description string) *schema.Schema {
 	return &schema.Schema{
 		Type:             schema.TypeList,
@@ -217,18 +272,22 @@ func containerArgumentsCustomizeDiff(_ context.Context, d *schema.ResourceDiff, 
 func containerInputs(d *schema.ResourceData) MikrotikItem {
 	item := configuredLimits(d, "memory_max", "swap_max", "shm_size")
 	set := func(name string) string { return ListToString(d.Get(name).(*schema.Set).List()) }
+	former := func(name string) string {
+		names, _ := configuredLists(d, name)
+		return strings.Join(names, ",")
+	}
 
 	switch {
 	case isConfigured(d, "mountlists"):
 		item["mountlists"] = set("mountlists")
 	case isConfigured(d, "mounts") || d.HasChange("mounts"):
-		item["mountlists"] = set("mounts")
+		item["mountlists"] = former("mounts")
 	}
 	switch {
 	case isConfigured(d, "envlists"):
 		item["envlists"] = set("envlists")
 	case isConfigured(d, "envlist") || d.HasChange("envlist"):
-		item["envlists"] = d.Get("envlist").(string)
+		item["envlists"] = former("envlist")
 	}
 	for _, name := range []string{"cmd", "entrypoint"} {
 		if isConfigured(d, name+"_args") {
