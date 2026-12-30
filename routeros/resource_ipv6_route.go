@@ -12,9 +12,10 @@ func ResourceIPv6Route() *schema.Resource {
 		MetaId:           PropId(Id),
 
 		"active": {
-			Type:        schema.TypeBool,
-			Computed:    true,
-			Description: "A flag indicates whether the route is elected as Active and eligible to be added to the FIB.",
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{"gateway", KeyDisabled},
+			Description:  "A flag indicates whether the route is elected as Active and eligible to be added to the FIB.",
 		},
 		// If the parameter is present in the request, the MT automatically marks the route as a blackhole.
 		// To solve this problem, let's remove the default value and the parameter will be present in the query
@@ -63,10 +64,10 @@ func ResourceIPv6Route() *schema.Resource {
 		"immediate_gw": {
 			Type:         schema.TypeString,
 			Computed:     true,
-			ComputedWhen: []string{"gateway", KeyDisabled},
+			ComputedWhen: []string{"gateway", "target_scope", KeyDisabled},
 			Description:  "Shows actual (resolved) gateway and interface that will be used for packet forwarding.",
 		},
-		KeyInactive: PropInactiveRo,
+		KeyInactive: computedWhen(PropInactiveRo, "gateway", KeyDisabled),
 		"pref_src": {
 			Type:     schema.TypeString,
 			Optional: true,
