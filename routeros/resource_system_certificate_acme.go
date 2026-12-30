@@ -194,7 +194,7 @@ func acmeCreate(ctx context.Context, d *schema.ResourceData, m interface{}) diag
 	}
 	name := d.Get(KeyName).(string)
 
-	existing, err := acmeLookup(ctx, client, "name", name)
+	existing, err := acmeLookup(client, "name", name)
 	if err != nil {
 		return acmeError("Failed to read the certificates", fmt.Sprintf("%s did not run: %s", acmeAddCommand, err))
 	}
@@ -243,8 +243,14 @@ func acmeCreate(ctx context.Context, d *schema.ResourceData, m interface{}) diag
 	d.SetId(acmeUnknownID + name)
 
 	if cmdErr != nil && commandStateOf(cmdErr) != commandUnknown {
-		if left, err := acmeLookup(ctx, client, "name", name); err == nil {
-			d.SetId(left[".id"]) // empty if there is nothing to remove
+		left, err := acmePoll(ctx, client, func(c Client) (MikrotikItem, error) { return acmeLookup(c, "name", name) })
+		switch {
+		case err != nil: // the next apply looks again
+		case acmeManaged(left) && !acmeIssued(left) && maps.Equal(acmeDomains(left), acmeDomains(args)):
+			d.SetId(left[".id"])
+		default:
+			// Nothing is left, or somebody else took the name after the check above. That certificate must stay.
+			d.SetId("")
 		}
 		return acmeError("RouterOS did not issue the certificate", fmt.Sprintf("%s failed: %s", acmeAddCommand, hide(commandCause(cmdErr))))
 	}
@@ -254,7 +260,7 @@ func acmeCreate(ctx context.Context, d *schema.ResourceData, m interface{}) diag
 
 	// The certificate itself tells the result, even if the reply was lost. The command is not sent again.
 	item, err := acmeWait(ctx, func(ctx context.Context) (MikrotikItem, error) {
-		return acmeLookup(ctx, client, "name", name)
+		return acmePoll(ctx, client, func(c Client) (MikrotikItem, error) { return acmeLookup(c, "name", name) })
 	}, acmeIssued, "")
 	if item != nil {
 		d.SetId(item[".id"])
@@ -278,7 +284,7 @@ func acmeRead(ctx context.Context, d *schema.ResourceData, m interface{}) diag.D
 		return diags
 	}
 
-	item, err := acmeFind(ctx, client, d)
+	item, err := acmeFind(client, d)
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -316,7 +322,7 @@ func acmeUpdate(ctx context.Context, d *schema.ResourceData, m interface{}) diag
 }
 
 func acmeRenew(ctx context.Context, d *schema.ResourceData, client contextClient) diag.Diagnostics {
-	before, err := acmeFind(ctx, client, d)
+	before, err := acmeFind(client, d)
 	if err != nil {
 		return acmeError("Failed to read the certificate", fmt.Sprintf("%s did not run: %s", acmeRenewCommand, err))
 	}
@@ -335,7 +341,7 @@ func acmeRenew(ctx context.Context, d *schema.ResourceData, client contextClient
 	}
 
 	_, err = acmeWait(ctx, func(ctx context.Context) (MikrotikItem, error) {
-		return acmeFind(ctx, client, d)
+		return acmePoll(ctx, client, func(c Client) (MikrotikItem, error) { return acmeFind(c, d) })
 	}, func(item MikrotikItem) bool {
 		return acmeIssued(item) && item["fingerprint"] != before["fingerprint"]
 	}, acmeFailure(before))
@@ -357,7 +363,7 @@ func acmeDelete(ctx context.Context, d *schema.ResourceData, m interface{}) diag
 		return diags
 	}
 
-	item, err := acmeFind(ctx, client, d)
+	item, err := acmeFind(client, d)
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -389,12 +395,18 @@ func acmeError(summary, detail string) diag.Diagnostics {
 	return diag.Diagnostics{{Severity: diag.Error, Summary: summary, Detail: detail}}
 }
 
-// acmeLookup returns nil if there is no such certificate.
-func acmeLookup(ctx context.Context, client contextClient, property, value string) (MikrotikItem, error) {
+// acmePoll limits one lookup after a command: the router may not answer, and the lookup is made again. Other lookups have
+// the timeout of the provider.
+func acmePoll(ctx context.Context, client contextClient, lookup func(Client) (MikrotikItem, error)) (MikrotikItem, error) {
 	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
 	defer cancel()
 
-	rows, err := ReadItemsFilteredWithProplist([]string{property + "=" + value}, nil, certificateMenu, client.withContext(ctx))
+	return lookup(client.withContext(ctx))
+}
+
+// acmeLookup returns nil if there is no such certificate.
+func acmeLookup(client Client, property, value string) (MikrotikItem, error) {
+	rows, err := ReadItemsFilteredWithProplist([]string{property + "=" + value}, nil, certificateMenu, client)
 	if err != nil || len(*rows) == 0 {
 		return nil, err
 	}
@@ -404,9 +416,9 @@ func acmeLookup(ctx context.Context, client contextClient, property, value strin
 
 // acmeFind looks the certificate up by ID, and then by name: the real ID may be unknown, or somebody may have requested
 // the certificate again on the router. A certificate with this name from another source does not count.
-func acmeFind(ctx context.Context, client contextClient, d *schema.ResourceData) (MikrotikItem, error) {
+func acmeFind(client Client, d *schema.ResourceData) (MikrotikItem, error) {
 	if !strings.HasPrefix(d.Id(), acmeUnknownID) {
-		if item, err := acmeLookup(ctx, client, Id.String(), d.Id()); err != nil || item != nil {
+		if item, err := acmeLookup(client, Id.String(), d.Id()); err != nil || item != nil {
 			return item, err
 		}
 	}
@@ -415,7 +427,7 @@ func acmeFind(ctx context.Context, client contextClient, d *schema.ResourceData)
 	if name == "" {
 		return nil, nil // an import
 	}
-	item, err := acmeLookup(ctx, client, "name", name)
+	item, err := acmeLookup(client, "name", name)
 	if err != nil || !acmeManaged(item) {
 		return nil, err
 	}
@@ -425,6 +437,17 @@ func acmeFind(ctx context.Context, client contextClient, d *schema.ResourceData)
 
 func acmeManaged(item MikrotikItem) bool {
 	return BoolFromMikrotikJSON(item["acme-managed"]) || item["acme-status"] != "" || item["domain-names"] != ""
+}
+
+func acmeDomains(item MikrotikItem) map[string]bool {
+	domains := map[string]bool{}
+	for domain := range strings.SplitSeq(item["domain-names"], ",") {
+		if domain = strings.ToLower(strings.TrimSpace(domain)); domain != "" {
+			domains[domain] = true
+		}
+	}
+
+	return domains
 }
 
 func acmeRevoked(item MikrotikItem) string {
@@ -520,12 +543,7 @@ func acmeToState(item MikrotikItem, d *schema.ResourceData) diag.Diagnostics {
 
 	// RouterOS cannot change these two, so they differ from the state only in another certificate.
 	if imported || item[".id"] != d.Id() {
-		reported := map[string]bool{}
-		for domain := range strings.SplitSeq(item["domain-names"], ",") {
-			if domain = strings.ToLower(strings.TrimSpace(domain)); domain != "" {
-				reported[domain] = true
-			}
-		}
+		reported := acmeDomains(item)
 		if len(reported) > 0 && !maps.Equal(reported, configured) {
 			values["domain_names"] = slices.Sorted(maps.Keys(reported))
 		}

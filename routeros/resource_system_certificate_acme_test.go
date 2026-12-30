@@ -576,6 +576,46 @@ func TestSystemCertificateACMERejected(t *testing.T) {
 	})
 }
 
+// Somebody can take the name between the check and the command. The provider must not adopt and later remove that certificate.
+func TestSystemCertificateACMENameTaken(t *testing.T) {
+	for name, other := range map[string]MikrotikItem{
+		"other domains": {"domain-names": "other.example.com", "acme-managed": "true"},
+		"issued":        {"domain-names": "a.example.com,b.example.com", "acme-managed": "true", "fingerprint": "x", "invalid-after": "later"},
+		"not ACME":      {"fingerprint": "x"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			testACMETransports(t, func(t *testing.T, s *testACMEServer) {
+				s.router.handle("/certificate/add-acme", func(args map[string]string) fakeReply {
+					s.router.mu.Lock()
+					defer s.router.mu.Unlock()
+					taken := maps.Clone(other)
+					taken[".id"], taken["name"] = "*9", args["name"]
+					s.router.certs = append(s.router.certs, taken)
+					return fakeReply{trap: "name already exists"}
+				})
+				state, text := s.change(nil, testACMEConfig())
+				wantDiagnostic(t, text, "name already exists")
+				if state != nil {
+					t.Errorf("state = %v, want none", state)
+				}
+			})
+		})
+	}
+}
+
+// Only the lookups after a command have the short limit. A refresh can wait for a session like every other resource.
+func TestSystemCertificateACMESlowRefresh(t *testing.T) {
+	testACMETransports(t, func(t *testing.T, s *testACMEServer) {
+		config := testACMEConfig()
+		state := s.create(config)
+		lookupTimeout = time.Nanosecond
+		s.wantNoChanges(state, config)
+		if _, text := s.change(state, nil); text != "" {
+			t.Errorf("destroy: %s", text)
+		}
+	})
+}
+
 func TestSystemCertificateACMEExists(t *testing.T) {
 	testACMETransports(t, func(t *testing.T, s *testACMEServer) {
 		s.router.certs = []MikrotikItem{{".id": "*9", "name": "public", "fingerprint": "other"}}
