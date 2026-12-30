@@ -567,60 +567,80 @@ func TestSwitchRuleIgnoresConfiguredPorts(t *testing.T) {
 	}
 }
 
-// The removal of an argument sends the same with both libraries. TestLivesAreTheSame cannot show it for these resources: its
-// router has no such port, so it refuses every update.
+// The removal of an argument sends the same with both libraries, alone and together with all others, and with and without
+// reset_removed_attributes. TestLivesAreTheSame cannot show it for these resources: its router has no such port, so it refuses
+// every update.
 func TestEthernetRemovalsAreTheSame(t *testing.T) {
 	for name, updates := range map[string]bool{
 		"routeros_interface_ethernet":     true,
 		"routeros_interface_ethernet_pon": false, // both arguments keep the value of the router
 	} {
-		removals := 0
-		for attribute, s := range NewProvider().ResourcesMap[name].Schema {
-			if s.ReadOnly() || s.Required || s.WriteOnly || strings.HasPrefix(attribute, "___") {
-				continue
+		resource := NewProvider().ResourcesMap[name]
+		var all []string
+		for attribute, s := range resource.Schema {
+			if !s.ReadOnly() && !s.Required && !s.WriteOnly && !strings.HasPrefix(attribute, "___") {
+				all = append(all, attribute)
 			}
-			first, second, _ := samples(s, s.AttributeType())
-			for _, value := range []cty.Value{first, second} {
+		}
+		slices.Sort(all)
+		groups := [][]string{all}
+		for _, attribute := range all {
+			groups = append(groups, []string{attribute})
+		}
+
+		// life sets the arguments, removes them and plans once more.
+		life := func(removed []string, sample int, transport string, framework, reset bool) (steps string, updated bool) {
+			l := newLife(t, name, transport, framework)
+			l.server.provider.SetMeta(resetTestClient{Client: l.server.provider.Meta().(Client), extra: &ExtraParams{ResetRemovedAttributes: reset}})
+			l.router.rows["*1"] = MikrotikItem{".id": "*1", "name": "7", "default-name": "7"}
+			arguments := map[string]cty.Value{}
+			for attribute, s := range resource.Schema {
+				first, second, _ := samples(s, s.AttributeType())
+				if s.Required {
+					arguments[attribute] = first
+				} else if slices.Contains(removed, attribute) {
+					arguments[attribute] = []cty.Value{first, second}[sample]
+				}
+			}
+			for step := range 3 {
+				if err := l.read(); err != nil {
+					t.Fatalf("%s %s: %v", name, removed, err)
+				}
+				config := l.config(arguments)
+				l.router.sets = nil
+				action, planned, private, err := l.plan(config)
+				if err == nil && action != "nothing" {
+					err = l.apply(planned, private, config)
+				}
+				if err != nil {
+					t.Fatalf("%s %s: %v", name, removed, err)
+				}
+				updated = updated || step == 1 && len(l.router.sets) != 0
+				steps += fmt.Sprintln(action, l.router.sets, l.router.rows["*1"])
+				for _, attribute := range removed {
+					delete(arguments, attribute)
+				}
+			}
+			return steps, updated
+		}
+
+		updated := map[bool]bool{}
+		for _, removed := range groups {
+			for sample := range 2 {
 				for _, transport := range testNames {
-					var lives [2]string
-					for i, framework := range []bool{false, true} {
-						l := newLife(t, name, transport, framework)
-						l.router.rows["*1"] = MikrotikItem{".id": "*1", "name": "7", "default-name": "7"}
-						arguments := map[string]cty.Value{}
-						for required, s := range l.r.Schema {
-							if s.Required {
-								arguments[required], _, _ = samples(s, s.AttributeType())
-							}
+					for _, reset := range []bool{false, true} {
+						sdk, _ := life(removed, sample, transport, false, reset)
+						framework, sent := life(removed, sample, transport, true, reset)
+						updated[reset] = updated[reset] || sent
+						if sdk != framework {
+							t.Errorf("%s without %s over %s, reset %t:\nSDKv2\n%sFramework\n%s", name, removed, transport, reset, sdk, framework)
 						}
-						arguments[attribute] = value
-						for step := range 3 {
-							if err := l.read(); err != nil {
-								t.Fatalf("%s %s: %v", name, attribute, err)
-							}
-							config := l.config(arguments)
-							l.router.sets = nil
-							action, planned, private, err := l.plan(config)
-							if err == nil && action != "nothing" {
-								err = l.apply(planned, private, config)
-							}
-							if err != nil {
-								t.Fatalf("%s %s: %v", name, attribute, err)
-							}
-							if step == 1 && len(l.router.sets) != 0 {
-								removals++
-							}
-							lives[i] += fmt.Sprintln(action, l.router.sets, l.router.rows["*1"])
-							delete(arguments, attribute)
-						}
-					}
-					if lives[0] != lives[1] {
-						t.Errorf("%s %s = %#v, removed, over %s:\nSDKv2\n%sFramework\n%s", name, attribute, value, transport, lives[0], lives[1])
 					}
 				}
 			}
 		}
-		if removals != 0 != updates {
-			t.Errorf("%s: %d removals sent an update", name, removals)
+		if updated[false] != updates || updated[true] != updates {
+			t.Errorf("%s: a removal sent an update: %v", name, updated)
 		}
 	}
 }
