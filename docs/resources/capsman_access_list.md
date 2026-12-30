@@ -26,7 +26,7 @@ resource "routeros_capsman_access_list" "test_rule" {
 - `disabled` (Boolean)
 - `interface` (String) Interface name to compare with an interface to which the client actually connects to.
 - `mac_address` (String) MAC address of the client.
-- `mac_mask` (String) MAC address mask to apply when comparing clients' addresses.
+- `mac_mask` (String) MAC address mask to apply when comparing clients' addresses (RouterOS `mac-address-mask`). If it is not set, the value on the router stays as it is.
 - `place_before` (String) Before which position the rule will be inserted.  
 	> Please check the effect of this option, as it does not work as you think!  
 	> Best way to use in conjunction with a data source. See [example](../data-sources/ip_firewall.md#example-usage).
