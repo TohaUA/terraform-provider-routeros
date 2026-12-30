@@ -45,7 +45,7 @@ resource "routeros_wifi_access_list" "test" {
   radius_accounting         = false
   signal_range              = "-120..-85"
   ssid_regexp               = ""
-  time                      = "6m-20m,sun,sat"
+  time                      = "6m-20m"
   vlan_id                   = 7
 }
 `,
@@ -359,7 +359,7 @@ func TestAccUpgradeWifi(t *testing.T) {
 		return
 	}
 	// A destroy leaves the settings of the CAP, and TestAccWifi7CAP needs the router without them.
-	clean := MikrotikItem{"caps-man-addresses": "", "discovery-interfaces": "", "slaves-datapath": ""}
+	clean := MikrotikItem{"caps-man-addresses": "", "discovery-interfaces": "", "!slaves-datapath": ""}
 	if err := configureTestAccClient(t).SendRequest(crudPost, &URL{Path: "/interface/wifi/cap/set"}, clean, nil); err != nil {
 		t.Error(err)
 	}
