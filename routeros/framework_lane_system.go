@@ -15,6 +15,7 @@ var frameworkLaneSystem = servedNames{
 		"routeros_system_package_update",
 		"routeros_system_scheduler",
 		"routeros_system_script",
+		"routeros_system_ssh_exec",
 	},
 	dataSources: []string{
 		"routeros_apps",
