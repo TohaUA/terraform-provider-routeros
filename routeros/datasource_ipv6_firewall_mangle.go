@@ -77,7 +77,7 @@ func getIPv6FirewallMangleSchema() *schema.Schema {
 					Computed: true,
 				},
 				"dscp": {
-					Type:     schema.TypeInt,
+					Type:     schema.TypeString,
 					Computed: true,
 				},
 				"dst_address": {
@@ -126,7 +126,7 @@ func getIPv6FirewallMangleSchema() *schema.Schema {
 					Computed: true,
 				},
 				"ingress_priority": {
-					Type:     schema.TypeInt,
+					Type:     schema.TypeString,
 					Computed: true,
 				},
 				"invalid": {
@@ -223,7 +223,7 @@ func getIPv6FirewallMangleSchema() *schema.Schema {
 					Computed: true,
 				},
 				"priority": {
-					Type:     schema.TypeInt,
+					Type:     schema.TypeString,
 					Computed: true,
 				},
 				"protocol": {
