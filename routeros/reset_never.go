@@ -66,6 +66,7 @@ var neverReset = map[string][]string{
 	"/interface/wifi/network/radio":             {"security*"},
 	"/interface/wifi/security":                  {"*"},
 	"/interface/wifi/security/multi-passphrase": {"*"},
+	"/interface/wireless/cap":                   {"certificate"},
 	"/interface/wireless":                       {"default-authentication", "default-forwarding", "nv2-security", "security-profile"},
 	"/interface/wireless/access-list":           {"*"},
 	"/interface/wireless/connect-list":          {"*"},

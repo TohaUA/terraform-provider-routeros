@@ -315,6 +315,7 @@ func (s *sdkServer) recordedNames(typeName string) (*schema.Resource, []string) 
 	var names []string
 	for name, attribute := range r.Schema {
 		_, skip := skipped[name]
+		skip = skip && !slices.Contains(recordedSkips[resourceMenu(r)], name) || slices.Contains(providerOnly, name)
 		if !skip && attribute.Optional && !attribute.ForceNew && !attribute.WriteOnly && !reMetadataFields.MatchString(name) &&
 			!isWriteOnlyVersionAttr(r.Schema, name) {
 			names = append(names, name)
@@ -440,7 +441,11 @@ func (s *sdkServer) PlanResourceChange(ctx context.Context, req *tfprotov5.PlanR
 	}
 	prior, config, planned := states[0], states[1], states[2]
 	if prior.IsNull() {
-		return resp, nil
+		// Terraform plans a replacement a second time, without the prior state. Its destroy gets the private data of that plan.
+		if recorded := recordedKeys(req.PriorPrivate); len(recorded) != 0 {
+			resp.PlannedPrivate, err = recordKeys(resp.PlannedPrivate, recorded)
+		}
+		return resp, err
 	}
 
 	recorded, extra, menu := recordedKeys(req.PriorPrivate), s.extraParams(), resourceMenu(r)
@@ -564,7 +569,8 @@ func recordApply(r *schema.Resource, names, resets []string, prior, planned, con
 
 	configured := setKeys(config, names)
 	recorded = slices.DeleteFunc(recorded, func(key string) bool {
-		return strings.HasPrefix(key, sentMark) || !configured.has(key) && !same(key) && !slices.Contains(resets, key)
+		return strings.HasPrefix(key, sentMark) || !configured.has(key) &&
+			(!same(key) || configuresProperty(r, configured, key)) && !slices.Contains(resets, key)
 	})
 
 	// The suppression also works during an apply, and there it restores the old value. The next update would send it.

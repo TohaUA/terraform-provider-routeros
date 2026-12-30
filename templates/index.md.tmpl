@@ -81,7 +81,8 @@ a trusted channel and coordinate the certificate and Terraform configuration cha
 
 A provider setting can come from a resource or a data source that Terraform has not applied yet.
 The provider then does not connect to the router, and everything that needs the router stops with an
-error that names the setting. Only the plan of a destroy works without the value.
+error that names the setting. For resources that need the router, only the plan of a destroy works
+without the value.
 Without this, a plan with an unknown `tls_fingerprint` would connect without checking the pin. The
 rule covers every provider setting except `suppress_syso_del_warn`.
 
@@ -131,6 +132,8 @@ an attribute while `reset_removed_attributes` was off, the first plan after you 
 Not covered by `reset_removed_attributes`: write-only attributes, and single attributes inside a nested
 block. A removal that the plan already shows stays as it is. Four Wi-Fi resources unset removed
 attributes in any case, see [Wi-Fi 7](guides/wifi7.md).
+
+A catalog App that `routeros_app` adopted by `name` is not reset either. A destroy leaves it as it is, without a warning.
 
 If you rename a settings resource, use a [moved block](https://developer.hashicorp.com/terraform/language/moved).
 Without it, Terraform destroys the old resource and creates the new one, in any order. The provider does not

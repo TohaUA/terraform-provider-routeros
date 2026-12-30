@@ -39,8 +39,43 @@ var resetReference = sync.OnceValue(func() map[string]resetMenu {
 	if err := json.Unmarshal(resetReferenceJSON, &reference); err != nil {
 		panic(err)
 	}
+	for menu, names := range pairedDefaults {
+		for _, name := range names {
+			if value, ok := reference.Menus[menu].Defaults[name]; ok && !strings.Contains(value, "/") {
+				reference.Menus[menu].Defaults[name] = value + "/" + value
+			}
+		}
+	}
 	return reference.Menus
 })
+
+// pairedDefaults are the properties that RouterOS prints as upload/download, while the reference has one value for both.
+var pairedDefaults = map[string][]string{
+	"/queue/simple": {"bucket-size", "burst-limit", "burst-threshold", "burst-time", "limit-at", "max-limit"},
+}
+
+// providerOnly are attributes that RouterOS never gets, so the router keeps nothing of them.
+var providerOnly = []string{
+	"cleanup_on_destroy", "enforce_order", "place_before", "renewal_trigger", "repull_triggers", "wait_for_running",
+}
+
+// recordedSkips are settings of the router that a resource sends itself, and therefore has in MetaSkipFields.
+var recordedSkips = map[string][]string{"/container": {"envlists", "hosts", "labels", "mountlists"}}
+
+// sameProperty are two attributes for one RouterOS property. The value stays managed if the configuration goes from one
+// to the other.
+var sameProperty = map[string]map[string]string{
+	"/container": {
+		"cmd": "cmd_args", "cmd_args": "cmd", "entrypoint": "entrypoint_args", "entrypoint_args": "entrypoint",
+		"envlist": "envlists", "envlists": "envlist", "mounts": "mountlists", "mountlists": "mounts",
+	},
+}
+
+// configuresProperty also finds a key that the configuration sets under its other name.
+func configuresProperty(r *schema.Resource, configured keyValues, key string) bool {
+	other, ok := sameProperty[resourceMenu(r)][key]
+	return configured.configures(key) || ok && configured.configures(other)
+}
 
 // rowAttributes name the entry that a resource manages. They are no settings of it.
 var rowAttributes = []string{KeyName, "numbers", KeyInterface, "factory_name"}
@@ -210,7 +245,7 @@ func planResets(r *schema.Resource, names, recorded []string, prior, planned, co
 	for _, key := range recorded {
 		name, _, _ := strings.Cut(key, ".")
 		value, ok := before[key]
-		if !ok || configured.configures(key) || slices.Contains(unsetOnRemoval[resourceMenu(r)], name) {
+		if !ok || configuresProperty(r, configured, key) || slices.Contains(unsetOnRemoval[resourceMenu(r)], name) {
 			continue
 		}
 		after, hidden := heldKeys(planned, names)[key]
@@ -377,8 +412,9 @@ func (c *resetClient) SendRequest(method crudMethod, url *URL, item MikrotikItem
 func resetSettings(s map[string]*schema.Schema, d *schema.ResourceData, words MikrotikItem, c Client) error {
 	metadata, item := GetMetadata(s), maps.Clone(words)
 
-	// The ID of a menu without entries is made up from its path, see SystemResourceRead.
-	if metadata.IdType == Name || strings.HasPrefix(d.Id(), "*") {
+	// The ID of a menu without entries is made up from its path, see SystemResourceRead. Some of these have the ID type Name.
+	isEntry := d.Id() != settingsID(metadata.Path)
+	if isEntry && (metadata.IdType == Name || strings.HasPrefix(d.Id(), "*")) {
 		id, err := dynamicIdLookup(metadata.IdType, metadata.Path, c, d)
 		if err != nil {
 			return err

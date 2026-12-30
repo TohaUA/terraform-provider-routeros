@@ -187,6 +187,48 @@ func TestResetRemovedDefault(t *testing.T) {
 	})
 }
 
+// RouterOS prints upload/download, but the reference has one value for both.
+func TestResetRemovedPair(t *testing.T) {
+	for _, value := range []string{"20M/20M", "0/0"} {
+		t.Run(value, func(t *testing.T) {
+			forEachResetTransport(t, "routeros_queue_simple", resetRemoved, nil, func(t *testing.T, core *unsetCore, _ *ExtraParams) {
+				config := func(more unsetConfig) unsetConfig {
+					c := unsetConfig{"name": cty.StringVal("q"), "target": cty.SetVal([]cty.Value{cty.StringVal("192.0.2.1/32")})}
+					maps.Copy(c, more)
+					return c
+				}
+				core.apply(config(unsetConfig{"max_limit": cty.StringVal(value)}))
+				if _, err := core.tryApply(config(nil)); err != nil { // the plan is empty if the value is the default
+					t.Fatal(err)
+				}
+				if core.router.row()["max-limit"] == "0" { // RouterOS takes one value for both, and prints a pair
+					core.router.hand(MikrotikItem{"max-limit": "0/0"})
+				}
+				core.read()
+				if got := core.router.row()["max-limit"]; got != "0/0" {
+					t.Errorf("max-limit = %q", got)
+				}
+				if got := recordedKeys(core.private); len(got) != 0 {
+					t.Errorf("recorded %v", got)
+				}
+				core.wantNoChange(config(nil))
+			})
+		})
+	}
+}
+
+func TestProviderOnlyAttributesAreNotRecorded(t *testing.T) {
+	server := &sdkServer{provider: Provider()}
+	for typeName := range server.provider.ResourcesMap {
+		_, names := server.recordedNames(typeName)
+		for _, name := range names {
+			if slices.Contains(providerOnly, name) {
+				t.Errorf("%s records %s", typeName, name)
+			}
+		}
+	}
+}
+
 func TestResetRemovedUnset(t *testing.T) {
 	forEachResetTransport(t, "routeros_tool_netwatch", resetRemoved, nil, func(t *testing.T, core *unsetCore, _ *ExtraParams) {
 		config := func(more unsetConfig) unsetConfig {
@@ -584,8 +626,16 @@ func TestResetRemovedSettlesWithASchemaDefault(t *testing.T) {
 }
 
 func TestNeverResetFitsTheReference(t *testing.T) {
+	schemaDefaults := map[string][]string{}
+	for _, r := range Provider().ResourcesMap {
+		for name, attribute := range r.Schema {
+			if attribute.Default != nil && !reMetadataFields.MatchString(name) && r.Schema[MetaResourcePath] != nil {
+				schemaDefaults[resourceMenu(r)] = append(schemaDefaults[resourceMenu(r)], wireName(r.Schema, name))
+			}
+		}
+	}
 	for menu, patterns := range neverReset {
-		wires := slices.Concat(resetReference()[menu].Unset, slices.Collect(maps.Keys(resetReference()[menu].Defaults)))
+		wires := slices.Concat(resetReference()[menu].Unset, slices.Collect(maps.Keys(resetReference()[menu].Defaults)), schemaDefaults[menu])
 		for _, pattern := range patterns {
 			if !slices.ContainsFunc(wires, func(wire string) bool { return matchesReset(pattern, wire) }) {
 				t.Errorf("%s: %s names no documented reset", menu, pattern)
@@ -740,6 +790,23 @@ func TestPlanDestroyWithoutHostURL(t *testing.T) {
 	}
 }
 
+// While reset_settings_on_destroy is unknown, the plan must not promise that the router keeps the settings.
+func TestPlanDestroyWithUnknownReset(t *testing.T) {
+	core := newUnsetCore(t, "REST", "routeros_system_ntp_client", &unsetRouter{})
+	core.server.provider.SetMeta(&unconfiguredClient{extra: &ExtraParams{}, unknown: []string{"reset_settings_on_destroy"}})
+	core.state = core.object(unsetConfig{"id": cty.StringVal("system.ntp.client")})
+
+	plan := core.planDestroy()
+	got := testWarnings6(plan.Diagnostics)
+	wantText(t, got, "not known yet if the destroy resets the settings of /system/ntp/client", "`reset_settings_on_destroy` is not known yet")
+	if strings.Contains(got, "keeps the settings") {
+		t.Errorf("warnings = %q, want no promise to keep the settings", got)
+	}
+	if keys := privateKeys(plan.PlannedPrivate, destroyWarnedField); len(keys) != 0 {
+		t.Errorf("the plan is marked as warned: %v", keys)
+	}
+}
+
 // Terraform does not always plan a destroy that belongs to a replacement.
 func TestDestroyWarnsWithoutAPlan(t *testing.T) {
 	for _, extra := range []ExtraParams{{}, resetDestroy} {
@@ -751,6 +818,73 @@ func TestDestroyWarnsWithoutAPlan(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Terraform plans a replacement twice, the second time without the prior state, and the destroy gets that private data.
+func TestDestroyInAReplacementKnowsTheRecord(t *testing.T) {
+	row := MikrotikItem{"mode": "unicast", "enabled": "false"}
+	forEachResetTransport(t, "routeros_system_ntp_client", resetDestroy, row, func(t *testing.T, core *unsetCore, _ *ExtraParams) {
+		config := unsetConfig{"enabled": cty.True}
+		core.apply(unsetConfig{"enabled": cty.True, "mode": cty.StringVal("broadcast")})
+		core.server.writes.Clear()
+
+		second := core.another().planRequest(config)
+		second.PriorPrivate = core.private
+		plan, err := core.server.PlanResourceChange(context.Background(), second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := core.applyDestroy(plan.PlannedPrivate); err != nil {
+			t.Fatal(err)
+		}
+		if got := core.router.row()["mode"]; got != "unicast" {
+			t.Errorf("mode = %q after the destroy", got)
+		}
+	})
+}
+
+// The ID of these resources is made up from the menu, but some have the ID type Name. A lookup by that name finds nothing.
+func TestDestroyResetsEverySettingsMenu(t *testing.T) {
+	router := &unsetRouter{rows: map[string]MikrotikItem{"*1": {}}}
+	client := newUnsetCore(t, "API", "routeros_system_ntp_client", router).server.provider.Meta().(Client)
+	tested := 0
+	for typeName, r := range Provider().ResourcesMap {
+		if r.Schema[MetaResourcePath] == nil {
+			continue
+		}
+		menu := resourceMenu(r)
+		if _, ok := settingsMenus.Load(menu); !ok || settingsEntries[menu] != nil {
+			continue
+		}
+		d := r.Data(nil)
+		d.SetId(settingsID(menu))
+		router.sets = nil
+		if err := resetSettings(r.Schema, d, MikrotikItem{"probe": "default"}, client); err != nil {
+			t.Errorf("%s: %v", typeName, err)
+		}
+		if len(router.sets) != 1 || router.sets[0]["probe"] != "default" {
+			t.Errorf("%s sent %v", typeName, router.sets)
+		}
+		tested++
+	}
+	if tested < 20 {
+		t.Errorf("only %d resources tested", tested)
+	}
+}
+
+func TestDestroyKeepsTheCertificateOfACAP(t *testing.T) {
+	row := MikrotikItem{"enabled": "false", "certificate": "none"}
+	forEachResetTransport(t, "routeros_interface_wireless_cap", resetDestroy, row, func(t *testing.T, core *unsetCore, _ *ExtraParams) {
+		core.apply(unsetConfig{"enabled": cty.True, "certificate": cty.StringVal("CAP-1")})
+		planned, _, err := core.destroy()
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantText(t, planned, "nothing to reset", "certificate, enabled.")
+		if got := core.router.row()["certificate"]; got != "CAP-1" {
+			t.Errorf("certificate = %q", got)
+		}
+	})
 }
 
 // create_before_destroy, or a renamed resource without a moved block.
