@@ -54,6 +54,42 @@ resource "routeros_ipv6_pool" "second" {
 }
 `,
 		change: [2]string{"routeros_ipv6_pool.first.name", "routeros_ipv6_pool.second.name"},
+	}, {
+		// The router completes the address from the pool.
+		name: "routeros_ipv6_address",
+		config: `
+resource "routeros_ipv6_address" "eui" {
+  interface = "bridge"
+  from_pool = routeros_ipv6_pool.eui.name
+  advertise = true
+  eui_64    = false
+}
+
+resource "routeros_ipv6_pool" "eui" {
+  name          = "upgrade-v6-eui"
+  prefix        = "2001:db8:25::/48"
+  prefix_length = 64
+}
+`,
+		change: [2]string{`eui_64    = false`, `eui_64    = true`},
+	}, {
+		// The completed address has the MAC address of the interface.
+		name: "routeros_ipv6_address",
+		config: `
+resource "routeros_ipv6_address" "eui_moved" {
+  interface = "bridge"
+  from_pool = routeros_ipv6_pool.eui_moved.name
+  advertise = true
+  eui_64    = true
+}
+
+resource "routeros_ipv6_pool" "eui_moved" {
+  name          = "upgrade-v6-eui-moved"
+  prefix        = "2001:db8:26::/48"
+  prefix_length = 64
+}
+`,
+		change: [2]string{`"bridge"`, `"ether4"`},
 	},
 	{
 		name: "routeros_ipv6_address",
@@ -288,6 +324,16 @@ resource "routeros_ipv6_route" "active" {
 }
 `,
 		change: [2]string{"disabled    = false", "disabled    = true"},
+	}, {
+		name: "routeros_ipv6_route",
+		config: `
+resource "routeros_ipv6_route" "enabled" {
+  dst_address = "2001:db8:97::/48"
+  gateway     = "bridge"
+  disabled    = true
+}
+`,
+		change: [2]string{"disabled    = true", "disabled    = false"},
 	},
 
 	{
