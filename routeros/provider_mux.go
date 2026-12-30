@@ -20,16 +20,18 @@ import (
 
 // NewMuxServer serves the SDKv2 provider and the Framework provider as one Protocol v6 provider.
 func NewMuxServer(ctx context.Context, sdkProvider *schema.Provider) (tfprotov6.ProviderServer, error) {
-	upgradedServer, err := tf5to6server.UpgradeServer(ctx, func() tfprotov5.ProviderServer {
-		return &sdkServer{ProviderServer: sdkProvider.GRPCProvider(), provider: sdkProvider}
-	})
+	return newMuxServer(ctx, &sdkServer{ProviderServer: sdkProvider.GRPCProvider(), provider: sdkProvider})
+}
+
+func newMuxServer(ctx context.Context, sdk *sdkServer) (tfprotov6.ProviderServer, error) {
+	upgradedServer, err := tf5to6server.UpgradeServer(ctx, func() tfprotov5.ProviderServer { return sdk })
 	if err != nil {
 		return nil, err
 	}
 
 	muxServer, err := tf6muxserver.NewMuxServer(ctx,
 		func() tfprotov6.ProviderServer { return upgradedServer },
-		providerserver.NewProtocol6(newFrameworkProvider(sdkProvider)),
+		providerserver.NewProtocol6(newFrameworkProvider(sdk.provider)),
 	)
 	if err != nil {
 		return nil, err
@@ -145,6 +147,35 @@ func (s *stoppableServer) StopProvider(ctx context.Context, req *tfprotov6.StopP
 type sdkServer struct {
 	tfprotov5.ProviderServer
 	provider *schema.Provider
+
+	writes sync.Map // the *menuWrites of each menu
+}
+
+// The mux server answers the plan of a destroy itself unless the server announces PlanDestroy, and the SDK does not. The
+// warning of a destroy would never be seen.
+func (s *sdkServer) GetMetadata(ctx context.Context, req *tfprotov5.GetMetadataRequest) (*tfprotov5.GetMetadataResponse, error) {
+	resp, err := s.ProviderServer.GetMetadata(ctx, req)
+	if err == nil {
+		resp.ServerCapabilities = withPlanDestroy(resp.ServerCapabilities)
+	}
+	return resp, err
+}
+
+func (s *sdkServer) GetProviderSchema(ctx context.Context, req *tfprotov5.GetProviderSchemaRequest) (*tfprotov5.GetProviderSchemaResponse, error) {
+	resp, err := s.ProviderServer.GetProviderSchema(ctx, req)
+	if err == nil {
+		resp.ServerCapabilities = withPlanDestroy(resp.ServerCapabilities)
+	}
+	return resp, err
+}
+
+func withPlanDestroy(announced *tfprotov5.ServerCapabilities) *tfprotov5.ServerCapabilities {
+	capabilities := tfprotov5.ServerCapabilities{}
+	if announced != nil {
+		capabilities = *announced
+	}
+	capabilities.PlanDestroy = true
+	return &capabilities
 }
 
 // GenerateResourceConfig follows the rules Terraform applies when a provider does not generate the configuration itself:

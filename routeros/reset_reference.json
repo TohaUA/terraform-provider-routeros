@@ -1,0 +1,2960 @@
+{
+ "source": "https://manual.mikrotik.com/docs/cli-reference/",
+ "versions": [
+  "7.25",
+  "7.26"
+ ],
+ "menus": {
+  "/app": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/app/settings": {
+   "unset": [],
+   "defaults": {
+    "auto-update": "no",
+    "disk": "none",
+    "lan-bridge": "none",
+    "show-in-webfig": "yes"
+   }
+  },
+  "/caps-man/aaa": {
+   "unset": [],
+   "defaults": {
+    "called-format": "mac:ssid",
+    "interim-update": "disabled",
+    "mac-caching": "disabled",
+    "mac-format": "XX:XX:XX:XX:XX:XX",
+    "mac-mode": "as-username"
+   }
+  },
+  "/caps-man/access-list": {
+   "unset": [
+    "action",
+    "allow-signal-out-of-range",
+    "ap-tx-limit",
+    "client-to-client-forwarding",
+    "client-tx-limit",
+    "interface",
+    "mac-address",
+    "mac-address-mask",
+    "private-passphrase",
+    "radius-accounting",
+    "signal-range",
+    "ssid-regexp",
+    "time",
+    "vlan-id",
+    "vlan-mode"
+   ],
+   "defaults": {}
+  },
+  "/caps-man/channel": {
+   "unset": [
+    "band",
+    "control-channel-width",
+    "extension-channel",
+    "frequency",
+    "reselect-interval",
+    "save-selected",
+    "secondary-frequency",
+    "skip-dfs-channels",
+    "tx-power"
+   ],
+   "defaults": {}
+  },
+  "/caps-man/configuration": {
+   "unset": [
+    "channel",
+    "channel.band",
+    "channel.control-channel-width",
+    "channel.extension-channel",
+    "channel.frequency",
+    "channel.reselect-interval",
+    "channel.save-selected",
+    "channel.secondary-frequency",
+    "channel.skip-dfs-channels",
+    "channel.tx-power",
+    "country",
+    "datapath",
+    "datapath.bridge",
+    "datapath.bridge-cost",
+    "datapath.bridge-horizon",
+    "datapath.client-to-client-forwarding",
+    "datapath.interface-list",
+    "datapath.local-forwarding",
+    "datapath.openflow-switch",
+    "datapath.vlan-id",
+    "datapath.vlan-mode",
+    "disconnect-timeout",
+    "distance",
+    "frame-lifetime",
+    "guard-interval",
+    "hide-ssid",
+    "hw-protection-mode",
+    "hw-protection-threshold",
+    "hw-retries",
+    "installation",
+    "keepalive-frames",
+    "load-balancing-group",
+    "max-sta-count",
+    "mode",
+    "multicast-helper",
+    "rates",
+    "rates.basic",
+    "rates.ht-basic-mcs",
+    "rates.ht-supported-mcs",
+    "rates.supported",
+    "rates.vht-basic-mcs",
+    "rates.vht-supported-mcs",
+    "rx-chains",
+    "security",
+    "security.authentication-types",
+    "security.disable-pmkid",
+    "security.eap-methods",
+    "security.eap-radius-accounting",
+    "security.encryption",
+    "security.group-encryption",
+    "security.passphrase",
+    "ssid",
+    "tx-chains"
+   ],
+   "defaults": {
+    "security.group-key-update": "5m"
+   }
+  },
+  "/caps-man/datapath": {
+   "unset": [
+    "bridge",
+    "bridge-cost",
+    "bridge-horizon",
+    "client-to-client-forwarding",
+    "interface-list",
+    "local-forwarding",
+    "openflow-switch",
+    "vlan-id",
+    "vlan-mode"
+   ],
+   "defaults": {}
+  },
+  "/caps-man/interface": {
+   "unset": [
+    "bridge",
+    "bridge-cost",
+    "bridge-horizon",
+    "channel",
+    "channel.band",
+    "channel.control-channel-width",
+    "channel.extension-channel",
+    "channel.frequency",
+    "channel.reselect-interval",
+    "channel.save-selected",
+    "channel.secondary-frequency",
+    "channel.skip-dfs-channels",
+    "channel.tx-power",
+    "client-to-client-forwarding",
+    "configuration",
+    "configuration.country",
+    "configuration.disconnect-timeout",
+    "configuration.distance",
+    "configuration.frame-lifetime",
+    "configuration.guard-interval",
+    "configuration.hide-ssid",
+    "configuration.hw-protection-mode",
+    "configuration.hw-protection-threshold",
+    "configuration.hw-retries",
+    "configuration.installation",
+    "configuration.keepalive-frames",
+    "configuration.load-balancing-group",
+    "configuration.max-sta-count",
+    "configuration.mode",
+    "configuration.multicast-helper",
+    "configuration.rx-chains",
+    "configuration.ssid",
+    "configuration.tx-chains",
+    "datapath",
+    "interface-list",
+    "local-forwarding",
+    "openflow-switch",
+    "rates",
+    "rates.basic",
+    "rates.ht-basic-mcs",
+    "rates.ht-supported-mcs",
+    "rates.supported",
+    "rates.vht-basic-mcs",
+    "rates.vht-supported-mcs",
+    "security",
+    "security.authentication-types",
+    "security.disable-pmkid",
+    "security.eap-methods",
+    "security.eap-radius-accounting",
+    "security.encryption",
+    "security.group-encryption",
+    "security.passphrase",
+    "vlan-id",
+    "vlan-mode"
+   ],
+   "defaults": {
+    "radio-mac": "00:00:00:00:00:00",
+    "security.group-key-update": "5m"
+   }
+  },
+  "/caps-man/manager": {
+   "unset": [],
+   "defaults": {
+    "ca-certificate": "none",
+    "certificate": "none",
+    "enabled": "no",
+    "require-peer-certificate": "no",
+    "upgrade-policy": "none"
+   }
+  },
+  "/caps-man/manager/interface": {
+   "unset": [],
+   "defaults": {
+    "forbid": "no"
+   }
+  },
+  "/caps-man/provisioning": {
+   "unset": [],
+   "defaults": {
+    "action": "none",
+    "name-format": "cap",
+    "radio-mac": "00:00:00:00:00:00"
+   }
+  },
+  "/caps-man/rates": {
+   "unset": [
+    "basic",
+    "ht-basic-mcs",
+    "ht-supported-mcs",
+    "supported",
+    "vht-basic-mcs",
+    "vht-supported-mcs"
+   ],
+   "defaults": {}
+  },
+  "/caps-man/security": {
+   "unset": [
+    "authentication-types",
+    "disable-pmkid",
+    "eap-methods",
+    "eap-radius-accounting",
+    "encryption",
+    "group-encryption",
+    "passphrase"
+   ],
+   "defaults": {
+    "group-key-update": "5m"
+   }
+  },
+  "/certificate": {
+   "unset": [],
+   "defaults": {
+    "days-valid": "365",
+    "digest-algorithm": "sha256",
+    "key-size": "2048",
+    "key-usage": "digital-signature,key-encipherment,data-encipherment,key-cert-sign,crl-sign,tls-server,tls-client",
+    "trust-store": "all"
+   }
+  },
+  "/certificate/scep-server": {
+   "unset": [],
+   "defaults": {
+    "days-valid": "1",
+    "next-ca-cert": "none",
+    "request-lifetime": "1h"
+   }
+  },
+  "/container": {
+   "unset": [],
+   "defaults": {
+    "check-certificate": "yes",
+    "logging": "no",
+    "restart-interval": "0s",
+    "restart-max-count": "0",
+    "restart-policy": "no",
+    "start-on-boot": "no",
+    "stop-on-unhealthy": "no",
+    "stop-time": "10s"
+   }
+  },
+  "/container/config": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/container/envs": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/container/mounts": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/disk/settings": {
+   "unset": [],
+   "defaults": {
+    "auto-media-interface": "none",
+    "auto-media-sharing": "no",
+    "auto-smb-sharing": "no",
+    "auto-smb-user": "guest",
+    "default-mount-point-template": "[slot]"
+   }
+  },
+  "/file": {
+   "unset": [],
+   "defaults": {
+    "type": "file"
+   }
+  },
+  "/interface": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/6to4": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/bonding": {
+   "unset": [],
+   "defaults": {
+    "lacp-strict": "no"
+   }
+  },
+  "/interface/bridge": {
+   "unset": [],
+   "defaults": {
+    "ageing-time": "5m",
+    "arp": "enabled",
+    "arp-inspection": "no",
+    "arp-timeout": "auto",
+    "auto-mac": "yes",
+    "dhcp-snooping": "no",
+    "dhcp-snooping-option82-policy": "drop",
+    "dhcp-snooping-vlan-ids": "1-4094",
+    "dhcpv6-snooping": "no",
+    "ether-type": "0x8100",
+    "fast-forward": "yes",
+    "forward-delay": "15s",
+    "forward-reserved-addresses": "no",
+    "frame-types": "admit-all",
+    "hello-time": "2s",
+    "igmp-snooping": "no",
+    "igmp-version": "2",
+    "ingress-filtering": "yes",
+    "ip-source-guard": "no",
+    "last-member-query-count": "2",
+    "last-member-query-interval": "1s",
+    "max-hops": "20",
+    "max-learned-entries": "auto",
+    "max-message-age": "20s",
+    "membership-interval": "4m20s",
+    "mlag-heartbeat": "5s",
+    "mlag-init-delay": "1m",
+    "mlag-peer-port": "none",
+    "mlag-priority": "128",
+    "mld-version": "1",
+    "multicast-querier": "no",
+    "multicast-router": "temporary-query",
+    "mvrp": "no",
+    "port-cost-mode": "long",
+    "protocol-mode": "rstp",
+    "pvid": "1",
+    "querier-interval": "4m15s",
+    "querier-uses-bridge-address": "yes",
+    "query-interval": "2m5s",
+    "query-response-interval": "10s",
+    "ra-guard": "no",
+    "region-name": "",
+    "region-revision": "0",
+    "startup-query-count": "2",
+    "startup-query-interval": "31s250ms",
+    "transmit-hold-count": "6",
+    "vlan-filtering": "no"
+   }
+  },
+  "/interface/bridge/filter": {
+   "unset": [],
+   "defaults": {
+    "action": "accept"
+   }
+  },
+  "/interface/bridge/host": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/bridge/port": {
+   "unset": [],
+   "defaults": {
+    "auto-isolate": "no",
+    "bpdu-guard": "no",
+    "broadcast-flood": "yes",
+    "edge": "auto",
+    "fast-leave": "no",
+    "frame-types": "admit-all",
+    "hw": "yes",
+    "ingress-filtering": "yes",
+    "learn": "auto",
+    "multicast-router": "temporary-query",
+    "mvrp-applicant-state": "normal-participant",
+    "mvrp-registrar-state": "normal",
+    "point-to-point": "auto",
+    "priority": "0x80",
+    "pvid": "1",
+    "restricted-role": "no",
+    "restricted-tcn": "no",
+    "tag-stacking": "no",
+    "trusted": "no",
+    "trusted-arp": "no",
+    "trusted-dhcpv6": "no",
+    "trusted-ipsg": "no",
+    "trusted-ra": "no",
+    "unknown-multicast-flood": "yes",
+    "unknown-unicast-flood": "yes"
+   }
+  },
+  "/interface/bridge/settings": {
+   "unset": [],
+   "defaults": {
+    "allow-fast-path": "yes",
+    "use-ip-firewall": "no",
+    "use-ip-firewall-for-pppoe": "no",
+    "use-ip-firewall-for-vlan": "no"
+   }
+  },
+  "/interface/bridge/vlan": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/detect-internet": {
+   "unset": [],
+   "defaults": {
+    "detect-interface-list": "none",
+    "internet-interface-list": "none",
+    "lan-interface-list": "none",
+    "request-interval": "2m",
+    "wan-interface-list": "none"
+   }
+  },
+  "/interface/dot1x/client": {
+   "unset": [],
+   "defaults": {
+    "certificate": "none",
+    "check-certificate": "yes"
+   }
+  },
+  "/interface/dot1x/server": {
+   "unset": [],
+   "defaults": {
+    "accounting": "yes",
+    "auth-timeout": "1m",
+    "auth-types": "dot1x",
+    "mac-auth-mode": "mac-as-username",
+    "radius-mac-format": "XX:XX:XX:XX:XX:XX",
+    "retrans-timeout": "30s"
+   }
+  },
+  "/interface/eoip": {
+   "unset": [],
+   "defaults": {
+    "dont-fragment": "no",
+    "loop-protect": "default",
+    "loop-protect-disable-time": "5m",
+    "loop-protect-send-interval": "5s"
+   }
+  },
+  "/interface/eoipv6": {
+   "unset": [],
+   "defaults": {
+    "dont-fragment": "no",
+    "loop-protect": "default",
+    "loop-protect-disable-time": "5m",
+    "loop-protect-send-interval": "5s"
+   }
+  },
+  "/interface/ethernet": {
+   "unset": [],
+   "defaults": {
+    "arp": "enabled",
+    "arp-accept": "no",
+    "arp-timeout": "auto",
+    "auto-negotiation": "yes",
+    "cable-settings": "default",
+    "combo-mode": "auto",
+    "fec-mode": "auto",
+    "loop-protect": "default",
+    "loop-protect-disable-time": "5m",
+    "loop-protect-send-interval": "5s",
+    "mdix-enable": "yes",
+    "mtu": "1500",
+    "poe-out": "auto-on",
+    "poe-priority": "10",
+    "poe-voltage": "auto",
+    "power-cycle-interval": "none",
+    "power-cycle-ping-enabled": "no",
+    "power-cycle-ping-timeout": "5s",
+    "rx-flow-control": "off",
+    "sfp-ignore-rx-los": "no",
+    "sfp-rate-select": "high",
+    "tx-flow-control": "off"
+   }
+  },
+  "/interface/ethernet/poe": {
+   "unset": [],
+   "defaults": {
+    "poe-out": "auto-on",
+    "poe-priority": "10",
+    "poe-voltage": "auto",
+    "power-cycle-interval": "none",
+    "power-cycle-ping-enabled": "no",
+    "power-cycle-ping-timeout": "5s"
+   }
+  },
+  "/interface/ethernet/pon": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/ethernet/switch": {
+   "unset": [],
+   "defaults": {
+    "cpu-flow-control": "yes",
+    "l3-hw-offloading": "no",
+    "mirror-egress-target": "none",
+    "mirror-source": "none",
+    "mirror-target": "none",
+    "rspan": "no",
+    "rspan-egress-vlan-id": "1",
+    "rspan-ingress-vlan-id": "1",
+    "switch-all-ports": "yes"
+   }
+  },
+  "/interface/ethernet/switch/egress-vlan-tag": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/ethernet/switch/egress-vlan-translation": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/ethernet/switch/host": {
+   "unset": [],
+   "defaults": {
+    "copy-to-cpu": "no",
+    "drop": "no",
+    "mirror": "no",
+    "redirect-to-cpu": "no",
+    "share-vlan-learned": "no"
+   }
+  },
+  "/interface/ethernet/switch/ingress-vlan-translation": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/ethernet/switch/port": {
+   "unset": [],
+   "defaults": {
+    "limit-broadcasts": "yes",
+    "limit-unknown-multicasts": "no",
+    "limit-unknown-unicasts": "no",
+    "mirror-egress": "no",
+    "mirror-ingress": "no",
+    "mirror-ingress-target": "none",
+    "storm-rate": "100",
+    "vlan-header": "leave-as-is",
+    "vlan-mode": "disabled"
+   }
+  },
+  "/interface/ethernet/switch/port-isolation": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/ethernet/switch/rule": {
+   "unset": [],
+   "defaults": {
+    "copy-to-cpu": "no",
+    "cpu-high-priority": "no",
+    "mirror": "no",
+    "redirect-to-cpu": "no"
+   }
+  },
+  "/interface/ethernet/switch/vlan": {
+   "unset": [],
+   "defaults": {
+    "independent-learning": "yes"
+   }
+  },
+  "/interface/gre": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/gre6": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/ipip": {
+   "unset": [],
+   "defaults": {
+    "allow-fast-path": "yes",
+    "clamp-tcp-mss": "yes",
+    "keepalive": "10s,10"
+   }
+  },
+  "/interface/l2tp-client": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/l2tp-server/server": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/list": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/list/member": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/lte": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/lte/apn": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/lte/settings": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/macvlan": {
+   "unset": [],
+   "defaults": {
+    "arp-accept": "no",
+    "arp-timeout": "auto",
+    "loop-protect": "default",
+    "loop-protect-disable-time": "5m",
+    "loop-protect-send-interval": "5s",
+    "mtu": "1500"
+   }
+  },
+  "/interface/ovpn-client": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/ovpn-server": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/ovpn-server/server": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/pppoe-client": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/pppoe-server": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/pwr-line": {
+   "unset": [],
+   "defaults": {
+    "loop-protect": "default",
+    "loop-protect-disable-time": "5m",
+    "loop-protect-send-interval": "5s"
+   }
+  },
+  "/interface/sstp-client": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/sstp-server/server": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/veth": {
+   "unset": [],
+   "defaults": {
+    "dhcp": "no"
+   }
+  },
+  "/interface/vlan": {
+   "unset": [],
+   "defaults": {
+    "arp": "enabled",
+    "arp-accept": "no",
+    "arp-timeout": "auto",
+    "l3-hw-offloading": "yes",
+    "loop-protect": "default",
+    "loop-protect-disable-time": "5m",
+    "loop-protect-send-interval": "5s",
+    "mtu": "1500",
+    "mvrp": "no",
+    "use-service-tag": "no"
+   }
+  },
+  "/interface/vrrp": {
+   "unset": [],
+   "defaults": {
+    "arp": "enabled",
+    "arp-timeout": "auto",
+    "authentication": "none",
+    "connection-tracking-mode": "passive-active",
+    "connection-tracking-port": "8275",
+    "group-authority": "none",
+    "interval": "1s",
+    "preemption-mode": "yes",
+    "priority": "100",
+    "remote-address": "0.0.0.0",
+    "sync-connection-tracking": "no",
+    "v3-checksum-as-v2": "no",
+    "v3-protocol": "ipv4",
+    "version": "3",
+    "vrid": "1"
+   }
+  },
+  "/interface/vxlan": {
+   "unset": [],
+   "defaults": {
+    "allow-fast-path": "yes",
+    "arp-accept": "no",
+    "arp-timeout": "auto",
+    "bridge-pvid": "1",
+    "hw": "yes",
+    "loop-protect": "default",
+    "loop-protect-disable-time": "5m",
+    "loop-protect-send-interval": "5s",
+    "max-fdb-size": "4096",
+    "mtu": "1500",
+    "port": "4789",
+    "vtep-vrf": "main"
+   }
+  },
+  "/interface/vxlan/vteps": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/w60g": {
+   "unset": [],
+   "defaults": {
+    "arp": "enabled",
+    "arp-timeout": "auto",
+    "frequency": "auto",
+    "isolate-stations": "yes",
+    "l2mtu": "1600",
+    "mdmg-fix": "no",
+    "mtu": "1500",
+    "put-stations-in-bridge": "none"
+   }
+  },
+  "/interface/w60g/station": {
+   "unset": [],
+   "defaults": {
+    "arp": "enabled",
+    "arp-timeout": "auto",
+    "mtu": "1500",
+    "put-in-bridge": "parent"
+   }
+  },
+  "/interface/wifi": {
+   "unset": [
+    "aaa",
+    "aaa.called-format",
+    "aaa.calling-format",
+    "aaa.interim-update",
+    "aaa.mac-caching",
+    "aaa.nas-identifier",
+    "aaa.password-format",
+    "aaa.username-format",
+    "arp",
+    "channel",
+    "channel.afc",
+    "channel.band",
+    "channel.deprioritize-unii-3-4",
+    "channel.frequency",
+    "channel.preamble-puncturing",
+    "channel.reselect-interval",
+    "channel.reselect-time",
+    "channel.secondary-frequency",
+    "channel.skip-dfs-channels",
+    "channel.width",
+    "configuration",
+    "configuration.antenna-gain",
+    "configuration.beacon-interval",
+    "configuration.chains",
+    "configuration.country",
+    "configuration.disconnect-timeout",
+    "configuration.distance",
+    "configuration.dtim-period",
+    "configuration.frame-lifetime",
+    "configuration.guard-interval",
+    "configuration.hide-ssid",
+    "configuration.hw-protection-mode",
+    "configuration.hw-protection-threshold",
+    "configuration.hw-retries",
+    "configuration.installation",
+    "configuration.keepalive-frames",
+    "configuration.load-balancing-group",
+    "configuration.max-clients",
+    "configuration.max-sta-count",
+    "configuration.mode",
+    "configuration.multicast-enhance",
+    "configuration.multicast-helper",
+    "configuration.qos-classifier",
+    "configuration.rx-chains",
+    "configuration.ssid",
+    "configuration.station-roaming",
+    "configuration.tx-chains",
+    "configuration.tx-power",
+    "datapath",
+    "datapath.batman-adv",
+    "datapath.bridge",
+    "datapath.bridge-cost",
+    "datapath.bridge-horizon",
+    "datapath.client-isolation",
+    "datapath.interface-list",
+    "datapath.openflow-switch",
+    "datapath.traffic-processing",
+    "datapath.vlan-id",
+    "disable-running-check",
+    "interworking",
+    "interworking.3gpp-info",
+    "interworking.3gpp-info-raw",
+    "interworking.authentication-types",
+    "interworking.connection-capabilities",
+    "interworking.domain-names",
+    "interworking.esr",
+    "interworking.hessid",
+    "interworking.hotspot20",
+    "interworking.hotspot20-dgaf",
+    "interworking.internet",
+    "interworking.ipv4-availability",
+    "interworking.ipv6-availability",
+    "interworking.network-type",
+    "interworking.operational-classes",
+    "interworking.operator-names",
+    "interworking.realms",
+    "interworking.realms-raw",
+    "interworking.roaming-ois",
+    "interworking.uesa",
+    "interworking.venue",
+    "interworking.venue-names",
+    "interworking.wan-at-capacity",
+    "interworking.wan-downlink",
+    "interworking.wan-downlink-load",
+    "interworking.wan-measurement-duration",
+    "interworking.wan-status",
+    "interworking.wan-symmetric",
+    "interworking.wan-uplink",
+    "interworking.wan-uplink-load",
+    "l2mtu",
+    "master-interface",
+    "mld-interface",
+    "mld-name",
+    "mtu",
+    "radio-mac",
+    "security",
+    "security.authentication-types",
+    "security.beacon-protection",
+    "security.connect-group",
+    "security.connect-priority",
+    "security.dh-groups",
+    "security.disable-pmkid",
+    "security.eap-accounting",
+    "security.eap-anonymous-identity",
+    "security.eap-certificate-mode",
+    "security.eap-methods",
+    "security.eap-password",
+    "security.eap-tls-certificate",
+    "security.eap-username",
+    "security.encryption",
+    "security.ft",
+    "security.ft-mobility-domain",
+    "security.ft-nas-identifier",
+    "security.ft-over-ds",
+    "security.ft-preserve-vlanid",
+    "security.ft-r0-key-lifetime",
+    "security.ft-reassociation-deadline",
+    "security.group-encryption",
+    "security.group-key-update",
+    "security.management-encryption",
+    "security.management-protection",
+    "security.multi-passphrase-group",
+    "security.owe-transition-interface",
+    "security.passphrase",
+    "security.sae-anti-clogging-threshold",
+    "security.sae-max-failure-rate",
+    "security.sae-pwe",
+    "security.wps",
+    "steering",
+    "steering.2g-probe-delay",
+    "steering.neighbor-group",
+    "steering.rrm",
+    "steering.transition-request-count",
+    "steering.transition-request-period",
+    "steering.transition-threshold",
+    "steering.transition-threshold-time",
+    "steering.transition-time",
+    "steering.wnm",
+    "test.dfs.duty-cycle",
+    "test.dfs.ignore-cac",
+    "test.dfs.ignore-radar",
+    "test.sigmadut-extra-params",
+    "test.sigmadut-params"
+   ],
+   "defaults": {
+    "arp-timeout": "auto"
+   }
+  },
+  "/interface/wifi/aaa": {
+   "unset": [
+    "called-format",
+    "calling-format",
+    "interim-update",
+    "mac-caching",
+    "nas-identifier",
+    "password-format",
+    "username-format"
+   ],
+   "defaults": {}
+  },
+  "/interface/wifi/access-list": {
+   "unset": [
+    "action",
+    "allow-signal-out-of-range",
+    "client-isolation",
+    "days",
+    "interface",
+    "mac-address",
+    "mac-address-mask",
+    "multi-passphrase-group",
+    "passphrase",
+    "radius-accounting",
+    "signal-range",
+    "ssid-regexp",
+    "time",
+    "vlan-id"
+   ],
+   "defaults": {}
+  },
+  "/interface/wifi/cap": {
+   "unset": [
+    "caps-man-addresses",
+    "caps-man-certificate-common-names",
+    "caps-man-names",
+    "certificate",
+    "discovery-interfaces",
+    "lock-to-caps-man",
+    "mld-datapath",
+    "mld-static",
+    "slaves-datapath",
+    "slaves-static"
+   ],
+   "defaults": {
+    "enabled": "no"
+   }
+  },
+  "/interface/wifi/capsman": {
+   "unset": [
+    "ca-certificate",
+    "certificate",
+    "interfaces",
+    "package-path",
+    "require-peer-certificate",
+    "upgrade-policy"
+   ],
+   "defaults": {
+    "enabled": "no"
+   }
+  },
+  "/interface/wifi/channel": {
+   "unset": [
+    "afc",
+    "band",
+    "deprioritize-unii-3-4",
+    "frequency",
+    "preamble-puncturing",
+    "reselect-interval",
+    "reselect-time",
+    "secondary-frequency",
+    "skip-dfs-channels",
+    "width"
+   ],
+   "defaults": {}
+  },
+  "/interface/wifi/configuration": {
+   "unset": [
+    "aaa",
+    "aaa.called-format",
+    "aaa.calling-format",
+    "aaa.interim-update",
+    "aaa.mac-caching",
+    "aaa.nas-identifier",
+    "aaa.password-format",
+    "aaa.username-format",
+    "antenna-gain",
+    "beacon-interval",
+    "chains",
+    "channel",
+    "channel.afc",
+    "channel.band",
+    "channel.deprioritize-unii-3-4",
+    "channel.frequency",
+    "channel.preamble-puncturing",
+    "channel.reselect-interval",
+    "channel.reselect-time",
+    "channel.secondary-frequency",
+    "channel.skip-dfs-channels",
+    "channel.width",
+    "country",
+    "datapath",
+    "datapath.batman-adv",
+    "datapath.bridge",
+    "datapath.bridge-cost",
+    "datapath.bridge-horizon",
+    "datapath.client-isolation",
+    "datapath.interface-list",
+    "datapath.openflow-switch",
+    "datapath.traffic-processing",
+    "datapath.vlan-id",
+    "disconnect-timeout",
+    "distance",
+    "dtim-period",
+    "frame-lifetime",
+    "guard-interval",
+    "hide-ssid",
+    "hw-protection-mode",
+    "hw-protection-threshold",
+    "hw-retries",
+    "installation",
+    "interworking",
+    "interworking.3gpp-info",
+    "interworking.3gpp-info-raw",
+    "interworking.authentication-types",
+    "interworking.connection-capabilities",
+    "interworking.domain-names",
+    "interworking.esr",
+    "interworking.hessid",
+    "interworking.hotspot20",
+    "interworking.hotspot20-dgaf",
+    "interworking.internet",
+    "interworking.ipv4-availability",
+    "interworking.ipv6-availability",
+    "interworking.network-type",
+    "interworking.operational-classes",
+    "interworking.operator-names",
+    "interworking.realms",
+    "interworking.realms-raw",
+    "interworking.roaming-ois",
+    "interworking.uesa",
+    "interworking.venue",
+    "interworking.venue-names",
+    "interworking.wan-at-capacity",
+    "interworking.wan-downlink",
+    "interworking.wan-downlink-load",
+    "interworking.wan-measurement-duration",
+    "interworking.wan-status",
+    "interworking.wan-symmetric",
+    "interworking.wan-uplink",
+    "interworking.wan-uplink-load",
+    "keepalive-frames",
+    "load-balancing-group",
+    "max-clients",
+    "max-sta-count",
+    "mode",
+    "multicast-enhance",
+    "multicast-helper",
+    "qos-classifier",
+    "rx-chains",
+    "security",
+    "security.authentication-types",
+    "security.beacon-protection",
+    "security.connect-group",
+    "security.connect-priority",
+    "security.dh-groups",
+    "security.disable-pmkid",
+    "security.eap-accounting",
+    "security.eap-anonymous-identity",
+    "security.eap-certificate-mode",
+    "security.eap-methods",
+    "security.eap-password",
+    "security.eap-tls-certificate",
+    "security.eap-username",
+    "security.encryption",
+    "security.ft",
+    "security.ft-mobility-domain",
+    "security.ft-nas-identifier",
+    "security.ft-over-ds",
+    "security.ft-preserve-vlanid",
+    "security.ft-r0-key-lifetime",
+    "security.ft-reassociation-deadline",
+    "security.group-encryption",
+    "security.group-key-update",
+    "security.management-encryption",
+    "security.management-protection",
+    "security.multi-passphrase-group",
+    "security.owe-transition-interface",
+    "security.passphrase",
+    "security.sae-anti-clogging-threshold",
+    "security.sae-max-failure-rate",
+    "security.sae-pwe",
+    "security.wps",
+    "ssid",
+    "station-roaming",
+    "steering",
+    "steering.2g-probe-delay",
+    "steering.neighbor-group",
+    "steering.rrm",
+    "steering.transition-request-count",
+    "steering.transition-request-period",
+    "steering.transition-threshold",
+    "steering.transition-threshold-time",
+    "steering.transition-time",
+    "steering.wnm",
+    "tx-chains",
+    "tx-power"
+   ],
+   "defaults": {}
+  },
+  "/interface/wifi/datapath": {
+   "unset": [
+    "batman-adv",
+    "bridge",
+    "bridge-cost",
+    "bridge-horizon",
+    "client-isolation",
+    "interface-list",
+    "openflow-switch",
+    "traffic-processing",
+    "vlan-id"
+   ],
+   "defaults": {}
+  },
+  "/interface/wifi/interworking": {
+   "unset": [
+    "3gpp-info",
+    "3gpp-info-raw",
+    "authentication-types",
+    "connection-capabilities",
+    "domain-names",
+    "esr",
+    "hessid",
+    "hotspot20",
+    "hotspot20-dgaf",
+    "internet",
+    "ipv4-availability",
+    "ipv6-availability",
+    "network-type",
+    "operational-classes",
+    "operator-names",
+    "realms",
+    "realms-raw",
+    "roaming-ois",
+    "uesa",
+    "venue",
+    "venue-names",
+    "wan-at-capacity",
+    "wan-downlink",
+    "wan-downlink-load",
+    "wan-measurement-duration",
+    "wan-status",
+    "wan-symmetric",
+    "wan-uplink",
+    "wan-uplink-load"
+   ],
+   "defaults": {}
+  },
+  "/interface/wifi/network": {
+   "unset": [
+    "aaa.called-format",
+    "aaa.calling-format",
+    "aaa.interim-update",
+    "aaa.mac-caching",
+    "aaa.nas-identifier",
+    "aaa.password-format",
+    "aaa.username-format",
+    "beacon-interval",
+    "datapath.batman-adv",
+    "datapath.bridge",
+    "datapath.bridge-cost",
+    "datapath.bridge-horizon",
+    "datapath.client-isolation",
+    "datapath.interface-list",
+    "datapath.openflow-switch",
+    "datapath.traffic-processing",
+    "datapath.vlan-id",
+    "dtim-period",
+    "hide-ssid",
+    "hw-protection-mode",
+    "interworking.3gpp-info",
+    "interworking.3gpp-info-raw",
+    "interworking.authentication-types",
+    "interworking.connection-capabilities",
+    "interworking.domain-names",
+    "interworking.esr",
+    "interworking.hessid",
+    "interworking.hotspot20",
+    "interworking.hotspot20-dgaf",
+    "interworking.internet",
+    "interworking.ipv4-availability",
+    "interworking.ipv6-availability",
+    "interworking.network-type",
+    "interworking.operational-classes",
+    "interworking.operator-names",
+    "interworking.realms",
+    "interworking.realms-raw",
+    "interworking.roaming-ois",
+    "interworking.uesa",
+    "interworking.venue",
+    "interworking.venue-names",
+    "interworking.wan-at-capacity",
+    "interworking.wan-downlink",
+    "interworking.wan-downlink-load",
+    "interworking.wan-measurement-duration",
+    "interworking.wan-status",
+    "interworking.wan-symmetric",
+    "interworking.wan-uplink",
+    "interworking.wan-uplink-load",
+    "labels",
+    "max-clients",
+    "mlo",
+    "mode",
+    "multicast-enhance",
+    "qos-classifier",
+    "security.authentication-types",
+    "security.beacon-protection",
+    "security.connect-group",
+    "security.connect-priority",
+    "security.dh-groups",
+    "security.disable-pmkid",
+    "security.eap-accounting",
+    "security.eap-anonymous-identity",
+    "security.eap-certificate-mode",
+    "security.eap-methods",
+    "security.eap-password",
+    "security.eap-tls-certificate",
+    "security.eap-username",
+    "security.encryption",
+    "security.ft",
+    "security.ft-mobility-domain",
+    "security.ft-nas-identifier",
+    "security.ft-over-ds",
+    "security.ft-preserve-vlanid",
+    "security.ft-r0-key-lifetime",
+    "security.ft-reassociation-deadline",
+    "security.group-encryption",
+    "security.group-key-update",
+    "security.management-encryption",
+    "security.management-protection",
+    "security.multi-passphrase-group",
+    "security.owe-transition-interface",
+    "security.passphrase",
+    "security.sae-anti-clogging-threshold",
+    "security.sae-max-failure-rate",
+    "security.sae-pwe",
+    "security.wps",
+    "ssid",
+    "station-roaming",
+    "steering.2g-probe-delay",
+    "steering.neighbor-group",
+    "steering.rrm",
+    "steering.transition-request-count",
+    "steering.transition-request-period",
+    "steering.transition-threshold",
+    "steering.transition-threshold-time",
+    "steering.transition-time",
+    "steering.wnm"
+   ],
+   "defaults": {}
+  },
+  "/interface/wifi/network/radio": {
+   "unset": [
+    "channel.afc",
+    "channel.band",
+    "channel.deprioritize-unii-3-4",
+    "channel.frequency",
+    "channel.preamble-puncturing",
+    "channel.reselect-interval",
+    "channel.reselect-time",
+    "channel.secondary-frequency",
+    "channel.skip-dfs-channels",
+    "channel.width",
+    "configuration.antenna-gain",
+    "configuration.chains",
+    "configuration.country",
+    "configuration.distance",
+    "configuration.installation",
+    "configuration.tx-chains",
+    "configuration.tx-power",
+    "extra-labels",
+    "labels",
+    "security.authentication-types"
+   ],
+   "defaults": {}
+  },
+  "/interface/wifi/provisioning": {
+   "unset": [
+    "address-ranges",
+    "common-name-regexp",
+    "identity-regexp",
+    "master-configuration",
+    "multi-link-mode",
+    "radio-mac",
+    "slave-configurations",
+    "supported-bands",
+    "supported-hw-caps"
+   ],
+   "defaults": {
+    "name-format": "cap-wifi"
+   }
+  },
+  "/interface/wifi/radio/settings": {
+   "unset": [
+    "default-country",
+    "external-antenna",
+    "wifi-band"
+   ],
+   "defaults": {}
+  },
+  "/interface/wifi/security": {
+   "unset": [
+    "authentication-types",
+    "beacon-protection",
+    "connect-group",
+    "connect-priority",
+    "dh-groups",
+    "disable-pmkid",
+    "eap-accounting",
+    "eap-anonymous-identity",
+    "eap-certificate-mode",
+    "eap-methods",
+    "eap-password",
+    "eap-tls-certificate",
+    "eap-username",
+    "encryption",
+    "ft",
+    "ft-mobility-domain",
+    "ft-nas-identifier",
+    "ft-over-ds",
+    "ft-preserve-vlanid",
+    "ft-r0-key-lifetime",
+    "ft-reassociation-deadline",
+    "group-encryption",
+    "group-key-update",
+    "management-encryption",
+    "management-protection",
+    "multi-passphrase-group",
+    "owe-transition-interface",
+    "passphrase",
+    "sae-anti-clogging-threshold",
+    "sae-max-failure-rate",
+    "sae-pwe",
+    "wps"
+   ],
+   "defaults": {}
+  },
+  "/interface/wifi/security/multi-passphrase": {
+   "unset": [
+    "expires",
+    "isolation",
+    "vlan-id"
+   ],
+   "defaults": {}
+  },
+  "/interface/wifi/sniffer": {
+   "unset": [
+    "filter",
+    "pcap-file",
+    "pcap-size-limit",
+    "show-frame",
+    "stream-port"
+   ],
+   "defaults": {}
+  },
+  "/interface/wifi/steering": {
+   "unset": [
+    "2g-probe-delay",
+    "neighbor-group",
+    "rrm",
+    "transition-request-count",
+    "transition-request-period",
+    "transition-threshold",
+    "transition-threshold-time",
+    "transition-time",
+    "wnm"
+   ],
+   "defaults": {}
+  },
+  "/interface/wireguard": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/wireguard/peers": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/wireless": {
+   "unset": [],
+   "defaults": {
+    "adaptive-noise-immunity": "none",
+    "allow-sharedkey": "no",
+    "ampdu-priorities": "0",
+    "amsdu-limit": "8192",
+    "amsdu-threshold": "8192",
+    "arp": "enabled",
+    "basic-rates-a/g": "6Mbps",
+    "bridge-mode": "enabled",
+    "channel-width": "20mhz",
+    "compression": "no",
+    "country": "etsi",
+    "default-ap-tx-limit": "0",
+    "default-authentication": "yes",
+    "default-client-tx-limit": "0",
+    "default-forwarding": "yes",
+    "disable-running-check": "no",
+    "disconnect-timeout": "3s",
+    "distance": "dynamic",
+    "frame-lifetime": "0",
+    "frequency-mode": "regulatory-domain",
+    "frequency-offset": "0",
+    "guard-interval": "any",
+    "hide-ssid": "no",
+    "ht-basic-mcs": "mcs-0,mcs-1,mcs-2,mcs-3,mcs-4,mcs-5,mcs-6,mcs-7",
+    "ht-supported-mcs": "mcs-0,mcs-1,mcs-2,mcs-3,mcs-4,mcs-5,mcs-6,mcs-7,mcs-8,mcs-9,mcs-10,mcs-11,mcs-12,mcs-13,mcs-14,mcs-15,mcs-16,mcs-17,mcs-18,mcs-19,mcs-20,mcs-21,mcs-22,mcs-23",
+    "hw-protection-mode": "none",
+    "hw-protection-threshold": "0",
+    "hw-retries": "7",
+    "installation": "any",
+    "keepalive-frames": "enabled",
+    "max-station-count": "2007",
+    "mode": "station",
+    "mtu": "1500",
+    "multicast-buffering": "enabled",
+    "multicast-helper": "default",
+    "nv2-cell-radius": "30",
+    "nv2-downlink-ratio": "50",
+    "nv2-mode": "dynamic-downlink",
+    "nv2-qos": "default",
+    "nv2-queue-count": "2",
+    "nv2-security": "disabled",
+    "on-fail-retry-time": "100ms",
+    "rate-selection": "advanced",
+    "rate-set": "default",
+    "scan-list": "default",
+    "security-profile": "default",
+    "skip-dfs-channels": "disabled",
+    "station-bridge-clone-mac": "00:00:00:00:00:00",
+    "station-roaming": "disabled",
+    "supported-rates-a/g": "6Mbps,9Mbps,12Mbps,18Mbps,24Mbps,36Mbps,48Mbps,54Mbps",
+    "tdma-period-size": "2",
+    "tx-power-mode": "default",
+    "update-stats-interval": "disabled",
+    "vht-basic-mcs": "mcs0-7",
+    "vht-supported-mcs": "mcs0-9,mcs0-9,mcs0-9",
+    "vlan-id": "1",
+    "vlan-mode": "no-tag",
+    "wds-cost-range": "50-150",
+    "wds-default-bridge": "none",
+    "wds-default-cost": "100",
+    "wds-ignore-ssid": "no",
+    "wds-mode": "disabled",
+    "wireless-protocol": "any",
+    "wmm-support": "disabled"
+   }
+  },
+  "/interface/wireless/access-list": {
+   "unset": [],
+   "defaults": {
+    "allow-signal-out-of-range": "10s",
+    "ap-tx-limit": "0",
+    "authentication": "yes",
+    "client-tx-limit": "0",
+    "forwarding": "yes",
+    "interface": "any",
+    "mac-address": "00:00:00:00:00:00",
+    "private-algo": "none",
+    "signal-range": "-120..120",
+    "vlan-id": "1",
+    "vlan-mode": "default"
+   }
+  },
+  "/interface/wireless/cap": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/interface/wireless/connect-list": {
+   "unset": [],
+   "defaults": {
+    "connect": "yes",
+    "mac-address": "00:00:00:00:00:00",
+    "security-profile": "none",
+    "signal-range": "-120..120",
+    "wireless-protocol": "any"
+   }
+  },
+  "/interface/wireless/security-profiles": {
+   "unset": [],
+   "defaults": {
+    "disable-pmkid": "no",
+    "eap-methods": "passthrough",
+    "group-ciphers": "aes-ccm",
+    "group-key-update": "5m",
+    "interim-update": "0s",
+    "mode": "none",
+    "radius-called-format": "mac:ssid",
+    "radius-eap-accounting": "no",
+    "radius-mac-accounting": "no",
+    "radius-mac-authentication": "no",
+    "radius-mac-caching": "disabled",
+    "radius-mac-format": "XX:XX:XX:XX:XX:XX",
+    "radius-mac-mode": "as-username",
+    "static-algo-0": "none",
+    "static-algo-1": "none",
+    "static-algo-2": "none",
+    "static-algo-3": "none",
+    "static-sta-private-algo": "none",
+    "static-transmit-key": "key-0",
+    "supplicant-identity": "MikroTik",
+    "tls-certificate": "none",
+    "tls-mode": "no-certificates",
+    "unicast-ciphers": "aes-ccm"
+   }
+  },
+  "/interface/xfrm": {
+   "unset": [],
+   "defaults": {
+    "mtu": "1400"
+   }
+  },
+  "/ip/address": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/arp": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/cloud": {
+   "unset": [],
+   "defaults": {
+    "back-to-home-vpn": "revoked-and-disabled",
+    "ddns-enabled": "auto",
+    "ddns-update-interval": "none",
+    "update-time": "yes",
+    "vpn-prefer-relay-code": ""
+   }
+  },
+  "/ip/cloud/advanced": {
+   "unset": [],
+   "defaults": {
+    "use-local-address": "no"
+   }
+  },
+  "/ip/cloud/back-to-home-user": {
+   "unset": [],
+   "defaults": {
+    "allow-lan": "no",
+    "expires": "never",
+    "file-access": "disabled"
+   }
+  },
+  "/ip/dhcp-client": {
+   "unset": [],
+   "defaults": {
+    "add-default-route": "yes",
+    "allow-reconfigure": "no",
+    "check-gateway": "none",
+    "default-route-distance": "1",
+    "default-route-tables": "default",
+    "dhcp-options": "hostname,clientid",
+    "use-broadcast": "both",
+    "use-peer-dns": "yes",
+    "use-peer-ntp": "yes"
+   }
+  },
+  "/ip/dhcp-client/option": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/dhcp-relay": {
+   "unset": [],
+   "defaults": {
+    "add-relay-info": "no",
+    "delay-threshold": "none",
+    "dhcp-server-vrf": "main",
+    "local-address": "0.0.0.0",
+    "local-address-as-src-ip": "no"
+   }
+  },
+  "/ip/dhcp-server": {
+   "unset": [],
+   "defaults": {
+    "add-arp": "no",
+    "add-dns-entries": "no",
+    "add-dns-entries-suffix": "lan",
+    "address-pool": "static-only",
+    "allow-dual-stack-queue": "yes",
+    "always-broadcast": "no",
+    "authoritative": "yes",
+    "bootp-lease-time": "forever",
+    "bootp-support": "static",
+    "client-mac-limit": "unlimited",
+    "conflict-detection": "yes",
+    "delay-threshold": "none",
+    "dhcp-option-set": "none",
+    "dynamic-lease-identifiers": "client-mac,client-id",
+    "insert-queue-before": "first",
+    "ipv6-only-preferred": "no",
+    "lease-time": "30m",
+    "parent-queue": "none",
+    "relay": "0.0.0.0",
+    "use-framed-as-classless": "yes",
+    "use-radius": "no",
+    "use-reconfigure": "no"
+   }
+  },
+  "/ip/dhcp-server/config": {
+   "unset": [],
+   "defaults": {
+    "accounting": "yes",
+    "interim-update": "0s",
+    "store-leases-disk": "5m"
+   }
+  },
+  "/ip/dhcp-server/lease": {
+   "unset": [],
+   "defaults": {
+    "allow-dual-stack-queue": "yes",
+    "always-broadcast": "no",
+    "block-access": "no",
+    "insert-queue-before": "first",
+    "parent-queue": "none"
+   }
+  },
+  "/ip/dhcp-server/matcher": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/dhcp-server/network": {
+   "unset": [],
+   "defaults": {
+    "dns-none": "no",
+    "ntp-none": "no"
+   }
+  },
+  "/ip/dhcp-server/option": {
+   "unset": [],
+   "defaults": {
+    "force": "no"
+   }
+  },
+  "/ip/dhcp-server/option/sets": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/dns": {
+   "unset": [],
+   "defaults": {
+    "address-list-extra-time": "0s",
+    "allow-remote-requests": "no",
+    "cache-max-ttl": "1w",
+    "cache-size": "2048",
+    "doh-max-concurrent-queries": "50",
+    "doh-max-server-connections": "5",
+    "doh-timeout": "5s",
+    "max-concurrent-queries": "100",
+    "max-concurrent-tcp-sessions": "20",
+    "max-udp-packet-size": "4096",
+    "query-server-timeout": "2s",
+    "query-total-timeout": "10s",
+    "use-doh-server": "",
+    "verify-doh-cert": "no",
+    "vrf": "main"
+   }
+  },
+  "/ip/dns/adlist": {
+   "unset": [],
+   "defaults": {
+    "ssl-verify": "yes"
+   }
+  },
+  "/ip/dns/forwarders": {
+   "unset": [],
+   "defaults": {
+    "verify-doh-cert": "yes"
+   }
+  },
+  "/ip/dns/static": {
+   "unset": [],
+   "defaults": {
+    "match-subdomain": "no",
+    "ttl": "1d",
+    "type": "A"
+   }
+  },
+  "/ip/firewall/address-list": {
+   "unset": [],
+   "defaults": {
+    "dynamic": "no"
+   }
+  },
+  "/ip/firewall/connection/tracking": {
+   "unset": [],
+   "defaults": {
+    "enabled": "auto",
+    "generic-timeout": "10m",
+    "icmp-timeout": "10s",
+    "liberal-tcp-tracking": "no",
+    "loose-tcp-tracking": "yes",
+    "tcp-close-timeout": "10s",
+    "tcp-close-wait-timeout": "10s",
+    "tcp-established-timeout": "1d",
+    "tcp-fin-wait-timeout": "10s",
+    "tcp-last-ack-timeout": "10s",
+    "tcp-max-retrans-timeout": "5m",
+    "tcp-syn-received-timeout": "5s",
+    "tcp-syn-sent-timeout": "5s",
+    "tcp-time-wait-timeout": "10s",
+    "tcp-unacked-timeout": "5m",
+    "udp-stream-timeout": "3m",
+    "udp-timeout": "30s"
+   }
+  },
+  "/ip/firewall/filter": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/firewall/layer7-protocol": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/firewall/mangle": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/firewall/nat": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/firewall/raw": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/hotspot": {
+   "unset": [],
+   "defaults": {
+    "idle-timeout": "5m",
+    "keepalive-timeout": "none",
+    "login-timeout": "none"
+   }
+  },
+  "/ip/hotspot/ip-binding": {
+   "unset": [],
+   "defaults": {
+    "server": "all"
+   }
+  },
+  "/ip/hotspot/profile": {
+   "unset": [],
+   "defaults": {
+    "http-cookie-lifetime": "3d",
+    "install-hotspot-queue": "no",
+    "login-by": "cookie,http-chap",
+    "nas-port-type": "wireless-802.11",
+    "radius-accounting": "yes",
+    "radius-mac-format": "XX:XX:XX:XX:XX:XX",
+    "split-user-domain": "no",
+    "ssl-certificate": "none",
+    "trial-uptime-limit": "30m",
+    "trial-uptime-reset": "1d",
+    "trial-user-profile": "default",
+    "use-radius": "no"
+   }
+  },
+  "/ip/hotspot/service-port": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/hotspot/user": {
+   "unset": [],
+   "defaults": {
+    "profile": "default",
+    "server": "all"
+   }
+  },
+  "/ip/hotspot/user/profile": {
+   "unset": [],
+   "defaults": {
+    "add-mac-cookie": "yes",
+    "address-pool": "none",
+    "advertise_": "no",
+    "idle-timeout": "none",
+    "keepalive-timeout": "2m",
+    "mac-cookie-timeout": "3d",
+    "parent-queue": "none",
+    "status-autorefresh": "1m",
+    "transparent-proxy": "no"
+   }
+  },
+  "/ip/hotspot/walled-garden": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/hotspot/walled-garden/ip": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/ipsec/identity": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/ipsec/key/rsa": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/ipsec/mode-config": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/ipsec/peer": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/ipsec/policy": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/ipsec/policy/group": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/ipsec/profile": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/ipsec/proposal": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/ipsec/settings": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/nat-pmp": {
+   "unset": [],
+   "defaults": {
+    "enabled": "no"
+   }
+  },
+  "/ip/nat-pmp/interfaces": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/neighbor": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/neighbor/discovery-settings": {
+   "unset": [],
+   "defaults": {
+    "cdp-version": "auto",
+    "discover-interface-list": "static",
+    "discover-interval": "30s",
+    "dying-gasp": "no",
+    "lldp-mac-phy-config": "no",
+    "lldp-max-frame-size": "no",
+    "lldp-med": "yes",
+    "lldp-med-net-policy-vlan": "disabled",
+    "lldp-poe-power": "yes",
+    "lldp-vlan-info": "no",
+    "mode": "tx-and-rx",
+    "protocol": "cdp,lldp,mndp"
+   }
+  },
+  "/ip/pool": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/route": {
+   "unset": [
+    "check-gateway",
+    "distance",
+    "gateway",
+    "pref-src",
+    "scope",
+    "target-scope",
+    "vrf-interface"
+   ],
+   "defaults": {}
+  },
+  "/ip/service": {
+   "unset": [],
+   "defaults": {
+    "available-from": "",
+    "certificate": "none",
+    "max-sessions": "20",
+    "tls-version": "any",
+    "vrf": "main"
+   }
+  },
+  "/ip/settings": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/smb": {
+   "unset": [],
+   "defaults": {
+    "comment": "MikrotikSMB",
+    "domain": "MSHOME",
+    "enabled": "auto",
+    "interfaces": "all"
+   }
+  },
+  "/ip/ssh": {
+   "unset": [],
+   "defaults": {
+    "known-hosts-validation": "yes"
+   }
+  },
+  "/ip/ssh/known-hosts": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/tftp": {
+   "unset": [],
+   "defaults": {
+    "allow": "yes",
+    "allow-overwrite": "no",
+    "allow-rollover": "no",
+    "ip-addresses": "",
+    "read-only": "yes",
+    "reading-window-size": "none",
+    "real-filename": "",
+    "req-filename": ""
+   }
+  },
+  "/ip/tftp/settings": {
+   "unset": [],
+   "defaults": {
+    "max-block-size": "4096",
+    "vrf": "main"
+   }
+  },
+  "/ip/traffic-flow": {
+   "unset": [],
+   "defaults": {
+    "active-flow-timeout": "30m",
+    "inactive-flow-timeout": "15s"
+   }
+  },
+  "/ip/traffic-flow/ipfix": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/traffic-flow/target": {
+   "unset": [],
+   "defaults": {
+    "port": "2055",
+    "v9-template-refresh": "20"
+   }
+  },
+  "/ip/upnp": {
+   "unset": [],
+   "defaults": {
+    "allow-disable-external-interface": "no",
+    "enabled": "no",
+    "show-dummy-rule": "yes"
+   }
+  },
+  "/ip/upnp/interfaces": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ip/vrf": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ipv6/address": {
+   "unset": [],
+   "defaults": {
+    "auto-link-local": "yes"
+   }
+  },
+  "/ipv6/dhcp-client": {
+   "unset": [],
+   "defaults": {
+    "accept-prefix-without-address": "yes",
+    "add-default-route": "no",
+    "allow-reconfigure": "no",
+    "check-gateway": "none",
+    "default-route-distance": "1",
+    "default-route-tables": "default",
+    "dhcp-options": "fqdn",
+    "prefix-hint": "::/0",
+    "rapid-commit": "yes",
+    "use-interface-duid": "no",
+    "use-peer-dns": "yes",
+    "validate-server-duid": "yes"
+   }
+  },
+  "/ipv6/dhcp-client/option": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ipv6/dhcp-server": {
+   "unset": [],
+   "defaults": {
+    "add-dns-entries": "no",
+    "add-dns-entries-suffix": "lan",
+    "address-pool": "static-only",
+    "allow-dual-stack-queue": "yes",
+    "ignore-ia-na-bindings": "no",
+    "insert-queue-before": "first",
+    "lease-time": "3d",
+    "parent-queue": "none",
+    "preference": "255",
+    "prefix-pool": "static-only",
+    "rapid-commit": "yes",
+    "route-distance": "1",
+    "use-radius": "no",
+    "use-reconfigure": "no"
+   }
+  },
+  "/ipv6/dhcp-server/binding": {
+   "unset": [],
+   "defaults": {
+    "allow-dual-stack-queue": "yes",
+    "insert-queue-before": "first",
+    "life-time": "1w",
+    "parent-queue": "none"
+   }
+  },
+  "/ipv6/dhcp-server/option": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ipv6/dhcp-server/option/sets": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ipv6/firewall/address-list": {
+   "unset": [],
+   "defaults": {
+    "dynamic": "no"
+   }
+  },
+  "/ipv6/firewall/filter": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ipv6/firewall/mangle": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ipv6/firewall/nat": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ipv6/nd": {
+   "unset": [],
+   "defaults": {
+    "advertise-dns": "no",
+    "advertise-mac-address": "yes",
+    "interface": "all",
+    "managed-address-configuration": "no",
+    "other-configuration": "no",
+    "ra-delay": "3s",
+    "ra-interval": "3m20s-10m",
+    "ra-lifetime": "30m",
+    "ra-preference": "medium"
+   }
+  },
+  "/ipv6/nd/prefix": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ipv6/pool": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/ipv6/route": {
+   "unset": [
+    "check-gateway",
+    "distance",
+    "gateway",
+    "pref-src",
+    "scope",
+    "target-scope",
+    "vrf-interface"
+   ],
+   "defaults": {}
+  },
+  "/ipv6/settings": {
+   "unset": [],
+   "defaults": {
+    "disable-link-local-address": "no"
+   }
+  },
+  "/port": {
+   "unset": [
+    "latency-timer"
+   ],
+   "defaults": {}
+  },
+  "/ppp/aaa": {
+   "unset": [],
+   "defaults": {
+    "accounting": "yes",
+    "enable-ipv6-accounting": "no",
+    "use-radius": "no"
+   }
+  },
+  "/ppp/profile": {
+   "unset": [],
+   "defaults": {
+    "bridge-learning": "default",
+    "bridge-port-trusted": "no",
+    "bridge-port-vid": "1",
+    "change-tcp-mss": "default",
+    "dhcpv6-lease-time": "1d",
+    "dhcpv6-use-radius": "no",
+    "only-one": "default",
+    "parent-queue": "none",
+    "remote-ipv6-prefix-pool": "none",
+    "remote-ipv6-prefix-reuse": "no",
+    "use-compression": "default",
+    "use-encryption": "default",
+    "use-ipv6": "yes",
+    "use-mpls": "default",
+    "use-upnp": "default"
+   }
+  },
+  "/ppp/secret": {
+   "unset": [],
+   "defaults": {
+    "profile": "default",
+    "service": "any"
+   }
+  },
+  "/queue/simple": {
+   "unset": [],
+   "defaults": {
+    "bucket-size": "0.1",
+    "burst-limit": "0",
+    "burst-threshold": "0",
+    "burst-time": "0s",
+    "limit-at": "0",
+    "max-limit": "0",
+    "packet-marks": "",
+    "parent": "none",
+    "priority": "8/8",
+    "queue": "default-small/default-small"
+   }
+  },
+  "/queue/tree": {
+   "unset": [],
+   "defaults": {
+    "burst-limit": "0",
+    "burst-threshold": "0",
+    "burst-time": "0s",
+    "limit-at": "0",
+    "max-limit": "0",
+    "packet-mark": "",
+    "priority": "8",
+    "queue": "default-small"
+   }
+  },
+  "/queue/type": {
+   "unset": [],
+   "defaults": {
+    "bfifo-limit": "15000",
+    "cake-ack-filter": "none",
+    "cake-bandwidth": "0",
+    "cake-diffserv": "diffserv3",
+    "cake-flowmode": "triple-isolate",
+    "cake-nat": "no",
+    "cake-overhead": "0",
+    "cake-overhead-scheme": "",
+    "cake-rtt": "100ms",
+    "cake-wash": "no",
+    "codel-ecn": "no",
+    "codel-interval": "100ms",
+    "codel-limit": "1000",
+    "codel-target": "5ms",
+    "fq-codel-ecn": "yes",
+    "fq-codel-flows": "1024",
+    "fq-codel-interval": "100ms",
+    "fq-codel-limit": "10240",
+    "fq-codel-quantum": "1514",
+    "fq-codel-target": "5ms",
+    "mq-pfifo-limit": "50",
+    "pcq-burst-rate": "0",
+    "pcq-burst-threshold": "0",
+    "pcq-burst-time": "10s",
+    "pcq-dst-address-mask": "32",
+    "pcq-dst-address6-mask": "128",
+    "pcq-rate": "0",
+    "pcq-src-address-mask": "32",
+    "pcq-src-address6-mask": "128",
+    "pfifo-limit": "50",
+    "red-avg-packet": "1000",
+    "red-burst": "20",
+    "red-limit": "60",
+    "red-max-threshold": "50",
+    "red-min-threshold": "10",
+    "sfq-allot": "1514",
+    "sfq-perturb": "5"
+   }
+  },
+  "/radius": {
+   "unset": [],
+   "defaults": {
+    "accounting-backup": "no",
+    "accounting-port": "1813",
+    "authentication-port": "1812",
+    "called-id": "",
+    "certificate": "none",
+    "domain": "",
+    "protocol": "udp",
+    "radsec-timeout": "3300ms",
+    "realm": "",
+    "require-message-auth": "yes-for-request-resp",
+    "timeout": "1100ms"
+   }
+  },
+  "/radius/incoming": {
+   "unset": [],
+   "defaults": {
+    "accept": "no",
+    "port": "3799",
+    "vrf": "main"
+   }
+  },
+  "/routing/bfd/configuration": {
+   "unset": [
+    "address-list",
+    "addresses",
+    "forbid-bfd",
+    "interfaces",
+    "min-rx",
+    "min-tx",
+    "multiplier",
+    "vrf"
+   ],
+   "defaults": {}
+  },
+  "/routing/bgp/connection": {
+   "unset": [
+    "afi",
+    "as",
+    "cisco-vpls-nlri-len-fmt",
+    "hold-time",
+    "input.accept-communities",
+    "input.accept-ext-communities",
+    "input.accept-large-communities",
+    "input.accept-nlri",
+    "input.add-path",
+    "input.affinity",
+    "input.allow-as",
+    "input.filter",
+    "input.filter-communities",
+    "input.filter-ext-communities",
+    "input.filter-large-communities",
+    "input.filter-nlri",
+    "input.filter-unknown",
+    "input.limit-process-routes-ipv4",
+    "input.limit-process-routes-ipv6",
+    "keepalive-time",
+    "local.address",
+    "local.port",
+    "multihop",
+    "nexthop-choice",
+    "output.add-path",
+    "output.affinity",
+    "output.as-override",
+    "output.default-originate",
+    "output.default-prepend",
+    "output.filter-chain",
+    "output.filter-select",
+    "output.keep-sent-attributes",
+    "output.network",
+    "output.network-blackhole",
+    "output.no-client-to-client-reflection",
+    "output.no-early-cut",
+    "output.redistribute",
+    "output.remove-private-as",
+    "remote.address",
+    "remote.allowed-as",
+    "remote.as",
+    "remote.port",
+    "routing-table",
+    "save-to",
+    "tcp-md5-key",
+    "templates",
+    "use-bfd",
+    "vrf"
+   ],
+   "defaults": {
+    "local.ttl": "255"
+   }
+  },
+  "/routing/bgp/evpn": {
+   "unset": [
+    "export.route-targets",
+    "import.route-targets",
+    "name",
+    "rd",
+    "vni",
+    "vrf"
+   ],
+   "defaults": {}
+  },
+  "/routing/bgp/instance": {
+   "unset": [
+    "always-compare-med",
+    "as",
+    "cluster-id",
+    "ignore-as-path-len",
+    "multipath",
+    "router-id",
+    "routing-table",
+    "vrf"
+   ],
+   "defaults": {}
+  },
+  "/routing/bgp/session": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/routing/bgp/template": {
+   "unset": [
+    "afi",
+    "as",
+    "cisco-vpls-nlri-len-fmt",
+    "hold-time",
+    "input.accept-communities",
+    "input.accept-ext-communities",
+    "input.accept-large-communities",
+    "input.accept-nlri",
+    "input.add-path",
+    "input.affinity",
+    "input.allow-as",
+    "input.filter",
+    "input.filter-communities",
+    "input.filter-ext-communities",
+    "input.filter-large-communities",
+    "input.filter-nlri",
+    "input.filter-unknown",
+    "input.limit-process-routes-ipv4",
+    "input.limit-process-routes-ipv6",
+    "keepalive-time",
+    "multihop",
+    "nexthop-choice",
+    "output.add-path",
+    "output.affinity",
+    "output.as-override",
+    "output.default-originate",
+    "output.default-prepend",
+    "output.filter-chain",
+    "output.filter-select",
+    "output.keep-sent-attributes",
+    "output.network",
+    "output.network-blackhole",
+    "output.no-client-to-client-reflection",
+    "output.no-early-cut",
+    "output.redistribute",
+    "output.remove-private-as",
+    "routing-table",
+    "save-to",
+    "templates",
+    "use-bfd",
+    "vrf"
+   ],
+   "defaults": {}
+  },
+  "/routing/bgp/vpn": {
+   "unset": [
+    "export.filter-chain",
+    "export.filter-select",
+    "export.redistribute",
+    "export.route-targets",
+    "import.filter-chain",
+    "import.route-targets",
+    "name"
+   ],
+   "defaults": {}
+  },
+  "/routing/filter/rule": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/routing/id": {
+   "unset": [
+    "id",
+    "select-dynamic-id",
+    "select-from-vrf"
+   ],
+   "defaults": {}
+  },
+  "/routing/igmp-proxy": {
+   "unset": [],
+   "defaults": {
+    "last-member-query-interval": "1s",
+    "query-interval": "2m5s",
+    "query-response-interval": "10s",
+    "robustness": "2"
+   }
+  },
+  "/routing/igmp-proxy/interface": {
+   "unset": [],
+   "defaults": {
+    "threshold": "1"
+   }
+  },
+  "/routing/ospf/area": {
+   "unset": [
+    "default-cost",
+    "nssa-translator"
+   ],
+   "defaults": {}
+  },
+  "/routing/ospf/area/range": {
+   "unset": [
+    "cost"
+   ],
+   "defaults": {}
+  },
+  "/routing/ospf/instance": {
+   "unset": [
+    "domain-id",
+    "domain-tag",
+    "in-filter-chain",
+    "mpls-te-address",
+    "mpls-te-area",
+    "originate-default",
+    "out-filter-chain",
+    "out-filter-select",
+    "redistribute",
+    "routing-table",
+    "use-dn"
+   ],
+   "defaults": {}
+  },
+  "/routing/ospf/interface-template": {
+   "unset": [
+    "auth",
+    "auth-id",
+    "auth-key",
+    "interfaces",
+    "networks",
+    "prefix-list",
+    "use-bfd"
+   ],
+   "defaults": {
+    "cost": "1",
+    "dead-interval": "40s",
+    "hello-interval": "10s",
+    "instance-id": "0",
+    "priority": "128",
+    "retransmit-interval": "5s",
+    "transmit-delay": "1s"
+   }
+  },
+  "/routing/pimsm/igmp-interface-template": {
+   "unset": [
+    "interfaces"
+   ],
+   "defaults": {
+    "last-member-query-interval": "1s",
+    "query-interval": "2m5s",
+    "query-response-interval": "10s",
+    "robustness": "2"
+   }
+  },
+  "/routing/pimsm/instance": {
+   "unset": [],
+   "defaults": {
+    "afi": "ip"
+   }
+  },
+  "/routing/pimsm/interface-template": {
+   "unset": [
+    "interfaces",
+    "source-addresses"
+   ],
+   "defaults": {
+    "hello-period": "30s",
+    "override-interval": "2s500ms",
+    "priority": "1",
+    "propagation-delay": "500ms"
+   }
+  },
+  "/routing/pimsm/static-rp": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/routing/rule": {
+   "unset": [
+    "chain",
+    "dst-address",
+    "interface",
+    "min-prefix",
+    "realm",
+    "routing-mark",
+    "src-address"
+   ],
+   "defaults": {}
+  },
+  "/routing/table": {
+   "unset": [
+    "fib"
+   ],
+   "defaults": {}
+  },
+  "/snmp": {
+   "unset": [],
+   "defaults": {
+    "contact": "",
+    "enabled": "no",
+    "engine-id-suffix": "",
+    "location": "",
+    "trap-community": "public",
+    "trap-generators": "temp-exception",
+    "trap-interfaces": "",
+    "trap-target": "",
+    "trap-version": "1",
+    "vrf": "main"
+   }
+  },
+  "/snmp/community": {
+   "unset": [],
+   "defaults": {
+    "authentication-protocol": "MD5",
+    "encryption-protocol": "DES",
+    "read-access": "yes",
+    "security": "none",
+    "write-access": "no"
+   }
+  },
+  "/system/clock": {
+   "unset": [],
+   "defaults": {
+    "time-zone-autodetect": "yes",
+    "time-zone-name": "manual"
+   }
+  },
+  "/system/device-mode": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/system/identity": {
+   "unset": [],
+   "defaults": {
+    "name": "MikroTik"
+   }
+  },
+  "/system/leds": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/system/leds/settings": {
+   "unset": [],
+   "defaults": {
+    "all-leds-off": "never"
+   }
+  },
+  "/system/logging": {
+   "unset": [],
+   "defaults": {
+    "action": "memory"
+   }
+  },
+  "/system/logging/action": {
+   "unset": [],
+   "defaults": {
+    "add-topics-string": "no",
+    "check-certificate": "no",
+    "disk-file-count": "2",
+    "disk-file-name": "log",
+    "disk-lines-per-file": "1000",
+    "disk-stop-on-full": "no",
+    "email-start-tls": "no",
+    "memory-lines": "1000",
+    "memory-stop-on-full": "no",
+    "remember": "yes",
+    "remote": "0.0.0.0",
+    "remote-log-format": "default",
+    "remote-port": "514",
+    "remote-protocol": "udp",
+    "src-address": "0.0.0.0",
+    "syslog-severity": "auto",
+    "syslog-time-format": "bsd-syslog",
+    "vrf": "main"
+   }
+  },
+  "/system/note": {
+   "unset": [],
+   "defaults": {
+    "note": "",
+    "show-at-cli-login": "no",
+    "show-at-login": "yes"
+   }
+  },
+  "/system/ntp/client": {
+   "unset": [],
+   "defaults": {
+    "enabled": "no",
+    "mode": "unicast",
+    "vrf": "main"
+   }
+  },
+  "/system/ntp/server": {
+   "unset": [],
+   "defaults": {
+    "broadcast": "no",
+    "enabled": "no",
+    "local-clock-stratum": "5",
+    "manycast": "no",
+    "multicast": "no",
+    "use-local-clock": "no",
+    "vrf": "main"
+   }
+  },
+  "/system/package/local-update/update-package-source": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/system/package/update": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/system/ptp": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/system/ptp/port": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/system/resource": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/system/routerboard": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/system/routerboard/mode-button": {
+   "unset": [],
+   "defaults": {
+    "enabled": "no",
+    "hold-time": "0s..1m"
+   }
+  },
+  "/system/routerboard/reset-button": {
+   "unset": [],
+   "defaults": {
+    "enabled": "no",
+    "hold-time": "0s..1m"
+   }
+  },
+  "/system/routerboard/settings": {
+   "unset": [],
+   "defaults": {
+    "auto-upgrade": "no",
+    "preboot-etherboot": "disabled",
+    "preboot-etherboot-server": "any"
+   }
+  },
+  "/system/routerboard/usb": {
+   "unset": [],
+   "defaults": {
+    "type": "auto",
+    "usb-mode": "automatic"
+   }
+  },
+  "/system/routerboard/wps-button": {
+   "unset": [],
+   "defaults": {
+    "enabled": "no",
+    "hold-time": "0s..1m"
+   }
+  },
+  "/system/scheduler": {
+   "unset": [
+    "days"
+   ],
+   "defaults": {
+    "interval": "0s"
+   }
+  },
+  "/system/script": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/tool/bandwidth-server": {
+   "unset": [],
+   "defaults": {
+    "allocate-udp-ports-from": "2000",
+    "allowed-addresses4": "",
+    "allowed-addresses6": "",
+    "authenticate": "yes",
+    "enabled": "yes",
+    "max-sessions": "100"
+   }
+  },
+  "/tool/e-mail": {
+   "unset": [],
+   "defaults": {
+    "certificate-verification": "no",
+    "port": "25",
+    "server": "0.0.0.0",
+    "tls": "no",
+    "vrf": "main"
+   }
+  },
+  "/tool/graphing/interface": {
+   "unset": [],
+   "defaults": {
+    "interface": "all",
+    "store-on-disk": "yes"
+   }
+  },
+  "/tool/graphing/queue": {
+   "unset": [],
+   "defaults": {
+    "allow-target": "yes",
+    "simple-queue": "all",
+    "store-on-disk": "yes"
+   }
+  },
+  "/tool/graphing/resource": {
+   "unset": [],
+   "defaults": {
+    "store-on-disk": "yes"
+   }
+  },
+  "/tool/mac-server": {
+   "unset": [],
+   "defaults": {
+    "allowed-interface-list": "all"
+   }
+  },
+  "/tool/mac-server/mac-winbox": {
+   "unset": [],
+   "defaults": {
+    "allowed-interface-list": "all"
+   }
+  },
+  "/tool/mac-server/ping": {
+   "unset": [],
+   "defaults": {
+    "enabled": "yes"
+   }
+  },
+  "/tool/netwatch": {
+   "unset": [
+    "accept-icmp-time-exceeded",
+    "certificate",
+    "check-certificate",
+    "dns-server",
+    "down-script",
+    "early-failure-detection",
+    "early-success-detection",
+    "http-codes",
+    "http-host",
+    "http-path",
+    "ignore-initial-down",
+    "ignore-initial-up",
+    "interval",
+    "packet-count",
+    "packet-interval",
+    "packet-size",
+    "port",
+    "record-type",
+    "sni",
+    "src-address",
+    "start-delay",
+    "startup-delay",
+    "test-script",
+    "thr-avg",
+    "thr-fail-count",
+    "thr-http-time",
+    "thr-jitter",
+    "thr-loss-count",
+    "thr-loss-percent",
+    "thr-max",
+    "thr-resolve-time",
+    "thr-stdev",
+    "thr-tcp-conn-time",
+    "timeout",
+    "ttl",
+    "up-script"
+   ],
+   "defaults": {}
+  },
+  "/tool/romon": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/tool/romon/port": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/tool/sniffer": {
+   "unset": [],
+   "defaults": {
+    "filter-cpu": "",
+    "filter-direction": "any",
+    "filter-dst-ip-address": "",
+    "filter-dst-ipv6-address": "",
+    "filter-dst-mac-address": "",
+    "filter-dst-port": "",
+    "filter-interface": "",
+    "filter-ip-address": "",
+    "filter-ip-protocol": "",
+    "filter-ipv6-address": "",
+    "filter-mac-address": "",
+    "filter-mac-protocol": "",
+    "filter-operator-between-entries": "or",
+    "filter-port": "",
+    "filter-size": "",
+    "filter-src-ip-address": "",
+    "filter-src-ipv6-address": "",
+    "filter-src-mac-address": "",
+    "filter-src-port": "",
+    "filter-stream": "no",
+    "filter-vlan": "",
+    "max-packet-size": "2048",
+    "memory-scroll": "yes",
+    "only-headers": "no",
+    "quick-rows": "20",
+    "quick-show-frame": "no",
+    "streaming-enabled": "no",
+    "streaming-server": "0.0.0.0:37008"
+   }
+  },
+  "/user": {
+   "unset": [],
+   "defaults": {
+    "inactivity-policy": "none",
+    "inactivity-timeout": "10m"
+   }
+  },
+  "/user-manager": {
+   "unset": [],
+   "defaults": {
+    "accounting-port": "1813",
+    "authentication-port": "1812",
+    "certificate": "none",
+    "enabled": "no",
+    "radsec-certificate": "none",
+    "require-message-auth": "yes-access-request",
+    "use-profiles": "no"
+   }
+  },
+  "/user-manager/advanced": {
+   "unset": [],
+   "defaults": {
+    "paypal-allow": "no",
+    "paypal-currency": "USD",
+    "paypal-use-sandbox": "no"
+   }
+  },
+  "/user-manager/attribute": {
+   "unset": [],
+   "defaults": {
+    "packet-types": "access-accept",
+    "vendor-id": "standard"
+   }
+  },
+  "/user-manager/database": {
+   "unset": [],
+   "defaults": {
+    "db-path": "/user-manager5"
+   }
+  },
+  "/user-manager/limitation": {
+   "unset": [],
+   "defaults": {
+    "reset-counters-interval": "disabled"
+   }
+  },
+  "/user-manager/profile": {
+   "unset": [],
+   "defaults": {
+    "price": "0",
+    "starts-when": "assigned"
+   }
+  },
+  "/user-manager/profile-limitation": {
+   "unset": [],
+   "defaults": {
+    "from-time": "0s",
+    "till-time": "23h59m59s"
+   }
+  },
+  "/user-manager/router": {
+   "unset": [],
+   "defaults": {
+    "coa-port": "3799",
+    "protocol": "udp"
+   }
+  },
+  "/user-manager/user": {
+   "unset": [],
+   "defaults": {
+    "group": "default"
+   }
+  },
+  "/user-manager/user-profile": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/user-manager/user/group": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/user/aaa": {
+   "unset": [],
+   "defaults": {
+    "accounting": "yes",
+    "default-group": "read",
+    "interim-update": "0s",
+    "use-radius": "no"
+   }
+  },
+  "/user/group": {
+   "unset": [],
+   "defaults": {
+    "skin": "default"
+   }
+  },
+  "/user/settings": {
+   "unset": [],
+   "defaults": {
+    "minimum-categories": "0",
+    "minimum-password-length": "0"
+   }
+  },
+  "/user/ssh-keys": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/zerotier": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/zerotier/controller": {
+   "unset": [],
+   "defaults": {}
+  },
+  "/zerotier/interface": {
+   "unset": [],
+   "defaults": {
+    "allow-managed": "yes"
+   }
+  }
+ }
+}

@@ -30,6 +30,8 @@ func testClearProviderEnv(t *testing.T) {
 		"ROS_INSECURE",
 		"ROS_TLS_FINGERPRINT",
 		"ROS_SUPPRESS_SYSO_DEL_WARN",
+		"ROS_RESET_REMOVED_ATTRIBUTES",
+		"ROS_RESET_SETTINGS_ON_DESTROY",
 	} {
 		t.Setenv(env, "")
 	}

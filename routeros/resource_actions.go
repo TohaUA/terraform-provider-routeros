@@ -345,10 +345,15 @@ func SystemResourceCreateUpdate(ctx context.Context, s map[string]*schema.Schema
 }
 
 // SystemResourceDelete Delete function will remove the object from the Terraform state
-// No delete functionality provided by API for System Resources.
+// No delete functionality provided by API for System Resources. With reset_settings_on_destroy it resets the attributes
+// that the configuration had set.
 func SystemResourceDelete(ctx context.Context, s map[string]*schema.Schema, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+	if plan, ok := ctx.Value(destroyResetKey{}).(destroyReset); ok {
+		return resetOnDestroy(ctx, s, d, plan, m.(Client))
+	}
+
 	d.SetId("")
-	if m.(Client).GetExtraParams().SuppressSysODelWarn {
+	if hidesDestroyWarning(ctx, m.(Client)) {
 		return nil
 	}
 	return DeleteSystemObject
