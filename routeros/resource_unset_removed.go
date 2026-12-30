@@ -485,6 +485,11 @@ func (s *routerServer) planRemovals(ctx context.Context, req *tfprotov6.PlanReso
 		}
 	}
 	if s.framework[req.TypeName] {
+		final := planned
+		planned = r.PlanUnknown(planned, config, func(name string) bool {
+			value := final.GetAttr(name)
+			return !value.RawEquals(states[2].GetAttr(name)) && !value.RawEquals(prior.GetAttr(name))
+		})
 		planned = withLegalMaps(r, prior, planned, config)
 	}
 	if changed = !planned.RawEquals(states[2]); changed {

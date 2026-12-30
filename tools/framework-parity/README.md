@@ -38,6 +38,7 @@ Before and after, for a resource that needs nothing else:
 |---|---|---|
 | `STALE <menu> <attribute>` at the end of a run: a read-only attribute is one read behind after an update | the plan promised the old value, and Terraform holds the provider to it | `ComputedWhen: []string{"the attributes that change it"}` on the read-only attribute, or `computedWhen(PropMacAddressRo, KeyInterface)` for a shared one. A counter or a state such as `running` goes into `staleIsFine` |
 | the result of a command (`result_json`, `output`, `status`) is unknown in the plan of an update | every change runs the command again, and no read corrects a result that the plan has promised. `newCatalogAction` and `newAPI725Action` do this themselves | nothing. A resource with a `Read` that does nothing needs the same: `ComputedWhen` with every argument, on each read-only attribute that the update sets |
+| an update does one more `print` | RouterOS answers a `set` over the native API without the entry, and over REST without a property that has no value, so `Apply` reads the attributes and blocks that were unknown in the plan and that the update did not set. A failed read is a warning, and the old values stay | nothing |
 | a test sees the configured map or text after an apply, not the one of the router | Terraform refuses any other result | read before the comparison; the next plan must still be empty |
 | "Provider produced inconsistent result after apply" for an attribute that is not in the configuration | the plan had a known value for it | `Computed: true` or `ComputedWhen` |
 | `TestCheckResourceAttr` sees the configured text after the first apply (`secp256r1`), not the form of the router (`prime256v1`) | the same reason; the next refresh stores the form of the router | in the test, check the value in a second step with the same configuration. An `ImportStateVerify` straight after it needs the same step before it |
@@ -95,6 +96,42 @@ A test that calls `Diff`, `Apply`, `Data` or `InternalValidate` of the SDK wraps
 | upgrade, live | `TestAccUpgrade<Lane>` | an object of v2.24.0 from the registry has an empty plan with the new code, also after an import by v2.24.0. The pilots also start from v2.23.0 |
 
 `routeros/testdata/schema_v2.24.0.json.gz` is a record of the release. Do not generate it anew.
+
+### Unknown and old values
+
+A value can go wrong between the plan, the apply and the read: the plan promises an old one, the update sends a zero for an
+unknown one, or the state keeps an old one. The checks cover this path as follows, over the native API and REST:
+
+| situation | sent to the router | in the plan and the state |
+|---|---|---|
+| changed, removed or unchanged attribute | `TestLivesAreTheSame` | `TestPlansAreTheSame`, `TestReadOnlyAttributesSettle` |
+| a removed attribute with `reset_removed_attributes` | `TestLivesAreTheSame` | `TestReadOnlyAttributesSettle`, `TestResetMakesComputedWhenUnknown` |
+| another row (`OtherObjectWhen`) | `TestOtherRowGetsNoZeroValues` for every row selector, `TestLivesAreTheSame` with two rows | `TestOtherRowKeepsNoReportedValue` |
+| `ComputedWhen` | `TestLivesAreTheSame` | `TestVlanMacAddressFollowsTheInterface`, `TestApplyReadsWhatTheUpdateDidNotSet`, also after a failed read; in a block that the update adds `TestUnknownValueInBlockIsRead` |
+| a command that runs again | `TestCommandsSaveTheResultOfEachRun` | the same, also after a failed run |
+
+What no check covers:
+
+- Which attribute depends on which one: only the router knows. `STALE` shows it if a test of the resource makes the router
+  report the new value.
+- `SetNewComputed` in a `CustomizeDiff`: the function gets a zero value for such an attribute, as with SDKv2. No
+  general check covers it, only the tests of the resources: `routeros_file`, `routeros_container_mounts`,
+  `routeros_system_certificate_acme`, `routeros_interface_wireguard` and `routeros_tool_romon`.
+- A read-only attribute in a block that already exists: `ComputedWhen` and `STALE` do not work there, so it is old until the
+  next refresh.
+- A `CustomizeDiff` that looks at a removed attribute runs before its reset, with both libraries.
+- A failed update of a resource that is no command, compared with SDKv2, and an ID that changes with the row.
+- Attributes that an update of the test router does not reach: see `noUpdateInLifeTest`, `noReadOnlyChange` and `notInLifeTest`.
+
+Known differences, found with more random configurations than the tests run:
+
+| resource | SDKv2 | Framework |
+|---|---|---|
+| `routeros_interface_ethernet_switch_rule`, `mirror_ports` or `new_dst_ports` removed | plans the removal, but sends the old value | sends an empty value. **For `new_dst_ports` RouterOS takes that as "drop the packet"**, so it needs an unset before the resource moves |
+| `routeros_interface_ipip`, `allow_fast_path` removed with an `ipsec_secret` and a reset | sends both, although they exclude each other | error before the update |
+| `routeros_routing_bgp_vpn`, `filter_chain = ""` in a block | sends nothing | sends the empty value |
+| `routeros_interface_ethernet_switch` for a switch that does not exist | no error, and no object in the state | "the object is gone after the create" |
+| a command whose reply lacks a text such as `status` | `""` | null |
 
 ## How it works
 

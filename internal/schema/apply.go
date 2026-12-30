@@ -3,6 +3,7 @@ package schema
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/hashicorp/go-cty/cty"
 
@@ -17,11 +18,7 @@ type Result struct {
 }
 
 func (r *Resource) result(d *values, state cty.Value, diags diag.Diagnostics) Result {
-	result := Result{State: state, Diagnostics: diags}
-	if d.identity != nil {
-		result.Identity = d.identity.Values
-	}
-	return result
+	return Result{State: state, Identity: d.identityValues(), Diagnostics: diags}
 }
 
 func (r *Resource) run(ctx context.Context, d *values, operation string, f func(context.Context, *ResourceData, any) diag.Diagnostics, meta any) diag.Diagnostics {
@@ -86,6 +83,9 @@ func (r *Resource) Apply(ctx context.Context, v Values, meta any) Result {
 
 	state := d.object(v.Plan)
 	if !diags.HasError() {
+		if !d.isNew {
+			state, diags = r.readUnset(ctx, d, state, planned, diags, meta)
+		}
 		reported := state
 		state = r.keepPlanned(state, planned)
 		for name, s := range r.Schema {
@@ -96,6 +96,39 @@ func (r *Resource) Apply(ctx context.Context, v Values, meta any) Result {
 	}
 
 	return r.result(d, state, diags)
+}
+
+// readUnset reads the attributes that the plan had as unknown and the update did not set: RouterOS answers a set over the
+// native API without the entry. The update has worked, so a failed read is only a warning, and the old values stay.
+func (r *Resource) readUnset(ctx context.Context, d *values, state, planned cty.Value, diags diag.Diagnostics, meta any) (cty.Value, diag.Diagnostics) {
+	var unset []string
+	for name := range r.Schema {
+		if _, ok := d.set[name]; !ok && !planned.GetAttr(name).IsWhollyKnown() {
+			unset = append(unset, name)
+		}
+	}
+	if len(unset) == 0 || r.ReadContext == nil {
+		return state, diags
+	}
+
+	read := r.Read(ctx, Values{State: state, Identity: d.identityValues()}, meta)
+	for _, problem := range read.Diagnostics {
+		if problem.Severity == diag.Error {
+			problem = diag.Diagnostic{
+				Severity: diag.Warning,
+				Summary:  "The update worked, but the read after it failed, so the state can have old values until the next refresh",
+				Detail:   strings.TrimSpace(problem.Summary + "\n" + problem.Detail),
+			}
+		}
+		diags = append(diags, problem)
+	}
+	if read.Diagnostics.HasError() || read.State.IsNull() {
+		return state, diags
+	}
+	for _, name := range unset {
+		state = withAttr(state, name, read.State.GetAttr(name))
+	}
+	return state, diags
 }
 
 // Stale is a hook for tests. An update calls it for a read-only attribute that the router changed although the plan had
