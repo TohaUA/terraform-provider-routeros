@@ -5,7 +5,20 @@ import (
 
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
+
+// testCheckRemoved checks an argument that is not configured any more. The state has zero with the SDK and nothing with the
+// Framework.
+func testCheckRemoved(address, attribute, zero string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		if resource.TestCheckNoResourceAttr(address, attribute)(s) == nil {
+			return nil
+		}
+		return resource.TestCheckResourceAttr(address, attribute, zero)(s)
+	}
+}
 
 // refusedPlan returns what Terraform refuses in a plan without UnsafeToUseLegacyTypeSystem, see AssertPlanValid in
 // https://github.com/hashicorp/terraform/blob/v1.17.3/internal/plans/objchange/plan_valid.go.

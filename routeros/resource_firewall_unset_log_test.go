@@ -281,9 +281,9 @@ resource "routeros_ip_firewall_nat" "test" {
 						Check: resource.ComposeTestCheckFunc(
 							testResourcePrimaryInstanceId(resAddr),
 							resource.TestCheckResourceAttr(resAddr, "log", "false"),
-							resource.TestCheckResourceAttr(resAddr, "limit", ""),
-							resource.TestCheckResourceAttr(resAddr, "dst_port", ""),
-							resource.TestCheckResourceAttr(resAddr, "log_prefix", ""),
+							testCheckRemoved(resAddr, "limit", ""),
+							testCheckRemoved(resAddr, "dst_port", ""),
+							testCheckRemoved(resAddr, "log_prefix", ""),
 						),
 					},
 				},

@@ -1134,7 +1134,7 @@ func testAccFileContentsWoRemovedSteps() []resource.TestStep {
 			Check: resource.ComposeTestCheckFunc(
 				testAccCheckFileOnRouter(file, ""),
 				testAccCheckFileHidden,
-				resource.TestCheckResourceAttr(testFile, "contents_wo_version", "0"), // the SDK keeps a removed number as 0
+				testCheckRemoved(testFile, "contents_wo_version", "0"),
 			),
 		},
 	}

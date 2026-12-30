@@ -36,13 +36,28 @@ Before and after, for a resource that needs nothing else:
 | a test sees the configured map or text after an apply, not the one of the router | Terraform refuses any other result | read before the comparison; the next plan must still be empty |
 | "Provider produced inconsistent result after apply" for an attribute that is not in the configuration | the plan had a known value for it | `Computed: true` or `ComputedWhen` |
 | `TestCheckResourceAttr` sees the configured text after the first apply (`secp256r1`), not the form of the router (`prime256v1`) | the same reason; the next refresh stores the form of the router | in the test, check the value in a second step with the same configuration. An `ImportStateVerify` straight after it needs the same step before it |
-| `Attribute '...' not found` for a removed argument | the state has null, not `""` or `0` | `TestCheckNoResourceAttr` in the test |
+| `Attribute '...' not found` for a removed argument | the state has null, not `""` or `0` | `testCheckRemoved` in the test |
 | "inconsistent result" for `.id` after an update | the update made another object | `OtherObjectWhen: []string{"the attributes that do it"}` on the resource |
 | code tells `null` in the state from `""` (`GetRawState`) | SDKv2 stores `""` where the Framework stores null for an absent argument | decide with the configuration or with another attribute |
 | an update depends on `HasChange` for a value that no router reported | the function sees the same view as with SDKv2, see "Planning" | compare `GetRawState` and `GetRawConfig` |
 | `Invalid Attribute/Block Name` | the Framework allows no name that begins with a digit | see `refusedByFramework` in `framework_parity_test.go` |
 
 Never loosen a check to get a name through. `planDifferences` and `newSinceRelease` take a single attribute and a reason.
+
+### Known results of a move
+
+CI ran the whole suite once with every resource and data source on the Framework. 217 live tests passed on 7.25.3. These
+tests failed and still do, so whoever moves the resource has to deal with them:
+
+| resource | test | what to do |
+|---|---|---|
+| `routeros_file` | `TestFileContents`, `TestFileContentsWoAddedToEmptyFile`, `TestFilePlanWithUnknownValue`, `TestAccFileContentsWo` | an update can make a new file with a new `.id`; the code tells null from `""` in the state. Real work |
+| `routeros_container` | `TestContainerFormerNamesRemovedAfterImport` | the plan keeps the configured order of `envlist` |
+| `routeros_ip_service` | `TestResetRemovedIPService` | after a change of `numbers` the plan has unknown values, not those of the other service |
+| `routeros_interface_6to4`, `routeros_interface_bridge_host`, `routeros_interface_wireguard_peer`, `routeros_ip_arp`, `routeros_ip_cloud`, `routeros_ip_firewall_addr_list`, `routeros_queue_simple`, `routeros_queue_tree`, `routeros_interface_wifi_network_radio`, `routeros_wifi_configuration`, `routeros_system_certificate` | their acceptance test | the test expects the form of the router right after an apply |
+
+Two resources cannot move: `routeros_ipv6_nd_prefix` and `routeros_wifi_interworking` have attributes that begin with a
+digit. That needs a decision before #114.
 
 ### Code that comes from an older branch
 
