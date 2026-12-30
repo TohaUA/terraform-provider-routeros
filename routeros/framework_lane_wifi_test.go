@@ -5,6 +5,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 )
@@ -404,9 +405,53 @@ func testUpgradeOfImportByID(t *testing.T, name, menu, config string, row Mikrot
 	}
 }
 
+// testMoveOffline replaces an upgrade case for an object that the test router cannot have: the SDK creates it, and the Framework
+// takes over the state. Then it plans nothing, and the change is an update. printed is what the router adds to each object.
+func testMoveOffline(t *testing.T, typeName, transport string, rows map[string]MikrotikItem, printed MikrotikItem, before, after map[string]cty.Value) {
+	t.Helper()
+	sdk, framework := newLife(t, typeName, transport, false), newLife(t, typeName, transport, true)
+	sdk.router.rows, sdk.router.always = rows, printed
+	apply := func(l *life, arguments map[string]cty.Value, want string) {
+		t.Helper()
+		config := l.config(arguments)
+		action, planned, private, err := l.plan(config)
+		if err == nil && action != "nothing" {
+			err = l.apply(planned, private, config)
+		}
+		if err == nil {
+			err = l.read()
+		}
+		if err != nil || action != want {
+			t.Fatalf("the plan is %q, want %q, error %v", action, want, err)
+		}
+	}
+	apply(sdk, before, "create")
+	apply(sdk, before, "nothing")
+
+	framework.router.rows, framework.router.always = sdk.router.rows, sdk.router.always
+	framework.state, framework.private = sdk.state, sdk.private
+	if err := framework.read(); err != nil {
+		t.Fatal(err)
+	}
+	apply(framework, before, "nothing")
+	apply(framework, after, "update")
+	apply(framework, after, "nothing")
+}
+
+func TestWifiRadioSettingsMoveOffline(t *testing.T) {
+	testClearProviderEnv(t)
+	for _, transport := range testNames {
+		settings := func(antenna bool) map[string]cty.Value {
+			return map[string]cty.Value{"external_antenna": cty.BoolVal(antenna), "wifi_band": cty.StringVal("")}
+		}
+		testMoveOffline(t, "routeros_interface_wifi_radio_settings", transport, map[string]MikrotikItem{"*1": {}},
+			MikrotikItem{"external-antenna": "false", "wifi-band": ""}, settings(false), settings(true))
+	}
+}
+
 func TestLaneWifiIsCovered(t *testing.T) {
 	testLaneIsCovered(t, frameworkLaneWifi, wifiUpgrades, map[string]string{
-		"routeros_interface_wifi_radio_settings":       "the test router answers every set with: failure: Not supported",
+		"routeros_interface_wifi_radio_settings":       "the test router answers every set with \"Not supported\", see TestWifiRadioSettingsMoveOffline",
 		"routeros_interface_wifi_sniffer":              "RouterOS has no such settings, so every create, update and import fails",
 		"routeros_interface_wifi_network_radio import": "TestAccUpgradeWifiImportByID has it, because only the router knows the id",
 	})
