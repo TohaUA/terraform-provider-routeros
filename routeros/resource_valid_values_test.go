@@ -224,7 +224,8 @@ func skipWithoutWirelessPackage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(*packages) == 0 {
+	// After a check for updates, RouterOS also lists the packages that it could download.
+	if !slices.ContainsFunc(*packages, func(row MikrotikItem) bool { return row["available"] != "true" }) {
 		t.Skip("the wireless package is not installed")
 	}
 }
