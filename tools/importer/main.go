@@ -101,8 +101,8 @@ func main() {
 	}
 
 	provider := routeros.NewProvider()
-	hclOutput := generateHCL(config, provider, func(path string, filter []string) string {
-		return GetResourceId(conn, path, filter)
+	hclOutput := generateHCL(config, provider, func(path string, filter, extra []string) string {
+		return GetResourceId(conn, path, filter, extra)
 	}, *host, *user)
 
 	baseName := fmt.Sprintf("autoimport-%v", time.Now().Format("20060102-1504"))
@@ -177,7 +177,7 @@ func buildProviderResources(provider *schema.Provider) map[string][]string {
 	return providerResources
 }
 
-func generateHCL(config string, provider *schema.Provider, lookupID func(path string, filter []string) string, host, user string) string {
+func generateHCL(config string, provider *schema.Provider, lookupID func(path string, filter, extra []string) string, host, user string) string {
 	resHcl := bytes.NewBufferString(renderProviderBlock(host, user))
 	providerResources := buildProviderResources(provider)
 	hclNames := make(map[string]int)
@@ -196,18 +196,19 @@ func generateHCL(config string, provider *schema.Provider, lookupID func(path st
 
 		hclAttributes, parsedAttrs, required := GetAttributes(provider, hclSection.ResourceName, cmd)
 
-		var id string
+		filter := required
 		switch {
 		case cmd.Action == "add" && usesFullFilterForID(hclSection.ResourceName):
-			filter := buildAddFilter(parsedAttrs)
-			id = lookupID(cmd.Path, filter)
+			filter = buildAddFilter(parsedAttrs)
 		case cmd.Action == "set" && usesSetFilterForID(hclSection.ResourceName):
-			filter := buildSetFilter(parsedAttrs)
-			id = lookupID(cmd.Path, filter)
-		default:
-			id = lookupID(cmd.Path, required)
+			filter = buildSetFilter(parsedAttrs)
 		}
 
+		id := lookupID(cmd.Path, filter, buildExtraFilter(parsedAttrs, filter))
+		if id == "?" {
+			log.Warnf("No unique ID was found for %v.%v, set it by hand", hclSection.ResourceName, hclSection.HCLName)
+			resHcl.WriteString("# No unique ID was found for this entry, set it by hand.\n")
+		}
 		fmt.Fprintf(resHcl, importTemplate, hclSection.ResourceName, hclSection.HCLName, formatHCLString(id))
 		fmt.Fprintf(resHcl, resourceTempate, hclSection.ResourceName, hclSection.HCLName, strings.Join(hclAttributes, "\n"))
 	}
@@ -281,13 +282,32 @@ func buildAddFilter(parsedAttrs []ParsedAttr) []string {
 			attr.SnakeName == "slave_configurations" {
 			continue
 		}
-		val := attr.RawRouterOSValue
-		if attr.SchemaType == schema.TypeBool {
-			val = routeros.BoolToMikrotikJSONStr(unescapeRouterOSValue(val))
-		}
-		filter = append(filter, routeros.SnakeToKebab(attr.SnakeName)+"="+val)
+		filter = append(filter, filterPair(attr))
 	}
 	return filter
+}
+
+// buildExtraFilter returns the exported fields that are not in filter. Sensitive fields are left out, because the result
+// becomes part of a command.
+func buildExtraFilter(parsedAttrs []ParsedAttr, filter []string) []string {
+	var extra []string
+	for _, attr := range parsedAttrs {
+		if attr.IsPlaceholder || attr.Sensitive {
+			continue
+		}
+		if pair := filterPair(attr); !slices.Contains(filter, pair) {
+			extra = append(extra, pair)
+		}
+	}
+	return extra
+}
+
+func filterPair(attr ParsedAttr) string {
+	val := attr.RawRouterOSValue
+	if attr.SchemaType == schema.TypeBool {
+		val = routeros.BoolToMikrotikJSONStr(unescapeRouterOSValue(val))
+	}
+	return routeros.SnakeToKebab(attr.SnakeName) + "=" + val
 }
 
 func buildSetFilter(parsedAttrs []ParsedAttr) []string {
@@ -357,6 +377,7 @@ type ParsedAttr struct {
 	RawRouterOSValue string
 	SchemaType       schema.ValueType
 	IsPlaceholder    bool
+	Sensitive        bool
 }
 
 // GetAttributes returns HCL-formatted attributes, structured attributes for ID filters, and required RouterOS pairs.
@@ -446,6 +467,7 @@ func GetAttributes(provider *schema.Provider, resourceName string, cmd ExportCom
 			HCLValue:         hclVal,
 			RawRouterOSValue: p.RawValue,
 			SchemaType:       schemaAttr.Type,
+			Sensitive:        schemaAttr.Sensitive || schemaAttr.WriteOnly,
 		})
 
 		if schemaAttr.Required {

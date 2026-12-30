@@ -191,7 +191,7 @@ func TestImporterSchemaAndEdgeCases(t *testing.T) {
 	t.Run("interface_ethernet explicit name overrides TransformMap without duplicate", func(t *testing.T) {
 		export := "/interface ethernet set [ find default-name=ether1 ] disable-running-check=no name=wan1\n"
 		var capturedFilter []string
-		hclText := generateHCL(export, provider, func(path string, filter []string) string {
+		hclText := generateHCL(export, provider, func(path string, filter, _ []string) string {
 			capturedFilter = filter
 			return "*1"
 		}, "192.168.88.1", "admin")
@@ -223,7 +223,7 @@ func TestImporterSchemaAndEdgeCases(t *testing.T) {
 			`/system scheduler add name=sched1 on-event="/log info 1"`,
 			`/system scheduler add name=sched2 on-event="/log info 2"`,
 		}, "\n")
-		hclText := generateHCL(export, provider, func(string, []string) string { return "*1" }, "192.168.88.1", "admin")
+		hclText := generateHCL(export, provider, func(string, []string, []string) string { return "*1" }, "192.168.88.1", "admin")
 		file, diags := hclsyntax.ParseConfig([]byte(hclText), "sched.tf", hcl.Pos{Line: 1, Column: 1})
 		if diags.HasErrors() {
 			t.Fatalf("invalid HCL for multiple system-* resources: %s\n%s", diags.Error(), hclText)
@@ -255,7 +255,7 @@ func TestImporterSchemaAndEdgeCases(t *testing.T) {
 				},
 			},
 		}
-		hclText := generateHCL("/test req add\n", testProv, func(string, []string) string { return "*1" }, "192.168.88.1", "admin")
+		hclText := generateHCL("/test req add\n", testProv, func(string, []string, []string) string { return "*1" }, "192.168.88.1", "admin")
 		file, diags := hclsyntax.ParseConfig([]byte(hclText), "req.tf", hcl.Pos{Line: 1, Column: 1})
 		if diags.HasErrors() {
 			t.Fatalf("missing required placeholders produced invalid HCL: %s\n%s", diags.Error(), hclText)
@@ -293,7 +293,7 @@ func TestImporterSchemaAndEdgeCases(t *testing.T) {
 			`/ip ipsec proposal set [ find default=yes ] auth-algorithms=sha256`,
 		}, "\n")
 		var filters [][]string
-		_ = generateHCL(export, provider, func(path string, filter []string) string {
+		_ = generateHCL(export, provider, func(path string, filter, _ []string) string {
 			filters = append(filters, filter)
 			return "*1"
 		}, "192.168.88.1", "admin")
