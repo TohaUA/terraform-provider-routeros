@@ -14,6 +14,7 @@ type servedNames struct{ resources, dataSources []string }
 // nowhere else, so two lanes never change the same file. See tools/framework-parity/README.md.
 var frameworkLanes = map[string]servedNames{
 	"pilot": frameworkLanePilot,
+	"wifi":  frameworkLaneWifi,
 }
 
 func frameworkNames() servedNames {
