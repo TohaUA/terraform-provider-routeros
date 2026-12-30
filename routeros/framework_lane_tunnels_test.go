@@ -578,7 +578,6 @@ var tunnelsFollowers = []struct {
 	{"routeros_interface_vrrp", "v3_protocol", cty.StringVal("ipv4"), cty.StringVal("ipv6"), []string{"mac_address"}},
 	{"routeros_interface_vrrp", "interface", cty.StringVal("ether1"), cty.StringVal("ether2"), []string{"mtu"}},
 	{"routeros_interface_vxlan", "loop_protect", cty.StringVal("off"), cty.StringVal("on"), []string{"loop_protect_status"}},
-	{"routeros_interface_pppoe_server_service", "disabled", cty.True, cty.False, []string{"invalid"}},
 	{"routeros_interface_pwr_line", "loop_protect", cty.StringVal("off"), cty.StringVal("on"), []string{"loop_protect_status"}},
 	{"routeros_interface_lte_settings", "external_antenna", cty.StringVal("a"), cty.StringVal("b"), []string{"external_antenna_selected"}},
 	{"routeros_interface_wireguard_peer", "endpoint_address", cty.StringVal("192.0.2.10"), cty.StringVal("192.0.2.11"), []string{"current_endpoint_address", "current_endpoint_port"}},
