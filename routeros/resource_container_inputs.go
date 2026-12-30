@@ -342,6 +342,9 @@ func (c *containerClient) SendRequest(method crudMethod, url *URL, item Mikrotik
 // still be those from before the command.
 var containerRepullGrace = 10 * time.Second
 
+// containerRepullPoll is the time between two reads. Zero lets it grow from 100 ms to 10 s, tests set a short one.
+var containerRepullPoll time.Duration
+
 // containerRepullFailedReads is how many reads in a row may fail during the download.
 const containerRepullFailedReads = 5
 
@@ -378,7 +381,7 @@ func repullContainer(ctx context.Context, s map[string]*schema.Schema, d *schema
 	wait := &retry.StateChangeConf{
 		Pending: append([]string{"requested", "stopping", "starting", "starting-with-healthcheck"}, downloading...),
 		Target:  []string{"stopped", "running"},
-		Timeout: d.Timeout(schema.TimeoutUpdate),
+		Timeout: d.Timeout(schema.TimeoutUpdate), PollInterval: containerRepullPoll,
 		Refresh: func() (interface{}, string, error) {
 			res, current, err := refresh()
 			if err != nil {

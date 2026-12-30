@@ -676,8 +676,8 @@ func TestContainerEnvIsRedacted(t *testing.T) {
 func TestContainerRepull(t *testing.T) {
 	const readFails = "read fails"
 	grace := containerRepullGrace
-	containerRepullGrace = 500 * time.Millisecond
-	t.Cleanup(func() { containerRepullGrace = grace })
+	containerRepullGrace, containerRepullPoll = 500*time.Millisecond, 50*time.Millisecond
+	t.Cleanup(func() { containerRepullGrace, containerRepullPoll = grace, 0 })
 
 	trigger := func(value string, more unsetConfig) unsetConfig {
 		config := containerConfig(more)
