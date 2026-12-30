@@ -2,6 +2,7 @@ package routeros
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"strings"
 	"testing"
@@ -201,7 +202,7 @@ resource "routeros_routing_bgp_template" "test" {
 						if len(*rows) != 1 {
 							return fmt.Errorf("%s has %d rows", menu, len(*rows))
 						}
-						if _, err := UpdateItem(&ItemId{Id, (*rows)[0].GetID(Id)}, menu, values, client); err != nil {
+						if _, err := UpdateItem(&ItemId{Id, (*rows)[0].GetID(Id)}, menu, maps.Clone(values), client); err != nil {
 							return err
 						}
 					}
