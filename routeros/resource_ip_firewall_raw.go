@@ -147,8 +147,9 @@ func ResourceIPFirewallRaw() *schema.Resource {
 			ValidateFunc: validation.IntBetween(0, 63),
 		},
 		"invalid": {
-			Type:     schema.TypeBool,
-			Computed: true,
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: firewallRuleInterfaces,
 		},
 		"ipsec_policy": {
 			Type:        schema.TypeString,

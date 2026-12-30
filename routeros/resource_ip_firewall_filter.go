@@ -9,6 +9,12 @@ import (
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
+// firewallRuleInterfaces can make a rule invalid.
+var firewallRuleInterfaces = []string{
+	KeyDisabled, "in_bridge_port", "in_bridge_port_list", "in_interface", "in_interface_list", "out_bridge_port",
+	"out_bridge_port_list", "out_interface", "out_interface_list",
+}
+
 // ResourceIPFirewallFilter https://manual.mikrotik.com/docs/cli-reference/ip/firewall/filter/
 func ResourceIPFirewallFilter() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
@@ -197,8 +203,9 @@ func ResourceIPFirewallFilter() *schema.Resource {
 			ValidateFunc: validation.IntBetween(0, 63),
 		},
 		"invalid": {
-			Type:     schema.TypeBool,
-			Computed: true,
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: firewallRuleInterfaces,
 		},
 		"ipsec_policy": {
 			Type:        schema.TypeString,

@@ -418,6 +418,418 @@ resource "routeros_ip_vrf" "test" {
 		importOf: "routeros_ip_vrf.test", importID: "name=vrf-upgrade",
 		change: [2]string{`, "ether4"`, ""},
 	},
+
+	{
+		name: "routeros_ip_firewall_addr_list",
+		config: `
+resource "routeros_ip_firewall_addr_list" "test" {
+  list     = "upgrade"
+  address  = "192.0.2.0-192.0.2.255"
+  comment  = ""
+  disabled = false
+}
+`,
+		importOf: "routeros_ip_firewall_addr_list.test", importID: "list=upgrade",
+		change: [2]string{`comment  = ""`, `timeout  = "1h"`},
+	},
+	{
+		name: "routeros_ip_firewall_addr_list",
+		config: `
+resource "routeros_ip_firewall_addr_list" "timeout" {
+  list    = "upgrade-timeout"
+  address = "192.0.2.1"
+  timeout = "1h"
+}
+`,
+		change: [2]string{`"1h"`, `"30m"`},
+	},
+	{
+		name: "routeros_ip_firewall_connection_tracking",
+		config: `
+resource "routeros_ip_firewall_connection_tracking" "test" {
+  enabled              = "auto"
+  generic_timeout      = "3m"
+  udp_timeout          = "20s"
+  loose_tcp_tracking   = "true"
+  liberal_tcp_tracking = false
+}
+`,
+		importOf: "routeros_ip_firewall_connection_tracking.test", importID: ".",
+		change: [2]string{`"3m"`, `"4m"`},
+	},
+	{
+		name: "routeros_ip_firewall_filter",
+		config: `
+resource "routeros_ip_firewall_filter" "test" {
+  chain            = "forward"
+  action           = "accept"
+  src_address      = "192.0.2.1"
+  dst_address      = "198.51.100.0/24"
+  dst_port         = "443"
+  protocol         = "tcp"
+  connection_state = "established,related"
+  comment          = "filter-upgrade"
+  disabled         = false
+  log              = false
+  log_prefix       = ""
+}
+`,
+		importOf: "routeros_ip_firewall_filter.test", importID: "comment=filter-upgrade",
+		change: [2]string{`"443"`, `"8443"`},
+	},
+	{
+		name: "routeros_ip_firewall_filter",
+		config: `
+resource "routeros_ip_firewall_filter" "list" {
+  chain                = "forward"
+  action               = "add-dst-to-address-list"
+  address_list         = "upgrade-hosts"
+  address_list_timeout = "00:00:10"
+  src_address_list     = "!upgrade"
+  comment              = ""
+}
+`,
+		change: [2]string{`"00:00:10"`, `"20s"`},
+	},
+	{
+		name: "routeros_ip_firewall_filter",
+		config: `
+resource "routeros_ip_firewall_filter" "ordered" {
+  chain         = "forward"
+  action        = "passthrough"
+  comment       = "filter-upgrade-order"
+  place_before  = routeros_ip_firewall_filter.anchor.id
+  enforce_order = true
+}
+
+resource "routeros_ip_firewall_filter" "anchor" {
+  chain  = "forward"
+  action = "passthrough"
+}
+`,
+		change: [2]string{`"filter-upgrade-order"`, `"changed"`},
+	},
+	{
+		name: "routeros_ip_firewall_layer7_protocol",
+		config: `
+resource "routeros_ip_firewall_layer7_protocol" "test" {
+  name   = "layer7-upgrade"
+  regexp = "rdpdr.*cliprdr.*rdpsnd"
+}
+`,
+		importOf: "routeros_ip_firewall_layer7_protocol.test", importID: "name=layer7-upgrade",
+		change: [2]string{"cliprdr.*", ""},
+	},
+	{
+		name: "routeros_ip_firewall_mangle",
+		config: `
+resource "routeros_ip_firewall_mangle" "test" {
+  chain               = "prerouting"
+  action              = "mark-connection"
+  new_connection_mark = "upgrade"
+  passthrough         = false
+  src_address         = "192.0.2.1"
+  comment             = "mangle-upgrade"
+  disabled            = false
+  log                 = false
+  log_prefix          = ""
+}
+`,
+		importOf: "routeros_ip_firewall_mangle.test", importID: "comment=mangle-upgrade",
+		change:        [2]string{"passthrough         = false", "passthrough         = true"},
+		importUpdates: []string{"address_list_timeout"}, // its default, which the router does not have for this action
+	},
+	{
+		name: "routeros_ip_firewall_mangle",
+		config: `
+resource "routeros_ip_firewall_mangle" "ttl" {
+  chain       = "forward"
+  action      = "change-ttl"
+  new_ttl     = "increment:1"
+  src_address = "192.0.2.1"
+  comment     = ""
+}
+`,
+		change: [2]string{"increment:1", "set:64"},
+	},
+	{
+		name: "routeros_ip_firewall_nat",
+		config: `
+resource "routeros_ip_firewall_nat" "test" {
+  chain              = "srcnat"
+  action             = "masquerade"
+  src_address        = "192.0.2.1"
+  out_interface_list = "!list"
+  comment            = "nat-upgrade"
+  disabled           = false
+  log                = false
+  log_prefix         = ""
+}
+`,
+		importOf: "routeros_ip_firewall_nat.test", importID: "comment=nat-upgrade",
+		change: [2]string{`"192.0.2.1"`, `"192.0.2.2/32"`},
+	},
+	{
+		name: "routeros_ip_firewall_nat",
+		config: `
+resource "routeros_ip_firewall_nat" "dst" {
+  chain        = "dstnat"
+  action       = "dst-nat"
+  dst_address  = "192.0.2.1"
+  protocol     = "tcp"
+  dst_port     = "8080"
+  to_addresses = "198.51.100.1"
+  to_ports     = "80"
+  comment      = ""
+}
+`,
+		change: [2]string{`to_ports     = "80"`, ""},
+	},
+	{
+		name: "routeros_ip_firewall_raw",
+		config: `
+resource "routeros_ip_firewall_raw" "test" {
+  chain       = "prerouting"
+  action      = "accept"
+  src_address = "192.0.2.1"
+  dst_port    = "443"
+  protocol    = "tcp"
+  comment     = "raw-upgrade"
+  disabled    = false
+  log         = false
+  log_prefix  = ""
+}
+`,
+		importOf: "routeros_ip_firewall_raw.test", importID: "comment=raw-upgrade",
+		change: [2]string{`"443"`, `"8443"`},
+	},
+	{
+		name: "routeros_ip_hotspot",
+		config: `
+resource "routeros_ip_hotspot" "test" {
+  name         = "hotspot-upgrade"
+  interface    = "ether3"
+  address_pool = "none"
+  disabled     = true
+  idle_timeout = "300"
+}
+`,
+		importOf: "routeros_ip_hotspot.test", importID: "name=hotspot-upgrade",
+		change:        [2]string{`"300"`, `"10m"`},
+		importUpdates: []string{"address_pool"}, // the router has no value for none
+	},
+	{
+		name: "routeros_ip_hotspot",
+		config: `
+resource "routeros_ip_hotspot" "minimal" {
+  name      = "hotspot-upgrade-min"
+  interface = "ether3"
+}
+`,
+		importOf: "routeros_ip_hotspot.minimal", importID: "name=hotspot-upgrade-min",
+	},
+	{
+		name: "routeros_ip_hotspot_ip_binding",
+		config: `
+resource "routeros_ip_hotspot_ip_binding" "test" {
+  address     = "192.0.2.1"
+  mac_address = "00:00:00:00:01:10"
+  to_address  = "192.0.2.2"
+  comment     = ""
+  disabled    = false
+}
+`,
+		importOf: "routeros_ip_hotspot_ip_binding.test", importID: "mac_address=00:00:00:00:01:10",
+		change: [2]string{"192.0.2.2", "192.0.2.3"},
+	},
+	{
+		name: "routeros_ip_hotspot_profile",
+		config: `
+resource "routeros_ip_hotspot_profile" "test" {
+  name                         = "profile-upgrade"
+  login_by                     = ["mac", "https", "trial"]
+  dns_name                     = ""
+  use_radius                   = false
+  split_user_domain            = false
+  trial_uptime_limit           = "1800"
+  mac_auth_password            = "12345678"
+  mac_auth_password_wo_version = 1
+}
+`,
+		change: [2]string{`, "trial"`, ""},
+	},
+	{
+		name: "routeros_ip_hotspot_profile",
+		config: `
+resource "routeros_ip_hotspot_profile" "minimal" {
+  name = "profile-upgrade-min"
+}
+`,
+		importOf: "routeros_ip_hotspot_profile.minimal", importID: "name=profile-upgrade-min",
+	},
+	{
+		name: "routeros_ip_hotspot_service_port",
+		config: `
+resource "routeros_ip_hotspot_service_port" "test" {
+  name     = "ftp"
+  disabled = false
+}
+`,
+		importOf: "routeros_ip_hotspot_service_port.test", importID: "name=ftp",
+		change:        [2]string{"false", "true"},
+		importUpdates: []string{"name"}, // an import does not read it
+	},
+	{
+		name: "routeros_ip_hotspot_user",
+		config: `
+resource "routeros_ip_hotspot_user" "test" {
+  name                = "user-upgrade"
+  password            = "12345678"
+  password_wo_version = 1
+  comment             = ""
+  disabled            = false
+  email               = ""
+  limit_bytes_in      = 0
+  limit_uptime        = "3600"
+  routes              = ""
+}
+`,
+		change: [2]string{`"3600"`, `"2h"`},
+	},
+	{
+		name: "routeros_ip_hotspot_user",
+		config: `
+resource "routeros_ip_hotspot_user" "minimal" {
+  name = "user-upgrade-min"
+}
+`,
+		importOf: "routeros_ip_hotspot_user.minimal", importID: "name=user-upgrade-min",
+	},
+	{
+		name: "routeros_ip_hotspot_user_profile",
+		config: `
+resource "routeros_ip_hotspot_user_profile" "test" {
+  name               = "user-profile-upgrade"
+  add_mac_cookie     = true
+  address_list       = ""
+  advertise          = false
+  idle_timeout       = "none"
+  keepalive_timeout  = "120"
+  mac_cookie_timeout = "3d"
+  shared_users       = "3"
+  transparent_proxy  = false
+}
+`,
+		importOf: "routeros_ip_hotspot_user_profile.test", importID: "name=user-profile-upgrade",
+		change: [2]string{`"3"`, `"unlimited"`},
+	},
+	{
+		name: "routeros_ip_hotspot_user_profile",
+		config: `
+resource "routeros_ip_hotspot_user_profile" "minimal" {
+  name           = "user-profile-upgrade-min"
+  add_mac_cookie = true
+}
+`,
+		importOf: "routeros_ip_hotspot_user_profile.minimal", importID: "name=user-profile-upgrade-min",
+	},
+	{
+		name: "routeros_ip_hotspot_walled_garden",
+		config: `
+resource "routeros_ip_hotspot_walled_garden" "test" {
+  action   = "deny"
+  dst_host = "upgrade.example"
+  dst_port = "!443"
+  comment  = ""
+  disabled = false
+}
+`,
+		importOf: "routeros_ip_hotspot_walled_garden.test", importID: "dst_host=upgrade.example",
+		change: [2]string{`"!443"`, `"443"`},
+	},
+	{
+		name: "routeros_ip_hotspot_walled_garden_ip",
+		config: `
+resource "routeros_ip_hotspot_walled_garden_ip" "test" {
+  action           = "reject"
+  dst_address      = "!192.0.2.1"
+  dst_address_list = "upgrade"
+  dst_port         = "0-65535"
+  protocol         = "tcp"
+  comment          = ""
+  disabled         = false
+}
+`,
+		importOf: "routeros_ip_hotspot_walled_garden_ip.test", importID: "dst_address_list=upgrade",
+		change: [2]string{`"reject"`, `"drop"`},
+	},
+	{
+		name: "routeros_ip_neighbor_discovery_settings",
+		config: `
+resource "routeros_ip_neighbor_discovery_settings" "test" {
+  discover_interface_list  = "static"
+  lldp_med_net_policy_vlan = "1"
+  mode                     = "rx-only"
+  protocol                 = ["cdp", "lldp"]
+}
+`,
+		importOf: "routeros_ip_neighbor_discovery_settings.test", importID: ".",
+		change: [2]string{`"cdp", `, ""},
+	},
+	{
+		name: "routeros_ip_settings",
+		config: `
+resource "routeros_ip_settings" "test" {
+  accept_redirects    = false
+  accept_source_route = false
+  arp_timeout         = "30"
+  icmp_rate_limit     = 10
+  rp_filter           = "no"
+  send_redirects      = true
+}
+`,
+		importOf: "routeros_ip_settings.test", importID: ".",
+		change: [2]string{`"30"`, `"40s"`},
+	},
+	{
+		name: "routeros_ip_traffic_flow",
+		config: `
+resource "routeros_ip_traffic_flow" "test" {
+  enabled             = false
+  active_flow_timeout = "1800"
+  packet_sampling     = false
+  sampling_interval   = 0
+  sampling_space      = 0
+}
+`,
+		importOf: "routeros_ip_traffic_flow.test", importID: ".",
+		change: [2]string{"sampling_space      = 0", "sampling_space      = 1111"},
+	},
+	{
+		name: "routeros_ip_traffic_flow_ipfix",
+		config: `
+resource "routeros_ip_traffic_flow_ipfix" "test" {
+  nat_events = false
+  dst_port   = true
+}
+`,
+		importOf: "routeros_ip_traffic_flow_ipfix.test", importID: ".",
+		change: [2]string{"false", "true"},
+	},
+	{
+		name: "routeros_ip_traffic_flow_target",
+		config: `
+resource "routeros_ip_traffic_flow_target" "test" {
+  dst_address         = "192.0.2.1"
+  port                = 2055
+  version             = "9"
+  v9_template_timeout = "1800"
+  disabled            = false
+}
+`,
+		importOf: "routeros_ip_traffic_flow_target.test", importID: "dst_address=192.0.2.1",
+		change: [2]string{"2055", "2056"},
+	},
 }
 
 func TestAccUpgradeIP(t *testing.T) { testUpgrades(t, ipUpgrades) }
@@ -447,6 +859,31 @@ func TestIPValuesOfTheRouterFollowTheUpdate(t *testing.T) {
 			"routeros_ip_dhcp_server_lease", "status", "status",
 			arguments{"address": text("192.0.2.9"), "mac_address": text("00:00:5E:00:53:01")},
 			arguments{"address": text("192.0.2.9"), "mac_address": text("00:00:5E:00:53:02")}, "bound", "waiting",
+		},
+		{
+			"routeros_ip_firewall_filter", "invalid", "invalid",
+			arguments{"chain": text("forward"), "action": text("accept"), "in_interface": text("a")},
+			arguments{"chain": text("forward"), "action": text("accept"), "in_interface": text("b")}, "true", "false",
+		},
+		{
+			"routeros_ip_firewall_nat", "invalid", "invalid",
+			arguments{"chain": text("srcnat"), "action": text("accept"), "in_interface": text("a")},
+			arguments{"chain": text("srcnat"), "action": text("accept"), "in_interface": text("b")}, "true", "false",
+		},
+		{
+			"routeros_ip_firewall_raw", "invalid", "invalid",
+			arguments{"chain": text("prerouting"), "action": text("accept"), "in_interface": text("a")},
+			arguments{"chain": text("prerouting"), "action": text("accept"), "in_interface": text("b")}, "true", "false",
+		},
+		{
+			"routeros_ip_hotspot_walled_garden_ip", "invalid", "invalid",
+			arguments{"action": text("accept"), "server": text("a")},
+			arguments{"action": text("accept"), "server": text("b")}, "true", "false",
+		},
+		{
+			"routeros_ip_firewall_mangle", "passthrough", "passthrough",
+			arguments{"chain": text("forward"), "action": text("accept")},
+			arguments{"chain": text("forward"), "action": text("mark-connection"), "new_connection_mark": text("a")}, "", "true",
 		},
 	} {
 		for _, c := range []struct {

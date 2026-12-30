@@ -60,7 +60,7 @@ func ResourceIpHotspotWalledGardenIp() *schema.Resource {
 			Optional:    true,
 			Description: "TCP port number, client sends request to.",
 		},
-		KeyInvalid: PropInvalidRo,
+		KeyInvalid: computedWhen(PropInvalidRo, KeyDisabled, "server"),
 		"protocol": {
 			Type:        schema.TypeString,
 			Optional:    true,
