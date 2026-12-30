@@ -62,7 +62,7 @@ func testUpgrades(t *testing.T, cases []upgradeCase) {
 						{
 							ExternalProviders: released,
 							Config:            config + fmt.Sprintf("\nimport {\n  to = %s\n  id = %q\n}\n", tc.importOf, tc.importID),
-							ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{noChange{except: tc.importUpdates}}},
+							ConfigPlanChecks:  resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{noChange{except: tc.importUpdates}}},
 						},
 						upgraded,
 					}
