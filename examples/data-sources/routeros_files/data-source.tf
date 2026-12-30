@@ -5,3 +5,9 @@ data "routeros_files" "files" {
     name = "file.txt"
   }
 }
+
+# Every file on the router, without the contents. The state holds the contents in
+# plain text, so leave them out if you need only the names or sizes.
+data "routeros_files" "list" {
+  include_contents = false
+}
