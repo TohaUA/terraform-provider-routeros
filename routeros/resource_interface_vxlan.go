@@ -116,7 +116,7 @@ func ResourceInterfaceVxlan() *schema.Resource {
 			Description: "Interface name used for multicast forwarding. This property requires specifying the group " +
 				"setting.",
 		},
-		KeyL2Mtu: PropL2MtuRo,
+		KeyL2Mtu: computedWhen(PropL2MtuRo, KeyInterface),
 		"learning": {
 			Type:     schema.TypeBool,
 			Optional: true,
