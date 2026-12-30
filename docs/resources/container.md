@@ -50,6 +50,8 @@ variable "api_token" {
 
 ### Optional
 
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
 - `auto_restart_interval` (String, Deprecated) Specify an interval at which Container will be restarted on Container failure.
 - `check_certificate` (Boolean) Enables trust chain validation from local certificate store.
 - `cmd` (String) The main purpose of a CMD is to provide defaults for an executing container. These defaults can include an executable, or they can omit the executable, in which case you must specify an ENTRYPOINT instruction as well. RouterOS splits the text at spaces. For arguments with spaces, use `cmd_args`.
