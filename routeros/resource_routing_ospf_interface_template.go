@@ -166,7 +166,7 @@ func ResourceRoutingOspfInterfaceTemplate() *schema.Resource {
 			Optional:    true,
 			Default:     "broadcast",
 			ValidateFunc: validation.StringInSlice(
-				[]string{"broadcast", "nbma", "ptp", "ptmp", "ptp-unnumbered", "virtual-link"}, true),
+				[]string{"broadcast", "nbma", "ptp", "ptmp", "ptmp-broadcast", "ptp-unnumbered"}, true),
 		},
 		"vlink_neighbor_id": {
 			Type:        schema.TypeString,
