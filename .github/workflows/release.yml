@@ -14,9 +14,10 @@
 #     explicit per-job `permissions:` blocks (`contents: write` on each job):
 #       - semantic-release       push the chore(release) commit + tag
 #       - goreleaser             create the GitHub release, upload signed assets
-#     A push made with GITHUB_TOKEN never triggers another workflow run, so the
-#     release commit cannot re-trigger this job (the chore(release) guard below
-#     is kept for manual/PAT pushes).
+#   * Started by hand, so that every release is a decision, and only for a
+#     commit whose push to main or devel passed "Go Client Tests"
+#     (module_testing.yml). Upstream releases on every push, also while the
+#     tests still run or after they failed.
 #   * Two-job GPG isolation: `semantic-release` runs npm-installed plugins in
 #     its own job with no GPG key imported and no `GPG_FINGERPRINT` in its
 #     environment, so npm install scripts never execute with a signing key
@@ -62,12 +63,6 @@ name: Release
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - 'main'
-      - 'devel'
-    tags-ignore:
-      - '**'
 
 permissions: {}
 
@@ -78,15 +73,26 @@ concurrency:
 jobs:
 
   semantic-release:
-    if: contains(github.event.head_commit.message, 'chore(release)') != true
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/devel'
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
     outputs:
       new_release_published: ${{ steps.release.outputs.new_release_published }}
       new_release_git_tag: ${{ steps.release.outputs.new_release_git_tag }}
       new_release_notes: ${{ steps.release.outputs.new_release_notes }}
     steps:
+
+      - name: Require a successful CI run for this commit
+        run: |
+          passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/module_testing.yml/runs?event=push&status=success&head_sha=$GITHUB_SHA" --jq .total_count)"
+          if ! [ "$passed" -ge 1 ]; then
+            echo "::error::CI (module_testing.yml) has not passed for $GITHUB_SHA. Wait for it or run it again, then start the release again."
+            exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0

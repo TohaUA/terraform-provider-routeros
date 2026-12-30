@@ -34,6 +34,12 @@ on:
         description: 'Regex passed to go test -run (empty runs everything)'
         required: false
         default: ''
+  # release.yml only releases a commit that passed here. No path filter: every
+  # commit can be the one that is released.
+  push:
+    branches:
+      - 'main'
+      - 'devel'
   # A draft is work in progress: it gets the unit tests below, and the
   # RouterOS suite runs once the pull request is marked ready for review.
   pull_request:
