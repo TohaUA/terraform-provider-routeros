@@ -147,9 +147,17 @@ type commandRunner interface {
 func GetResourceId(conn commandRunner, path string, requiredFields, extraFields []string) string {
 	filter := strings.Join(requiredFields, " ")
 
-	log.Debug("Searching id in ", path, " with filter: ", filter)
+	// A value can be a secret, so the log only has the names.
+	var fields []string
+	for _, field := range requiredFields {
+		name, _, _ := strings.Cut(field, "=")
+		fields = append(fields, name)
+	}
+	names := strings.Join(fields, ", ")
+
+	log.Debugf("Searching id in %v by: %v", path, names)
 	if id := findID(conn, path, filter); id != "" {
-		log.Info("Found id ", id, " for ", filter)
+		log.Infof("Found id %v in %v by: %v", id, path, names)
 		return id
 	}
 
@@ -159,7 +167,7 @@ func GetResourceId(conn commandRunner, path string, requiredFields, extraFields 
 		return "?"
 	}
 	if count == 0 {
-		log.Warnf("Id not found in %v (filter: %v)", path, filter)
+		log.Warnf("Id not found in %v by: %v", path, names)
 		return "?"
 	}
 
@@ -168,7 +176,6 @@ func GetResourceId(conn commandRunner, path string, requiredFields, extraFields 
 			break
 		}
 		// The menu may not have the property, or a search may need another form of the value than the export has.
-		// The value can be private, so only the name is logged.
 		narrowed := filter + " " + field
 		n, err := countEntries(conn, path, narrowed)
 		name, _, _ := strings.Cut(field, "=")

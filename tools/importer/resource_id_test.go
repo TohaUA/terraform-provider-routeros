@@ -159,3 +159,23 @@ func TestImporterIDSearchLeavesSecretsOut(t *testing.T) {
 		t.Errorf("the log holds the secret:\n%s", logged.String())
 	}
 }
+
+// The main filter can hold a secret, which must not get into the log.
+func TestImporterIDLogsOnlyNames(t *testing.T) {
+	var logged bytes.Buffer
+	out, level := log.Out, log.GetLevel()
+	log.SetOutput(&logged)
+	log.SetLevel(logrus.DebugLevel)
+	t.Cleanup(func() { log.SetOutput(out); log.SetLevel(level) })
+
+	entry := map[string]string{".id": "*1", "name": "a", "password": "TOPSECRET"}
+	router := &fakeRouter{path: "/interface sstp-client", entries: []map[string]string{entry}}
+	for name, want := range map[string]string{"a": "*1", "b": "?"} {
+		if id := GetResourceId(router, router.path, []string{"name=" + name, "password=TOPSECRET"}, nil); id != want {
+			t.Errorf("ID of %s = %q, want %q", name, id, want)
+		}
+	}
+	if text := logged.String(); strings.Contains(text, "TOPSECRET") || !strings.Contains(text, "password") {
+		t.Errorf("the log has the secret, or not the names:\n%s", text)
+	}
+}
