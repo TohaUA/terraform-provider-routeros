@@ -27,7 +27,7 @@ output "qrcode" {
 
 ### Required
 
-- `password` (String, Sensitive) Password, without additional quotes. Use an empty string when type is nopass. The QR code does not contain the password when type is WPA2-EAP.
+- `password` (String, Sensitive) Password, without additional quotes. Use an empty string when type is nopass.
 - `ssid` (String) Network SSID, without additional quotes: the provider escapes special characters, so double quotes become a part of the name.
 
 ### Optional
