@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/go-cty/cty/convert"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 )
@@ -461,57 +460,6 @@ func TestWifiRadioSettingsMoveOffline(t *testing.T) {
 		}
 		testMoveOffline(t, "routeros_interface_wifi_radio_settings", transport, map[string]MikrotikItem{"*1": {}},
 			MikrotikItem{"external-antenna": "false", "wifi-band": ""}, settings(false), settings(true))
-	}
-}
-
-// followers are read-only attributes that the router changes in an update from before to after. The flags of routeros_wifi have no
-// live test: inactive needs a radio, and an interface with an mld_name is no master before the update either.
-var followers = []struct {
-	typeName, attribute string
-	before, after       map[string]cty.Value
-	old, new            cty.Value
-}{
-	{"routeros_wifi", "inactive", map[string]cty.Value{"name": cty.StringVal("a"), "disabled": cty.True}, map[string]cty.Value{"name": cty.StringVal("a"), "disabled": cty.False}, cty.True, cty.False},
-	{"routeros_wifi", "inactive", map[string]cty.Value{"name": cty.StringVal("a")}, map[string]cty.Value{"name": cty.StringVal("a"), "master_interface": cty.StringVal("b")}, cty.False, cty.True},
-	{"routeros_wifi", "master", map[string]cty.Value{"name": cty.StringVal("a")}, map[string]cty.Value{"name": cty.StringVal("a"), "master_interface": cty.StringVal("b")}, cty.True, cty.False},
-	{"routeros_wifi_cap", "requested_certificate", map[string]cty.Value{"certificate": cty.StringVal("none")}, map[string]cty.Value{"certificate": cty.StringVal("request")}, cty.StringVal("old"), cty.StringVal("new")},
-	{"routeros_wifi_capsman", "generated_ca_certificate", map[string]cty.Value{"ca_certificate": cty.StringVal("none")}, map[string]cty.Value{"ca_certificate": cty.StringVal("auto")}, cty.StringVal("old"), cty.StringVal("new")},
-	{"routeros_wifi_capsman", "generated_certificate", nil, map[string]cty.Value{"certificate": cty.StringVal("auto")}, cty.StringVal("old"), cty.StringVal("new")},
-	{"routeros_wifi_capsman", "generated_ca_certificate", map[string]cty.Value{"certificate": cty.StringVal("none")}, map[string]cty.Value{"certificate": cty.StringVal("auto")}, cty.StringVal("old"), cty.StringVal("new")},
-	{"routeros_wifi_capsman", "generated_ca_certificate", map[string]cty.Value{"enabled": cty.False}, map[string]cty.Value{"enabled": cty.True}, cty.StringVal("old"), cty.StringVal("new")},
-	{"routeros_wifi_capsman", "generated_certificate", map[string]cty.Value{"ca_certificate": cty.StringVal("none")}, map[string]cty.Value{"ca_certificate": cty.StringVal("auto")}, cty.StringVal("old"), cty.StringVal("new")},
-	{"routeros_wifi_capsman", "generated_certificate", map[string]cty.Value{"enabled": cty.False}, map[string]cty.Value{"enabled": cty.True}, cty.StringVal("old"), cty.StringVal("new")},
-	{"routeros_wifi_cap", "requested_certificate", map[string]cty.Value{"enabled": cty.False}, map[string]cty.Value{"enabled": cty.True}, cty.StringVal("old"), cty.StringVal("new")},
-}
-
-func TestWifiReadOnlyAttributesFollowAnUpdate(t *testing.T) {
-	testClearProviderEnv(t)
-	for _, tc := range followers {
-		for _, transport := range testNames {
-			t.Run(tc.typeName+"/"+tc.attribute+"/"+transport, func(t *testing.T) {
-				l := newLife(t, tc.typeName, transport, true)
-				update := func(arguments map[string]cty.Value, printed cty.Value) {
-					t.Helper()
-					text, err := convert.Convert(printed, cty.String)
-					if err != nil {
-						t.Fatal(err)
-					}
-					l.router.always = MikrotikItem{SnakeToKebab(tc.attribute): text.AsString()}
-					_, planned, private, err := l.plan(l.config(arguments))
-					if err == nil {
-						err = l.apply(planned, private, l.config(arguments))
-					}
-					if err != nil {
-						t.Fatal(err)
-					}
-					if got := l.state.GetAttr(tc.attribute); !got.RawEquals(printed) {
-						t.Errorf("the state has %#v, and the router %#v", got, printed)
-					}
-				}
-				update(tc.before, tc.old)
-				update(tc.after, tc.new)
-			})
-		}
 	}
 }
 

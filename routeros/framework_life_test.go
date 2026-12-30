@@ -24,6 +24,8 @@ import (
 var staleIsFine = []string{
 	"/interface/vlan running", "/interface/wireguard running", "/routing/bgp/vpn inactive", "/system/ntp/client status",
 	"/system/ntp/client freq_drift", "/system/ntp/client synced_server", "/system/ntp/client synced_stratum", "/system/ntp/client system_offset",
+	// CAPsMAN creates its certificates about a second after the update, and their names never change after that.
+	"/interface/wifi/capsman generated_ca_certificate", "/interface/wifi/capsman generated_certificate",
 }
 
 // An update that leaves an old value in a read-only attribute fails the run. See ComputedWhen in tools/framework-parity/README.md.
