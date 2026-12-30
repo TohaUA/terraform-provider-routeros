@@ -72,10 +72,9 @@ func ResourceCapsManInterface() *schema.Resource {
 		},
 		KeyDisabled: PropDisabledRw,
 		"inactive": {
-			Type:         schema.TypeBool,
-			Computed:     true,
-			ComputedWhen: []string{KeyDisabled, "master_interface"},
-			Description:  "A flag whether the interface is currently inactive.",
+			Type:        schema.TypeBool,
+			Computed:    true,
+			Description: "A flag whether the interface is currently inactive.",
 		},
 		KeyL2Mtu: PropL2MtuRo,
 		"mac_address": {

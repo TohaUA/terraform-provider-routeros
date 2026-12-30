@@ -10,9 +10,9 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/go-cty/cty/convert"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
 var wifiUpgrades = []upgradeCase{
@@ -870,71 +870,36 @@ func TestWirelessConnectListMovesOffline(t *testing.T) {
 	}
 }
 
-// followers are read-only attributes that the router changes in an update from before to after. The flags of routeros_wifi have no
-// live test: inactive needs a radio, and an interface with an mld_name is no master before the update either.
-var followers = []struct {
-	typeName, attribute string
-	before, after       map[string]cty.Value
-	old, new            cty.Value
-}{
-	{"routeros_capsman_interface", "inactive", map[string]cty.Value{"name": cty.StringVal("a"), "disabled": cty.True}, map[string]cty.Value{"name": cty.StringVal("a"), "disabled": cty.False}, cty.True, cty.False},
-	{"routeros_capsman_interface", "inactive", map[string]cty.Value{"name": cty.StringVal("a")}, map[string]cty.Value{"name": cty.StringVal("a"), "master_interface": cty.StringVal("b")}, cty.False, cty.True},
-	{"routeros_capsman_interface", "master", map[string]cty.Value{"name": cty.StringVal("a")}, map[string]cty.Value{"name": cty.StringVal("a"), "master_interface": cty.StringVal("b")}, cty.True, cty.False},
-	{"routeros_capsman_manager", "generated_ca_certificate", map[string]cty.Value{"ca_certificate": cty.StringVal("none")}, map[string]cty.Value{"ca_certificate": cty.StringVal("auto")}, cty.StringVal("old"), cty.StringVal("new")},
-	{"routeros_capsman_manager", "generated_certificate", map[string]cty.Value{"certificate": cty.StringVal("none")}, map[string]cty.Value{"certificate": cty.StringVal("auto")}, cty.StringVal("old"), cty.StringVal("new")},
-	{"routeros_interface_wireless_cap", "requested_certificate", map[string]cty.Value{"certificate": cty.StringVal("none")}, map[string]cty.Value{"certificate": cty.StringVal("request")}, cty.StringVal("old"), cty.StringVal("new")},
-	{"routeros_wifi", "inactive", map[string]cty.Value{"name": cty.StringVal("a"), "disabled": cty.True}, map[string]cty.Value{"name": cty.StringVal("a"), "disabled": cty.False}, cty.True, cty.False},
-	{"routeros_wifi", "inactive", map[string]cty.Value{"name": cty.StringVal("a")}, map[string]cty.Value{"name": cty.StringVal("a"), "master_interface": cty.StringVal("b")}, cty.False, cty.True},
-	{"routeros_wifi", "master", map[string]cty.Value{"name": cty.StringVal("a")}, map[string]cty.Value{"name": cty.StringVal("a"), "master_interface": cty.StringVal("b")}, cty.True, cty.False},
-	{"routeros_wifi_cap", "requested_certificate", map[string]cty.Value{"certificate": cty.StringVal("none")}, map[string]cty.Value{"certificate": cty.StringVal("request")}, cty.StringVal("old"), cty.StringVal("new")},
-	{"routeros_wifi_capsman", "generated_ca_certificate", map[string]cty.Value{"ca_certificate": cty.StringVal("none")}, map[string]cty.Value{"ca_certificate": cty.StringVal("auto")}, cty.StringVal("old"), cty.StringVal("new")},
-	{"routeros_wifi_capsman", "generated_certificate", nil, map[string]cty.Value{"certificate": cty.StringVal("auto")}, cty.StringVal("old"), cty.StringVal("new")},
-	{"routeros_wifi_capsman", "generated_ca_certificate", map[string]cty.Value{"certificate": cty.StringVal("none")}, map[string]cty.Value{"certificate": cty.StringVal("auto")}, cty.StringVal("old"), cty.StringVal("new")},
-	{"routeros_wifi_capsman", "generated_ca_certificate", map[string]cty.Value{"enabled": cty.False}, map[string]cty.Value{"enabled": cty.True}, cty.StringVal("old"), cty.StringVal("new")},
-	{"routeros_wifi_capsman", "generated_certificate", map[string]cty.Value{"ca_certificate": cty.StringVal("none")}, map[string]cty.Value{"ca_certificate": cty.StringVal("auto")}, cty.StringVal("old"), cty.StringVal("new")},
-	{"routeros_wifi_capsman", "generated_certificate", map[string]cty.Value{"enabled": cty.False}, map[string]cty.Value{"enabled": cty.True}, cty.StringVal("old"), cty.StringVal("new")},
-	{"routeros_wifi_cap", "requested_certificate", map[string]cty.Value{"enabled": cty.False}, map[string]cty.Value{"enabled": cty.True}, cty.StringVal("old"), cty.StringVal("new")},
-	{"routeros_capsman_manager", "generated_ca_certificate", map[string]cty.Value{"certificate": cty.StringVal("none")}, map[string]cty.Value{"certificate": cty.StringVal("auto")}, cty.StringVal("old"), cty.StringVal("new")},
-	{"routeros_capsman_manager", "generated_ca_certificate", map[string]cty.Value{"enabled": cty.False}, map[string]cty.Value{"enabled": cty.True}, cty.StringVal("old"), cty.StringVal("new")},
-	{"routeros_capsman_manager", "generated_certificate", map[string]cty.Value{"ca_certificate": cty.StringVal("none")}, map[string]cty.Value{"ca_certificate": cty.StringVal("auto")}, cty.StringVal("old"), cty.StringVal("new")},
-	{"routeros_capsman_manager", "generated_certificate", map[string]cty.Value{"enabled": cty.False}, map[string]cty.Value{"enabled": cty.True}, cty.StringVal("old"), cty.StringVal("new")},
-	{"routeros_interface_wireless_cap", "requested_certificate", map[string]cty.Value{"enabled": cty.False}, map[string]cty.Value{"enabled": cty.True}, cty.StringVal("old"), cty.StringVal("new")},
-}
-
-func TestWifiReadOnlyAttributesFollowAnUpdate(t *testing.T) {
+// A virtual interface is no master, and the state has that right after the update.
+func TestCapsManInterfaceMasterFollowsAnUpdate(t *testing.T) {
 	testClearProviderEnv(t)
-	for _, tc := range followers {
-		for _, transport := range testNames {
-			t.Run(tc.typeName+"/"+tc.attribute+"/"+transport, func(t *testing.T) {
-				l := newLife(t, tc.typeName, transport, true)
-				update := func(arguments map[string]cty.Value, printed cty.Value) {
-					t.Helper()
-					text, err := convert.Convert(printed, cty.String)
-					if err != nil {
-						t.Fatal(err)
-					}
-					l.router.always = MikrotikItem{SnakeToKebab(tc.attribute): text.AsString()}
-					_, planned, private, err := l.plan(l.config(arguments))
-					if err == nil {
-						err = l.apply(planned, private, l.config(arguments))
-					}
-					if err != nil {
-						t.Fatal(err)
-					}
-					if got := l.state.GetAttr(tc.attribute); !got.RawEquals(printed) {
-						t.Errorf("the state has %#v, and the router %#v", got, printed)
-					}
+	for _, transport := range testNames {
+		t.Run(transport, func(t *testing.T) {
+			l := newLife(t, "routeros_capsman_interface", transport, true)
+			update := func(masterInterface string, master bool) {
+				t.Helper()
+				l.router.always = MikrotikItem{"master": strconv.FormatBool(master)}
+				config := l.config(map[string]cty.Value{"name": cty.StringVal("a"), "master_interface": cty.StringVal(masterInterface)})
+				_, planned, private, err := l.plan(config)
+				if err == nil {
+					err = l.apply(planned, private, config)
 				}
-				update(tc.before, tc.old)
-				update(tc.after, tc.new)
-			})
-		}
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := l.state.GetAttr("master"); !got.RawEquals(cty.BoolVal(master)) {
+					t.Errorf("the state has %#v, and the router %v", got, master)
+				}
+			}
+			update("none", true)
+			update("b", false)
+		})
 	}
 }
 
-// The state has the flags of the router right after an update, so another refresh changes nothing. The last config makes the
-// interface a virtual one, which changes master. Without a radio inactive is always true, so this proves nothing about it.
-func TestAccCapsManInterfaceFlagsFollowAnUpdate(t *testing.T) {
+// The state has the flag of the router right after an update, so another refresh changes nothing. The last config makes the
+// interface a virtual one, which changes master.
+func TestAccCapsManInterfaceMasterFollowsAnUpdate(t *testing.T) {
 	testAccPreCheck(t)
 	skipWithoutWirelessPackage(t)
 	config := func(arguments string) string {
@@ -952,13 +917,12 @@ resource "routeros_capsman_interface" "test" {
 }
 `
 	}
-	testFlagsFollowAnUpdate(t, "/caps-man/interface", "routeros_capsman_interface",
-		config("radio_mac = \"02:00:00:00:52:14\"\n  disabled = true"), config("radio_mac = \"02:00:00:00:52:14\"\n  disabled = false"),
-		config("disabled = false\n  master_interface = routeros_capsman_interface.master.name"))
-}
-
-func testFlagsFollowAnUpdate(t *testing.T, menu, typeName string, configs ...string) {
-	address := typeName + ".test"
+	configs := []string{
+		config("radio_mac = \"02:00:00:00:52:14\"\n  disabled = true"),
+		config("radio_mac = \"02:00:00:00:52:14\"\n  disabled = false"),
+		config("disabled = false\n  master_interface = routeros_capsman_interface.master.name"),
+	}
+	const address = "routeros_capsman_interface.test"
 	for _, transport := range testNames {
 		t.Run(transport, func(t *testing.T) {
 			var steps []resource.TestStep
@@ -972,10 +936,8 @@ func testFlagsFollowAnUpdate(t *testing.T, menu, typeName string, configs ...str
 					if want := strconv.FormatBool(i < len(configs)-1); applied["master"] != want {
 						return fmt.Errorf("step %d: master is %q, want %s", i, applied["master"], want)
 					}
-					for _, flag := range []string{"inactive", "master"} {
-						if got := s.RootModule().Resources[address].Primary.Attributes[flag]; got == "" || got != applied[flag] {
-							return fmt.Errorf("step %d: %s is %q after the update and %q after a refresh", i, flag, applied[flag], got)
-						}
+					if got := s.RootModule().Resources[address].Primary.Attributes["master"]; got != applied["master"] {
+						return fmt.Errorf("step %d: master is %q after the update and %q after a refresh", i, applied["master"], got)
 					}
 					return nil
 				}})
@@ -983,7 +945,7 @@ func testFlagsFollowAnUpdate(t *testing.T, menu, typeName string, configs ...str
 			resource.Test(t, resource.TestCase{
 				PreCheck:                 func() { testAccPreCheck(t); testSetTransportEnv(t, transport) },
 				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
-				CheckDestroy:             testCheckResourceDestroy(menu, typeName),
+				CheckDestroy:             testCheckResourceDestroy("/caps-man/interface", "routeros_capsman_interface"),
 				Steps:                    steps,
 			})
 		})

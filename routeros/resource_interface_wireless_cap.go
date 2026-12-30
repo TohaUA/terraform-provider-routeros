@@ -87,10 +87,9 @@ func ResourceInterfaceWirelessCap() *schema.Resource {
 			Description: "Common name of the CAPsMAN that the CAP is locked to.",
 		},
 		"requested_certificate": {
-			Type:         schema.TypeString,
-			Computed:     true,
-			ComputedWhen: []string{"certificate", KeyEnabled},
-			Description:  "Requested certificate.",
+			Type:        schema.TypeString,
+			Computed:    true,
+			Description: "Requested certificate.",
 		},
 		"static_virtual": {
 			Type:        schema.TypeBool,

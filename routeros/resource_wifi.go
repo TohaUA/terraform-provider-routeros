@@ -94,10 +94,9 @@ func ResourceWifi() *schema.Resource {
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"inactive": {
-			Type:         schema.TypeBool,
-			Computed:     true,
-			ComputedWhen: []string{KeyDisabled, "master_interface"},
-			Description:  "A flag whether the interface is currently inactive.",
+			Type:        schema.TypeBool,
+			Computed:    true,
+			Description: "A flag whether the interface is currently inactive.",
 		},
 		"interworking": {
 			Type:             schema.TypeMap,
@@ -115,10 +114,9 @@ func ResourceWifi() *schema.Resource {
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"master": {
-			Type:         schema.TypeBool,
-			Computed:     true,
-			ComputedWhen: []string{"master_interface"},
-			Description:  "A flag whether the interface is not a virtual one.",
+			Type:        schema.TypeBool,
+			Computed:    true,
+			Description: "A flag whether the interface is not a virtual one.",
 		},
 		"master_interface": {
 			Type:        schema.TypeString,

@@ -39,16 +39,14 @@ func ResourceCapsManManager() *schema.Resource {
 		},
 		KeyEnabled: PropEnabled("Disable or enable CAPsMAN functionality."),
 		"generated_ca_certificate": {
-			Type:         schema.TypeString,
-			Computed:     true,
-			ComputedWhen: []string{"ca_certificate", "certificate", KeyEnabled},
-			Description:  "Generated CA certificate.",
+			Type:        schema.TypeString,
+			Computed:    true,
+			Description: "Generated CA certificate.",
 		},
 		"generated_certificate": {
-			Type:         schema.TypeString,
-			Computed:     true,
-			ComputedWhen: []string{"ca_certificate", "certificate", KeyEnabled},
-			Description:  "Generated CAPsMAN certificate.",
+			Type:        schema.TypeString,
+			Computed:    true,
+			Description: "Generated CAPsMAN certificate.",
 		},
 		"package_path": {
 			Type:     schema.TypeString,
