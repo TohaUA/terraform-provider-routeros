@@ -328,14 +328,18 @@ jobs:
           docker network rm macboot-l2 || true
 
   build:
-    name: RouterOS ${{ matrix.routeros }}
+    name: RouterOS ${{ matrix.routeros }}${{ matrix.part != 'tests' && format(' {0}', matrix.part) || '' }}
     if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest
-    # A full run takes 16 to 22 minutes; the test binary's own limit is 30.
-    timeout-minutes: 55
+    # A full run takes 25 to 40 minutes, depending on the runner; the test binary's own limit is 50.
+    timeout-minutes: 65
     strategy:
       fail-fast: false
       matrix:
+        routeros: ['7.25.3', '7.26rc4']
+        # The upgrades from the released provider take about 20 seconds for each resource, so they run beside the other
+        # tests. With a manual filter one job is enough.
+        part: ${{ fromJSON(github.event.inputs.run && '["tests"]' || '["tests", "upgrade 1/4", "upgrade 2/4", "upgrade 3/4", "upgrade 4/4"]') }}
         include:
           - routeros: '7.25.3'
             sha256: 'aa13e8edd7d6f3d0b3688f920dced84e0f0b6bca2d58c9167870f5c9093692f8'
@@ -476,14 +480,15 @@ jobs:
           if [ -n "$TEST_RUN" ]; then
             echo "Narrowed to: $TEST_RUN"
             # A filter that matches nothing must not pass as a green job.
-            go test -count=1 -parallel=1 -timeout 40m -v -run "$TEST_RUN" ./routeros 2>&1 | tee "$RUNNER_TEMP/test.log"
+            go test -count=1 -parallel=1 -timeout 50m -v -run "$TEST_RUN" ./routeros 2>&1 | tee "$RUNNER_TEMP/test.log"
             test "${PIPESTATUS[0]}" -eq 0
             if grep -q '\[no tests to run\]' "$RUNNER_TEMP/test.log"; then
               echo "The filter '$TEST_RUN' matched no tests."
               exit 1
             fi
           else
-            go test -count=1 -parallel=1 -timeout 40m -v ./routeros
+            # The unit job runs the two that compare the libraries.
+            go test -count=1 -parallel=1 -timeout 50m -v -skip '^(TestAccUpgrade|Test(Lives|Plans)AreTheSame$)' ./routeros
           fi
         env:
           ROS_HOSTURL: https://127.0.0.1
@@ -493,13 +498,14 @@ jobs:
           ROS_INSECURE: true
           TF_ACC: 1
           # A manual filter wins; otherwise a matrix entry may narrow itself.
-          TEST_RUN: ${{ github.event.inputs.run || matrix.only }}
+          TEST_RUN: ${{ github.event.inputs.run || (matrix.part != 'tests' && '^TestAccUpgrade') || matrix.only }}
+          UPGRADE_PART: ${{ matrix.part }}
 
       # tools/schema-drift -capture reads the console's command tree. This
       # checks on a real RouterOS the answers it relies on, and compares the
       # capture with the provider. CHR is not hardware: nothing is committed.
       - name: Capture the hardware schema
-        if: github.event.inputs.run == ''
+        if: github.event.inputs.run == '' && matrix.part == 'tests'
         run: go test -count=1 -v -run '^TestAcc' ./tools/schema-drift
         env:
           ROS_HOSTURL: https://127.0.0.1

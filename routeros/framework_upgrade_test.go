@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -45,7 +46,10 @@ func testUpgrades(t *testing.T, cases []upgradeCase) {
 func testUpgradesFrom(t *testing.T, version string, cases []upgradeCase) {
 	served := frameworkNames()
 	released := map[string]resource.ExternalProvider{"routeros": {Source: "TohaUA/routeros", VersionConstraint: version}}
-	for _, tc := range cases {
+	for i, tc := range cases {
+		if !inUpgradePart(t, os.Getenv("UPGRADE_PART"), i) {
+			continue
+		}
 		if !slices.Contains(served.resources, tc.name) && !slices.Contains(served.dataSources, tc.name) {
 			t.Errorf("%s is not in a lane, so this test would prove nothing", tc.name)
 			continue
@@ -99,6 +103,34 @@ func testUpgradesFrom(t *testing.T, version string, cases []upgradeCase) {
 					})
 				}
 			})
+		}
+	}
+}
+
+// inUpgradePart says that a CI job runs the case with this index. part is "upgrade 1/4", or anything else for all cases.
+func inUpgradePart(t *testing.T, part string, index int) bool {
+	t.Helper()
+	share, ok := strings.CutPrefix(part, "upgrade ")
+	if !ok {
+		return true
+	}
+	var number, count int
+	if _, err := fmt.Sscanf(share, "%d/%d", &number, &count); err != nil || number < 1 || number > count {
+		t.Fatalf("UPGRADE_PART is %q", part)
+	}
+	return index%count == number-1
+}
+
+func TestUpgradePartsHaveEveryCaseOnce(t *testing.T) {
+	for index := range 9 {
+		runs := 0
+		for number := 1; number <= 4; number++ {
+			if inUpgradePart(t, fmt.Sprintf("upgrade %d/4", number), index) {
+				runs++
+			}
+		}
+		if runs != 1 || !inUpgradePart(t, "tests", index) || !inUpgradePart(t, "", index) {
+			t.Errorf("case %d runs in %d parts", index, runs)
 		}
 	}
 }

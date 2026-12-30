@@ -18,6 +18,9 @@ Refs #113 and #114. The first part is the recipe for a lane, the second explains
 5. Run it live over both transports:
    `gh workflow run module_testing.yml --ref BRANCH -f run='^TestAcc(Upgrade<Lane>|<tests of the resources>)'`
 
+   A run without `-f run` has the whole suite, and the upgrades of all lanes in four parts for each RouterOS version. With a filter
+   everything runs in one job, which stops after 50 minutes: an upgrade case takes about 20 seconds, so that is enough for one lane.
+
 Before and after, for a resource that needs nothing else:
 
 ```diff
