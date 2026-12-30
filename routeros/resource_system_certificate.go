@@ -111,8 +111,9 @@ func ResourceSystemCertificate() *schema.Resource {
 			Computed: true,
 		},
 		"digest_algorithm": {
-			Type:     schema.TypeBool,
-			Computed: true,
+			Type:        schema.TypeString,
+			Computed:    true,
+			Description: "Digest algorithm of the signature, for example `sha256`.",
 		},
 		"expired": {
 			Type:        schema.TypeBool,
