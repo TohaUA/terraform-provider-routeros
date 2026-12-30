@@ -603,6 +603,12 @@ func TestSystemCertificateACMENameTaken(t *testing.T) {
 	}
 }
 
+func TestSystemCertificateACMEWithoutConnection(t *testing.T) {
+	if _, diags := acmeClient(&unconfiguredClient{}); !diags.HasError() || !strings.Contains(diags[0].Summary, "hosturl is not set") {
+		t.Errorf("diagnostics = %v, want the missing setting", diags)
+	}
+}
+
 // Only the lookups after a command have the short limit. A refresh can wait for a session like every other resource.
 func TestSystemCertificateACMESlowRefresh(t *testing.T) {
 	testACMETransports(t, func(t *testing.T, s *testACMEServer) {

@@ -385,6 +385,12 @@ func acmeDelete(ctx context.Context, d *schema.ResourceData, m interface{}) diag
 func acmeClient(m interface{}) (contextClient, diag.Diagnostics) {
 	client, ok := m.(contextClient)
 	if !ok {
+		// The client of a provider without a connection. Its error names the setting that is missing.
+		if refusing, ok := m.(Client); ok {
+			if err := refusing.SendRequest(crudRead, &URL{Path: certificateMenu}, nil, &[]MikrotikItem{}); err != nil {
+				return nil, diag.FromErr(err)
+			}
+		}
 		return nil, acmeError("Unexpected client", fmt.Sprintf("Got %T.", m))
 	}
 
