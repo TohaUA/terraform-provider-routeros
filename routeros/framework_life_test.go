@@ -20,10 +20,9 @@ import (
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
-// staleIsFine are read-only attributes that change on their own, so a value from before the update is not wrong: "attribute", or
-// "menu attribute" if it is so for one menu.
+// staleIsFine are read-only attributes that change on their own, so a value from before the update is not wrong: "menu attribute".
 var staleIsFine = []string{
-	"running", "inactive", "invalid", "dynamic", "status",
+	"/interface/vlan running", "/interface/wireguard running", "/routing/bgp/vpn inactive", "/system/ntp/client status",
 	"/system/ntp/client freq_drift", "/system/ntp/client synced_server", "/system/ntp/client synced_stratum", "/system/ntp/client system_offset",
 }
 
@@ -31,7 +30,7 @@ var staleIsFine = []string{
 func TestMain(m *testing.M) {
 	var stale sync.Map
 	schema.Stale = func(r *schema.Resource, attribute string) {
-		if key := resourceMenu(r) + " " + attribute; !slices.Contains(staleIsFine, attribute) && !slices.Contains(staleIsFine, key) {
+		if key := resourceMenu(r) + " " + attribute; !slices.Contains(staleIsFine, key) {
 			stale.Store(key, true)
 		}
 	}
@@ -491,7 +490,7 @@ func TestEmptyListInBlockSettles(t *testing.T) {
 			}
 			return cty.ListVal([]cty.Value{cty.ObjectVal(attributes)})
 		}
-		for _, imported := range []cty.Value{block("import", cty.StringVal("1:2")), block("import")} {
+		for _, imported := range []cty.Value{block("import", cty.StringVal("1:2")), block("import"), block("import", cty.StringVal(""))} {
 			config := l.config(map[string]cty.Value{
 				"name": cty.StringVal("a"), "route_distinguisher": cty.StringVal("1:1"), "export": block("export"), "import": imported,
 			})

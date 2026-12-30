@@ -728,11 +728,16 @@ func MikrotikResourceDataToTerraform(item MikrotikItem, s map[string]*schema.Sch
 						v = BoolFromMikrotikJSON(mikrotikValue)
 					case schema.TypeSet:
 						nl := []interface{}{} // Nested list.
-
-						for _, v := range strings.Split(mikrotikValue, ",") {
-							if mikrotikValue == "" { // an empty list, as above
-								break
+						values := strings.Split(mikrotikValue, ",")
+						if mikrotikValue == "" {
+							// An empty list, as above. A configuration can also have [""] for it, which stays.
+							old, _ := d.Get(terraformSnakeName + ".0." + subFieldSnakeName).(*schema.Set)
+							if old == nil || !old.Contains("") {
+								values = nil
 							}
+						}
+
+						for _, v := range values {
 							switch s[terraformSnakeName].Elem.(*schema.Resource).Schema[subFieldSnakeName].Elem.(*schema.Schema).Type {
 							case schema.TypeFloat:
 								f, err := strconv.ParseFloat(v, 64)
