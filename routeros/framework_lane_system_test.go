@@ -302,7 +302,6 @@ resource "routeros_system_package_local_update_source" "minimal" {
 }
 `,
 		importOf: "routeros_system_package_local_update_source.minimal", importID: "address=192.0.2.2",
-		importUpdates: []string{"password"}, // the router does not show it
 	},
 	{
 		name: "routeros_system_package_update",
