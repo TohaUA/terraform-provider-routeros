@@ -41,7 +41,7 @@ resource "routeros_ip_firewall_filter" "rule" {
 - `dst_address_type` (String) Matches destination address type.
 - `dst_limit` (String) Matches packets until a given rate is exceeded.
 - `dst_port` (String) List of destination port numbers or port number ranges.
-- `enforce_order` (Boolean) Enable opt-in live rule order drift detection and in-place reconciliation against `place_before`. When `true`, Terraform verifies on refresh that this rule remains ordered before `place_before` and moves it in place if reordered out-of-band or if `place_before` changes.
+- `enforce_order` (Boolean) Enable opt-in live rule order drift detection and in-place reconciliation against `place_before`. When `true`, Terraform verifies on refresh that this rule remains ordered before `place_before` and moves it in place if reordered out-of-band or if `place_before` changes. In a chain of rules, moving one rule can leave an earlier one behind it. The next plan shows this, so repeat the apply until the plan is empty.
 - `fragment` (Boolean) Matches fragmented packets. First (starting) fragment does not count. If connection tracking is enabled there will be no fragments as system automatically assembles every packet
 - `hotspot` (String) Matches packets received from HotSpot clients against various HotSpot matchers.
 - `hw_offload` (Boolean) Connection offloading for Fasttrack.

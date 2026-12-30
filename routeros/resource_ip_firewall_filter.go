@@ -140,7 +140,9 @@ func ResourceIPFirewallFilter() *schema.Resource {
 			Default:  false,
 			Description: "Enable opt-in live rule order drift detection and in-place reconciliation against " +
 				"`place_before`. When `true`, Terraform verifies on refresh that this rule remains ordered " +
-				"before `place_before` and moves it in place if reordered out-of-band or if `place_before` changes.",
+				"before `place_before` and moves it in place if reordered out-of-band or if `place_before` changes. " +
+				"In a chain of rules, moving one rule can leave an earlier one behind it. The next plan shows this, " +
+				"so repeat the apply until the plan is empty.",
 		},
 		"fragment": {
 			Type:     schema.TypeBool,
