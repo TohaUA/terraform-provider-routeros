@@ -99,9 +99,10 @@ func ResourceIPv6Address() *schema.Resource {
 				"with prefix length 64.",
 		},
 		"actual_interface": { // RO
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "Name of the actual interface the logical one is bound to.",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{KeyInterface},
+			Description:  "Name of the actual interface the logical one is bound to.",
 		},
 		"auto_link_local": {
 			Type:     schema.TypeBool,
@@ -131,16 +132,18 @@ func ResourceIPv6Address() *schema.Resource {
 			AtLeastOneOf: []string{"address", "from_pool"},
 		},
 		"global": { // RO
-			Type:        schema.TypeBool,
-			Computed:    true,
-			Description: "Whether address is global.",
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{"address", "from_pool"},
+			Description:  "Whether address is global.",
 		},
 		KeyInterface: PropInterfaceRw,
 		KeyInvalid:   PropInvalidRo,
 		"link_local": { //RO
-			Type:        schema.TypeBool,
-			Computed:    true,
-			Description: "Whether address is link local.",
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{"address", "from_pool"},
+			Description:  "Whether address is link local.",
 		},
 		"no_dad": {
 			Type:     schema.TypeBool,
@@ -149,11 +152,12 @@ func ResourceIPv6Address() *schema.Resource {
 				"not be performed.",
 		},
 		"slave": {
-			Type:        schema.TypeBool,
-			Computed:    true,
-			Description: "Whether address belongs to an interface which is a slave port to some other master interface",
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{KeyInterface},
+			Description:  "Whether address belongs to an interface which is a slave port to some other master interface",
 		},
-		KeyVrf: PropVrfRo,
+		KeyVrf: computedWhen(PropVrfRo, KeyInterface),
 	}
 	return &schema.Resource{
 		CreateContext: DefaultCreate(resSchema),

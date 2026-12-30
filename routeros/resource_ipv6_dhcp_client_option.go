@@ -21,9 +21,10 @@ func ResourceIPv6DhcpClientOption() *schema.Resource {
 			Description: "The value of the DHCP client option.",
 		},
 		"raw_value": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "raw_value is computed from value.",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"value"},
+			Description:  "raw_value is computed from value.",
 		},
 	}
 	return &schema.Resource{

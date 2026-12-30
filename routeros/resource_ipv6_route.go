@@ -61,9 +61,10 @@ func ResourceIPv6Route() *schema.Resource {
 		},
 		KeyHwOffloaded: PropHwOffloadedRo,
 		"immediate_gw": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "Shows actual (resolved) gateway and interface that will be used for packet forwarding.",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"gateway", KeyDisabled},
+			Description:  "Shows actual (resolved) gateway and interface that will be used for packet forwarding.",
 		},
 		KeyInactive: PropInactiveRo,
 		"pref_src": {

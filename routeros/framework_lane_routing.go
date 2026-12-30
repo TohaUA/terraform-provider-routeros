@@ -1,0 +1,30 @@
+package routeros
+
+var frameworkLaneRouting = servedNames{
+	resources: []string{
+		"routeros_ipv6_address",
+		"routeros_ipv6_dhcp_client_option",
+		"routeros_ipv6_dhcp_server",
+		"routeros_ipv6_dhcp_server_binding",
+		"routeros_ipv6_dhcp_server_option",
+		"routeros_ipv6_dhcp_server_option_sets",
+		"routeros_ipv6_firewall_addr_list",
+		"routeros_ipv6_neighbor_discovery",
+		"routeros_ipv6_pool",
+		"routeros_ipv6_route",
+		"routeros_ipv6_settings",
+		"routeros_routing_bfd_configuration",
+		"routeros_routing_bgp_instance",
+		"routeros_routing_filter_rule",
+		"routeros_routing_id",
+		"routeros_routing_igmp_proxy",
+		"routeros_routing_igmp_proxy_interface",
+		"routeros_routing_ospf_area",
+		"routeros_routing_ospf_area_range",
+		"routeros_routing_ospf_instance",
+		"routeros_routing_pimsm_igmp_interface_template",
+		"routeros_routing_pimsm_instance",
+		"routeros_routing_pimsm_interface_template",
+		"routeros_routing_pimsm_static_rp",
+	},
+}
