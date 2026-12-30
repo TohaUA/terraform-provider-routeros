@@ -1,6 +1,9 @@
 package routeros
 
 import (
+	"context"
+
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
@@ -186,7 +189,14 @@ func ResourceInterfaceEthernetSwitchRule() *schema.Resource {
 	return &schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: DefaultUpdate(resSchema),
+		UpdateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+			// An empty list drops the packets, so a removed argument is left out and the router keeps its ports. The next plan
+			// shows the removal again.
+			if rawConfigAttr(d.GetRawConfig(), "new_dst_ports").IsNull() {
+				return ResourceUpdate(ctx, schemaWithSkipFields(resSchema, "new_dst_ports"), d, m)
+			}
+			return ResourceUpdate(ctx, resSchema, d, m)
+		},
 		DeleteContext: DefaultDelete(resSchema),
 
 		Importer: &schema.ResourceImporter{

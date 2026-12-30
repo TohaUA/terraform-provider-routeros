@@ -1,6 +1,7 @@
 package routeros
 
 import (
+	"fmt"
 	"maps"
 	"testing"
 
@@ -349,6 +350,11 @@ func TestLaneInterfacesIsCovered(t *testing.T) {
 		"routeros_interface_ethernet_switch_crs_ingress_vlan_translation": noSwitchChip,
 		"routeros_interface_ethernet_switch_crs_vlan":                     noSwitchChip,
 		"routeros_interface_ethernet_switch_host":                         noSwitchChip,
+		"routeros_interface_ethernet_switch_port":                         noSwitchChip,
+		"routeros_interface_ethernet_switch_port_isolation":               noSwitchChip,
+		"routeros_interface_ethernet_switch_rule":                         noSwitchChip,
+		"routeros_interface_ethernet_switch_rule_reset_counters":          noSwitchChip,
+		"routeros_interface_ethernet_switch_rule_reset_counters_all":      noSwitchChip,
 		"routeros_interface_ethernet_switch_vlan":                         noSwitchChip,
 		"routeros_user_manager_advanced":                                  noUserManager,
 		"routeros_user_manager_attribute":                                 noUserManager,
@@ -402,6 +408,79 @@ func TestInterfacesReadOnlyFollowsArgument(t *testing.T) {
 		}
 		if value := planned.GetAttr(tc.readOnly); value.IsKnown() {
 			t.Errorf("%s: a change of %s plans %s = %#v", tc.name, tc.argument, tc.readOnly, value)
+		}
+	}
+}
+
+// For RouterOS an empty new-dst-ports means that the rule drops the packets, so only a configured [] may send it. After the
+// removal of the argument the router keeps its ports, as with v2.24.0, and every plan shows the removal again.
+func TestSwitchRuleKeepsRemovedPorts(t *testing.T) {
+	null := cty.NullVal(cty.Set(cty.String))
+	empty, ether2 := cty.SetValEmpty(cty.String), cty.SetVal([]cty.Value{cty.StringVal("ether2")})
+	for _, tc := range []struct {
+		name          string
+		before, after cty.Value
+		sent          bool
+		ports         string
+		again         string // the action of the next plan
+	}{
+		{"removed", ether2, null, false, "ether2", "update"},
+		{"emptied", ether2, empty, true, "", "nothing"},
+		{"never configured", null, null, false, "", "nothing"},
+	} {
+		for _, transport := range testNames {
+			for _, framework := range []bool{false, true} {
+				t.Run(fmt.Sprintf("%s/%s/framework=%t", tc.name, transport, framework), func(t *testing.T) {
+					l := newLife(t, "routeros_interface_ethernet_switch_rule", transport, framework)
+					config := func(ports cty.Value, comment string) cty.Value {
+						return l.config(map[string]cty.Value{
+							"switch": cty.StringVal("switch1"), "ports": cty.ListVal([]cty.Value{cty.StringVal("ether1")}),
+							"new_dst_ports": ports, "comment": cty.StringVal(comment),
+						})
+					}
+					run := func(config cty.Value) string {
+						t.Helper()
+						if err := l.read(); err != nil {
+							t.Fatal(err)
+						}
+						action, planned, private, err := l.plan(config)
+						if err == nil && action != "nothing" {
+							err = l.apply(planned, private, config)
+						}
+						if err != nil {
+							t.Fatal(err)
+						}
+						return action
+					}
+					run(config(tc.before, "a"))
+					// The comment changes too, so there is always an update.
+					if action := run(config(tc.after, "b")); action != "update" || len(l.router.sets) != 1 {
+						t.Fatalf("%s with %v", action, l.router.sets)
+					}
+					value, sent := l.router.sets[0]["new-dst-ports"]
+					if sent != tc.sent || value != "" {
+						t.Errorf("sent %t %q, want %t", sent, value, tc.sent)
+					}
+					for id, row := range l.router.rows {
+						if row["comment"] == "b" && row["new-dst-ports"] != tc.ports {
+							t.Errorf("the router has the ports %q in %s, want %q", row["new-dst-ports"], id, tc.ports)
+						}
+					}
+					if left := l.state.GetAttr("new_dst_ports"); !left.IsNull() && left.LengthInt() != 0 {
+						t.Errorf("the state has %#v after the update", left)
+					}
+					if err := l.read(); err != nil {
+						t.Fatal(err)
+					}
+					read := l.state.GetAttr("new_dst_ports")
+					if tc.ports != "" && !read.RawEquals(ether2) || tc.ports == "" && !read.IsNull() && read.LengthInt() != 0 {
+						t.Errorf("the next read gives %#v", read)
+					}
+					if again := run(config(tc.after, "b")); again != tc.again {
+						t.Errorf("the next plan: %s, want %s", again, tc.again)
+					}
+				})
+			}
 		}
 	}
 }
