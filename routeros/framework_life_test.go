@@ -24,7 +24,7 @@ import (
 var staleIsFine = []string{
 	"/interface/vlan running", "/interface/wireguard running", "/routing/bgp/vpn inactive", "/system/ntp/client status",
 	"/system/ntp/client freq_drift", "/system/ntp/client synced_server", "/system/ntp/client synced_stratum", "/system/ntp/client system_offset",
-	"/interface/bonding running",
+	"/interface/bonding running",             // it follows the links of the slaves
 	"/interface/pppoe-server running",        // an update disconnects the client for a moment
 	"/interface/pppoe-server/server invalid", // a server that was just enabled can be invalid for a moment
 }
