@@ -44,6 +44,7 @@ func ResourceWifiInterworking() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/wifi/interworking"),
 		MetaId:           PropId(Id),
+		MetaTransformSet: PropTransformSet("3gpp_raw: 3gpp-info-raw"),
 
 		"3gpp_info": {
 			Type:        schema.TypeList,
@@ -54,7 +55,9 @@ func ResourceWifiInterworking() *schema.Resource {
 		"3gpp_raw": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "RouterOS has no such property (it has `3gpp-info-raw`), so it cannot be used.",
+			Description: "Raw form of the cellular network advertisement information (RouterOS `3gpp-info-raw`). If it is not set, the value on the router stays as it is. The name starts with a digit, so it can only be set in the JSON configuration syntax (`.tf.json`).",
+			// The provider did not read this property before, so a profile can have a value that no configuration knows.
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"asra": {
 			Type:        schema.TypeBool,
