@@ -119,8 +119,8 @@ resource "routeros_ip_firewall_filter" "test" {
 }
 `),
 	systemRead("routeros_ip_neighbor", "", "[for n in data.routeros_ip_neighbor.test.neighbors : n.mac_address]"),
-	// The runner has the interface of Docker, but no router answers there. The layer-2 job finds one with this data source.
-	systemRead("routeros_mndp_neighbors", "  interface = \"docker0\"\n  timeout   = \"1s\"", "[for n in data.routeros_mndp_neighbors.test.neighbors : n.mac_address]"),
+	// The test router is in the network of Docker. It does not answer every time within a second.
+	systemRead("routeros_mndp_neighbors", "  interface = \"docker0\"\n  timeout   = \"5s\"", "[for n in data.routeros_mndp_neighbors.test.neighbors : n.mac_address]"),
 	systemRead("routeros_ip_routes", "  filter = { dst_address = routeros_ip_route.test.dst_address }", "data.routeros_ip_routes.test.routes", `
 resource "routeros_ip_route" "test" {
   dst_address = "198.51.100.0/24"
