@@ -55,7 +55,7 @@ func (r *unsetRouter) execute(command string, args, query map[string]string) (ro
 			switch {
 			case isUnset:
 				delete(row, unset)
-			case name == "preamble-puncturing": // an enum, which RouterOS prints as it is
+			case name == "preamble-puncturing" || name == "add-default-route": // an enum, which RouterOS prints as it is
 				row[name] = value
 			case value == "yes":
 				row[name] = "true"
