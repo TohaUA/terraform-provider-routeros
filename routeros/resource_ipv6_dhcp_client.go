@@ -107,8 +107,9 @@ func ResourceIPv6DhcpClient() *schema.Resource {
 		},
 		KeyDisabled: PropDisabledRw,
 		"duid": {
-			Type:     schema.TypeString,
-			Computed: true,
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{KeyInterface, "use_interface_duid"},
 			Description: "Auto-generated DUID that is sent to the server. DUID is generated using one of the MAC " +
 				"addresses available on the router.",
 		},

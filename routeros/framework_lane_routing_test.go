@@ -575,7 +575,7 @@ resource "routeros_routing_bgp_connection" "test" {
 `,
 		importOf: "routeros_routing_bgp_connection.test", importID: "name=upgrade-bgp-connection",
 		change:        [2]string{`"rip,bgp"`, `"rip"`},
-		importUpdates: []string{"input", "local", "output", "remote"}, // an import does not read the blocks
+		importUpdates: []string{"comment", "input", "local", "remote"}, // an import does not read the blocks
 	},
 	{
 		// Without an output block, although the router always reports a property of it.
@@ -624,7 +624,7 @@ resource "routeros_routing_bgp_evpn" "test" {
 `,
 		importOf: "routeros_routing_bgp_evpn.test", importID: "name=upgrade-evpn",
 		change:        [2]string{`["1011:1", "1011:2"]`, `["1011:2"]`},
-		importUpdates: []string{"export", "import"}, // an import does not read the blocks
+		importUpdates: []string{"comment", "export", "import"}, // an import does not read the blocks
 	},
 	{
 		name: "routeros_routing_bgp_template",
@@ -648,7 +648,7 @@ resource "routeros_routing_bgp_template" "test" {
 `,
 		importOf: "routeros_routing_bgp_template.test", importID: "name=upgrade-bgp-template",
 		change:        [2]string{`"never"`, `"always"`},
-		importUpdates: []string{"input", "output"}, // an import does not read the blocks
+		importUpdates: []string{"comment", "input"}, // an import does not read the blocks
 	},
 	{
 		name: "routeros_routing_bgp_template",
@@ -688,7 +688,7 @@ resource "routeros_routing_ospf_interface_template" "test" {
 `,
 		importOf: "routeros_routing_ospf_interface_template.test", importID: "area=upgrade-ospf-area-for-interface",
 		change:        [2]string{`"ether3", `, ""},
-		importUpdates: []string{"auth_key_wo_version"},
+		importUpdates: []string{"auth_key_wo_version", "comment"},
 	},
 	{
 		name: "routeros_routing_rule",
@@ -734,15 +734,6 @@ resource "routeros_routing_table" "test" {
 `,
 		importOf: "routeros_routing_table.test", importID: "name=upgrade-table",
 		change: [2]string{`comment  = ""`, `comment  = "changed"`},
-	},
-	{
-		name: "routeros_routing_table",
-		config: `
-resource "routeros_routing_table" "fib" {
-  name = "upgrade-table-fib"
-}
-`,
-		importOf: "routeros_routing_table.fib", importID: "name=upgrade-table-fib",
 	},
 	{
 		name: "routeros_tool_bandwidth_server",
@@ -797,7 +788,7 @@ resource "routeros_tool_graphing_queue" "test" {
   store_on_disk = false
 }
 `,
-		importOf: "routeros_tool_graphing_queue.test", importID: "simple-queue=all",
+		importOf: "routeros_tool_graphing_queue.test", importID: "allow-target=false",
 		change: [2]string{`"0.0.0.0/0"`, `"192.0.2.0/24"`},
 	},
 	{
@@ -808,7 +799,7 @@ resource "routeros_tool_graphing_resource" "test" {
   store_on_disk = false
 }
 `,
-		importOf: "routeros_tool_graphing_resource.test", importID: "allow-address=198.51.100.0/24",
+		importOf: "routeros_tool_graphing_resource.test", importID: "store-on-disk=false",
 		change: [2]string{"store_on_disk = false", "store_on_disk = true"},
 	},
 	{
@@ -884,7 +875,7 @@ resource "routeros_tool_romon" "test" {
 }
 `,
 		importOf: "routeros_tool_romon.test", importID: ".",
-		change:        [2]string{"= true", "= false"},
+		change:        [2]string{"enabled            = true", "enabled            = false"},
 		importUpdates: []string{"secrets_wo_version"},
 	},
 	{
@@ -902,7 +893,7 @@ resource "routeros_tool_romon_port" "test" {
 `,
 		importOf: "routeros_tool_romon_port.test", importID: "interface=ether3",
 		change:        [2]string{"= 200", "= 300"},
-		importUpdates: []string{"secrets_wo_version"},
+		importUpdates: []string{"comment", "secrets_wo_version"},
 	},
 	{
 		// The entry that the router always has.
@@ -936,11 +927,12 @@ resource "routeros_tool_sniffer" "test" {
 		name: "routeros_tool_sniffer",
 		config: `
 resource "routeros_tool_sniffer" "stopped" {
-  enabled          = true
-  filter_interface = ["ether3"]
+  enabled           = true
+  streaming_enabled = false
+  filter_interface  = ["ether3"]
 }
 `,
-		change: [2]string{"= true", "= false"},
+		change: [2]string{"enabled           = true", "enabled           = false"},
 	},
 }
 

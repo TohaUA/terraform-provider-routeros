@@ -1,6 +1,7 @@
 package routeros
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -25,6 +26,11 @@ func TestAccRoutingTableTest_basic(t *testing.T) {
 							testResourcePrimaryInstanceId(testRoutingTableAddress),
 							resource.TestCheckResourceAttr(testRoutingTableAddress, "name", "to_ISP1"),
 						),
+					},
+					{
+						// fib is true by default, and a change of it replaces the table.
+						Config: strings.Replace(testAccRoutingTableConfig(), "fib			= false", "", 1),
+						Check:  resource.TestCheckResourceAttr(testRoutingTableAddress, "fib", "true"),
 					},
 				},
 			})
