@@ -79,3 +79,20 @@ new property names. `routeros/testdata/wifi_2_1_schema.json` pins previous schem
 contracts; old configurations must keep their types, defaults, imports, and IDs,
 and produce unchanged plans. Operational radio behavior remains a separate
 hardware-validation task; CHR configuration tests do not certify RF operation.
+
+## Documented resets
+
+`routeros/reset_reference.json` is built into the provider. For each menu it holds the arguments that
+MikroTik's CLI reference marks "( unset )" and the defaults it states, taken from the pages of 7.25 and
+7.26. `reset_reference_sha256.json` has the SHA-256 value of each page. The provider settings `reset_removed_attributes` and
+`reset_settings_on_destroy` use a default in the resource schema first, and then this file. To add the
+menu of a new resource, or to check for changes of the documentation:
+
+```sh
+python3 tools/schema_changes/fetch_reset_reference.py --cache /tmp/ros-resets --hashes /tmp/hashes.json \
+  --menu /ip/example > /tmp/candidate.json
+```
+
+Review the difference before you replace the two files. Check each new default: one that destroys data,
+or takes away a login or a protection, belongs in `routeros/reset_never.go`. Do not add a value by hand that the reference does
+not state.

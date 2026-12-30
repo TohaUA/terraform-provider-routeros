@@ -35,11 +35,17 @@ type unsetRouter struct {
 	// error if trap is not empty. The trap connectionLost ends the connection without a reply, and so does serverError, which
 	// is a status 502 with REST.
 	hook func(command string, args map[string]string) (trap string, done bool)
+
+	entered, release chan struct{} // if set, a `set` announces itself and waits
 }
 
 const connectionLost, serverError = "connection lost", "server error"
 
 func (r *unsetRouter) execute(command string, args, query map[string]string) (rows []MikrotikItem, trap string) {
+	if command == "set" && r.entered != nil {
+		r.entered <- struct{}{}
+		<-r.release
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -99,10 +105,18 @@ func (r *unsetRouter) execute(command string, args, query map[string]string) (ro
 			return nil, "failure: rejected by the test"
 		}
 		r.sets = append(r.sets, maps.Clone(MikrotikItem(args)))
-		apply(r.rows[args[".id"]])
+		row := r.rows[args[".id"]]
+		if row == nil { // a menu without entries, or the only entry
+			row = r.rows["*1"]
+		}
+		apply(row)
 		if r.lost {
 			return nil, "failure: the reply got lost"
 		}
+		return nil, ""
+	}
+	if command == "remove" {
+		delete(r.rows, strings.TrimPrefix(args[".id"], ".id="))
 		return nil, ""
 	}
 	return nil, "no such command"
@@ -293,7 +307,9 @@ type unsetConfig map[string]cty.Value
 func newUnsetCore(t *testing.T, transport, typeName string, router *unsetRouter) *unsetCore {
 	t.Helper()
 
-	router.rows = map[string]MikrotikItem{}
+	if router.rows == nil {
+		router.rows = map[string]MikrotikItem{}
+	}
 	p := Provider()
 	p.SetMeta(router.client(t, transport))
 	r := p.ResourcesMap[typeName]
@@ -771,7 +787,7 @@ func TestUnsetRemovedIgnoreChanges(t *testing.T) {
 		if _, unset := core.router.lastSet(t); len(unset) != 0 {
 			t.Errorf("unset %v in spite of ignore_changes", unset)
 		}
-		if got, want := recordedKeys(core.private), []string{"channel.config", "channel.frequency"}; !slices.Equal(got, want) {
+		if got, want := recordedKeys(core.private), []string{"channel.config", "channel.frequency", "comment"}; !slices.Equal(got, want) {
 			t.Errorf("recorded %v, want %v", got, want)
 		}
 
@@ -988,14 +1004,13 @@ func TestUnsetRemovedExplicitEmptyValues(t *testing.T) {
 	})
 }
 
-// A resource that is not in the table gets the answers of the SDK, byte for byte.
+// A resource that is not in the table gets the record, for a later opt-in, and otherwise the answers of the SDK, byte for byte.
 func TestUnsetRemovedOtherResources(t *testing.T) {
 	forEachUnsetTransport(t, "routeros_wifi_steering", func(t *testing.T, core *unsetCore) {
 		core.apply(unsetConfig{"name": cty.StringVal("example"), "rrm": cty.True, "wnm": cty.True})
-		if string(core.private) != "null" {
-			t.Errorf("private data = %s", core.private)
+		if got, want := string(core.private), `{"routeros_configured":["rrm","wnm"]}`; got != want {
+			t.Errorf("private data = %s, want %s", got, want)
 		}
-		core.private = []byte(`{"routeros_configured":["rrm"]}`)
 
 		req := core.planRequest(unsetConfig{"name": cty.StringVal("example"), "comment": cty.StringVal("changed")})
 		got, err := core.server.PlanResourceChange(context.Background(), req)
@@ -1006,6 +1021,10 @@ func TestUnsetRemovedOtherResources(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if keys := recordedKeys(got.PlannedPrivate); !slices.Equal(keys, []string{"rrm", "wnm"}) {
+			t.Errorf("the plan recorded %v", keys)
+		}
+		got.PlannedPrivate = want.PlannedPrivate
 		if !reflect.DeepEqual(got, want) {
 			t.Error("the plan differs from the one of the SDK")
 		}

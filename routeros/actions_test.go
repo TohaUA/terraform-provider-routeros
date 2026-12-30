@@ -295,9 +295,9 @@ func TestActionsNeedAConfiguredProvider(t *testing.T) {
 
 	values := map[string]any{"hosturl": url, "username": "admin", "password": tftypes.UnknownValue}
 	testConfigureServer(t, s, values)
-	invokeAll("needs a configured provider")
+	invokeAll("not known yet: password")
 
-	// The mux stops at the error of NewClient. On its own, the Framework provider has to refuse as well.
+	// On its own, the Framework provider has to refuse as well.
 	s.ProviderServer = providerserver.NewProtocol6(newFrameworkProvider(NewProvider()))()
 	testConfigureServer(t, s, values)
 	invokeAll("not known yet: password")

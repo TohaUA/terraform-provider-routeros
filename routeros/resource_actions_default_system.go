@@ -26,6 +26,8 @@ func DefaultSystemUpdate(s map[string]*schema.Schema) schema.UpdateContextFunc {
 }
 
 func DefaultSystemDelete(s map[string]*schema.Schema) schema.DeleteContextFunc {
+	settingsMenus.Store(s[MetaResourcePath].Default.(string), true)
+
 	return func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 		return SystemResourceDelete(ctx, s, d, m)
 	}

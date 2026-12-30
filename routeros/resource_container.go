@@ -513,7 +513,9 @@ func ResourceContainer() *schema.Resource {
 		const triggers = "repull_triggers"
 		previous, wanted := d.GetChange(triggers)
 		repull := d.HasChange(triggers) && len(wanted.(map[string]interface{})) != 0
-		onlyTriggers := d.HasChange(triggers) && !d.HasChangesExcept(triggers)
+		// A reset of removed attributes can have the values that the state already has, so it is no change of d.
+		resets, _ := ctx.Value(updateResetKey{}).(MikrotikItem)
+		onlyTriggers := d.HasChange(triggers) && !d.HasChangesExcept(triggers) && len(resets) == 0
 		if onlyTriggers && !repull {
 			keepFormerNames(d)
 			return resRead(ctx, d, m)
