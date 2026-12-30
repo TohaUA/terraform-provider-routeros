@@ -487,8 +487,8 @@ jobs:
               exit 1
             fi
           else
-            # The unit job runs the two that compare the libraries.
-            go test -count=1 -parallel=1 -timeout 50m -v -skip '^(TestAccUpgrade|Test(Lives|Plans)AreTheSame$)' ./routeros
+            # The unit job runs the tests that compare the libraries.
+            go test -count=1 -parallel=1 -timeout 50m -v -skip '^(TestAccUpgrade|Test(Lives|Plans|Removals)AreTheSame$)' ./routeros
           fi
         env:
           ROS_HOSTURL: https://127.0.0.1
