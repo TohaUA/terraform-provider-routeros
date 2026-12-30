@@ -86,6 +86,29 @@ func TestDatasourceIPv6FirewallBlocks(t *testing.T) {
 	}
 }
 
+// RouterOS allows a "!" in front of these numbers. One such rule must not make the whole read fail.
+func TestDatasourceIPv6FirewallNegatedNumbers(t *testing.T) {
+	row := MikrotikItem{".id": "*1", "dscp": "!10", "ingress-priority": "!1", "priority": "!2"}
+	testTransports(t, func(t *testing.T, transport string) {
+		provider := NewProvider()
+		newTestTerraform(t, transport, provider, map[string][]MikrotikItem{"/ipv6/firewall/mangle": {row}, "/ipv6/firewall/nat": {row}})
+
+		d := schema.TestResourceDataRaw(t, DatasourceIPv6Firewall().Schema, map[string]any{
+			"mangle": []any{map[string]any{}}, "nat": []any{map[string]any{}},
+		})
+		if diags := datasourceIPv6FirewallFilterRead(context.Background(), d, provider.Meta()); len(diags) > 0 {
+			t.Fatalf("the read returned %v", diags)
+		}
+		for attribute, want := range map[string]string{"dscp": "!10", "ingress_priority": "!1", "priority": "!2"} {
+			for _, block := range []string{"mangle", "nat"} {
+				if got := d.Get(block + ".0." + attribute); got != want {
+					t.Errorf("%s.%s = %v, want %s", block, attribute, got, want)
+				}
+			}
+		}
+	})
+}
+
 func TestDatasourceIPv6FirewallNeedsABlock(t *testing.T) {
 	d := schema.TestResourceDataRaw(t, DatasourceIPv6Firewall().Schema, nil)
 	if diags := datasourceIPv6FirewallFilterRead(context.Background(), d, nil); !diags.HasError() {
@@ -100,6 +123,7 @@ resource "routeros_ipv6_firewall_mangle" "test" {
   action          = "mark-packet"
   new_packet_mark = "tf-acc-v6"
   comment         = "tf-acc-v6-mangle"
+  dscp            = 10
   disabled        = true
 }
 
