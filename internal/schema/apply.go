@@ -181,7 +181,8 @@ func (r *Resource) ReadData(ctx context.Context, config cty.Value, meta any) Res
 	if diags.HasError() {
 		return r.result(d, cty.NullVal(r.ImpliedType()), diags)
 	}
-	state := r.keepPlanned(d.object(planned.Planned), planned.Planned)
+	// Terraform does not compare a data source with its configuration, so a read can fill in a configured block.
+	state := d.object(planned.Planned)
 	for name, s := range r.Schema {
 		state = withAttr(state, name, s.filled(state.GetAttr(name)))
 	}

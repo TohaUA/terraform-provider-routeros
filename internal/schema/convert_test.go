@@ -48,3 +48,29 @@ func TestEmptyValuesInsideBlocks(t *testing.T) {
 		}
 	}
 }
+
+// The blocks of routeros_ip_firewall are the filter and the result.
+func TestDataSourceFillsConfiguredBlock(t *testing.T) {
+	source := &Resource{
+		ReadContext: func(_ context.Context, d *ResourceData, _ any) diag.Diagnostics {
+			filter := d.Get("rules.0.filter")
+			return diag.FromErr(d.Set("rules", []any{map[string]any{"filter": filter, "name": "a"}, map[string]any{"name": "b"}}))
+		},
+		Schema: map[string]*Schema{"rules": {Type: TypeList, Optional: true, Computed: true, Elem: &Resource{Schema: map[string]*Schema{
+			"filter": {Type: TypeMap, Optional: true, Elem: &Schema{Type: TypeString}},
+			"name":   {Type: TypeString, Computed: true},
+		}}}},
+	}
+	filter := cty.MapVal(map[string]cty.Value{"comment": cty.StringVal("c")})
+	rule := func(filter, name cty.Value) cty.Value {
+		return cty.ObjectVal(map[string]cty.Value{"filter": filter, "name": name})
+	}
+	config := cty.ObjectVal(map[string]cty.Value{
+		"id": cty.NullVal(cty.String), "rules": cty.ListVal([]cty.Value{rule(filter, cty.NullVal(cty.String))}),
+	})
+	result := source.ReadData(context.Background(), config, nil)
+	want := cty.ListVal([]cty.Value{rule(filter, cty.StringVal("a")), rule(cty.MapValEmpty(cty.String), cty.StringVal("b"))})
+	if got := result.State.GetAttr("rules"); len(result.Diagnostics) != 0 || !got.RawEquals(want) {
+		t.Errorf("got %#v, %v", got, result.Diagnostics)
+	}
+}

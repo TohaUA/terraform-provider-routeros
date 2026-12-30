@@ -1,6 +1,7 @@
 package routeros
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -10,17 +11,6 @@ import (
 )
 
 const releasedVersion = "2.23.0"
-
-const releasedBlock = `
-terraform {
-  required_providers {
-    routeros = {
-      source  = "TohaUA/routeros"
-      version = "` + releasedVersion + `"
-    }
-  }
-}
-`
 
 // upgradeCase is an existing configuration of a moved resource or data source. Set arguments to empty values too, such as
 // `comment = ""`: they are where the libraries differ.
@@ -60,13 +50,15 @@ func testUpgrades(t *testing.T, cases []upgradeCase) {
 				if tc.importID != "" {
 					all["imported"] = []resource.TestStep{
 						created,
+						{ExternalProviders: released, Config: providerConfig + forget(tc)},
 						{
-							// The test library adds no terraform block to the configuration of an import.
-							ExternalProviders: released, Config: releasedBlock + config, ResourceName: tc.importOf,
-							ImportState: true, ImportStateId: tc.importID, ImportStatePersist: true,
+							ExternalProviders: released,
+							Config:            config + fmt.Sprintf("\nimport {\n  to = %s\n  id = %q\n}\n", tc.importOf, tc.importID),
+							// If v2.23.0 plans a change itself, the case says nothing about the upgrade.
+							ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+								plancheck.ExpectResourceAction(tc.importOf, plancheck.ResourceActionNoop),
+							}},
 						},
-						// If v2.23.0 plans a change itself here, the case says nothing about the upgrade.
-						{ExternalProviders: released, Config: config, PlanOnly: true},
 						upgraded,
 					}
 				}
@@ -84,6 +76,14 @@ func testUpgrades(t *testing.T, cases []upgradeCase) {
 			})
 		}
 	}
+}
+
+// forget returns the configuration that takes the object out of the state and leaves it on the router.
+func forget(tc upgradeCase) string {
+	resourceType, name, _ := strings.Cut(tc.importOf, ".")
+	before, block, _ := strings.Cut(tc.config, fmt.Sprintf("resource %q %q {", resourceType, name))
+	_, after, _ := strings.Cut(block, "\n}\n")
+	return before + after + fmt.Sprintf("\nremoved {\n  from = %s\n  lifecycle {\n    destroy = false\n  }\n}\n", tc.importOf)
 }
 
 // Every moved name needs an upgrade case, or a reason why the test router cannot have it.
