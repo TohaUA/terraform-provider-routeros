@@ -28,7 +28,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/WiFi#WiFi-AccessList.1
+// https://manual.mikrotik.com/docs/cli-reference/interface/wifi/access-list/
 func ResourceWifiAccessList() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/wifi/access-list"),
@@ -114,7 +114,7 @@ func ResourceWifiAccessList() *schema.Resource {
 		"time": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "Time of the day and days of the week when the rule is applicable.",
+			Description: "Time of the day when the rule is applicable.",
 		},
 		KeyVlanId: PropVlanIdRw("VLAN ID to use for VLAN tagging or `none`.", false),
 	}

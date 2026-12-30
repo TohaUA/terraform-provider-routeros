@@ -55,7 +55,7 @@ func ResourceSystemClock() *schema.Resource {
 			Optional: true,
 			Description: `Name of the time zone. As most of the text values in RouterOS, this value is case ` +
 				`sensitive. Special value manual applies ` +
-				`[manually configured GMT offset](https://wiki.mikrotik.com/wiki/Manual:System/Time#Manual_time_zone_configuration), ` +
+				`[manually configured GMT offset](https://manual.mikrotik.com/docs/system-information-and-utilities/clock/#set-a-manual-time-zone-and-daylight-saving), ` +
 				`which by default is 00:00 with no daylight saving time.`,
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},

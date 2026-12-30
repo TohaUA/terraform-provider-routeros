@@ -12,7 +12,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/User#User-UserSettings
+// https://manual.mikrotik.com/docs/cli-reference/user/settings/
 func ResourceSystemUserSettings() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/user/settings"),

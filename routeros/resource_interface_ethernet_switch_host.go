@@ -19,7 +19,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/Switch+Chip+Features#SwitchChipFeatures-HostTable
+// https://manual.mikrotik.com/docs/bridging-and-switching/switch-chip-features/#host-table
 func ResourceInterfaceEthernetSwitchHost() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/ethernet/switch/host"),
@@ -49,7 +49,7 @@ func ResourceInterfaceEthernetSwitchHost() *schema.Resource {
 		"ports": {
 			Type:        schema.TypeList,
 			Required:    true,
-			Description: "Name of the interface, static MAC address can be mapped to more that one port, including switch CPU port.",
+			Description: "Name of the interface, static MAC address can be mapped to more than one port, including switch CPU port.",
 			Elem: &schema.Schema{
 				Type:             schema.TypeString,
 				DiffSuppressFunc: AlwaysPresentNotUserProvided,

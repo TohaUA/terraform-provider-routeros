@@ -16,7 +16,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/pages/viewpage.action?pageId=56459266#HotSpot(Captiveportal)-IPBinding
+// https://manual.mikrotik.com/docs/cli-reference/ip/hotspot/ip-binding/
 func ResourceIpHotspotIpBinding() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/hotspot/ip-binding"),

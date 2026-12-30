@@ -34,7 +34,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/CAPsMAN
+// https://manual.mikrotik.com/docs/cli-reference/caps-man/configuration/
 func ResourceCapsManConfiguration() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/caps-man/configuration"),
@@ -112,14 +112,14 @@ func ResourceCapsManConfiguration() *schema.Resource {
 			Type:     schema.TypeString,
 			Optional: true,
 			Description: "Frame protection support property. " +
-				"[See docs](https://wiki.mikrotik.com/wiki/Manual:Interface/Wireless#Frame_protection_support_(RTS/CTS)).",
+				"[See docs](https://manual.mikrotik.com/docs/wireless/abgn/wireless-interface/#frame-protection-support-rtscts).",
 			ValidateFunc: validation.StringInSlice([]string{"cts-to-self", "none", "rts-cts"}, false),
 		},
 		"hw_retries": {
 			Type:     schema.TypeInt,
 			Optional: true,
 			Description: "Number of times sending frame is retried without considering it a transmission failure. " +
-				"[See docs](https://wiki.mikrotik.com/wiki/Manual:Interface/Wireless)",
+				"[See docs](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/#hw-retries)",
 			ValidateFunc: validation.IntBetween(0, 15),
 		},
 		"installation": {

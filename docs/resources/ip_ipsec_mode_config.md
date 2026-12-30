@@ -16,7 +16,7 @@ resource "routeros_ip_ipsec_mode_config" "test" {
 
 ### Required
 
-- `name` (String)
+- `name` (String) Name of the mode config entry.
 
 ### Optional
 
@@ -30,7 +30,7 @@ resource "routeros_ip_ipsec_mode_config" "test" {
 - `src_address_list` (String) Specifying an address list will generate dynamic source NAT rules. This parameter is only available with responder=no. A roadWarrior client with NAT.
 - `static_dns` (String) Manually specified DNS server's IP address to be sent to the client.
 - `system_dns` (Boolean) When this option is enabled DNS addresses will be taken from `/ip dns`.
-- `use_responder_dns` (String)
+- `use_responder_dns` (String) Whether the initiator uses the DNS servers sent by the responder: `yes`, `no` or `exclusively`.
 
 ### Read-Only
 
@@ -40,8 +40,8 @@ resource "routeros_ip_ipsec_mode_config" "test" {
 Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
-#The command for the terminal is -> :put [/ip/ipsec/mode/config get [print show-ids]]
-terraform import routeros_ip_ipsec_mode_config.test *3
+#The command for the terminal is -> :put [/ip/ipsec/mode-config get [print show-ids]]
+terraform import routeros_ip_ipsec_mode_config.test "*3"
 #Or you can import a resource using one of its attributes
 terraform import routeros_ip_ipsec_mode_config.test "address=1.2.3.4"
 ```

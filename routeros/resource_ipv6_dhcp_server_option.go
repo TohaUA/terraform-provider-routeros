@@ -15,7 +15,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/DHCP#DHCP-DHCPOptions.1
+// https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-server/option/
 // https://www.ipamworldwide.com/ipam/isc-dhcpv6-options.html
 // https://jjjordan.github.io/dhcp119/
 func ResourceIpv6DhcpServerOption() *schema.Resource {
@@ -43,13 +43,13 @@ func ResourceIpv6DhcpServerOption() *schema.Resource {
 				"    - `0x0a0a` -> No conversion\n" +
 				"    - `$(VARIABLE)` -> hardcoded values\n\n" +
 				"	RouterOS has predefined variables that can be used:\n" +
-				"    - `HOSTNAME` - client hostname\n" +
+				"    - `HOSTNAME` - the identity of the router\n" +
 				"    - `RADIUS_MT_STR1` - from radius MT attr nr. `24`\n" +
 				"    - `RADIUS_MT_STR2` - from radius MT attr nr. `25`\n" +
 				"    - `REMOTE_ID` - agent remote-id\n" +
-				"    - `NETWORK_GATEWAY - the first gateway from `/ip dhcp-server network`, note that this option " +
-				"won't work if used from lease.\n\nNow it is also possible to combine data types into one, for example: " +
-				"`0x01'vards'$(HOSTNAME)`For example if HOSTNAME is 'kvm', then raw value will be 0x0176617264736b766d.",
+				"    - `NETWORK_GATEWAY` - the first gateway from `/ip dhcp-server network`, note that this option " +
+				"won't work if used from lease.\n\n  Now it is also possible to combine data types into one, for example: " +
+				"`0x01'vards'$(HOSTNAME)`. For example if HOSTNAME is 'kvm', then raw value will be 0x0176617264736b766d.",
 		},
 		"raw_value": {
 			Type:        schema.TypeString,

@@ -14,7 +14,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/91193346/Disks#Disks-Settings
+// https://manual.mikrotik.com/docs/cli-reference/disk/settings/
 func ResourceDiskSettings() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/disk/settings"),

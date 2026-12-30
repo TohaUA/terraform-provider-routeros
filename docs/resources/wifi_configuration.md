@@ -3,6 +3,12 @@ Removing an attribute or a key of an inline map from the configuration unsets it
 
 ## Example Usage
 ```terraform
+variable "wifi_passphrase" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
 resource "routeros_wifi_aaa" "aaa1" {
   called_format   = "S"
   name            = "aaa1"
@@ -26,16 +32,16 @@ resource "routeros_wifi_datapath" "datapath1" {
 }
 
 resource "routeros_wifi_security" "security1" {
-  name                 = "security1"
-  authentication_types = ["wpa2-psk", "wpa3-psk"]
-  ft                   = true
-  ft_preserve_vlanid   = true
-  passphrase           = "password"
+  name                  = "security1"
+  authentication_types  = ["wpa2-psk", "wpa3-psk"]
+  ft                    = true
+  ft_preserve_vlanid    = true
+  passphrase            = var.wifi_passphrase
+  passphrase_wo_version = 1
 }
 
 resource "routeros_wifi_configuration" "configuration1" {
   country = "Netherlands"
-  manager = "capsman"
   mode    = "ap"
   name    = "configuration1"
   ssid    = "my-network"
@@ -89,7 +95,7 @@ resource "routeros_wifi_configuration" "configuration1" {
 - `hw_protection_threshold` (Number) RouterOS `hw-protection-threshold` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
 - `installation` (String) Radio installation category. Driver-specific values include indoor, outdoor, and any. An explicit empty string restores the driver default.
 - `interworking` (Map of String) Interworking inline settings.
-- `manager` (String) An option to specify the remote CAP mode.
+- `manager` (String) What manages the interface. With `capsman`, the interface gets its settings from CAPsMAN. Set it on the CAP itself, not in a configuration that CAPsMAN sends to the CAP.
 - `max_clients` (Number) Maximum associated clients. Supported limits depend on the driver and radio.
 - `mode` (String) An option to specify the access point operational mode.
 - `multicast_enhance` (String) An option to enable converting every multicast-address IP or IPv6 packet into multiple unicast-addresses frames for each connected station.

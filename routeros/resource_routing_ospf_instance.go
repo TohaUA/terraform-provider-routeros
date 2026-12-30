@@ -25,7 +25,7 @@ import (
   }
 */
 
-// ResourceRoutingOspfInstance https://help.mikrotik.com/docs/display/ROS/OSPF
+// ResourceRoutingOspfInstance https://manual.mikrotik.com/docs/cli-reference/routing/ospf/instance/
 func ResourceRoutingOspfInstance() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/routing/ospf/instance"),
@@ -54,7 +54,7 @@ func ResourceRoutingOspfInstance() *schema.Resource {
 		"mpls_te_address": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "the area used for MPLS traffic engineering.",
+			Description: "The address the router advertises as its MPLS traffic engineering router address.",
 		},
 		"mpls_te_area": {
 			Type:        schema.TypeString,

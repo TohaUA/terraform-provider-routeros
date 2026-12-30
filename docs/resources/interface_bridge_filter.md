@@ -7,7 +7,6 @@ variable "bridge_filter_rule" {
   type = list(object({
     chain              = string
     action             = string
-    connection_state   = optional(string)
     in_interface_list  = optional(string, "all")
     out_interface_list = optional(string)
     src_address        = optional(string)
@@ -15,7 +14,8 @@ variable "bridge_filter_rule" {
     src_port           = optional(string)
     dst_port           = optional(string)
     jump_target        = optional(string)
-    protocol           = optional(string)
+    mac_protocol       = optional(string)
+    ip_protocol        = optional(string)
     comment            = optional(string, "(terraform-defined)")
     log                = optional(bool, false)
     log_prefix         = optional(string, "")
@@ -23,9 +23,10 @@ variable "bridge_filter_rule" {
   }))
 
   default = [
-    { "action" = "drop", "chain" = "forward", "comment" = "Drop data between bridge ports" },
-    { "action" = "drop", "chain" = "forward", "comment" = "Block VLAN encap", "log_prefix" = "Block VLAN encap", "mac_protocol" = "vlan" },
     { "action" = "accept", "chain" = "forward", "comment" = "", "disabled" = "true", "dst_address" = "224.0.0.251/32", "ip_protocol" = "udp", "log_prefix" = "Allow bonjour", "mac_protocol" = "ip" },
+    { "action" = "drop", "chain" = "forward", "comment" = "Block VLAN encap", "log_prefix" = "Block VLAN encap", "mac_protocol" = "vlan" },
+    # This rule matches everything, so it must be the last one.
+    { "action" = "drop", "chain" = "forward", "comment" = "Drop data between bridge ports" },
   ]
 }
 
@@ -34,19 +35,22 @@ locals {
 }
 
 resource "routeros_interface_bridge_filter" "rules" {
-  for_each          = local.rule_map
-  chain             = each.value.chain
-  action            = each.value.action
-  comment           = each.value.comment
-  log               = each.value.log
-  log_prefix        = each.value.log_prefix
-  disabled          = each.value.disabled
-  connection_state  = each.value.connection_state
-  in_interface_list = each.value.in_interface_list
-  dst_port          = each.value.dst_port
-  protocol          = each.value.protocol
-  src_address       = each.value.src_address
-  jump_target       = each.value.jump_target
+  for_each           = local.rule_map
+  chain              = each.value.chain
+  action             = each.value.action
+  comment            = each.value.comment
+  log                = each.value.log
+  log_prefix         = each.value.log_prefix
+  disabled           = each.value.disabled
+  in_interface_list  = each.value.in_interface_list
+  out_interface_list = each.value.out_interface_list
+  mac_protocol       = each.value.mac_protocol
+  ip_protocol        = each.value.ip_protocol
+  src_address        = each.value.src_address
+  dst_address        = each.value.dst_address
+  src_port           = each.value.src_port
+  dst_port           = each.value.dst_port
+  jump_target        = each.value.jump_target
 }
 
 resource "routeros_move_items" "bridge_filter_rules" {
@@ -70,7 +74,7 @@ resource "routeros_move_items" "bridge_filter_rules" {
 - `arp_dst_mac_address` (String) ARP destination MAC address
 - `arp_gratuitous` (Boolean) Matches ARP gratuitous packets.
 - `arp_hardware_type` (Number) ARP hardware type. This is normally Ethernet (Type 1).
-- `arp_opcode` (String) Action to take if a packet is matched by the rule
+- `arp_opcode` (String) ARP opcode (packet type).
 - `arp_packet_type` (Number) ARP Packet Type
 - `arp_src_address` (String) ARP source IP address.
 - `arp_src_mac_address` (String) ARP source MAC address.
@@ -78,7 +82,7 @@ resource "routeros_move_items" "bridge_filter_rules" {
 - `disabled` (Boolean)
 - `dst_address` (String) Destination IP address (only if MAC protocol is set to IP).
 - `dst_mac_address` (String) Destination MAC address.
-- `dst_port` (String) List of destination port numbers or port number ranges.
+- `dst_port` (String) Destination port number or range (only for TCP or UDP protocols).
 - `in_bridge` (String) Bridge interface through which the packet is coming in.
 - `in_bridge_list` (String) Set of bridge interfaces defined in interface list. Works the same as in-bridge.
 - `in_interface` (String) Physical interface (i.e., bridge port) through which the packet is coming in.
@@ -86,7 +90,7 @@ resource "routeros_move_items" "bridge_filter_rules" {
 - `ingress_priority` (Number) Integer. Matches the priority of an ingress packet. Priority may be derived from VLAN, WMM, DSCP,or MPLS EXP bit.
 - `ip_protocol` (String) IP protocol (only if MAC protocol is set to IPv4)
 - `jump_target` (String) Name of the target chain to jump to. Applicable only if action=jump.
-- `limit` (String) Matches packets up to a limited rate (packet rate or bit rate). A rule using this matcher will match until this limit is reached. Parameters are written in the following format: rate[/time],burst:mode.
+- `limit` (String) Matches packets up to a limited packet rate. A rule using this matcher will match until this limit is reached. Parameters are written in the following format: `count[/time],burst`, where `count` is the maximum average packet rate, `time` is the interval over which it is measured and `burst` is the number of packets to match in a burst.
 - `log` (Boolean) Add a message to the system log.
 - `log_prefix` (String) Adds specified text at the beginning of every log message. Applicable if action=log or log=yes configured.
 - `mac_protocol` (String) Ethernet payload type (MAC-level protocol). To match protocol type for VLAN encapsulated frames (0x8100 or 0x88a8), a vlan-encap property should be used.
@@ -94,32 +98,32 @@ resource "routeros_move_items" "bridge_filter_rules" {
 - `new_priority` (Number) Sets a new priority for a packet. This can be the VLAN, WMM or MPLS EXP priority
 - `out_bridge` (String) Bridge interface through which the packet going out.
 - `out_bridge_list` (String) Set of bridge interfaces defined in interface list. Works the same as out-bridge.
-- `out_interface` (String) Interface the packet has entered the router.
+- `out_interface` (String) Interface through which the packet is leaving the bridge.
 - `out_interface_list` (String) Set of interfaces defined in interface list. Works the same as out-interface.
 - `packet_mark` (String) Match packets with a certain packet mark.
-- `packet_type` (String) Match packets with a certain packet mark.
+- `packet_type` (String) MAC frame type: `broadcast`, `host` (the packet is destined to the bridge itself), `multicast` or `other-host` (the packet is destined to some other unicast address).
 - `passthrough` (Boolean) Whether to let the packet to pass further (like action passthrough) into the filter or not (property only valid some actions).
 - `place_before` (String) Before which position the rule will be inserted.  
 	> Please check the effect of this option, as it does not work as you think!  
 	> Best way to use in conjunction with a data source. See [example](../data-sources/ip_firewall.md#example-usage).
-- `src_address` (String) Source port number or range (only for TCP or UDP protocols).
+- `src_address` (String) Source IP address (only if MAC protocol is set to IPv4).
 - `src_mac_address` (String) Source MAC address.
-- `src_port` (String) List of source port numbers or port number ranges.
-- `stp_flags` (String) Match packets with a certain packet mark.
+- `src_port` (String) Source port number or range (only for TCP or UDP protocols).
+- `stp_flags` (String) The BPDU (Bridge Protocol Data Unit) flags: `topology-change` or `topology-change-ack`.
 - `stp_forward_delay` (Number) Forward delay timer.
 - `stp_hello_time` (Number) STP hello packets time.
 - `stp_max_age` (Number) Maximal STP message age.
 - `stp_port` (Number) STP port identifier.
 - `stp_root_address` (String) Root bridge MAC address
 - `stp_root_cost` (Number) Root bridge cost.
-- `stp_root_priority` (Number)
+- `stp_root_priority` (Number) Root bridge priority.
 - `stp_sender_address` (String) STP message sender MAC address.
 - `stp_sender_priority` (Number) STP sender priority.
 - `stp_type` (String) The BPDU type: config - configuration BPDU OR tcn - topology change notification
 - `tls_host` (String) Allows matching https traffic based on TLS SNI hostname. Accepts GLOB syntax for wildcard matching
 - `vlan_encap` (Number) Matches the MAC protocol type encapsulated in the VLAN frame.
 - `vlan_id` (Number) Matches the VLAN identifier field.
-- `vlan_priority` (Number) Matches the VLAN identifier field.
+- `vlan_priority` (Number) Matches the VLAN priority (priority code point).
 
 ### Read-Only
 
@@ -131,7 +135,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/interface/bridge/filter get [print show-ids]]
-terraform import routeros_interface_bridge_filter.rule "*0"
+terraform import 'routeros_interface_bridge_filter.rules["000"]' "*0"
 #Or you can import a resource using one of its attributes
-terraform import routeros_interface_bridge_filter.rule "dst_address=224.0.0.251/32"
+terraform import 'routeros_interface_bridge_filter.rules["000"]' "dst_address=224.0.0.251/32"
 ```

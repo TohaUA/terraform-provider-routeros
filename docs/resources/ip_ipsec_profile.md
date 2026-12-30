@@ -17,7 +17,7 @@ resource "routeros_ip_ipsec_profile" "test" {
 
 ### Required
 
-- `name` (String)
+- `name` (String) Name of the profile.
 
 ### Optional
 
@@ -29,7 +29,7 @@ resource "routeros_ip_ipsec_profile" "test" {
 - `lifebytes` (Number) Phase 1 lifebytes is used only as administrative value which is added to proposal. Used in cases if remote peer requires specific lifebytes value to establish phase 1.
 - `lifetime` (String) Phase 1 lifetime: specifies how long the SA will be valid.
 - `nat_traversal` (Boolean) Use Linux NAT-T mechanism to solve IPsec incompatibility with NAT routers between IPsec peers. This can only be used with ESP protocol (AH is not supported by design, as it signs the complete packet, including the IP header, which is changed by NAT, rendering AH signature invalid). The method encapsulates IPsec ESP traffic into UDP streams in order to overcome some minor issues that made ESP incompatible with NAT.
-- `prf_algorithm` (String)
+- `prf_algorithm` (String) PRF algorithm (IKEv2 only): `auto`, `sha1`, `sha256`, `sha384` or `sha512`.
 - `proposal_check` (String) Phase 2 lifetime check logic:
   * claim - take shortest of proposed and configured lifetimes and notify initiator about it
   * exact - require lifetimes to be the same
@@ -45,7 +45,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/ip/ipsec/profile get [print show-ids]]
-terraform import routeros_ip_ipsec_profile.test *3
+terraform import routeros_ip_ipsec_profile.test "*3"
 #Or you can import a resource using one of its attributes
 terraform import routeros_ip_ipsec_profile.test "name=test-profile"
 ```

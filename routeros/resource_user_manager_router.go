@@ -15,7 +15,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/User+Manager#UserManager-Routers
+// https://manual.mikrotik.com/docs/cli-reference/user-manager/router/
 func ResourceUserManagerRouter() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/user-manager/router"),

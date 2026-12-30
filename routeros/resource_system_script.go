@@ -22,7 +22,7 @@ import (
   }
 */
 
-// ResourceSystemScript https://help.mikrotik.com/docs/display/ROS/Scripting#Scripting-Scriptrepository
+// ResourceSystemScript https://manual.mikrotik.com/docs/cli-reference/system/script/
 func ResourceSystemScript() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/system/script"),

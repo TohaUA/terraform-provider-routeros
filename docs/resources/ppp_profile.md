@@ -29,12 +29,12 @@ resource "routeros_ppp_profile" "test" {
 - `change_tcp_mss` (String) Modifies connection MSS settings (applies only for IPv4): yes - adjust connection MSS value no - do not adjust connection MSS value default - derive this value from the interface default profile; same as no if this is the interface default profile.
 - `comment` (String)
 - `dhcpv6_lease_time` (String) Lease time can be set starting from 7.20ab202, by default time is set to 1d.
-- `dhcpv6_pd_pool` (String) Name of the IPv6 pool which will be used by dynamically created DHCPv6-PD server when client connects. [Read more >>](https://wiki.mikrotik.com/wiki/Manual:IPv6_PD_over_PPP)
-- `dhcpv6_use_radius` (Boolean) pecifies value for `use-radius` option selected for dynamically generated DHCPv6 PD servers.
+- `dhcpv6_pd_pool` (String) Name of the IPv6 pool which will be used by dynamically created DHCPv6-PD server when client connects. [Read more >>](https://manual.mikrotik.com/docs/virtual-private-networks/pppoe/ipv6-pd-over-ppp/)
+- `dhcpv6_use_radius` (Boolean) Specifies value for `use-radius` option selected for dynamically generated DHCPv6 PD servers.
 - `dns_server` (Set of String) IP address of the DNS server that is supplied to ppp clients.
 - `idle_timeout` (String) Specifies  the amount of time after which the link will be terminated if there are  no activity present. Timeout is not set by default.
-- `incoming_filter` (String) Firewall  chain name for incoming packets. Specified chain gets control for each  packet coming from the client. The ppp chain should be manually added  and rules with action=jump jump-target=ppp should be added to other  relevant chains in order for this feature to work. For more information  look at the examples section.
-- `insert_queue_before` (String) Specify where to place dynamic simple queue entries for static DCHP leases with rate-limit parameter set.
+- `incoming_filter` (String) Firewall  chain name for incoming packets. Specified chain gets control for each  packet coming from the client. The ppp chain should be manually added  and rules with action=jump jump-target=ppp should be added to other  relevant chains in order for this feature to work.
+- `insert_queue_before` (String) Specify where to place the dynamic queue of the client in the list of simple queues: `bottom`, `first` or the name of a queue before which it is placed.
 - `interface_list` (String) Interface list name.
 - `local_address` (String) Tunnel address or name of the pool from which address is assigned to ppp interface locally.
 - `on_down` (String) Execute script on user logging off. See on-up for more details.
@@ -46,18 +46,30 @@ resource "routeros_ppp_profile" "test" {
   * called-id
   * interface.
 - `only_one` (String) Defines whether a user is allowed to have more than one ppp session at a time yes - a user is not allowed to have more than one ppp session at a time no - the user is allowed to have more than one ppp session at a time default - derive this value from the interface default profile; same as no if this is the interface default profile.
-- `outgoing_filter` (String) Firewall  chain name for outgoing packets. The specified chain gets control for  each packet going to the client. The PPP chain should be manually added  and rules with action=jump jump-target=ppp should be added to other  relevant chains in order for this feature to work. For more information  look at the Examples section.
+- `outgoing_filter` (String) Firewall  chain name for outgoing packets. The specified chain gets control for  each packet going to the client. The PPP chain should be manually added  and rules with action=jump jump-target=ppp should be added to other  relevant chains in order for this feature to work.
 - `parent_queue` (String) Name of parent simple queue.
-- `queue_type` (String) Queue types.
+- `queue_type` (String) Queue types of the dynamic queue, as `upload/download`: the first is for the traffic received from the client, the second for the traffic sent to the client.
 - `rate_limit` (String) Rate limitation in form of rx-rate[/tx-rate]  [rx-burst-rate[/tx-burst-rate] [rx-burst-threshold[/tx-burst-threshold]  [rx-burst-time[/tx-burst-time] [priority] [rx-rate-min[/tx-rate-min]]]] from the point of view of the router (so 'rx' is client upload, and  'tx' is client download). All rates are measured in bits per second,  unless followed by optional 'k' suffix (kilobits per second) or 'M'  suffix (megabits per second). If tx-rate is not specified, rx-rate  serves as tx-rate too. The same applies for tx-burst-rate,  tx-burst-threshold and tx-burst-time. If both rx-burst-threshold and  tx-burst-threshold are not specified (but burst-rate is specified),  rx-rate and tx-rate are used as burst thresholds. If both rx-burst-time  and tx-burst-time are not specified, 1s is used as default. Priority  takes values 1..8, where 1 implies the highest priority, but 8 - the  lowest. If rx-rate-min and tx-rate-min are not specified rx-rate and  tx-rate values are used. The rx-rate-min and tx-rate-min values can not  exceed rx-rate and tx-rate values.
 - `remote_address` (String) Tunnel address or name of the pool from which address is assigned to remote ppp interface.
 - `remote_ipv6_prefix_pool` (String) Assign prefix from IPv6 pool to the client and install corresponding IPv6 route.
 - `remote_ipv6_prefix_reuse` (Boolean) If `remote-ipv6-prefix-pool` is specified and includes single `/64`prefix, then prefix can be used only for a single PPP client for RADVD configuration. When this option is set to value `yes`, the same prefix can be reused between all the clients using this PPP profile.
 - `session_timeout` (String) Maximum time the connection can stay up. By default no time limit is set.
 - `use_compression` (String) Specifies whether to use data compression or not. yes - enable data compression no - disable data compression default - derive this value from the interface default profile; same as no if this is the interface default profile This setting does not affect OVPN tunnels.
-- `use_encryption` (String) Specifies whether to use data encryption or not. yes - enable data encryption no - disable data encryption default - derive this value from the interface default profile; same as no if this is the interface default profile require - explicitly requires encryption This setting does not work on OVPN and SSTP tunnels.
-- `use_ipv6` (String) Specifies whether to allow IPv6. By default is enabled if IPv6 package is installed. yes - enable IPv6 support no - disable IPv6 support default - derive this value from the interface default profile; same as no if this is the interface default profile require - explicitly requires IPv6 support.
-- `use_mpls` (String) Specifies whether to allow MPLS over PPP. yes - enable MPLS support no - disable MPLS support default - derive this value from the interface default profile; same as no if this is the interface default profile require - explicitly requires MPLS support
+- `use_encryption` (String) Specifies whether to use data encryption or not. This setting does not work on OVPN and SSTP tunnels.
+  * yes - enable data encryption;
+  * no - disable data encryption;
+  * default - derive this value from the interface default profile; same as `no` if this is the interface default profile;
+  * require - explicitly requires encryption.
+- `use_ipv6` (String) Specifies whether to allow IPv6.
+  * yes - enable IPv6 support;
+  * no - disable IPv6 support;
+  * default - derive this value from the interface default profile; same as `no` if this is the interface default profile;
+  * require - explicitly requires IPv6 support.
+- `use_mpls` (String) Specifies whether to allow MPLS over PPP.
+  * yes - enable MPLS support;
+  * no - disable MPLS support;
+  * default - derive this value from the interface default profile; same as `no` if this is the interface default profile;
+  * require - explicitly requires MPLS support.
 - `use_upnp` (String) Specifies whether to allow UPnP.
 - `wins_server` (Set of String) IP address of the WINS server to supply to Windows clients.
 
@@ -71,7 +83,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/ppp/profile get [print show-ids]]
-terraform import routeros_ppp_profile.test *6
+terraform import routeros_ppp_profile.test "*6"
 #Or you can import a resource using one of its attributes
 terraform import routeros_ppp_profile.test "name=xxx"
 ```

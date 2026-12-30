@@ -24,7 +24,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/Policy+Routing
+// https://manual.mikrotik.com/docs/cli-reference/routing/rule/
 func ResourceRoutingRule() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/routing/rule"),

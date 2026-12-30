@@ -20,7 +20,7 @@ resource "routeros_ip_dhcp_client_option" "option" {
 ### Optional
 
 - `raw_value` (String) raw_value is computed from value.
-- `value` (String) The dhcp-client option
+- `value` (String) The value of the DHCP client option.
 
 ### Read-Only
 

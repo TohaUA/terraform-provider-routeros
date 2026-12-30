@@ -16,7 +16,7 @@ import (
   {...}
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/22773810/Graphing#Graphing-Interfacegraphing
+// https://manual.mikrotik.com/docs/cli-reference/tool/graphing/interface/
 func ResourceToolGraphingInterface() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/tool/graphing/interface"),
@@ -65,7 +65,7 @@ func ResourceToolGraphingInterface() *schema.Resource {
   {...}
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/22773810/Graphing#Graphing-Queuegraphing
+// https://manual.mikrotik.com/docs/cli-reference/tool/graphing/queue/
 func ResourceToolGraphingQueue() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/tool/graphing/queue"),
@@ -122,7 +122,7 @@ func ResourceToolGraphingQueue() *schema.Resource {
   {...}
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/22773810/Graphing#Graphing-Resourcegraphing
+// https://manual.mikrotik.com/docs/cli-reference/tool/graphing/resource/
 func ResourceToolGraphingResource() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/tool/graphing/resource"),

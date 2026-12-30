@@ -25,7 +25,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/ZeroTier#ZeroTier-Parameters.1
+// https://manual.mikrotik.com/docs/cli-reference/zerotier/controller/
 func ResourceZerotierController() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/zerotier/controller"),

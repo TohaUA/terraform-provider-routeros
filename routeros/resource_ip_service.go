@@ -67,7 +67,7 @@ func resolveIpServiceId(name, path string, c Client) (string, error) {
 	return id, nil
 }
 
-// https://help.mikrotik.com/docs/display/ROS/Services
+// https://manual.mikrotik.com/docs/cli-reference/ip/service/
 func ResourceIpService() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/service"),

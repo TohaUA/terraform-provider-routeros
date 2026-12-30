@@ -3,6 +3,11 @@
 
 ## Example Usage
 ```terraform
+variable "wifi_passphrase" {
+  type      = string
+  sensitive = true
+}
+
 resource "routeros_capsman_configuration" "test_configuration" {
   comment              = "Comment"
   country              = "no_country_set"
@@ -92,7 +97,7 @@ resource "routeros_capsman_configuration" "test_configuration_2" {
     encryption            = "aes-ccm,tkip"
     group_encryption      = "aes-ccm"
     group_key_update      = "1h"
-    passphrase            = "AAAAAAAAA"
+    passphrase            = var.wifi_passphrase
     tls_certificate       = "none"
     tls_mode              = "verify-certificate"
   }
@@ -126,9 +131,9 @@ resource "routeros_capsman_configuration" "test_configuration_2" {
 - `frame_lifetime` (String) Discard frames that have been queued for sending longer than frame-lifetime. By default, when value of this property is 0, frames are discarded only after connection is closed (format: 0.00 sec).
 - `guard_interval` (String) Whether to allow use of short guard interval (refer to 802.11n MCS specification to see how this may affect throughput). "any" will use either short or long, depending on data rate, "long" will use long.
 - `hide_ssid` (Boolean) This property has effect only in AP mode. Setting it to yes can remove this network from the list of wireless networks that are shown by some client software. Changing this setting does not improve the security of the wireless network, because SSID is included in other frames sent by the AP.
-- `hw_protection_mode` (String) Frame protection support property. [See docs](https://wiki.mikrotik.com/wiki/Manual:Interface/Wireless#Frame_protection_support_(RTS/CTS)).
+- `hw_protection_mode` (String) Frame protection support property. [See docs](https://manual.mikrotik.com/docs/wireless/abgn/wireless-interface/#frame-protection-support-rtscts).
 - `hw_protection_threshold` (Number) RouterOS `hw-protection-threshold` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
-- `hw_retries` (Number) Number of times sending frame is retried without considering it a transmission failure. [See docs](https://wiki.mikrotik.com/wiki/Manual:Interface/Wireless)
+- `hw_retries` (Number) Number of times sending frame is retried without considering it a transmission failure. [See docs](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/#hw-retries)
 - `installation` (String) Adjusts scan-list to use indoor, outdoor or all frequencies for the country that is set.
 - `keepalive_frames` (String) If a client has not communicated for around 20 seconds, AP sends a "keepalive-frame".
 - `load_balancing_group` (String) Tags the interface to the load balancing group. For a client to connect to interface in this group, the interface should have the same number of already connected clients as all other interfaces in the group or smaller. Useful in setups where ranges of CAPs mostly overlap.

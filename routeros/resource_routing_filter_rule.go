@@ -15,7 +15,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/Route+Selection+and+Filters
+// https://manual.mikrotik.com/docs/cli-reference/routing/filter/rule/
 func ResourceRoutingFilterRule() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/routing/filter/rule"),

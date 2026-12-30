@@ -21,7 +21,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/RouterBOARD#RouterBOARD-Settings
+// https://manual.mikrotik.com/docs/cli-reference/system/routerboard/settings/
 func ResourceSystemRouterboardSettings() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/system/routerboard/settings"),

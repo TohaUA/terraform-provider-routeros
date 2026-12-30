@@ -30,7 +30,7 @@ import (
  }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/PPPoE#PPPoE-PPPoEClient
+// https://manual.mikrotik.com/docs/cli-reference/interface/pppoe-client/
 func ResourceInterfacePPPoEClient() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/pppoe-client"),
@@ -80,7 +80,7 @@ func ResourceInterfacePPPoEClient() *schema.Resource {
 		"host_uniq": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "",
+			Description:      "Hex formatted host-uniq value.",
 			DiffSuppressFunc: HexEqual,
 		},
 		"interface": {

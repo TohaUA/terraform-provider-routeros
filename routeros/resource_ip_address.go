@@ -18,7 +18,7 @@ import (
   },
 */
 
-// ResourceIPAddress https://wiki.mikrotik.com/wiki/Manual:IP/Address
+// ResourceIPAddress https://manual.mikrotik.com/docs/cli-reference/ip/address/
 func ResourceIPAddress() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/address"),

@@ -4,7 +4,7 @@
 ## Example Usage
 ```terraform
 resource "routeros_interface_ethernet_switch" "sw0" {
-  switch_id = 0 # Optional
+  switch_id = "*0" # Optional, the default is "*0".
   name      = "new switch"
 }
 ```
@@ -40,5 +40,5 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/interface/ethernet/switch get [print show-ids]]
-terraform import routeros_interface_ethernet_switch.sw0 *0
+terraform import routeros_interface_ethernet_switch.sw0 "*0"
 ```

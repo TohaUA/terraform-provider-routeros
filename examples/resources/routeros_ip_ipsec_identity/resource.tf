@@ -1,3 +1,9 @@
+variable "ipsec_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
 resource "routeros_ip_ipsec_mode_config" "test" {
   name      = "NordVPN"
   responder = false
@@ -10,12 +16,13 @@ resource "routeros_ip_ipsec_peer" "test" {
 }
 
 resource "routeros_ip_ipsec_identity" "test" {
-  auth_method     = "eap"
-  certificate     = ""
-  eap_methods     = "eap-mschapv2"
-  generate_policy = "port-strict"
-  mode_config     = routeros_ip_ipsec_mode_config.test.name
-  peer            = routeros_ip_ipsec_peer.test.name
-  username        = "support@mikrotik.com"
-  password        = "secret"
+  auth_method         = "eap"
+  certificate         = ""
+  eap_methods         = "eap-mschapv2"
+  generate_policy     = "port-strict"
+  mode_config         = routeros_ip_ipsec_mode_config.test.name
+  peer                = routeros_ip_ipsec_peer.test.name
+  username            = "support@mikrotik.com"
+  password            = var.ipsec_password
+  password_wo_version = 1
 }

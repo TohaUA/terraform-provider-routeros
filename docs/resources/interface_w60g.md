@@ -3,12 +3,19 @@
 
 ## Example Usage
 ```terraform
+variable "w60g_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
 resource "routeros_interface_w60g" "test" {
-  make     = "wlan60-1"
-  password = "put_your_safe_password_here"
-  ssid     = "put_your_new_ssid_here"
-  disabled = false
-  mode     = "ap-bridge"
+  name                = "wlan60-1"
+  password            = var.w60g_password
+  password_wo_version = 1
+  ssid                = "put_your_new_ssid_here"
+  disabled            = false
+  mode                = "ap-bridge"
 }
 ```
 
@@ -34,7 +41,7 @@ resource "routeros_interface_w60g" "test" {
 - `disabled` (Boolean)
 - `frequency` (String) Frequency used in communication (Only active on bridge device).
 - `isolate_stations` (Boolean) Don't allow communication between connected clients (from RouterOS 6.41).
-- `l2mtu` (Number) Layer2 Maximum transmission unit. [See](https://wiki.mikrotik.com/wiki/Maximum_Transmission_Unit_on_RouterBoards).
+- `l2mtu` (Number) Layer2 Maximum transmission unit. [See](https://manual.mikrotik.com/docs/hardware/mtu-in-routeros/).
 - `mac_address` (String) MAC address of the radio interface.
 - `mdmg_fix` (Boolean) Experimental feature working only on wAP60Gx3 devices, providing better point to multi point stability in some cases.
 - `mode` (String) Operation mode.
@@ -57,7 +64,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/interface/w60g get [print show-ids]]
-terraform import routeros_interface_w60g.test *3
+terraform import routeros_interface_w60g.test "*3"
 #Or you can import a resource using one of its attributes
 terraform import routeros_interface_w60g.test "name=xxx"
 ```

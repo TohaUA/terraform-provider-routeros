@@ -41,7 +41,7 @@ resource "routeros_ip_firewall_filter" "rule" {
 - `dst_address_type` (String) Matches destination address type.
 - `dst_limit` (String) Matches packets until a given rate is exceeded.
 - `dst_port` (String) List of destination port numbers or port number ranges.
-- `enforce_order` (Boolean) Enable opt-in live rule order drift detection and in-place reconciliation against `place_before`. When `true`, Terraform verifies on refresh that this rule remains ordered before `place_before` and moves it in place if reordered out-of-band or if `place_before` changes.
+- `enforce_order` (Boolean) Enable opt-in live rule order drift detection and in-place reconciliation against `place_before`. When `true`, Terraform verifies on refresh that this rule remains ordered before `place_before` and moves it in place if reordered out-of-band or if `place_before` changes. In a chain of rules, moving one rule can leave an earlier one behind it. The next plan shows this, so repeat the apply until the plan is empty.
 - `fragment` (Boolean) Matches fragmented packets. First (starting) fragment does not count. If connection tracking is enabled there will be no fragments as system automatically assembles every packet
 - `hotspot` (String) Matches packets received from HotSpot clients against various HotSpot matchers.
 - `hw_offload` (Boolean) Connection offloading for Fasttrack.
@@ -74,7 +74,7 @@ resource "routeros_ip_firewall_filter" "rule" {
 - `random` (Number) Matches packets randomly with a given probability.
 - `reject_with` (String) Specifies ICMP error to be sent back if the packet is rejected. Applicable if action=reject.
 - `routing_mark` (String) Matches packets marked by mangle facility with particular routing mark.
-- `routing_table` (String) Matches packets which destination address is resolved in specific a routing table.
+- `routing_table` (String) The RouterOS 7 firewall filter has no such matcher, so it cannot be used.
 - `src_address` (String) Matches packets which source is equal to specified IP or falls into a specified IP range.
 - `src_address_list` (String) Matches source address of a packet against user-defined address list.
 - `src_address_type` (String) Matches source address type.
@@ -99,5 +99,5 @@ Import is supported using the following syntax:
 #The command for the terminal is -> :put [/ip/firewall/filter get [print show-ids]]
 terraform import routeros_ip_firewall_filter.rule "*0"
 #Or you can import a resource using one of its attributes
-terraform import routeros_ip_firewall_filter.rule "name=xxx"
+terraform import routeros_ip_firewall_filter.rule "comment=xxx"
 ```

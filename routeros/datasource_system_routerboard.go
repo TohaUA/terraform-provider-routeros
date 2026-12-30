@@ -17,7 +17,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/
+// https://manual.mikrotik.com/docs/cli-reference/system/routerboard/
 func DatasourceSystemRouterboard() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/system/routerboard"),

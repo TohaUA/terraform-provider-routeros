@@ -31,13 +31,13 @@ resource "routeros_ipv6_dhcp_server_option" "test" {
     - `$(VARIABLE)` -> hardcoded values
 
 	RouterOS has predefined variables that can be used:
-    - `HOSTNAME` - client hostname
+    - `HOSTNAME` - the identity of the router
     - `RADIUS_MT_STR1` - from radius MT attr nr. `24`
     - `RADIUS_MT_STR2` - from radius MT attr nr. `25`
     - `REMOTE_ID` - agent remote-id
-    - `NETWORK_GATEWAY - the first gateway from `/ip dhcp-server network`, note that this option won't work if used from lease.
+    - `NETWORK_GATEWAY` - the first gateway from `/ip dhcp-server network`, note that this option won't work if used from lease.
 
-Now it is also possible to combine data types into one, for example: `0x01'vards'$(HOSTNAME)`For example if HOSTNAME is 'kvm', then raw value will be 0x0176617264736b766d.
+  Now it is also possible to combine data types into one, for example: `0x01'vards'$(HOSTNAME)`. For example if HOSTNAME is 'kvm', then raw value will be 0x0176617264736b766d.
 
 ### Read-Only
 
@@ -48,8 +48,8 @@ Now it is also possible to combine data types into one, for example: `0x01'vards
 Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
-#The command for the terminal is -> :put [/ipv6/dhcp/server/option get [print show-ids]]
-terraform import routeros_ipv6_dhcp_server_option.test *3
+#The command for the terminal is -> :put [/ipv6/dhcp-server/option get [print show-ids]]
+terraform import routeros_ipv6_dhcp_server_option.test "*3"
 #Or you can import a resource using one of its attributes
 terraform import routeros_ipv6_dhcp_server_option.test "name=domain-search"
 ```

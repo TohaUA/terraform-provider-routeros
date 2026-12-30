@@ -40,7 +40,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/39059501/W60G#W60G-Generalinterfaceproperties
+// https://manual.mikrotik.com/docs/cli-reference/interface/w60g/
 func ResourceInterfaceW60g() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/w60g"),

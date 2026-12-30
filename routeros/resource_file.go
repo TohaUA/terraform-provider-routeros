@@ -23,7 +23,7 @@ const (
 		"package-architecture,package-built-time,package-name,package-version"
 )
 
-// https://help.mikrotik.com/docs/pages/viewpage.action?pageId=2555971
+// https://manual.mikrotik.com/docs/system-information-and-utilities/files/
 func ResourceFile() *schema.Resource {
 	contentsWoVersion := PropWriteOnlyVersion(keyFileContentsWo)
 	contentsWoVersion.RequiredWith = []string{keyFileContentsWo}

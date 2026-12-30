@@ -15,7 +15,7 @@ resource "routeros_system_certificate" "root_ca" {
 resource "routeros_system_certificate" "server_crt" {
   name        = "Server-Certificate"
   common_name = "server.crt"
-  #  KUs: igitalSignature, keyEncipherment or keyAgreement
+  #  KUs: digitalSignature, keyEncipherment or keyAgreement
   key_usage = ["digital-signature", "key-encipherment", "tls-server"]
   sign {
     ca = routeros_system_certificate.root_ca.name
@@ -51,6 +51,18 @@ resource "routeros_system_certificate" "scep_client" {
 }
 
 #  Import certificate
+variable "external_key_pem" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
+variable "external_key_passphrase" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
 data "routeros_x509" "cert" {
   data = <<EOT
 	-----BEGIN CERTIFICATE-----
@@ -72,15 +84,7 @@ resource "routeros_system_certificate" "external" {
   import_wo_version = 1
   import {
     cert_file_content = data.routeros_x509.cert.pem
-    key_file_content  = <<EOT
------BEGIN ENCRYPTED PRIVATE KEY-----
-MIHeMEkGCSqGSIb3DQEFDTA8MBsGCSqGSIb3DQEFDDAOBAiy/wEW6/MglgICCAAw
-HQYJYIZIAWUDBAEqBBD6v8dLA2FjPn62Xz57pcu9BIGQhclivPw1eC2b14ea58Tw
-nzDdbYN6/yUiMqapW2xZaT7ZFnbEai4n9/utgtEDnfKHlZvZj2kRhvYoWrvTkt/W
-1mkd5d/runsn+B5GO+CMHFHh4t41WMpZysmg+iP8FiiehOQEsWyEZFaedxfYYtSL
-Sk+abxJ+NMQoh+S5d73niu1CO8uqQjOd8BoSOurURsOh
------END ENCRYPTED PRIVATE KEY-----
-EOT
-    passphrase        = "11111111"
+    key_file_content  = var.external_key_pem
+    passphrase        = var.external_key_passphrase
   }
 }

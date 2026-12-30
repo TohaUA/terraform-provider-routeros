@@ -22,7 +22,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/103841835/CRS1xx+and+2xx+series+switches#CRS1xxand2xxseriesswitches-Ingress%2FEgressVLANTranslation
+// https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/ingress-vlan-translation/
 func ResourceInterfaceEthernetSwitchCrsIngressVlanTranslation() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/ethernet/switch/ingress-vlan-translation"),
@@ -72,8 +72,8 @@ func ResourceInterfaceEthernetSwitchCrsIngressVlanTranslation() *schema.Resource
 		"pcp_propagation": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Enables or disables PCP propagation.If the port type is Edge, the customer PCP is copied from " +
-				"the service PCP.If the port type is Network, the service PCP is copied from the customer PCP.",
+			Description: "Enables or disables PCP propagation. If the port type is Edge, the customer PCP is copied from " +
+				"the service PCP. If the port type is Network, the service PCP is copied from the customer PCP.",
 		},
 		"ports": {
 			Type:     schema.TypeSet,
@@ -122,7 +122,7 @@ func ResourceInterfaceEthernetSwitchCrsIngressVlanTranslation() *schema.Resource
 		"swap_vids": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "",
+			Description: "Accepted values: `no`, `assign-cvid-to-svid`.",
 		},
 	}
 

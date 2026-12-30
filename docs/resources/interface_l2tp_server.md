@@ -34,7 +34,7 @@ resource "routeros_interface_l2tp_server" "test" {
 - `max_sessions` (String) Set number of needed sessions.
 - `mrru` (String) Maximum packet size that can be received on the link. If a packet is bigger than tunnel MTU, it will be split into multiple packets, allowing full size IP or Ethernet packets to be sent over the tunnel.
 - `one_session_per_host` (Boolean) To allow one session per host.
-- `use_ipsec` (Boolean) When this option is enabled, dynamic IPSec peer configuration is added to suitemost of the L2TP road-warrior setups. When require is selected server will accept onlythose L2TP connection attempts that were encapsulated in the IPSec tunnel.
+- `use_ipsec` (Boolean) When this option is enabled, dynamic IPsec peer configuration is added to suit most of the L2TP road-warrior setups. RouterOS can also accept only the connections that use IPsec (`use-ipsec=required`), but this argument is a boolean and cannot set that value.
 
 ### Read-Only
 

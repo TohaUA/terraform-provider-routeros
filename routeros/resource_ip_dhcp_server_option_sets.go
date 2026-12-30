@@ -14,7 +14,7 @@ import (
 ]
 */
 
-// ResourceDhcpServerOption https://wiki.mikrotik.com/wiki/Manual:IP/DHCP_Server
+// ResourceDhcpServerOption https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/option/sets/
 func ResourceDhcpServerOptionSets() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/dhcp-server/option/sets"),
@@ -23,7 +23,7 @@ func ResourceDhcpServerOptionSets() *schema.Resource {
 		"name": {
 			Type:        schema.TypeString,
 			Required:    true,
-			Description: "The name of the DHCP option",
+			Description: "The name of the DHCP option set",
 		},
 		"options": {
 			Type:        schema.TypeString,
@@ -32,7 +32,7 @@ func ResourceDhcpServerOptionSets() *schema.Resource {
 		},
 	}
 	return &schema.Resource{
-		Description: "Creates a DHCP lease on the mikrotik device.",
+		Description: "Creates a DHCP option set on the MikroTik device.",
 
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),

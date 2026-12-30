@@ -4,4 +4,4 @@ terraform import routeros_ip_vrf.test_vrf_a "*0"
 # or
 terraform import routeros_ip_vrf.test_vrf_a "vrf_1"
 # or
-terraform import routeros_ip_vrf.test_vrf_a `"comment=Custom routing"`
+terraform import routeros_ip_vrf.test_vrf_a "comment=Custom routing"

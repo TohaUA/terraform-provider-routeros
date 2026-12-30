@@ -28,8 +28,8 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/WiFi#WiFi-Miscellaneousproperties
-// https://help.mikrotik.com/docs/display/ROS/WiFi#WiFi-Read-onlyproperties
+// https://manual.mikrotik.com/docs/cli-reference/interface/wifi/
+// https://manual.mikrotik.com/docs/wireless/wifi/
 func ResourceWifi() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/wifi"),

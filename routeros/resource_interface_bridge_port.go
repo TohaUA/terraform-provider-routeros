@@ -80,7 +80,7 @@ dprio: RBI: 8000:744D288FCA7D RPC: 10 BI: 8000:C4AD3407AD79 tP: 0x2 rP: 0x2\n
   {...}
 */
 
-// ResourceInterfaceBridgePort https://wiki.mikrotik.com/wiki/Manual:Interface/Bridge#Port_Settings
+// ResourceInterfaceBridgePort https://manual.mikrotik.com/docs/bridging-and-switching/#port-settings
 func ResourceInterfaceBridgePort() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/bridge/port"),
@@ -111,7 +111,7 @@ func ResourceInterfaceBridgePort() *schema.Resource {
 		"bpdu_guard": {
 			Type:             schema.TypeBool,
 			Optional:         true,
-			Description:      "This property has no effect when protocol-mode is set to none.",
+			Description:      "Puts the port into a disabled role when it receives a BPDU, and keeps it there until it is manually disabled and enabled again. This property has no effect when protocol-mode is set to none.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"bridge": {
@@ -299,7 +299,7 @@ func ResourceInterfaceBridgePort() *schema.Resource {
 		"path_cost": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: `Path cost to the interface, used by STP to determine the "best" path, used by MSTP to` +
+			Description: `Path cost to the interface, used by STP to determine the "best" path, used by MSTP to ` +
 				`determine "best" path between regions. This property has no effect when protocol-mode is set to none.`,
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
@@ -379,7 +379,7 @@ func ResourceInterfaceBridgePort() *schema.Resource {
 		"pvid": {
 			Type:     schema.TypeInt,
 			Optional: true,
-			Description: "ort VLAN ID (pvid) specifies which VLAN the untagged ingress traffic is assigned to. " +
+			Description: "Port VLAN ID (pvid) specifies which VLAN the untagged ingress traffic is assigned to. " +
 				"This property only has effect when vlan-filtering is set to yes.",
 			ValidateFunc:     validation.IntBetween(1, 4096),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
@@ -388,14 +388,14 @@ func ResourceInterfaceBridgePort() *schema.Resource {
 			Type:     schema.TypeBool,
 			Optional: true,
 			Description: "Enable the restricted role on a port, used by STP to forbid a port becoming a root port. " +
-				"This property only has effect when protocol-mode is set to mstp.",
+				"This property only has effect when protocol-mode is set to stp, rstp or mstp.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"restricted_tcn": {
 			Type:     schema.TypeBool,
 			Optional: true,
 			Description: "Disable topology change notification (TCN) sending on a port, used by STP to forbid network " +
-				"topology changes to propagate. This property only has effect when protocol-mode is set to mstp.",
+				"topology changes to propagate. This property only has effect when protocol-mode is set to stp, rstp or mstp.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"role": {
@@ -403,7 +403,7 @@ func ResourceInterfaceBridgePort() *schema.Resource {
 			Computed:    true,
 			Description: "(R/M)STP algorithm assigned role of the port",
 		},
-		// https://wiki.mikrotik.com/wiki/Manual:Interface/Bridge#Bridge_Monitoring
+		// https://manual.mikrotik.com/docs/bridging-and-switching/#bridge-port-monitoring
 		"root_path_cost": {
 			Type:        schema.TypeInt,
 			Computed:    true,

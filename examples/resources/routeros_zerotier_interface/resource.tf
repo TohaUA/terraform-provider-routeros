@@ -1,3 +1,14 @@
+terraform {
+  required_providers {
+    routeros = {
+      source = "TohaUA/routeros"
+    }
+    zerotier = {
+      source = "zerotier/zerotier"
+    }
+  }
+}
+
 resource "zerotier_identity" "identity" {}
 
 resource "zerotier_network" "network" {

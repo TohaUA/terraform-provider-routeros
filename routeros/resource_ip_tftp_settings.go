@@ -8,7 +8,7 @@ import (
   {"max-block-size": "4096"}
 */
 
-// ResourceIPTFTPSettings https://wiki.mikrotik.com/Manual:IP/TFTP
+// ResourceIPTFTPSettings https://manual.mikrotik.com/docs/cli-reference/ip/tftp/settings/
 func ResourceIpTFTPSettings() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/tftp/settings"),

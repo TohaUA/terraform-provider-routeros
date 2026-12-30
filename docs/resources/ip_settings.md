@@ -14,7 +14,7 @@ resource "routeros_ip_settings" "settings" {
 ### Optional
 
 - `accept_redirects` (Boolean) Whether to accept ICMP redirect messages. Typically should be enabled on the host and disabled on routers.
-- `accept_source_route` (Boolean) Whether to accept packets with the SRR option. Typically should be enabled on the router.
+- `accept_source_route` (Boolean) Whether to accept packets with the SRR option. Source-routed packets are a known spoofing and security risk: keep this disabled unless your setup requires it.
 - `allow_fast_path` (Boolean) Allows Fast Path.
 - `arp_timeout` (String) Sets Linux base_reachable_time (base_reachable_time_ms) on all interfaces that use ARP. The initial validity of the ARP entry is picked from the interval [timeout/2 - 3*timeout/2] (default from 15s to 45s) after the neighbor was found. Can use postfix ms, s, m, h, d for milliseconds, seconds, minutes, hours, or days. if no postfix is set then seconds (s) are used. The parameter means how long a valid ARP record will be considered complete if no one communicates with the specific MAC/IP during this time. The parameter does not represent a time when an ARP entry is removed from the ARP cache (see max-neighbor-entries setting).
 - `icmp_errors_use_inbound_interface_address` (Boolean) If enabled, the ICMP error message reply will be sent with the source address equal to primary address of the receiving interface that caused the error . This feature can be useful for complex network debugging.
@@ -34,7 +34,7 @@ The default values for certain RAM sizes:
   *  8192 for 256 MB,
   *  16384 for 512 MB or higher.
 The ARP cache stores ARP entries, and if some of these entries are incomplete, they can stay in the cache for an indefinite period of time. This will only happen if the number of entries in the cache is less than one-fourth of the maximum number allowed. The reason for this is to prevent the unnecessary running of the garbage-collector when the ARP table is not close to being full.
-- `route_cache` (Boolean) Disable or enable the Linux route cache. Note that disabling the route cache, will also disable the fast path.
+- `route_cache` (Boolean) RouterOS has no such property since version 7.13, so it cannot be used.
 - `rp_filter` (String) Disables or enables source validation.
   *  no - No source validation.
   *  strict - Strict mode as defined in RFC3704 Strict Reverse Path. Each incoming packet is tested against the FIB and if the interface is not the best reverse path the packet check will fail. By default failed packets are discarded.
@@ -43,7 +43,7 @@ The current recommended practice in RFC3704 is to enable strict mode to prevent 
 `Warning`: strict mode does not work with routing tables
 - `secure_redirects` (Boolean) Accept ICMP redirect messages only for gateways, listed in the default gateway list.
 - `send_redirects` (Boolean) Whether to send ICMP redirects. Recommended to be enabled on routers.
-- `tcp_syncookies` (Boolean) end out syncookies when the syn backlog queue of a socket overflows. This is to prevent the common 'SYN flood attack'. syncookies seriously violate TCP protocol, and disallow the use of TCP extensions, which can result in serious degradation of some services (f.e. SMTP relaying), visible not by you, but to your clients and relays, contacting you.
+- `tcp_syncookies` (Boolean) Send out syncookies when the syn backlog queue of a socket overflows. This is to prevent the common 'SYN flood attack'. syncookies seriously violate TCP protocol, and disallow the use of TCP extensions, which can result in serious degradation of some services (f.e. SMTP relaying), visible not to you, but to your clients and relays, contacting you.
 - `tcp_timestamps` (String) Parameter allows to enable/disable TCP timestamps or add random offset to TCP timestamp (default behavior). Disabling timestamps completely may help to reduce spikes of performance drops.
 
 ### Read-Only

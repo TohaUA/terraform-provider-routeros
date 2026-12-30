@@ -3,9 +3,15 @@
 
 ## Example Usage
 ```terraform
+variable "vpn_user_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
 resource "routeros_ppp_secret" "test" {
   name                = "user-test"
-  password            = "123"
+  password            = var.vpn_user_password
   password_wo_version = 1
   profile             = "default"
 }
@@ -33,7 +39,7 @@ resource "routeros_ppp_secret" "test" {
 - `password_wo_version` (Number) Increment this value to update the write-only `password` attribute on the router.
 - `profile` (String) Which user profile to use.
 - `remote_address` (String) IP address that will be assigned to remote ppp interface.
-- `remote_ipv6_prefix` (String) IPv6 prefix assigned to ppp client. Prefix is added to ND prefix list enabling stateless address auto-configuration on ppp interface.Available starting from v5.0.
+- `remote_ipv6_prefix` (String) IPv6 prefix assigned to ppp client. Prefix is added to ND prefix list enabling stateless address auto-configuration on ppp interface.
 - `routes` (Set of String) Routes  that appear on the server when the client is connected. The route  format is: dst-address gateway metric (for example, 10.1.0.0/ 24  10.0.0.1 1). Other syntax is not acceptable since it can be represented  in incorrect way. Several routes may be specified separated with commas.  This parameter will be ignored for OpenVPN.
 - `service` (String) Specifies the services that particular user will be able to use.
 
@@ -49,7 +55,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/ppp/secret get [print show-ids]]
-terraform import routeros_ppp_secret.test *6
+terraform import routeros_ppp_secret.test "*6"
 #Or you can import a resource using one of its attributes
 terraform import routeros_ppp_secret.test "name=xxx"
 ```

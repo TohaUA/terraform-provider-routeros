@@ -7,7 +7,7 @@ Manage `/interface/ethernet/pon`. Requires RouterOS 7.25.1 or later and the corr
 # Manages an existing entry. Destroy only forgets Terraform state.
 resource "routeros_interface_ethernet_pon" "example" {
   name        = "pon1"
-  olt_max_mtu = 1500
+  olt_max_mtu = 1500 # Not in the CLI reference of RouterOS 7.26.
 }
 ```
 

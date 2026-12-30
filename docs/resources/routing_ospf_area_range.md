@@ -3,6 +3,17 @@
 
 ## Example Usage
 ```terraform
+resource "routeros_routing_ospf_instance" "ospf-v3" {
+  name    = "ospf-v3"
+  version = 3 # For IPv6 prefixes.
+}
+
+resource "routeros_routing_ospf_area" "ospf-area-1" {
+  name     = "ospf-area-1"
+  area_id  = "0.0.0.1"
+  instance = routeros_routing_ospf_instance.ospf-v3.name
+}
+
 resource "routeros_routing_ospf_area_range" "test" {
   area      = routeros_routing_ospf_area.ospf-area-1.name
   advertise = true
@@ -22,7 +33,7 @@ resource "routeros_routing_ospf_area_range" "test" {
 
 - `advertise` (Boolean) Whether to create a summary LSA and advertise it to the adjacent areas.
 - `comment` (String)
-- `cost` (Number) The cost of the summary LSA this range will createdefault - use the largest cost of all routes used (i.e. routes that fall within this range).
+- `cost` (Number) The cost of the summary LSA this range will create. Default - use the largest cost of all routes used (i.e. routes that fall within this range).
 - `disabled` (Boolean)
 - `prefix` (String) The network prefix of this range.
 
@@ -35,7 +46,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/routing/ospf/area/range get [print show-ids]]
-terraform import routeros_routing_ospf_area_range.test *3
+terraform import routeros_routing_ospf_area_range.test "*3"
 #Or you can import a resource using one of its attributes
 terraform import routeros_routing_ospf_area_range.test "comment=xxx"
 ```

@@ -14,42 +14,42 @@ resource "routeros_ip_traffic_flow_ipfix" "test" {
 
 ### Optional
 
-- `bytes` (String) Total number of bytes processed in the flow.
-- `dst_address` (String) The destination IP address of the flow.
-- `dst_address_mask` (String) Network mask for the destination address.
-- `dst_mac_address` (String) Destination MAC address.
-- `dst_port` (String) Destination port number.
-- `first_forwarded` (String) Timestamp of the first packet forwarded in a flow.
-- `gateway` (String) IP address of the gateway through which the flow was routed.
-- `icmp_code` (String) ICMP code for error messaging and operational information.
-- `icmp_type` (String) Type of ICMP message, important for diagnostic messages.
-- `igmp_type` (String) Type of Internet Group Management Protocol operation.
-- `in_interface` (String) Interface through which packets of the flow are received.
-- `ip_header_length` (String) Length of the IP header.
-- `ip_total_lenght` (String) Length of the IP packet in bytes.
-- `ipv6_flow_label` (String) Label field from an IPv6 header, used to classify flows.
-- `is_multicast` (String) Indicates whether the flow is a multicast flow.
-- `last_forwarded` (String) Timestamp of the last packet forwarded in a flow.
-- `nat_dst_address` (String) Translated destination IP address by NAT.
-- `nat_dst_port` (String) Translated destination port number by NAT.
-- `nat_events` (String) Events related to Network Address Translation for the flow.
-- `nat_src_address` (String) Translated source IP address by NAT.
-- `nat_src_port` (String) Translated source port number by NAT.
-- `out_interface` (String) Interface through which packets of the flow are sent out.
-- `packets` (String) Number of packets processed in the flow.
-- `protocol` (String) Protocol number (e.g., TCP, UDP, ICMP).
-- `src_address` (String) The source IP address of the flow.
-- `src_address_mask` (String) Network mask for the source address, useful in summarizing data.
-- `src_mac_address` (String) Source MAC address.
-- `src_port` (String) Source port number.
-- `sys_init_time` (String) System initialization time, can be used for timing analysis.
-- `tcp_ack_num` (String) Acknowledgment number in a TCP connection.
-- `tcp_flags` (String) Flags from the TCP header (e.g., SYN, ACK).
-- `tcp_seq_num` (String) Sequence number in a TCP connection.
-- `tcp_window_size` (String) Window size in a TCP connection, indicating the scale of received data buffering.
-- `tos` (String) Type of Service field in the IP header, indicating priority and handling of the packet.
-- `ttl` (String) Time To Live for the packet, decremented by each router to prevent infinite loops.
-- `udp_length` (String) Length of the UDP payload.
+- `bytes` (String) Whether to include this field in the flow records: total number of bytes processed in the flow.
+- `dst_address` (String) Whether to include this field in the flow records: the destination IP address of the flow.
+- `dst_address_mask` (String) Whether to include this field in the flow records: network mask for the destination address.
+- `dst_mac_address` (String) Whether to include this field in the flow records: destination MAC address.
+- `dst_port` (String) Whether to include this field in the flow records: destination port number.
+- `first_forwarded` (String) Whether to include this field in the flow records: timestamp of the first packet forwarded in a flow.
+- `gateway` (String) Whether to include this field in the flow records: IP address of the gateway through which the flow was routed.
+- `icmp_code` (String) Whether to include this field in the flow records: ICMP code for error messaging and operational information.
+- `icmp_type` (String) Whether to include this field in the flow records: type of ICMP message, important for diagnostic messages.
+- `igmp_type` (String) Whether to include this field in the flow records: type of Internet Group Management Protocol operation.
+- `in_interface` (String) Whether to include this field in the flow records: interface through which packets of the flow are received.
+- `ip_header_length` (String) Whether to include this field in the flow records: length of the IP header.
+- `ip_total_lenght` (String) The name of this attribute is misspelled: the RouterOS property is `ip-total-length`, so this attribute cannot be used.
+- `ipv6_flow_label` (String) Whether to include this field in the flow records: label field from an IPv6 header, used to classify flows.
+- `is_multicast` (String) Whether to include this field in the flow records: the flag that indicates whether the flow is a multicast flow.
+- `last_forwarded` (String) Whether to include this field in the flow records: timestamp of the last packet forwarded in a flow.
+- `nat_dst_address` (String) Whether to include this field in the flow records: translated destination IP address by NAT.
+- `nat_dst_port` (String) Whether to include this field in the flow records: translated destination port number by NAT.
+- `nat_events` (String) Whether to include this field in the flow records: events related to Network Address Translation for the flow.
+- `nat_src_address` (String) Whether to include this field in the flow records: translated source IP address by NAT.
+- `nat_src_port` (String) Whether to include this field in the flow records: translated source port number by NAT.
+- `out_interface` (String) Whether to include this field in the flow records: interface through which packets of the flow are sent out.
+- `packets` (String) Whether to include this field in the flow records: number of packets processed in the flow.
+- `protocol` (String) Whether to include this field in the flow records: protocol number (e.g., TCP, UDP, ICMP).
+- `src_address` (String) Whether to include this field in the flow records: the source IP address of the flow.
+- `src_address_mask` (String) Whether to include this field in the flow records: network mask for the source address, useful in summarizing data.
+- `src_mac_address` (String) Whether to include this field in the flow records: source MAC address.
+- `src_port` (String) Whether to include this field in the flow records: source port number.
+- `sys_init_time` (String) Whether to include this field in the flow records: system initialization time, can be used for timing analysis.
+- `tcp_ack_num` (String) Whether to include this field in the flow records: acknowledgment number in a TCP connection.
+- `tcp_flags` (String) Whether to include this field in the flow records: flags from the TCP header (e.g., SYN, ACK).
+- `tcp_seq_num` (String) Whether to include this field in the flow records: sequence number in a TCP connection.
+- `tcp_window_size` (String) Whether to include this field in the flow records: window size in a TCP connection, indicating the scale of received data buffering.
+- `tos` (String) Whether to include this field in the flow records: Type of Service field in the IP header, indicating priority and handling of the packet.
+- `ttl` (String) Whether to include this field in the flow records: Time To Live for the packet, decremented by each router to prevent infinite loops.
+- `udp_length` (String) Whether to include this field in the flow records: length of the UDP payload.
 
 ### Read-Only
 

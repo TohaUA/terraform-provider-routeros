@@ -1,3 +1,9 @@
+variable "wifi_passphrase" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
 resource "routeros_wifi_aaa" "aaa1" {
   called_format   = "S"
   name            = "aaa1"
@@ -21,16 +27,16 @@ resource "routeros_wifi_datapath" "datapath1" {
 }
 
 resource "routeros_wifi_security" "security1" {
-  name                 = "security1"
-  authentication_types = ["wpa2-psk", "wpa3-psk"]
-  ft                   = true
-  ft_preserve_vlanid   = true
-  passphrase           = "password"
+  name                  = "security1"
+  authentication_types  = ["wpa2-psk", "wpa3-psk"]
+  ft                    = true
+  ft_preserve_vlanid    = true
+  passphrase            = var.wifi_passphrase
+  passphrase_wo_version = 1
 }
 
 resource "routeros_wifi_configuration" "configuration1" {
   country = "Netherlands"
-  manager = "capsman"
   mode    = "ap"
   name    = "configuration1"
   ssid    = "my-network"

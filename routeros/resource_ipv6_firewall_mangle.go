@@ -24,7 +24,7 @@ import (
   }
 */
 
-// ResourceIPv6FirewallMangle https://wiki.mikrotik.com/wiki/Manual:IP/Firewall/Mangle
+// ResourceIPv6FirewallMangle https://manual.mikrotik.com/docs/cli-reference/ipv6/firewall/mangle/
 func ResourceIPv6FirewallMangle() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ipv6/firewall/mangle"),
@@ -233,12 +233,8 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 		"new_mss": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: `Sets a new MSS for a packet.  
-	> clamp-to-pmtu feature sets (DF) bit in the IP header to dynamically discover the PMTU of a path.  
-	> Host sends all datagrams on that path with the DF bit set until receives ICMP.  
-	> Destination Unreachable messages with a code meaning "fragmentation needed and DF set".    
-	> Upon receipt of such a message, the source host reduces its assumed PMTU for the path.  
-`,
+			Description: "Sets a new MSS value for a packet: a number " +
+				"or `clamp-to-pmtu`.",
 			ValidateFunc: validation.StringMatch(regexp.MustCompile(`^(\d+|clamp-to-pmtu)$`),
 				`Value must be a number in quotes or the string "clamp-to-pmtu".`),
 		},
@@ -261,7 +257,7 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 		"new_ttl": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "Sets a new TTL for a packet.",
+			Description: "RouterOS has no `new-ttl` property for IPv6 (it has `new-hop-limit`), so it cannot be used.",
 		},
 		"nth": {
 			Type:     schema.TypeString,
@@ -396,7 +392,7 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 		"ttl": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "Matches packets TTL value.",
+			Description: "RouterOS has no `ttl` matcher for IPv6 (it has `hop-limit`), so it cannot be used.",
 		},
 	}
 	resSchema[MetaSetUnsetFields] = firewallOptionalStringUnsetFields(resSchema)

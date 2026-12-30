@@ -32,14 +32,14 @@ resource "routeros_routing_ospf_interface_template" "test_routing_ospf_interface
 - `auth_id` (Number) The key id is used to calculate message digest (used when MD5 or SHA authentication is enabled).
 - `auth_key` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The authentication key to be used, should match on all the neighbors of the network segment (available since RouterOS 7.x). This is a write-only attribute (not stored in plan or state); increment `auth_key_wo_version` to update it.
 - `auth_key_wo_version` (Number) Increment this value to update the write-only `auth_key` attribute on the router.
-- `authentication_key` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The authentication key to be used, should match on all the neighbors of the network segment (for versions before RouterOS 7.x). This is a write-only attribute (not stored in plan or state); increment `authentication_key_wo_version` to update it.
+- `authentication_key` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The authentication key to be used, should match on all the neighbors of the network segment (for versions before RouterOS 7.x). RouterOS 7 has no such property, use `auth_key`. This is a write-only attribute (not stored in plan or state); increment `authentication_key_wo_version` to update it.
 - `authentication_key_wo_version` (Number) Increment this value to update the write-only `authentication_key` attribute on the router.
 - `comment` (String)
 - `cost` (Number) Interface cost expressed as link state metric.
 - `dead_interval` (String) Specifies the interval after which a neighbor is declared dead.
 - `disabled` (Boolean)
 - `hello_interval` (String) The interval between HELLO packets that the router sends out this interface.
-- `instance_id` (Number) Interface cost expressed as link state metric.
+- `instance_id` (Number) OSPF instance ID of the interface.
 - `interfaces` (Set of String) Interfaces to match.
 - `networks` (Set of String) The network prefixes associated with the area.
 - `passive` (Boolean) If enabled, then do not send or receive OSPF traffic on the matching interfaces. <em>The correct value of this attribute may not be displayed in Winbox. Please check the parameters in the console!</em>
@@ -49,8 +49,8 @@ resource "routeros_routing_ospf_interface_template" "test_routing_ospf_interface
 - `transmit_delay` (String) Link-state transmit delay is the estimated time it takes to transmit a link-state update packet on the interface.
 - `type` (String) The OSPF network type on this interface.
 - `use_bfd` (Boolean) Whether to use the BFD protocol for faster connection state detection.
-- `vlink_neighbor_id` (String) Specifies the router-id of the neighbor which should be connected over the virtual link.
-- `vlink_transit_area` (String) A non-backbone area the two routers have in common over which the virtual link will be established.
+- `vlink_neighbor_id` (String) RouterOS 7.25 has no such property in the interface template, so it cannot be used: virtual links are configured in `/routing/ospf/interface`.
+- `vlink_transit_area` (String) RouterOS 7.25 has no such property in the interface template, so it cannot be used: virtual links are configured in `/routing/ospf/interface`.
 
 ### Read-Only
 
@@ -64,5 +64,5 @@ Import is supported using the following syntax:
 #The command for the terminal is -> /routing/ospf/interface-template/print show-ids
 terraform import routeros_routing_ospf_interface_template.test_routing_ospf_interface_template "*0"
 #Or you can import a resource using one of its attributes
-terraform import routeros_routing_ospf_interface_template.test_routing_ospf_interface_template "name=xxx"
+terraform import routeros_routing_ospf_interface_template.test_routing_ospf_interface_template "comment=xxx"
 ```

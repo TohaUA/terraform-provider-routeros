@@ -24,7 +24,7 @@ import (
   }
 */
 
-// ResourceIPFirewallMangle https://wiki.mikrotik.com/wiki/Manual:IP/Firewall/Mangle
+// ResourceIPFirewallMangle https://manual.mikrotik.com/docs/cli-reference/ip/firewall/mangle/
 func ResourceIPFirewallMangle() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/firewall/mangle"),
@@ -260,10 +260,11 @@ func ResourceIPFirewallMangle() *schema.Resource {
 		"new_mss": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Sets a new MSS for a packet.\n  * clamp-to-pmtu feature sets (DF) bit in the IP header to " +
-				"dynamically discover the PMTU of a path.\n  * Host sends all datagrams on that path with the DF bit set " +
-				"until receives ICMP.\n  * Destination Unreachable messages with a code meaning `fragmentation needed and " +
-				"DF set`.\n  * Upon receipt of such a message, the source host reduces its assumed PMTU for the path.",
+			Description: "Sets a new MSS for a packet." +
+				"\n  * `clamp-to-pmtu` sets the (DF) bit in the IP header to dynamically discover the PMTU of a path." +
+				"\n  * The host sends all datagrams on that path with the DF bit set until it receives ICMP Destination " +
+				"Unreachable messages with a code meaning `fragmentation needed and DF set`." +
+				"\n  * Upon receipt of such a message, the source host reduces its assumed PMTU for the path.",
 			ValidateFunc: validation.StringMatch(regexp.MustCompile(`^(\d+|clamp-to-pmtu)$`),
 				`Value must be a number in quotes or the string "clamp-to-pmtu".`),
 		},
@@ -371,7 +372,7 @@ func ResourceIPFirewallMangle() *schema.Resource {
 		"route_dst": {
 			Type:         schema.TypeString,
 			Optional:     true,
-			Description:  "Matches packets with a specific gateway.",
+			Description:  "Specifies the route destination for the `route` action.",
 			ValidateFunc: validation.IsIPAddress,
 		},
 		"src_address": {

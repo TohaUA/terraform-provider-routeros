@@ -29,7 +29,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/L2TP#L2TP-L2TPServer
+// https://manual.mikrotik.com/docs/cli-reference/interface/l2tp-server/server/
 func ResourceInterfaceL2tpServer() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/l2tp-server/server"),
@@ -85,9 +85,9 @@ func ResourceInterfaceL2tpServer() *schema.Resource {
 		"use_ipsec": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "When this option is enabled, dynamic IPSec peer configuration is added to suite" +
-				"most of the L2TP road-warrior setups. When require is selected server will accept only" +
-				"those L2TP connection attempts that were encapsulated in the IPSec tunnel.",
+			Description: "When this option is enabled, dynamic IPsec peer configuration is added to suit most of the L2TP " +
+				"road-warrior setups. RouterOS can also accept only the connections that use IPsec (`use-ipsec=required`), " +
+				"but this argument is a boolean and cannot set that value.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"ipsec_secret": {

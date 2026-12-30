@@ -49,7 +49,7 @@ import (
 */
 
 // ResourceInterfaceEthernet is the schema for ethernet interfaces
-// https://help.mikrotik.com/docs/display/ROS/Ethernet#Ethernet-Properties
+// https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/
 func ResourceInterfaceEthernet() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/ethernet"),
@@ -110,7 +110,7 @@ func ResourceInterfaceEthernet() *schema.Resource {
 			Type:     schema.TypeString,
 			Optional: true,
 			Description: `When auto mode is selected, the port that was first connected will establish the link. In case this link fails, the other port will try to establish a new link. If both ports are connected at the same time (e.g. after reboot), 
-				the priority will be the SFP/SFP+ port. When sfp mode is selected, the interface will only work through SFP/SFP+ cage.
+				the port that establishes the link first will be running. When sfp mode is selected, the interface will only work through SFP/SFP+ cage.
 				When copper mode is selected, the interface will only work through RJ45 Ethernet port.`,
 			ValidateFunc:     validation.StringInSlice([]string{"auto", "copper", "sfp"}, false),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
@@ -128,7 +128,7 @@ func ResourceInterfaceEthernet() *schema.Resource {
 		"factory_name": {
 			Type:        schema.TypeString,
 			Required:    true,
-			Description: "The factory name of the identifier, serves as resource identifier. Determines which interface will be updated.",
+			Description: "The factory name of the interface, serves as resource identifier. Determines which interface will be updated.",
 		},
 		"fec_mode": {
 			Type:     schema.TypeString,
@@ -184,14 +184,14 @@ func ResourceInterfaceEthernet() *schema.Resource {
 		"poe_out": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "PoE settings: (https://wiki.mikrotik.com/wiki/Manual:PoE-Out)",
+			Description:      "PoE-Out mode of the port: `auto-on`, `forced-on` or `off`. [See docs](https://manual.mikrotik.com/docs/hardware/poe-out/#poe-out-modes).",
 			ValidateFunc:     validation.StringInSlice([]string{"auto-on", "forced-on", "off"}, false),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"poe_priority": {
 			Type:             schema.TypeInt,
 			Optional:         true,
-			Description:      "PoE settings: (https://wiki.mikrotik.com/wiki/Manual:PoE-Out)",
+			Description:      "Importance of the port when the total PoE-Out limit is reached: the port with the lowest priority is powered off first. `0` is the highest priority, `99` is the lowest. [See docs](https://manual.mikrotik.com/docs/hardware/poe-out/#port-priorities).",
 			ValidateFunc:     validation.IntBetween(0, 99),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
@@ -205,7 +205,7 @@ func ResourceInterfaceEthernet() *schema.Resource {
 		"power_cycle_interval": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "An options that disables PoE-Out power for 5s between the specified intervals.",
+			Description:      "An option that disables PoE-Out power for 5s between the specified intervals.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"power_cycle_ping_enabled": {
@@ -253,8 +253,9 @@ func ResourceInterfaceEthernet() *schema.Resource {
 		"sfp_shutdown_temperature": {
 			Type:     schema.TypeInt,
 			Optional: true,
-			Description: "The temperature in Celsius at which the interface will be temporarily turned off due to too high detected SFP module temperature (introduced v6.48)." +
-				"The default value for SFP/SFP+/SFP28 interfaces is 95, and for QSFP+/QSFP28 interfaces 80 (introduced v7.6).",
+			Description: "The temperature in Celsius at which the interface will be temporarily turned off due to too high detected SFP module " +
+				"temperature (introduced v6.48). The " +
+				"default value for SFP/SFP+/SFP28 interfaces is 95, and for QSFP+/QSFP28 interfaces 80 (introduced v7.6).",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"sfp_ignore_rx_los": {

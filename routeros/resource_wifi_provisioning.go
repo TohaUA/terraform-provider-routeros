@@ -21,7 +21,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/WiFi#WiFi-CAPsMANProvisioning
+// https://manual.mikrotik.com/docs/cli-reference/interface/wifi/provisioning/
 func ResourceWifiProvisioning() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/wifi/provisioning"),

@@ -49,7 +49,7 @@ resource "routeros_interface_vlan" "interface_vlan" {
 
 - `hw_offloaded` (Boolean) Whether the VLAN interface is currently hardware offloaded. Read-only status.
 - `id` (String) The ID of this resource.
-- `l2mtu` (Number) Layer2 Maximum transmission unit. [See](https://wiki.mikrotik.com/wiki/Maximum_Transmission_Unit_on_RouterBoards).
+- `l2mtu` (Number) Layer2 Maximum transmission unit. [See](https://manual.mikrotik.com/docs/hardware/mtu-in-routeros/).
 - `loop_protect_status` (String)
 - `mac_address` (String) Current mac address.
 - `running` (Boolean)

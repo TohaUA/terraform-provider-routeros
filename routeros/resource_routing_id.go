@@ -20,7 +20,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/30474294/routing+id
+// https://manual.mikrotik.com/docs/cli-reference/routing/id/
 func ResourceRoutingId() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/routing/id"),

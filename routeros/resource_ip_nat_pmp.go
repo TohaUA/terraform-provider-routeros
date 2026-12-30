@@ -4,7 +4,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
-// ResourceNatPmpSettings https://help.mikrotik.com/docs/display/ROS/NAT-PMP
+// ResourceNatPmpSettings https://manual.mikrotik.com/docs/cli-reference/ip/nat-pmp/
 func ResourceNatPmpSettings() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/nat-pmp"),

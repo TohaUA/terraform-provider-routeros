@@ -50,7 +50,7 @@ resource "routeros_interface_eoip" "eoip_tunnel1" {
 
 - `actual_mtu` (Number)
 - `id` (String) The ID of this resource.
-- `l2mtu` (Number) Layer2 Maximum transmission unit. [See](https://wiki.mikrotik.com/wiki/Maximum_Transmission_Unit_on_RouterBoards).
+- `l2mtu` (Number) Layer2 Maximum transmission unit. [See](https://manual.mikrotik.com/docs/hardware/mtu-in-routeros/).
 - `loop_protect_status` (String)
 - `mac_address` (String) Current mac address.
 - `running` (Boolean)
@@ -60,7 +60,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/interface/eoip get [print show-ids]]
-terraform import routeros_interface_eoip.eoip_tunnel1 *B
+terraform import routeros_interface_eoip.eoip_tunnel1 "*B"
 #Or you can import a resource using one of its attributes
 terraform import routeros_interface_eoip.eoip_tunnel1 "name=xxx"
 ```

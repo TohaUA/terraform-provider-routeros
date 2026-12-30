@@ -5,7 +5,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
 
-// ResourceInterfaceMacVlan https://help.mikrotik.com/docs/display/ROS/MACVLAN
+// ResourceInterfaceMacVlan https://manual.mikrotik.com/docs/bridging-and-switching/macvlan/
 func ResourceInterfaceMacVlan() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/macvlan"),

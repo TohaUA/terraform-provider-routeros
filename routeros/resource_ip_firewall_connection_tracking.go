@@ -31,7 +31,7 @@ import (
 }
 */
 
-// ResourceIPConnectionTracking https://help.mikrotik.com/docs/display/ROS/Connection+tracking
+// ResourceIPConnectionTracking https://manual.mikrotik.com/docs/cli-reference/ip/firewall/connection/tracking/
 func ResourceIPConnectionTracking() *schema.Resource {
 
 	resSchema := map[string]*schema.Schema{
@@ -42,18 +42,20 @@ func ResourceIPConnectionTracking() *schema.Resource {
 		"active_ipv4": {
 			Type:        schema.TypeBool,
 			Computed:    true,
-			Description: "documentation is missing",
+			Description: "Whether connection tracking works for IPv4 at the moment.",
 		},
 		"active_ipv6": {
 			Type:        schema.TypeBool,
 			Computed:    true,
-			Description: "documentation is missing",
+			Description: "Whether connection tracking works for IPv6 at the moment.",
 		},
 		"enabled": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: `Allows to disable or enable connection tracking. Disabling connection tracking will cause several firewall features to stop working. 
-				          See the list of affected features. Starting from v6.0rc2 default value is auto. This means that connection tracing is disabled until at least one firewall rule is added.`,
+			Description: "Allows to disable or enable connection tracking: `auto`, `yes` or `no`. The default is `auto`: " +
+				"connection tracking is off until the router has an enabled filter, mangle or NAT rule. Without " +
+				"connection tracking several firewall features do not work, for example rules with `connection_state` " +
+				"and masquerade.",
 			ValidateFunc:     ValidationAutoYesNo,
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
@@ -83,7 +85,7 @@ func ResourceIPConnectionTracking() *schema.Resource {
 		"loose_tcp_tracking": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "Disable picking up already established connections",
+			Description:      "Whether to pick up already established connections. When it is disabled, a packet from the middle of a TCP connection that is not in the connection list is invalid.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"max_entries": {
@@ -95,14 +97,14 @@ func ResourceIPConnectionTracking() *schema.Resource {
 		"tcp_close_timeout": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "No documentation",
+			Description:      "Timeout of a TCP connection in the `close` state.",
 			ValidateFunc:     ValidationTime,
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"tcp_close_wait_timeout": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "No documentation",
+			Description:      "Timeout of a TCP connection in the `close-wait` state.",
 			ValidateFunc:     ValidationTime,
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
@@ -116,14 +118,14 @@ func ResourceIPConnectionTracking() *schema.Resource {
 		"tcp_fin_wait_timeout": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "No documentation",
+			Description:      "Timeout of a TCP connection after the first FIN packet.",
 			ValidateFunc:     ValidationTime,
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"tcp_last_ack_timeout": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "No documentation",
+			Description:      "Timeout of a TCP connection in the `last-ack` state.",
 			ValidateFunc:     ValidationTime,
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
@@ -131,35 +133,35 @@ func ResourceIPConnectionTracking() *schema.Resource {
 			Type:     schema.TypeString,
 			Optional: true,
 			// Documentation did contain the default, I'm getting it from the docker image default (7.10)
-			Description:      "No documentation",
+			Description:      "Timeout of a TCP connection in which packets are retransmitted and not acknowledged.",
 			ValidateFunc:     ValidationTime,
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"tcp_syn_received_timeout": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "TCP SYN timeout.",
+			Description:      "Timeout of a TCP connection after the reply to the first SYN packet, until the handshake is complete.",
 			ValidateFunc:     ValidationTime,
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"tcp_syn_sent_timeout": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "TCP SYN timeout.",
+			Description:      "Timeout of a TCP connection for which the router has seen the first SYN packet and no reply.",
 			ValidateFunc:     ValidationTime,
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"tcp_time_wait_timeout": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "No documentation",
+			Description:      "Timeout of a TCP connection in the `time-wait` state, after both sides have closed it.",
 			ValidateFunc:     ValidationTime,
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"tcp_unacked_timeout": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "No documentation",
+			Description:      "Timeout of an established TCP connection while sent data is not yet acknowledged.",
 			ValidateFunc:     ValidationTime,
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},

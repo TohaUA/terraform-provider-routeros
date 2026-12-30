@@ -24,7 +24,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/CAPsMAN
+// https://manual.mikrotik.com/docs/wireless/abgn/capsman/ap-controller-capsman/#access-list
 func ResourceCapsManAccessList() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/caps-man/access-list"),
@@ -51,7 +51,7 @@ func ResourceCapsManAccessList() *schema.Resource {
 		"ap_tx_limit": {
 			Type:        schema.TypeInt,
 			Optional:    true,
-			Description: "Transmission speed limit in the direction of the client..",
+			Description: "Transmission speed limit in the direction of the client.",
 		},
 		"client_to_client_forwarding": {
 			Type:        schema.TypeBool,

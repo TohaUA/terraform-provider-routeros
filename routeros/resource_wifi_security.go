@@ -44,7 +44,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/WiFi#WiFi-SecurityProperties
+// https://manual.mikrotik.com/docs/cli-reference/interface/wifi/security/
 func ResourceWifiSecurity() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/wifi/security"),

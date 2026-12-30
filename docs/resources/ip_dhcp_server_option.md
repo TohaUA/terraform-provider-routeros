@@ -1,10 +1,10 @@
 # routeros_ip_dhcp_server_option (Resource)
-Creates a DHCP lease on the mikrotik device.
+Creates a DHCP option on the MikroTik device.
 
 ## Example Usage
 ```terraform
 resource "routeros_ip_dhcp_server_option" "jumbo_frame_opt" {
-  code  = 77
+  code  = 26 # Interface MTU
   name  = "jumbo-mtu-opt"
   value = "0x2336"
 }
@@ -23,7 +23,7 @@ resource "routeros_ip_dhcp_server_option" "tftp_option" {
 
 - `code` (Number) The number of the DHCP option
 - `name` (String) The name of the DHCP option
-- `value` (String) The value with formatting using Mikrotik settings https://wiki.mikrotik.com/wiki/Manual:IP/DHCP_Server#DHCP_Options
+- `value` (String) The value in the RouterOS format, for example `'10.10.10.10'` or `0x0a0a`. [See docs](https://manual.mikrotik.com/docs/network-management/dhcp/server/#dhcp-options).
 
 ### Optional
 

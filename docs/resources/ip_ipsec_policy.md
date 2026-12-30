@@ -21,7 +21,10 @@ resource "routeros_ip_ipsec_policy" "policy" {
 
 ### Optional
 
-- `action` (String) Specifies what to do with the packet matched by the policy.none - pass the packet unchanged.discard - drop the packet.encrypt - apply transformations specified in this policy and it's SA.
+- `action` (String) Specifies what to do with the packet matched by the policy:
+  * none - pass the packet unchanged;
+  * discard - drop the packet;
+  * encrypt - apply transformations specified in this policy and its SA.
 - `comment` (String)
 - `disabled` (Boolean)
 - `dst_address` (String) Destination address to be matched in packets. Applicable when tunnel mode (`tunnel=yes`) or template (`template=yes`) is used.
@@ -37,7 +40,7 @@ resource "routeros_ip_ipsec_policy" "policy" {
 - `protocol` (String) IP packet protocol to match.
 - `src_address` (String) Source address to be matched in packets. Applicable when tunnel mode (`tunnel=yes`) or template (`template=yes`) is used.
 - `src_port` (String) Source port to be matched in packets. If set to any all ports will be matched.
-- `template` (Boolean) Creates a template and assigns it to a specified policy group.Following parameters are used by template:
+- `template` (Boolean) Creates a template and assigns it to a specified policy group. The following parameters are used by template:
   * group - name of the policy group to which this template is assigned;
   * src-address,
   * dst-address - Requested subnet must match in both directions (for example 0.0.0.0/0 to allow all);
@@ -59,7 +62,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/ip/ipsec/policy get [print show-ids]]
-terraform import routeros_ip_ipsec_policy.test *3
+terraform import routeros_ip_ipsec_policy.policy "*3"
 #Or you can import a resource using one of its attributes
-terraform import routeros_ip_ipsec_policy.test "group=test-group"
+terraform import routeros_ip_ipsec_policy.policy "group=test-group"
 ```

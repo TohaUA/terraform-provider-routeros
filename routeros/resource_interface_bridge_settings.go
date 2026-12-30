@@ -18,7 +18,7 @@ import (
   }
 */
 
-// https://wiki.mikrotik.com/wiki/Manual:Interface/Bridge#Bridge_Settings
+// https://manual.mikrotik.com/docs/bridging-and-switching/#bridge-settings
 func ResourceInterfaceBridgeSettings() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/bridge/settings"),
@@ -59,7 +59,7 @@ func ResourceInterfaceBridgeSettings() *schema.Resource {
 		"bridge_fast_path_active": {
 			Type:     schema.TypeBool,
 			Computed: true,
-			Description: "Shows whether a bridge FastPath is active globally, FastPatch status per bridge " +
+			Description: "Shows whether a bridge FastPath is active globally, FastPath status per bridge " +
 				"interface is not displayed.",
 		},
 		"bridge_fast_path_packets": {

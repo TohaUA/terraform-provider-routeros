@@ -23,7 +23,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/SNMP#SNMP-CommunityProperties
+// https://manual.mikrotik.com/docs/cli-reference/snmp/community/
 func ResourceSNMPCommunity() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/snmp/community"),
@@ -73,8 +73,8 @@ func ResourceSNMPCommunity() *schema.Resource {
 			Type:     schema.TypeString,
 			Optional: true,
 			Default:  "DES",
-			Description: "encryption protocol to be used to encrypt the communication (SNMPv3). AES (see rfc3826) " +
-				"available since v6.16.",
+			Description: "encryption protocol to be used to encrypt the communication (SNMPv3): " +
+				"`DES` or `AES` (see rfc3826).",
 			ValidateFunc: validation.StringInSlice([]string{"DES", "AES"}, false),
 		},
 

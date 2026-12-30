@@ -15,7 +15,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/103841835/CRS1xx+and+2xx+series+switches#CRS1xxand2xxseriesswitches-EgressVLANTag
+// https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/egress-vlan-tag/
 func ResourceInterfaceEthernetSwitchCrsEgressVlanTag() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/ethernet/switch/egress-vlan-tag"),

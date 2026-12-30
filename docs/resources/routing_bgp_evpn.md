@@ -37,7 +37,7 @@ resource "routeros_routing_bgp_evpn" "test" {
 - `export` (Block List, Max: 1) A group of parameters associated with the route export. (see [below for nested schema](#nestedblock--export))
 - `import` (Block List, Max: 1) A group of parameters associated with the route import. (see [below for nested schema](#nestedblock--import))
 - `rd` (String) Specifies the value that gets attached to route so that receiving routers can distinguish advertisements that may otherwise look the same. Used to distinguish between tenants using overlapping IP ranges. Also can be used to simplify convergence and redundancy within Virtual Network. RDs form MLAG pairs should be unique, too.
-- `vni` (Number) Range of Virtual Network Identifiers.
+- `vni` (Number) Virtual Network Identifier (VNI) that this entry controls.
 - `vrf` (String) VRF name.
 
 ### Read-Only
@@ -64,7 +64,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/routing/bgp/evpn get [print show-ids]]
-terraform import routeros_routing_bgp_evpn.test *3
+terraform import routeros_routing_bgp_evpn.test "*3"
 #Or you can import a resource using one of its attributes
 terraform import routeros_routing_bgp_evpn.test "name=xxx"
 ```

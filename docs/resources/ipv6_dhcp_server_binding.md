@@ -54,4 +54,12 @@ resource "routeros_ipv6_dhcp_server_binding" "example" {
 - `reconfigure_status` (String) RouterOS `reconfigure-status` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
 - `status` (String) RouterOS `status` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
 
-
+## Import
+Import is supported using the following syntax:
+```shell
+#The ID can be found via API or the terminal
+#The command for the terminal is -> :put [/ipv6/dhcp-server/binding get [print show-ids]]
+terraform import routeros_ipv6_dhcp_server_binding.example "*1"
+#Or you can import a resource using one of its attributes
+terraform import routeros_ipv6_dhcp_server_binding.example "address=2001:db8::10/128"
+```

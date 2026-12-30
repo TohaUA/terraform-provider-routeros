@@ -1,10 +1,21 @@
+---
+page_title: "Migrate to write-only secrets"
+---
+
 # Migrate to write-only secrets in fork v2.4.0
 
-Fork v2.4.0 makes resource inputs such as passwords, private keys, and
+Fork v2.4.0 makes many resource inputs such as passwords, private keys, and
 pre-shared keys write-only. Use Terraform 1.11 or later. Terraform omits the
 write-only value from saved plans and state. The companion version is a
 regular integer argument that Terraform tracks. See the
 [Terraform write-only argument reference](https://developer.hashicorp.com/terraform/language/manage-sensitive-data/write-only).
+
+Not every secret input is write-only. The reference page of a resource marks the
+write-only inputs with "Write-only". An input that is only "Sensitive" is still
+stored in state and saved plans, for example `ipsec_secret` of
+`routeros_interface_gre`, `passphrase` of `routeros_capsman_security`,
+`security_passphrase` of `routeros_interface_wifi_network`, and
+`wpa2_pre_shared_key` of `routeros_interface_wireless_security_profiles`.
 
 ## Upgrade an existing configuration
 
@@ -57,6 +68,8 @@ first update.
 State snapshots, backups, and saved plans from older provider versions may
 still contain the previous values. Restrict access to those artifacts, expire
 them according to your retention policy, and rotate affected credentials when
-needed. Router-generated values such as the Wi-Fi QR code may still appear in
-state. Mark outputs that expose them as `sensitive` to hide them from ordinary
+needed. Secrets that the router creates may still appear in state, for example
+`file_access_token` of `routeros_ip_cloud_back_to_home_user`. The data source
+`routeros_wifi_easy_connect` also stores its `password` and the QR code in state.
+Mark outputs that expose such values as `sensitive` to hide them from ordinary
 CLI output and keep access to the state restricted.

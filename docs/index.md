@@ -10,8 +10,10 @@ description: |-
 
 These are the reference docs for the
 [TohaUA fork](https://github.com/TohaUA/terraform-provider-routeros).
-Keep `source = "terraform-routeros/routeros"` when using fork binaries from GitHub Releases.
-[Installation instructions](https://github.com/TohaUA/terraform-provider-routeros#installing-the-fork)
+Use `source = "TohaUA/routeros"`. The source `terraform-routeros/routeros` installs the upstream provider,
+which has other versions and does not have the features of this fork.
+[Installation](https://github.com/TohaUA/terraform-provider-routeros#installing-the-provider) ·
+[Moving from terraform-routeros/routeros](https://github.com/TohaUA/terraform-provider-routeros#moving-from-terraform-routerosrouteros)
 
 ## Compatibility
 
@@ -159,7 +161,7 @@ opens the service to every address. Read the plan before you apply it.
 terraform {
   required_providers {
     routeros = {
-      source = "terraform-routeros/routeros"
+      source = "TohaUA/routeros"
     }
   }
 }

@@ -8,7 +8,7 @@ import (
 REST JSON
 */
 
-// https://help.mikrotik.com/docs/display/ROS/IPsec#IPsec-Settings
+// https://manual.mikrotik.com/docs/cli-reference/ip/ipsec/settings/
 func ResourceIpIpsecSettings() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/ipsec/settings"),

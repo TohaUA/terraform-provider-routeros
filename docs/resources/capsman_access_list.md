@@ -3,7 +3,7 @@
 
 ## Example Usage
 ```terraform
-resource "routeros_capsman_datapath" "test_rule" {
+resource "routeros_capsman_access_list" "test_rule" {
   comment                   = "Catch-all"
   interface                 = "cap1"
   signal_range              = "-120..-85"
@@ -19,7 +19,7 @@ resource "routeros_capsman_datapath" "test_rule" {
 
 - `action` (String) An action to take when a client matches.
 - `allow_signal_out_of_range` (String) An option that permits the client's signal to be out of the range always or for some time interval.
-- `ap_tx_limit` (Number) Transmission speed limit in the direction of the client..
+- `ap_tx_limit` (Number) Transmission speed limit in the direction of the client.
 - `client_to_client_forwarding` (Boolean) An option that specifies whether to allow forwarding data between clients connected to the same interface.
 - `client_tx_limit` (Number) Transmission speed limit in the direction of the access point.
 - `comment` (String)
@@ -49,5 +49,5 @@ Import is supported using the following syntax:
 #The command for the terminal is -> :put [/caps-man/access-list get [print show-ids]]
 terraform import routeros_capsman_access_list.test_rule "*1"
 #Or you can import a resource using one of its attributes
-terraform import routeros_capsman_access_list.test_rule "name=xxx"
+terraform import routeros_capsman_access_list.test_rule "comment=Catch-all"
 ```

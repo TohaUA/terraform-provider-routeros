@@ -19,7 +19,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/NTP#NTP-NTPClientproperties:
+// https://manual.mikrotik.com/docs/cli-reference/system/ntp/client/
 func ResourceSystemNtpClient() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/system/ntp/client"),
@@ -44,11 +44,11 @@ func ResourceSystemNtpClient() *schema.Resource {
 			Elem: &schema.Schema{
 				Type: schema.TypeString,
 			},
-			Description: "The list of NTP servers. It is possible to add static entries." +
+			Description: "The list of NTP servers. It is possible to add static entries. " +
 				"The following formats are accepted:" +
 				"\n  * FQDN (\"Resolved Address\" will appear in the \"Servers\"- window in an appropriate column if the address is " +
 				"resolved) or IP address can be used. If DHCP-Client property `use-peer-ntp=yes` - the dynamic entries " +
-				"advertised by DHCP" +
+				"advertised by DHCP are used too" +
 				"\n  * ipv4" +
 				"\n  * ipv4@vrf" +
 				"\n  * ipv6" +

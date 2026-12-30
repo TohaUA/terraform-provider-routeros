@@ -4,7 +4,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
-// ResourceDhcpClient https://help.mikrotik.com/docs/display/ROS/DHCP#DHCP-DHCPClient
+// ResourceDhcpClient https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-client/option/
 func ResourceDhcpClientOption() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/dhcp-client/option"),
@@ -22,7 +22,7 @@ func ResourceDhcpClientOption() *schema.Resource {
 		"value": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "The dhcp-client option",
+			Description: "The value of the DHCP client option.",
 		},
 		"raw_value": {
 			Type:        schema.TypeString,

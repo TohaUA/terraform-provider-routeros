@@ -3,16 +3,10 @@
 
 ## Example Usage
 ```terraform
-resource "routeros_user_manager_attribute" "mikrotik_wireless_comment" {
-  name       = "Mikrotik-Wireless-Comment"
-  type_id    = 21
-  value_type = "string"
-}
-
-resource "routeros_user_manager_attribute" "mikrotik_wireless_vlanid" {
-  name       = "Mikrotik-Wireless-VLANID"
-  type_id    = 26
-  value_type = "uint32"
+variable "radius_user_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true
 }
 
 resource "routeros_user_manager_user_group" "test" {
@@ -20,14 +14,16 @@ resource "routeros_user_manager_user_group" "test" {
 }
 
 resource "routeros_user_manager_user" "test" {
+  # These attributes are predefined in User Manager.
   attributes = [
-    "${routeros_user_manager_attribute.mikrotik_wireless_comment.name}:Test Group",
-    "${routeros_user_manager_attribute.mikrotik_wireless_vlanid.name}:100",
+    "Mikrotik-Wireless-Comment:Test Group",
+    "Mikrotik-Wireless-VLANID:100",
   ]
-  group        = routeros_user_manager_user_group.test.name
-  name         = "test"
-  password     = "password"
-  shared_users = "unlimited"
+  group               = routeros_user_manager_user_group.test.name
+  name                = "test"
+  password            = var.radius_user_password
+  password_wo_version = 1
+  shared_users        = "unlimited"
 }
 ```
 
@@ -47,7 +43,7 @@ resource "routeros_user_manager_user" "test" {
 - `comment` (String)
 - `disabled` (Boolean)
 - `group` (String) Name of the group the user is associated with.
-- `otp_secret` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) A token of a one-time code that will be attached to the password. This is a write-only attribute (not stored in plan or state); increment `otp_secret_wo_version` to update it.
+- `otp_secret` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Key for time-based one-time passwords, in Base32 format. When it is set, the user must add the current six-digit code to the password. This is a write-only attribute (not stored in plan or state); increment `otp_secret_wo_version` to update it.
 - `otp_secret_wo_version` (Number) Increment this value to update the write-only `otp_secret` attribute on the router.
 - `password` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The password of the user for session authentication. This is a write-only attribute (not stored in plan or state); increment `password_wo_version` to update it.
 - `password_wo_version` (Number) Increment this value to update the write-only `password` attribute on the router.

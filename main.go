@@ -30,7 +30,7 @@ func main() {
 	}
 
 	plugin.Serve(&plugin.ServeOpts{
-		ProviderAddr:       "terraform-routeros/routeros",
+		ProviderAddr:       "registry.terraform.io/TohaUA/routeros",
 		GRPCProviderV6Func: func() tfprotov6.ProviderServer { return server },
 		Debug:              debug,
 	})

@@ -18,7 +18,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/IPsec#IPsec-Modeconfigs
+// https://manual.mikrotik.com/docs/cli-reference/ip/ipsec/mode-config/
 func ResourceIpIpsecModeConfig() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/ipsec/mode-config"),
@@ -52,7 +52,7 @@ func ResourceIpIpsecModeConfig() *schema.Resource {
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		// KeyComment: PropCommentRw,
-		KeyName: PropName(""),
+		KeyName: PropName("Name of the mode config entry."),
 		"responder": {
 			Type:     schema.TypeBool,
 			Optional: true,
@@ -98,7 +98,7 @@ func ResourceIpIpsecModeConfig() *schema.Resource {
 		"use_responder_dns": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "",
+			Description:      "Whether the initiator uses the DNS servers sent by the responder: `yes`, `no` or `exclusively`.",
 			ValidateFunc:     validation.StringInSlice([]string{"exclusively", "yes", "no"}, false),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},

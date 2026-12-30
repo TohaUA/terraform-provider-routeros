@@ -26,7 +26,7 @@ import (
   }
 */
 
-// ResourceSystemLoggingActions https://help.mikrotik.com/docs/display/ROS/Log#Log-Actions
+// ResourceSystemLoggingActions https://manual.mikrotik.com/docs/cli-reference/system/logging/action/
 func ResourceSystemLoggingAction() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/system/logging/action"),
@@ -42,36 +42,36 @@ func ResourceSystemLoggingAction() *schema.Resource {
 		"disk_file_count": {
 			Type:             schema.TypeInt,
 			Optional:         true,
-			Description:      "Specifies number of files used to store log messages, applicable only if `action=disk`.",
+			Description:      "Specifies number of files used to store log messages, applicable only if `target=disk`.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"disk_file_name": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "Name of the file used to store log messages, applicable only if `action=disk`.",
+			Description:      "Name of the file used to store log messages, applicable only if `target=disk`.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"disk_lines_per_file": {
 			Type:             schema.TypeInt,
 			Optional:         true,
-			Description:      "Specifies maximum size of file in lines, applicable only if `action=disk`.",
+			Description:      "Specifies maximum size of file in lines, applicable only if `target=disk`.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"disk_stop_on_full": {
 			Type:     schema.TypeBool,
 			Optional: true,
 			Description: "Whether to stop to save log messages to disk after the specified disk-lines-per-file " +
-				"and disk-file-count number is reached, applicable only if `action=disk`.",
+				"and disk-file-count number is reached, applicable only if `target=disk`.",
 		},
 		"email_start_tls": {
 			Type:        schema.TypeBool,
 			Optional:    true,
-			Description: "Whether to use tls when sending email, applicable only if `action=email`.",
+			Description: "Not used by the email action: STARTTLS follows the `tls` setting in `/tool/e-mail`.",
 		},
 		"email_to": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "Email address where logs are sent, applicable only if `action=email`.",
+			Description: "Email address where logs are sent, applicable only if `target=email`.",
 		},
 		"managed": {
 			Type:     schema.TypeBool,
@@ -83,7 +83,7 @@ func ResourceSystemLoggingAction() *schema.Resource {
 		"memory_lines": {
 			Type:             schema.TypeInt,
 			Optional:         true,
-			Description:      "Number of records in local memory buffer, applicable only if `action=memory`.",
+			Description:      "Number of records in local memory buffer, applicable only if `target=memory`.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"memory_stop_on_full": {
@@ -97,12 +97,12 @@ func ResourceSystemLoggingAction() *schema.Resource {
 			Type:     schema.TypeBool,
 			Optional: true,
 			Description: "Whether to keep log messages, which have not yet been displayed in console, applicable " +
-				"if `action=echo`.",
+				"if `target=echo`.",
 		},
 		"remote": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "Remote logging server's IP/IPv6 address, applicable if `action=remote`.",
+			Description:      "Remote logging server's IP/IPv6 address, applicable if `target=remote`.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"remote_log_format": {
@@ -117,7 +117,7 @@ func ResourceSystemLoggingAction() *schema.Resource {
 		"remote_port": {
 			Type:             schema.TypeInt,
 			Optional:         true,
-			Description:      "Remote logging server's UDP port, applicable if `action=remote`.",
+			Description:      "Remote logging server's UDP port, applicable if `target=remote`.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"remote_protocol": {
@@ -130,13 +130,13 @@ func ResourceSystemLoggingAction() *schema.Resource {
 		"src_address": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "Source address used when sending packets to remote server, applicable if `action=remote`.",
+			Description:      "Source address used when sending packets to remote server, applicable if `target=remote`.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"syslog_facility": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "SYSLOG facility, applicable if `action=remote`.",
+			Description: "SYSLOG facility, applicable if `target=remote`.",
 			ValidateFunc: validation.StringInSlice([]string{"auth", "authpriv", "cron", "daemon", "ftp",
 				"kern", "local0", "local1", "local2", "local3", "local4", "local5", "local6", "local7", "lpr",
 				"mail", "news", "ntp", "syslog", "user", "uucp"}, false),
@@ -145,7 +145,7 @@ func ResourceSystemLoggingAction() *schema.Resource {
 		"syslog_severity": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "Severity level indicator defined in RFC 3164, applicable if `action=remote`.",
+			Description: "Severity level indicator defined in RFC 3164, applicable if `target=remote`.",
 			ValidateFunc: validation.StringInSlice([]string{"alert", "auto", "critical", "debug", "emergency",
 				"error", "info", "notice", "warning"}, false),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,

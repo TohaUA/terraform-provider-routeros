@@ -137,7 +137,7 @@ func PropSkipFields(s ...string) *schema.Schema {
 		Type:        schema.TypeString,
 		Optional:    true,
 		Default:     toQuotedCommaSeparatedString(s...),
-		Description: "<em>A set of transformations for field names. This is an internal service field, setting a value is not required.</em>",
+		Description: "<em>A set of fields that the provider does not send or read. This is an internal service field, setting a value is not required.</em>",
 		DiffSuppressFunc: func(k, old, new string, d *schema.ResourceData) bool {
 			return true
 		},
@@ -397,7 +397,7 @@ var (
 		Type:     schema.TypeString,
 		Optional: true,
 		ValidateFunc: validation.StringMatch(regexp.MustCompile(`^(\d+[smhdw]?)+(,\d+)?$`),
-			"value must be integer[/time],integer 0..4294967295 (https://help.mikrotik.com/docs/display/ROS/GRE)"),
+			"value must be integer[/time],integer 0..4294967295 (https://manual.mikrotik.com/docs/virtual-private-networks/gre/)"),
 		Description: "Tunnel keepalive parameter sets the time interval in which the tunnel running flag will " +
 			"remain even if the remote end of tunnel goes down. If configured time,retries fail, interface " +
 			"running flag is removed. Parameters are written in following format: " +
@@ -448,13 +448,13 @@ var (
 		Type:     schema.TypeInt,
 		Computed: true,
 		Description: "Layer2 Maximum transmission unit. " +
-			"[See](https://wiki.mikrotik.com/wiki/Maximum_Transmission_Unit_on_RouterBoards).",
+			"[See](https://manual.mikrotik.com/docs/hardware/mtu-in-routeros/).",
 	}
 	PropL2MtuRw = &schema.Schema{
 		Type:     schema.TypeInt,
 		Optional: true,
 		Description: "Layer2 Maximum transmission unit. " +
-			"[See](https://wiki.mikrotik.com/wiki/Maximum_Transmission_Unit_on_RouterBoards).",
+			"[See](https://manual.mikrotik.com/docs/hardware/mtu-in-routeros/).",
 		ValidateFunc:     validation.IntBetween(1, 65535),
 		DiffSuppressFunc: AlwaysPresentNotUserProvided,
 	}

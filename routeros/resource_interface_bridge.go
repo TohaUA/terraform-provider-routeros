@@ -5,7 +5,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
 
-// ResourceInterfaceBridge https://wiki.mikrotik.com/wiki/Manual:Interface/Bridge
+// ResourceInterfaceBridge https://manual.mikrotik.com/docs/bridging-and-switching/
 func ResourceInterfaceBridge() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/bridge"),
@@ -37,9 +37,9 @@ func ResourceInterfaceBridge() *schema.Resource {
 		"auto_mac": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "Automatically select one MAC address of bridge ports as a bridge MAC address, bridge MAC " +
-				"will be chosen from the first added bridge port. After a device reboot, the bridge MAC " +
-				"can change depending on the port-number.",
+			Description: "Automatically select the bridge MAC address. The sources are used in this order: an Ethernet interface in " +
+				"the bridge, a non-Ethernet interface in the bridge (for example a WiFi or tunnel interface), a randomly " +
+				"generated address.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		KeyComment: PropCommentRw,
@@ -61,7 +61,7 @@ func ResourceInterfaceBridge() *schema.Resource {
 		"ether_type": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "This property only has effect when vlan-filtering is set to yes.",
+			Description:      "Changes the EtherType used to determine whether a packet has a VLAN tag. Packets with a matching EtherType are considered tagged packets. This property only has effect when vlan-filtering is set to yes.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 			ValidateFunc:     validation.StringInSlice([]string{"0x9100", "0x8100", "0x88a8"}, false),
 		},
@@ -215,7 +215,7 @@ func ResourceInterfaceBridge() *schema.Resource {
 			Optional: true,
 			Computed: true,
 			Description: "Selects the MLD version. Version 2 adds support for source-specific multicast. This " +
-				"property only has effect when RouterOS IPv6 package is enabled and igmp-snooping is set to yes.",
+				"property only has effect when the bridge has an active IPv6 address, and igmp-snooping and multicast-querier are set to yes.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 			ValidateFunc:     validation.IntInSlice([]int{1, 2}),
 			RequiredWith:     []string{"igmp_snooping"},
@@ -239,7 +239,7 @@ func ResourceInterfaceBridge() *schema.Resource {
 				"Additionally, the igmp-snooping should be disabled/enabled after changing multicast-querier property.",
 			RequiredWith: []string{"igmp_snooping"},
 		},
-		//  https://help.mikrotik.com/docs/pages/viewpage.action?pageId=59277403#BridgeIGMP/MLDsnooping-Configurationoptions
+		//  https://manual.mikrotik.com/docs/bridging-and-switching/user-guides/bridge-igmp-mld-snooping/
 		"multicast_router": {
 			Type:     schema.TypeString,
 			Optional: true,
@@ -295,8 +295,8 @@ func ResourceInterfaceBridge() *schema.Resource {
 			Type:     schema.TypeString,
 			Optional: true,
 			Computed: true,
-			Description: "Used to change the interval how often a bridge checks if it is the active multicast " +
-				"querier. This property only has effect when igmp-snooping and multicast-querier is set to yes.",
+			Description: "Changes the timeout period for detected querier and multicast-router ports. This property only has effect " +
+				"when igmp-snooping is set to yes.",
 			DiffSuppressFunc: TimeEqual,
 			RequiredWith:     []string{"igmp_snooping", "multicast_querier"},
 		},
@@ -372,7 +372,7 @@ func ResourceInterfaceBridge() *schema.Resource {
 			Description:      "Globally enables or disables VLAN functionality for bridge.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
-		// Some properties are not implemented, see: https://wiki.mikrotik.com/wiki/Manual:Interface/Bridge
+		// Some properties are not implemented, see: https://manual.mikrotik.com/docs/cli-reference/interface/bridge/
 	}
 
 	addAPI725Fields(resSchema)

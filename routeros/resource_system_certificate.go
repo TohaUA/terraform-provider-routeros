@@ -39,8 +39,8 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/Certificates
-// https://wiki.mikrotik.com/wiki/Manual:System/Certificates
+// https://manual.mikrotik.com/docs/cli-reference/certificate/
+// https://manual.mikrotik.com/docs/authentication-authorization-accounting/certificates/
 func ResourceSystemCertificate() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/certificate"),
@@ -85,7 +85,7 @@ func ResourceSystemCertificate() *schema.Resource {
 			Type:        schema.TypeString,
 			Optional:    true,
 			ForceNew:    true,
-			Description: "",
+			Description: "Existing certificate or template from which the values of the properties that are not set are taken.",
 		},
 		"country": {
 			Type:             schema.TypeString,
@@ -252,7 +252,7 @@ func ResourceSystemCertificate() *schema.Resource {
 			Type:             schema.TypeString,
 			Optional:         true,
 			ForceNew:         true,
-			Description:      "Organizational Unit Name (eg, section)",
+			Description:      "Organization Name (eg, company)",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"private_key": {

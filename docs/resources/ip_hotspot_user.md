@@ -24,7 +24,7 @@ resource "routeros_ip_hotspot_user" "test" {
 - `disabled` (Boolean)
 - `email` (String) HotSpot client's e-mail, informational value for the HotSpot user.
 - `limit_bytes_in` (Number) Maximal amount of bytes that can be received from the user. User is disconnected from HotSpot after the limit is reached.
-- `limit_bytes_out` (Number) Maximal amount of bytes that can be transmitted from the user. User is disconnected from HotSpot after the limit is reached.
+- `limit_bytes_out` (Number) Maximal amount of bytes that can be transmitted to the user. User is disconnected from HotSpot after the limit is reached.
 - `limit_bytes_total` (Number) (limit-bytes-in+limit-bytes-out). User is disconnected from HotSpot after the limit is reached.
 - `limit_uptime` (Number) Uptime limit for the HotSpot client, user is disconnected from HotSpot as soon as uptime is reached.
 - `mac_address` (Number) Client is allowed to login only from the specified MAC-address. If value is 00:00:00:00:00:00, any mac address is allowed.
@@ -45,7 +45,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/ip/hotspot/user get [print show-ids]]
-terraform import routeros_ip_hotspot_user.test *3
+terraform import routeros_ip_hotspot_user.test "*3"
 #Or you can import a resource using one of its attributes
 terraform import routeros_ip_hotspot_user.test "name=xxx"
 ```

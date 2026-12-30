@@ -14,7 +14,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/User#User-RemoteAAA
+// https://manual.mikrotik.com/docs/cli-reference/user/aaa/
 func ResourceUserAaa() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/user/aaa"),

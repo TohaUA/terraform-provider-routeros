@@ -24,8 +24,8 @@ import (
     "packets": "497"
   }
 */
-// ResourceIPFirewallRaw https://wiki.mikrotik.com/wiki/Manual:IP/Firewall/Raw
-// https://help.mikrotik.com/docs/display/ROS/Common+Firewall+Matchers+and+Actions
+// ResourceIPFirewallRaw https://manual.mikrotik.com/docs/cli-reference/ip/firewall/raw/
+// https://manual.mikrotik.com/docs/firewall-and-quality-of-service/firewall/common-firewall-matchers-and-actions/
 func ResourceIPFirewallRaw() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/firewall/raw"),

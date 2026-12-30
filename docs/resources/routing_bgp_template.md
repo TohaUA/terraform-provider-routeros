@@ -1,5 +1,5 @@
 # routeros_routing_bgp_template (Resource)
-> [!WARNING] Using this resource you may happen unexpected behavior, for example, some of the attributes may not be removable after adding them to the TF configuration. Please report this to GitHub and it may be possible to fix it. Use the resource at your own risk as it is!
+~> **Warning** This resource can behave unexpectedly, for example, some of the attributes may not be removable after adding them to the TF configuration. Please report this to GitHub and it may be possible to fix it. Use the resource at your own risk as it is!
 
 ## Example Usage
 ```terraform
@@ -7,8 +7,8 @@ resource "routeros_routing_bgp_template" "test" {
   name = "test-template"
   as   = 65521
   input {
-    limit_process_routes_ipv4 = 5
-    limit_process_routes_ipv6 = 5
+    limit_process_routes_ipv4 = 1000
+    limit_process_routes_ipv6 = 1000
   }
   output {
     affinity             = "alone"
@@ -30,17 +30,17 @@ resource "routeros_routing_bgp_template" "test" {
 ### Optional
 
 - `address_families` (String) List of address families about which this peer will exchange routing information. The remote peer must support (they usually do) BGP capabilities optional parameter to negotiate any other families than IP.
-- `as_override` (Boolean) If set, then all instances of the remote peer's AS number in the BGP AS-PATH attribute are replaced with the local AS number before sending a route update to that peer. Happens before routing filters and prepending.
+- `as_override` (Boolean) If set, then all instances of the remote peer's AS number in the BGP AS-PATH attribute are replaced with the local AS number before sending a route update to that peer. RouterOS 7.25 has this property only as `output.as-override`, so it cannot be used here. Use `output.as_override` of `routeros_routing_bgp_connection`.
 - `cisco_vpls_nlri_len_fmt` (String) VPLS NLRI length format type. Used for compatibility with Cisco VPLS.
 - `comment` (String)
 - `disabled` (Boolean)
 - `hold_time` (String) Specifies the BGP Hold Time value to use when negotiating with peers. According to the BGP specification, if the router does not receive successive KEEPALIVE and/or UPDATE and/or NOTIFICATION messages within the period specified in the Hold Time field of the OPEN message, then the BGP connection to the peer will be closed. The minimal hold-time value of both peers will be actually used (note that the special value 0 or 'infinity' is lower than any other value) infinity - never expire the connection and never send keepalive messages.
 - `input` (Block List, Max: 1) A group of parameters associated with BGP input. (see [below for nested schema](#nestedblock--input))
-- `keepalive_time` (String) How long to keep the BGP session open after the last received 'keepalive' message.
+- `keepalive_time` (String) Interval between the keepalive messages. This provider sends `3m` when it is not set. The usual value is 1/3 of `hold_time`.
 - `multihop` (Boolean) Specifies whether the remote peer is more than one hop away. This option affects outgoing next-hop selection as described in RFC 4271 (for EBGP only, excluding EBGP peers local to the confederation). It also affects: whether to accept connections from peers that are not in the same network (the remote address of the connection is used for this check); whether to accept incoming routes with NEXT_HOP attribute that is not in the same network as the address used to establish the connection; the target-scope of the routes installed from this peer; routes from multi-hop or IBGP peers resolve their next-hops through IGP routes by default.
 - `nexthop_choice` (String) Affects the outgoing NEXT_HOP attribute selection. Note that next-hops set in filters always take precedence. Also note that the next-hop is not changed on route reflection, except when it's set in the filter. default - select the next-hop as described in RFC 4271 force-self - always use a local address of the interface that is used to connect to the peer as the next-hop; propagate - try to propagate further the next-hop received; i.e. if the route has BGP NEXT_HOP attribute, then use it as the next-hop, otherwise, fall back to the default case.
 - `output` (Block List, Max: 1) A group of parameters associated with BGP output. (see [below for nested schema](#nestedblock--output))
-- `remove_private_as` (Boolean) If set, then the BGP AS-PATH attribute is removed before sending out route updates if the attribute contains only private AS numbers. The removal process happens before routing filters are applied and before the local, AS number is prepended to the AS path.
+- `remove_private_as` (Boolean) If set, then the BGP AS-PATH attribute is removed before sending out route updates if the attribute contains only private AS numbers. RouterOS 7.25 has this property only as `output.remove-private-as`, so it cannot be used here. Use `output.remove_private_as` of `routeros_routing_bgp_connection`.
 - `routing_table` (String) Name of the routing table, to install routes in.
 - `save_to` (String) Filename to be used to save BGP protocol-specific packet content (Exported PDU) into pcap file. This method allows much simpler peer-specific packet capturing for debugging purposes. Pcap files in this format can also be loaded to create virtual BGP peers to recreate conditions that happened at the time when packet capture was running.
 - `templates` (Set of String) List of template names from which to inherit parameters. Useful feature, to easily configure groups with overlapping configuration options.
@@ -95,5 +95,5 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/routing/bgp/template get [print show-ids]]
-terraform import routeros_routing_bgp_template.test *3
+terraform import routeros_routing_bgp_template.test "*3"
 ```

@@ -21,7 +21,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/39059501/W60G
+// https://manual.mikrotik.com/docs/wireless/w60g/#station-interfaces-on-the-access-point
 func ResourceInterfaceW60gStation() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/w60g/station"),
@@ -49,7 +49,7 @@ func ResourceInterfaceW60gStation() *schema.Resource {
 		"remote_address": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "MAC address of bridge interface, station is connecting to.",
+			Description:      "MAC address of the 60 GHz interface of the station.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		KeyRunning: PropRunningRo,

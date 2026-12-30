@@ -17,7 +17,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/User+Manager#UserManager-Advanced
+// https://manual.mikrotik.com/docs/cli-reference/user-manager/advanced/
 func ResourceUserManagerAdvanced() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/user-manager/advanced"),

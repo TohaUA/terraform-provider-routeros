@@ -23,32 +23,33 @@ resource "routeros_queue_type" "test" {
 ### Optional
 
 - `bfifo_limit` (Number) Maximum number of bytes that the BFIFO queue can hold. Applies if `kind` is `bfifo`.
-- `cake_ack_filter` (String)
+- `cake_ack_filter` (String) Whether CAKE removes redundant TCP acknowledgments: `none`, `filter` or `aggressive`.
 - `cake_atm` (String) Compensates for ATM cell framing, which is normally found on ADSL links.
 - `cake_autorate_ingress` (Boolean) Automatic capacity estimation based on traffic arriving at this qdisc. This is most likely to be useful with cellular links, which tend to change quality randomly.  The Bandwidth Limit parameter can be used in conjunction to specify an initial estimate. The shaper will periodically be set to a bandwidth slightly below the estimated rate.  This estimator cannot estimate the bandwidth of links downstream of itself.
 - `cake_bandwidth` (Number) Sets the shaper bandwidth.
 - `cake_diffserv` (String) CAKE can divide traffic into `tins` based on the Diffserv field:
   * `diffserv4` Provides a general-purpose Diffserv implementation with four tins: Bulk (CS1), 6.25% threshold, generally low priority. Best Effort (general), 100% threshold. Video (AF4x, AF3x, CS3, AF2x, CS2, TOS4, TOS1), 50% threshold. Voice (CS7, CS6, EF, VA, CS5, CS4), 25% threshold.
   * `diffserv3` (default) Provides a simple, general-purpose Diffserv implementation with three tins: Bulk (CS1), 6.25% threshold, generally low priority. Best Effort (general), 100% threshold. Voice (CS7, CS6, EF, VA, TOS4), 25% threshold, reduced Codel interval.
-- `cake_flowmode` (String) * `flowblind` - Disables flow isolation; all traffic passes through a single queue for each tin.
+- `cake_flowmode` (String) How CAKE separates traffic into queues:
+  * `flowblind` - Disables flow isolation; all traffic passes through a single queue for each tin.
   * `srchost` - Flows are defined only by source address.
   * `dsthost` Flows are defined only by destination address.
   * `hosts` - Flows are defined by source-destination host pairs. This is host isolation, rather than flow isolation.
   * `flows` - Flows are defined by the entire 5-tuple of source address, a destination address, transport protocol, source port, and destination port. This is the type of flow isolation performed by SFQ and fq_codel.
   * `dual-srchost` Flows are defined by the 5-tuple, and fairness is applied first over source addresses, then over individual flows. Good for use on egress traffic from a LAN to the internet, where it'll prevent any LAN host from monopolizing the uplink, regardless of the number of flows they use.
   * `dual-dsthost` Flows are defined by the 5-tuple, and fairness is applied first over destination addresses, then over individual flows. Good for use on ingress traffic to a LAN from the internet, where it'll prevent any LAN host from monopolizing the downlink, regardless of the number of flows they use.
-  * `triple-isolate` - Flows are defined by the 5-tuple, and fairness is applied over source *and* destination addresses intelligently (ie. not merely by host-pairs), and also over individual flows.
-  * `nat` Instructs Cake to perform a NAT lookup before applying flow- isolation rules, to determine the true addresses and port numbers of the packet, to improve fairness between hosts `inside` the NAT. This has no practical effect in `flowblind` or `flows` modes, or if NAT is performed on a different host.
-  * `nonat` (default) The cake will not perform a NAT lookup. Flow isolation will be performed using the addresses and port numbers directly visible to the interface Cake is attached to.
+  * `triple-isolate` (default) - Flows are defined by the 5-tuple, and fairness is applied over source *and* destination addresses intelligently (ie. not merely by host-pairs), and also over individual flows.
 - `cake_memlimit` (Number) Limit the memory consumed by Cake to LIMIT bytes. By default, the limit is calculated based on the bandwidth and RTT settings.
 - `cake_mpu` (Number) Rounds each packet (including overhead) up to a minimum length BYTES.
 - `cake_nat` (Boolean) Instructs Cake to perform a NAT lookup before applying a flow-isolation rule.
 - `cake_overhead` (Number) Adds BYTES to the size of each packet. BYTES may be negative.
 - `cake_overhead_scheme` (String) Shortcut that sets the CAKE overhead and ATM/PTM compensation for a common link encapsulation (for example `ethernet`, `pppoe-ptm`, `docsis`).
 - `cake_rtt` (String) Manually specify an RTT. Default 100ms is suitable for most Internet traffic.
-- `cake_rtt_scheme` (String) * `datacentre` - For extremely high-performance 10GigE+ networks only. Equivalent to `RTT 100us`.
+- `cake_rtt_scheme` (String) Preset for `cake_rtt`:
+  * `datacentre` - For extremely high-performance 10GigE+ networks only. Equivalent to `RTT 100us`.
   * `lan` - For pure Ethernet (not Wi-Fi) networks, at home or in the office. Don't use this when shaping for an Internet access link. Equivalent to `RTT 1ms`.
-  * `metro` - For traffic mostly within a single city. Equivalent to `RTT 10ms`. regional For traffic mostly within a European-sized country. Equivalent to `RTT 30ms`.
+  * `metro` - For traffic mostly within a single city. Equivalent to `RTT 10ms`.
+  * `regional` - For traffic mostly within a European-sized country. Equivalent to `RTT 30ms`.
   * `internet` (default) This is suitable for most Internet traffic. Equivalent to `RTT 100ms`.
   * `oceanic` - For Internet traffic with generally above-average latency, such as that suffered by Australasian residents. Equivalent to `RTT 300ms`.
   * `satellite` - For traffic via geostationary satellites. Equivalent to `RTT 1000ms`.
@@ -84,7 +85,7 @@ resource "routeros_queue_type" "test" {
 - `red_burst` (Number) Number of packets allowed for bursts of packets when there are no packets in the queue.
 - `red_limit` (Number) RED queue limit in packets.
 - `red_max_threshold` (Number) The average queue size at which packet marking probability is the highest.
-- `red_min_threshold` (Number) Average queue size in bytes.
+- `red_min_threshold` (Number) Average queue size, in packets, at which RED starts to drop packets at random.
 - `sfq_allot` (Number) Amount of data in bytes that can be sent in one round-robin round.
 - `sfq_perturb` (Number) How often hash function must be refreshed.
 
@@ -98,7 +99,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/queue/type get [print show-ids]]
-terraform import routeros_queue_type.test *3
+terraform import routeros_queue_type.test "*3"
 #Or you can import a resource using one of its attributes
 terraform import routeros_queue_type.test "name=pcq-test"
 ```

@@ -18,8 +18,8 @@ resource "routeros_interface_wireless_connect_list" "test" {
 
 ### Optional
 
-- `allow_signal_out_of_range` (String)
-- `area_prefix` (String) Rule matches if area value of AP (a proprietary extension) begins with specified value.area value is a proprietary extension.
+- `allow_signal_out_of_range` (String) Permits the signal of the access point to be out of the range always (`always`) or for some time interval.
+- `area_prefix` (String) Rule matches if area value of AP (a proprietary extension) begins with the specified value. The area value is a proprietary extension.
 - `comment` (String)
 - `connect` (Boolean) Available options: yes - Connect to access point that matches this rule. no - Do not connect to any access point that matches this rule.
 - `disabled` (Boolean)
@@ -31,7 +31,7 @@ resource "routeros_interface_wireless_connect_list" "test" {
   * open - set if protocol and port combination is allowed;
   * unknown - set if protocol and port combination is either open or closed.
 
-Example: `connection-capabilities=6:80:open,17:5060:closed`Setting such a value on an Access Point informs the Wireless client, which is connecting to the Access Point, that HTTP (6 - TCP, 80 - HTTP) is allowed and VoIP (17 - UDP; 5060 - VoIP) is not allowed. This property does not restrict or allow usage of these protocols and ports, it only gives information to station device which is connecting to Access Point.
+  Example: `connection-capabilities=6:80:open,17:5060:closed`. Setting such a value on an Access Point informs the Wireless client, which is connecting to the Access Point, that HTTP (6 - TCP, 80 - HTTP) is allowed and VoIP (17 - UDP; 5060 - VoIP) is not allowed. This property does not restrict or allow usage of these protocols and ports, it only gives information to station device which is connecting to Access Point.
 - `iw_esr` (String) Emergency services reachable (ESR). Set to yes in order to indicate that emergency services are reachable through the access point.
 - `iw_hessid` (String) Homogenous extended service set identifier (HESSID). Devices that provide access to same external networks are in one homogenous extended service set. This service set can be identified by HESSID that is the same on all access points in this set. 6-byte value of HESSID is represented as MAC address. It should be globally unique, therefore it is advised to use one of the MAC address of access point in the service set.
 - `iw_hotspot20` (String) Indicate Hotspot 2.0 capability of the Access Point.
@@ -65,7 +65,7 @@ To disable multicast and broadcast frames set `multicast-helper=full`.
 
 A client sends a probe request frame with network-type set to value it is interested in. It will receive replies only from access points with the same value (except the case of wildcard).
 - `iw_realms` (String) Information about supported realms and the corresponding EAP method. `realms=example.com:eap-tls,foo.ba:not-specified`
-- `iw_roaming_ois` (String) Organization identifier (OI) usually are 24-bit is unique identifiers like organizationally unique identifier (OUI) or company identifier (CID). In some cases, OI is longer for example OUI-36.A subscription service provider (SSP) can be specified by its OI. roaming-ois property can contain zero or more SSPs OIs whose networks are accessible via this AP. Length of OI should be specified before OI itself. For example, to set E4-8D-8C and 6C-3B-6B: `roaming-ois=03E48D8C036C3B6B`
+- `iw_roaming_ois` (String) Organization identifier (OI) usually are 24-bit is unique identifiers like organizationally unique identifier (OUI) or company identifier (CID). In some cases, OI is longer for example OUI-36. A subscription service provider (SSP) can be specified by its OI. roaming-ois property can contain zero or more SSPs OIs whose networks are accessible via this AP. Length of OI should be specified before OI itself. For example, to set E4-8D-8C and 6C-3B-6B: `roaming-ois=03E48D8C036C3B6B`
 - `iw_uesa` (String) Unauthenticated emergency service accessible (UESA).
   * no - indicates that no unauthenticated emergency services are reachable through this Access Point;
   * yes - indicates that higher layer unauthenticated emergency services are reachable through this Access Point.
@@ -91,7 +91,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/interface/wireless/connect-list get [print show-ids]]
-terraform import routeros_interface_wireless_connect_list.test *3
+terraform import routeros_interface_wireless_connect_list.test "*3"
 #Or you can import a resource using one of its attributes
-terraform import routeros_interface_wireless_connect_list.test "name=xxx"
+terraform import routeros_interface_wireless_connect_list.test "interface=wlan0"
 ```

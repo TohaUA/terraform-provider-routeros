@@ -22,8 +22,8 @@ import (
   },
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/331612210/routing+bfd
-// https://help.mikrotik.com/docs/spaces/ROS/pages/191299691/BFD
+// https://manual.mikrotik.com/docs/cli-reference/routing/bfd/configuration/
+// https://manual.mikrotik.com/docs/user-guides/routing-and-networking-protocols/unicast/bfd/
 func ResourceRoutingBfdConfiguration() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/routing/bfd/configuration"),
@@ -32,7 +32,7 @@ func ResourceRoutingBfdConfiguration() *schema.Resource {
 		"address_list": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "Name of the address list in which users IP address will be added.",
+			Description: "Name of the firewall address list with the neighbor addresses to which this entry applies.",
 		},
 		"addresses": {
 			Type:     schema.TypeSet,
@@ -47,7 +47,7 @@ func ResourceRoutingBfdConfiguration() *schema.Resource {
 		"forbid_bfd": {
 			Type:        schema.TypeBool,
 			Optional:    true,
-			Description: "",
+			Description: "Whether the BFD sessions that match this entry are forbidden.",
 		},
 		KeyInactive: PropInactiveRo,
 		"interfaces": {
@@ -59,19 +59,19 @@ func ResourceRoutingBfdConfiguration() *schema.Resource {
 		"min_rx": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "",
+			Description:      "Minimum interval between received BFD packets that this router accepts.",
 			DiffSuppressFunc: TimeEqual,
 		},
 		"min_tx": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "",
+			Description:      "Desired interval at which this router sends BFD packets to the neighbor.",
 			DiffSuppressFunc: TimeEqual,
 		},
 		"multiplier": {
 			Type:        schema.TypeInt,
 			Optional:    true,
-			Description: "",
+			Description: "Detection multiplier. A session goes down when no BFD packet is received for this number of negotiated intervals.",
 		},
 		KeyVrf: PropVrfRw,
 	}

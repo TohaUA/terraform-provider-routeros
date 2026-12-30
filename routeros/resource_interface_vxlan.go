@@ -31,7 +31,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/100007937/VXLAN
+// https://manual.mikrotik.com/docs/bridging-and-switching/vxlan/
 func ResourceInterfaceVxlan() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/vxlan"),
@@ -41,7 +41,7 @@ func ResourceInterfaceVxlan() *schema.Resource {
 			Type:     schema.TypeBool,
 			Optional: true,
 			Description: "Whether to allow Fast Path processing. Fragmented and flooded packets over VXLAN are redirected " +
-				"via a slow path. Fast Path is disabled for VXLAN interface that uses IPv6 VTEP version or VRF. The setting " +
+				"via a slow path. Fast Path is disabled for VXLAN interface that uses VRF. The setting " +
 				"is available since RouterOS version 7.8.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
@@ -85,7 +85,7 @@ func ResourceInterfaceVxlan() *schema.Resource {
 			Optional: true,
 			Description: "When specified, a multicast group address can be used to forward broadcast, unknown-unicast, " +
 				"and multicast traffic between VTEPs. This property requires specifying the interface setting. The interface " +
-				"will use IGMP or MLD to join the specified multicast group, make sure to add the necessary PIM and IGMP/MDL " +
+				"will use IGMP or MLD to join the specified multicast group, make sure to add the necessary PIM and IGMP/MLD " +
 				"configuration. When this property is set, the vteps-ip-version automatically gets updated to the used " +
 				"multicast IP version.",
 			ValidateFunc: validation.StringInSlice([]string{"IPv4", "IPv6"}, false),

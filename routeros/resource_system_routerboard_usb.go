@@ -12,7 +12,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/USB+Features
+// https://manual.mikrotik.com/docs/cli-reference/system/routerboard/usb/
 func ResourceSystemRouterboardUsb() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/system/routerboard/usb"),

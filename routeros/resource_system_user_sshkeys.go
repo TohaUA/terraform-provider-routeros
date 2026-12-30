@@ -16,7 +16,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/User#User-SSHKeys
+// https://manual.mikrotik.com/docs/cli-reference/user/ssh-keys/
 func ResourceUserSshKeys() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/user/ssh-keys"),
@@ -41,7 +41,7 @@ func ResourceUserSshKeys() *schema.Resource {
 			Required:    true,
 			ForceNew:    true,
 			Sensitive:   true,
-			Description: "key",
+			Description: "Public key in the OpenSSH single-line format, for example `ssh-ed25519 AAAA...`. PEM blocks are not accepted.",
 		},
 		"rsa": {
 			Type:        schema.TypeBool,

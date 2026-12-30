@@ -23,11 +23,11 @@ resource "routeros_ip_hotspot_profile" "test" {
 
 - `dns_name` (String) DNS name of the HotSpot server (it appears as the location of the login page). This name will automatically be added as a static DNS entry in the DNS cache. Name can affect if Hotspot is automatically detected by client device. For example, iOS devices may not detect Hotspot that has a name which includes `.local`.
 - `hotspot_address` (String) IP address of HotSpot service.
-- `html_directory` (String) Directory name in which HotSpot HTML pages are stored (by default hotspot directory). It is possible to specify different directory with modified HTML pages. To change HotSpot login page, connect to the router with FTP and download hotspot directory contents. v6.31 and older software builds: For devices where `flash` directory is present, hotspot html directory must be stored there and path must be typed in as follows: `/(hotspot_dir)`. This must be done in this order as hotspot sees `flash` directory as root location. v6.32 and newer software builds: full path must be typed in html-directory field, including `/flash/(hotspot_dir)`.
+- `html_directory` (String) Directory name in which HotSpot HTML pages are stored: by default `hotspot`, or `flash/hotspot` on a router that has a `flash` folder in its file list. It is possible to specify a different directory with modified HTML pages.
 - `html_directory_override` (String) Alternative path for hotspot html files. It should be used only if customized hotspot html files are stored on external storage(attached usb, hdd, etc). If configured then hotspot will switch to this html path as soon at it becomes available and switch back to html-directory path if override path becomes non-available for some reason.
 - `http_cookie_lifetime` (String) HTTP cookie validity time, the option is related to cookie HotSpot login method.
 - `http_proxy` (String) Address and port of the proxy server for HotSpot service, when default value is used all request are resolved by the local `/ip proxy`.
-- `https_redirect` (Boolean) Whether to redirect unauthenticated user to hotspot login page, if he is visiting a https:// url. Since certificate domain name will mismatch, often this leads to errors, so you can set this parameter to `no` and all https requests will simply be rejected and user will have to visit a http page.
+- `https_redirect` (Boolean) The RouterOS 7 HotSpot profile has no such property, so it cannot be used.
 - `login_by` (Set of String) Used HotSpot authentication method
  * mac-cookie - enables login by mac cookie method.
  * cookie - may only be used with other HTTP authentication method. HTTP cookie is generated, when user authenticates in HotSpot for the first time. User is not asked for the login/password and authenticated automatically, until cookie-lifetime is active.
@@ -43,13 +43,13 @@ resource "routeros_ip_hotspot_profile" "test" {
 - `radius_accounting` (Boolean) Send RADIUS server accounting information for each user, when yes is used.
 - `radius_default_domain` (String) Default domain to use for RADIUS requests. Allows to use separate RADIUS server per `/ip hotspot profile`. If used, same domain name should be specified under `/radius domain` value.
 - `radius_interim_update` (String) How often to send accounting updates . When received is set, interim-time is used from RADIUS server. 0s is the same as received.
-- `radius_location_id` (String) `RADIUS-Location-Id` property.
-- `radius_location_name` (String) `RADIUS-Location-Id` to be sent to RADIUS server. Used to identify location of the HotSpot server during the communication with RADIUS server. Value is optional and used together with RADIUS server.
+- `radius_location_id` (String) Value of the `WISPr-Location-ID` attribute sent to the RADIUS server.
+- `radius_location_name` (String) Value of the `WISPr-Location-Name` attribute sent to the RADIUS server. Used to identify the location of the HotSpot server during the communication with the RADIUS server.
 - `radius_mac_format` (String) Controls how the MAC address of the client is encoded in the `User-Name` and `User-Password` attributes when using MAC authentication.
 - `rate_limit` (String) Rate limitation in form of rx-rate[/tx-rate] [rx-burst-rate[/tx-burst-rate] [rx-burst-threshold[/tx-burst-threshold] [rx-burst-time[/tx-burst-time]]]] [priority] [rx-rate-min[/tx-rate-min]] from the point of view of the router (so `rx` is client upload, and `tx` is client download). All rates should be numbers with optional 'k' (1,000s) or 'M' (1,000,000s). If tx-rate is not specified, rx-rate is as tx-rate too. Same goes for tx-burst-rate and tx-burst-threshold and tx-burst-time. If both rx-burst-threshold and tx-burst-threshold are not specified (but burst-rate is specified), rx-rate and tx-rate is used as burst thresholds. If both rx-burst-time and tx-burst-time are not specified, 1s is used as default. rx-rate-min and tx-rate min are the values of limit-at properties.
 - `smtp_server` (String) SMTP server address to be used to redirect HotSpot users SMTP requests.
 - `split_user_domain` (Boolean) Split username from domain name when the username is given in `user@domain` or in `domain\user` format from RADIUS server.
-- `ssl_certificate` (String) Name of the SSL certificate on the router to to use only for HTTPS authentication.
+- `ssl_certificate` (String) Name of the SSL certificate on the router to use only for HTTPS authentication.
 - `trial_uptime_limit` (String) Used only with trial authentication method. Time value specifies, how long trial user identified by MAC address can use access to public networks without HotSpot authentication.
 - `trial_uptime_reset` (String) Used only with trial authentication method.
 - `trial_user_profile` (String) Specifies hotspot user profile for trial users.
@@ -64,7 +64,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/ip/hotspot/profile get [print show-ids]]
-terraform import routeros_ip_hotspot_profile.test *3
+terraform import routeros_ip_hotspot_profile.test "*3"
 #Or you can import a resource using one of its attributes
 terraform import routeros_ip_hotspot_profile.test "name=xxx"
 ```

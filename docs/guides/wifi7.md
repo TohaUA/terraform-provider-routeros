@@ -1,3 +1,7 @@
+---
+page_title: "WiFi 7 configuration"
+---
+
 # WiFi 7 configuration on RouterOS 7.25.3
 
 The provider exposes the documented RouterOS 7.25 WiFi 7 configuration controls.
@@ -14,8 +18,9 @@ leaves its router value unmanaged, including during unrelated updates. Explicit
 `false` is sent. Setting a new optional string to `""` uses RouterOS unset; setting
 a capability set to `[]` clears that match.
 
-Removing a control from `routeros_wifi`, `routeros_wifi_channel` or
-`routeros_wifi_configuration` unsets it, if an earlier apply of the provider set it.
+Removing a control from `routeros_wifi`, `routeros_wifi_channel`,
+`routeros_wifi_configuration` or `routeros_wifi_datapath` unsets it, if an earlier
+apply of the provider set it. The reference pages name the exceptions.
 On the other resources, returning a control to `null` stops managing it rather than
 resetting it.
 

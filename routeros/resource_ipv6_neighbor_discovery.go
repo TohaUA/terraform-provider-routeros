@@ -31,7 +31,7 @@ import (
 ]
 */
 
-// ResourceIPv6NeighborDiscovery https://help.mikrotik.com/docs/display/ROS/IPv6+Neighbor+Discovery
+// ResourceIPv6NeighborDiscovery https://manual.mikrotik.com/docs/cli-reference/ipv6/nd/
 func ResourceIPv6NeighborDiscovery() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ipv6/nd"),
@@ -54,7 +54,7 @@ func ResourceIPv6NeighborDiscovery() *schema.Resource {
 		"dns_servers": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "Specify a single IPv6 address or list of addresses that will be provided to hosts for DNS server configuration.",
+			Description: "RouterOS 7 has no such property, so it cannot be used. Use `dns`.",
 		},
 		"dns": {
 			Type:        schema.TypeString,
@@ -71,19 +71,19 @@ func ResourceIPv6NeighborDiscovery() *schema.Resource {
 		"interface": {
 			Type:     schema.TypeString,
 			Required: true,
-			Description: "The interface on which to run neighbor discovery." +
-				"all - run ND on all running interfaces.",
+			Description: "The interface on which to run neighbor discovery. `all` - run " +
+				"ND on all running interfaces.",
 		},
 		KeyInvalid: PropInvalidRo,
 		"managed_address_configuration": {
 			Type:        schema.TypeBool,
 			Optional:    true,
-			Description: "Name of the IPv6 pool in which received IPv6 prefix will be added",
+			Description: "The flag indicates whether hosts should use stateful autoconfiguration (DHCPv6) to obtain addresses.",
 		},
 		"mtu": {
 			Type:         schema.TypeInt,
 			Optional:     true,
-			Description:  "The flag indicates whether hosts should use stateful autoconfiguration (DHCPv6) to obtain addresses",
+			Description:  "The MTU option in router advertisements ensures that all nodes on a link use the same MTU value. `unspecified` - do not send the MTU option.",
 			ValidateFunc: validation.IntBetween(0, 90000),
 		},
 		"other_configuration": {
@@ -124,15 +124,15 @@ func ResourceIPv6NeighborDiscovery() *schema.Resource {
 		"ra_lifetime": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Specify the router preference that is communicated to IPv6 hosts through router advertisements." +
-				"The preference value in the router advertisements enables IPv6 hosts to select a default router to reach a remote destination",
+			Description: "The router lifetime in router advertisements. `none` (a lifetime of 0) means that this router is not a " +
+				"default router.",
 			Default: "30m",
 		},
 		"reachable_time": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Specify the router preference that is communicated to IPv6 hosts through router advertisements." +
-				"The preference value in the router advertisements enables IPv6 hosts to select a default router to reach a remote destination",
+			Description: "Time that a neighbor is assumed to be reachable after a reachability confirmation. Used by Neighbor " +
+				"Unreachability Detection (see Section 7.3 of RFC 4861).",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"retransmit_interval": {

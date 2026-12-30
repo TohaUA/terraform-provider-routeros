@@ -1,3 +1,7 @@
+---
+page_title: "RouterOS 7.25.3 support and coverage"
+---
+
 # RouterOS 7.25.3 support and coverage
 
 The provider accepts **RouterOS 7.25 and later**. The current acceptance-test target
@@ -248,7 +252,7 @@ TF_ACC=1 go test -timeout 30m -v ./routeros/ -run '^TestAccRouterOS725'
 The pinned inventory records versioned reference URLs, HTML SHA-256 hashes,
 normalized types, and confirmed runtime corrections. Its full addition list and
 test coverage are in `tools/schema_changes/routeros-7.25-api.json`.
-See the [snapshot regeneration workflow](../../tools/schema_changes/README.md#pinned-routeros-725-coverage).
+See the [snapshot regeneration workflow](https://github.com/TohaUA/terraform-provider-routeros/blob/main/tools/schema_changes/README.md#pinned-routeros-725-coverage).
 
 - [Official CLI comparison](https://manual.mikrotik.com/cli-compare.json)
 - [Versioned 7.25 CLI reference](https://manual.mikrotik.com/docs/7.25/cli-reference/)

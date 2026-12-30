@@ -6,8 +6,8 @@ import (
 )
 
 // ResourceIPRoute
-// https://help.mikrotik.com/docs/spaces/ROS/pages/328084/IP+Routing
-// https://help.mikrotik.com/docs/spaces/ROS/pages/59965493/routing+route
+// https://manual.mikrotik.com/docs/cli-reference/ip/route/
+// https://manual.mikrotik.com/docs/cli-reference/routing/route/
 func ResourceIPRoute() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/route"),

@@ -19,7 +19,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/NTP#NTP-NTPServersettings:.1
+// https://manual.mikrotik.com/docs/cli-reference/system/ntp/server/
 func ResourceSystemNtpServer() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/system/ntp/server"),
@@ -56,13 +56,13 @@ func ResourceSystemNtpServer() *schema.Resource {
 		"manycast": {
 			Type:             schema.TypeBool,
 			Optional:         true,
-			Description:      "Enable certain NTP server mode.",
+			Description:      "Whether the server takes part in manycast discovery, in which clients find servers through multicast queries.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"multicast": {
 			Type:             schema.TypeBool,
 			Optional:         true,
-			Description:      "Enable certain NTP server mode.",
+			Description:      "Whether to distribute the time to the local network as multicast.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		KeyVrf: PropVrfRw,

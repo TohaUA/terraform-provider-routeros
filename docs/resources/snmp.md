@@ -27,15 +27,16 @@ resource "routeros_snmp" "test" {
 - `trap_community` (String, Sensitive) Which communities configured in community menu to use when sending out the trap. This name must be present in the community list.
 - `trap_generators` (String) What action will generate traps:
   * interfaces - interface changes;
-  * start-trap - snmp server starting on the router.
-- `trap_interfaces` (String) List of interfaces that traps are going to be sent out.
+  * start-trap - snmp server starting on the router;
+  * temp-exception - the CPU temperature reaches the threshold in `/system/health`.
+- `trap_interfaces` (String) List of interfaces whose state changes generate `interfaces` traps.
 - `trap_target` (Set of String) IP (IPv4 or IPv6) addresses of SNMP data collectors that have to receive the trap.
 - `trap_version` (Number) Version of SNMP protocol to use for trap.
 - `vrf` (String) The VRF table this resource operates on.
 
 ### Read-Only
 
-- `engine_id` (String) For SNMP v3, used as part of identifier. You can configure suffix part of engine id using this argument. If SNMP client is not  capable to detect set engine-id value then this prefix hex have to be  used 0x80003a8c04
+- `engine_id` (String) For SNMP v3, the full engine ID of the router. You can configure the suffix part of the engine ID with `engine_id_suffix`. The router puts the prefix `80003a8c04` before the suffix.
 - `id` (String) The ID of this resource.
 
 ## Import

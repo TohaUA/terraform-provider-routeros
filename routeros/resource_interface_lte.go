@@ -27,7 +27,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/LTE
+// https://manual.mikrotik.com/docs/mobile-networking/lte-5g/
 func ResourceInterfaceLte() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/lte"),
@@ -89,8 +89,8 @@ func ResourceInterfaceLte() *schema.Resource {
 		"operator": {
 			Type:     schema.TypeInt,
 			Optional: true,
-			Description: "Used to lock the device to a specific operator full PLMN number is used for the lock " +
-				"consisting of MCC+MNC. [PLMN codes](https://en.wikipedia.org/wiki/Public_land_mobile_network).",
+			Description: "Used to lock the device to a specific operator. The full PLMN number (MCC+MNC) is used for the lock. " +
+				"[PLMN codes](https://en.wikipedia.org/wiki/Public_land_mobile_network).",
 		},
 		"pin": {
 			Type:        schema.TypeString,

@@ -45,7 +45,7 @@ resource "routeros_capsman_interface" "cap1" {
 - `bound` (Boolean) A flag whether the interface is currently available for the CAPsMAN.
 - `id` (String) The ID of this resource.
 - `inactive` (Boolean) A flag whether the interface is currently inactive.
-- `l2mtu` (Number) Layer2 Maximum transmission unit. [See](https://wiki.mikrotik.com/wiki/Maximum_Transmission_Unit_on_RouterBoards).
+- `l2mtu` (Number) Layer2 Maximum transmission unit. [See](https://manual.mikrotik.com/docs/hardware/mtu-in-routeros/).
 - `master` (Boolean) A flag whether the interface is not a virtual one.
 - `running` (Boolean) A flag whether the interface has established a link to another device.
 

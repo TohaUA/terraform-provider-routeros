@@ -29,7 +29,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/CAPsMAN
+// https://manual.mikrotik.com/docs/cli-reference/caps-man/interface/
 func ResourceCapsManInterface() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/caps-man/interface"),

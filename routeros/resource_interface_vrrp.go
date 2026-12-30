@@ -37,7 +37,7 @@ import (
   }
 */
 
-// ResourceInterfaceVrrp https://help.mikrotik.com/docs/display/ROS/VRRP
+// ResourceInterfaceVrrp https://manual.mikrotik.com/docs/high-availability-solutions/vrrp/
 func ResourceInterfaceVrrp() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/vrrp"),
@@ -170,7 +170,7 @@ func ResourceInterfaceVrrp() *schema.Resource {
 			Optional: true,
 			Description: "Specifies the remote address of the other VRRP router for syncing connection tracking. " +
 				"If not set, the system autodetects the remote address via VRRP. The remote address is used only if " +
-				"`sync_connection_tracking = true`.Sync connection tracking uses UDP port 8275.",
+				"`sync_connection_tracking = true`. Sync connection tracking uses UDP port 8275.",
 			ValidateFunc: validation.IsIPv4Address,
 		},
 		"running": {

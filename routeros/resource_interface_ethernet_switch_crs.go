@@ -38,7 +38,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/103841835/CRS1xx+and+2xx+series+switches#CRS1xxand2xxseriesswitches-GlobalSettings
+// https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/
 func ResourceInterfaceEthernetSwitchCrs() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/ethernet/switch"),
@@ -110,10 +110,10 @@ func ResourceInterfaceEthernetSwitchCrs() *schema.Resource {
 			Elem: &schema.Schema{
 				Type: schema.TypeString,
 			},
-			Description: "The first egress mirroring analyzer port or trunk and mirroring format:analyzer-configured " +
+			Description: "The first egress mirroring analyzer port or trunk and mirroring format:\n  * analyzer-configured " +
 				"- The packet is the same as the packet to the destination. VLAN format is modified based on the VLAN " +
-				"configurations of the analyzer port.modified - The packet is the same as the packet to the destination. " +
-				"VLAN format is modified based on the VLAN configurations of the egress port.original - Traffic is mirrored " +
+				"configurations of the analyzer port.\n  * modified - The packet is the same as the packet to the destination. " +
+				"VLAN format is modified based on the VLAN configurations of the egress port.\n  * original - Traffic is mirrored " +
 				"without any change to the original incoming packet format. But the service VLAN tag is stripped in the " +
 				"edge port.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
@@ -124,10 +124,10 @@ func ResourceInterfaceEthernetSwitchCrs() *schema.Resource {
 			Elem: &schema.Schema{
 				Type: schema.TypeString,
 			},
-			Description: "The second egress mirroring analyzer port or trunk and mirroring format:analyzer-configured " +
+			Description: "The second egress mirroring analyzer port or trunk and mirroring format:\n  * analyzer-configured " +
 				"- The packet is the same as the packet to the destination. VLAN format is modified based on the VLAN " +
-				"configurations of the analyzer port.modified - The packet is the same as the packet to the destination. " +
-				"VLAN format is modified based on the VLAN configurations of the egress port.original - Traffic is mirrored " +
+				"configurations of the analyzer port.\n  * modified - The packet is the same as the packet to the destination. " +
+				"VLAN format is modified based on the VLAN configurations of the egress port.\n  * original - Traffic is mirrored " +
 				"without any change to the original incoming packet format. But the service VLAN tag is stripped in the " +
 				"edge port.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
@@ -157,10 +157,10 @@ func ResourceInterfaceEthernetSwitchCrs() *schema.Resource {
 			Elem: &schema.Schema{
 				Type: schema.TypeString,
 			},
-			Description: "The first ingress mirroring analyzer port or trunk and mirroring format:analyzer-configured " +
+			Description: "The first ingress mirroring analyzer port or trunk and mirroring format:\n  * analyzer-configured " +
 				"- The packet is the same as the packet to the destination. VLAN format is modified based on the VLAN " +
-				"configurations of the analyzer port.modified - The packet is the same as the packet to the destination. " +
-				"VLAN format is modified based on the VLAN configurations of the egress port.original - Traffic is mirrored " +
+				"configurations of the analyzer port.\n  * unmodified - Traffic " +
+				"is mirrored " +
 				"without any change to the original incoming packet format. But the service VLAN tag is stripped in the " +
 				"edge port.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
@@ -171,10 +171,10 @@ func ResourceInterfaceEthernetSwitchCrs() *schema.Resource {
 			Elem: &schema.Schema{
 				Type: schema.TypeString,
 			},
-			Description: "The second ingress mirroring analyzer port or trunk and mirroring format:analyzer-configured " +
+			Description: "The second ingress mirroring analyzer port or trunk and mirroring format:\n  * analyzer-configured " +
 				"- The packet is the same as the packet to the destination. VLAN format is modified based on the VLAN " +
-				"configurations of the analyzer port.modified - The packet is the same as the packet to the destination. " +
-				"VLAN format is modified based on the VLAN configurations of the egress port.original - Traffic is mirrored " +
+				"configurations of the analyzer port.\n  * unmodified - Traffic " +
+				"is mirrored " +
 				"without any change to the original incoming packet format. But the service VLAN tag is stripped in the " +
 				"edge port.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
@@ -223,8 +223,8 @@ func ResourceInterfaceEthernetSwitchCrs() *schema.Resource {
 		"multicast_lookup_mode": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Lookup mode for IPv4 multicast bridging.dst-mac-and-vid-always - For all packet types lookup " +
-				"key is the destination MAC and VLAN ID.dst-ip-and-vid-for-ipv4 - For IPv4 packets lookup key is the " +
+			Description: "Lookup mode for IPv4 multicast bridging:\n  * dst-mac-and-vid-always - For all packet types lookup " +
+				"key is the destination MAC and VLAN ID.\n  * dst-ip-and-vid-for-ipv4 - For IPv4 packets lookup key is the " +
 				"destination IP and VLAN ID. For other packet types, the lookup key is the destination MAC and VLAN ID.",
 			ValidateFunc:     validation.StringInSlice([]string{"dst-ip-and-vid-for-ipv4", "dst-mac-and-vid-always"}, false),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,

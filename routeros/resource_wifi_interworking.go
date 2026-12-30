@@ -39,7 +39,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/Interworking+Profiles
+// https://manual.mikrotik.com/docs/cli-reference/interface/wifi/interworking/
 func ResourceWifiInterworking() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/wifi/interworking"),
@@ -54,18 +54,18 @@ func ResourceWifiInterworking() *schema.Resource {
 		"3gpp_raw": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "Cellular network advertisement information - country and network codes.",
+			Description: "RouterOS has no such property (it has `3gpp-info-raw`), so it cannot be used.",
 		},
 		"asra": {
 			Type:        schema.TypeBool,
 			Optional:    true,
-			Description: "An option to enable Additional Steps Required for Access.",
+			Description: "RouterOS has no such property, so it cannot be used.",
 		},
 		"authentication_types": {
 			Type:        schema.TypeList,
 			Optional:    true,
 			Elem:        &schema.Schema{Type: schema.TypeString},
-			Description: "A list of authentication types that is only effective when `asra` is set to yes.",
+			Description: "A list of network authentication types, as `type:url` pairs. Types: `terms-and-conditions`, `online-enrollment`, `https-redirection` and `dns-redirection`.",
 		},
 		KeyComment: PropCommentRw,
 		"connection_capabilities": {

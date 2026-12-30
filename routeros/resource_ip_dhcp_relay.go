@@ -4,7 +4,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
-// ResourceDhcpRelay https://wiki.mikrotik.com/wiki/Manual:IP/DHCP_Relay
+// ResourceDhcpRelay https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-relay/
 func ResourceDhcpRelay() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/dhcp-relay"),

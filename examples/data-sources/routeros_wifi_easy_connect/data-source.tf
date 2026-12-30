@@ -1,7 +1,12 @@
+variable "wifi_password" {
+  type      = string
+  sensitive = true
+}
+
 data "routeros_wifi_easy_connect" "test" {
   type     = "WPA2"
   ssid     = "test"
-  password = "password12345"
+  password = var.wifi_password
 }
 
 # The QR code embeds the Wi-Fi password, so the output must be sensitive.

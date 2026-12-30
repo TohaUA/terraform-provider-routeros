@@ -27,7 +27,7 @@ resource "routeros_wifi_cap" "settings" {
 - `lock_to_caps_man` (Boolean) Lock CAP to the first CAPsMAN it connects to.
 - `mld_datapath` (String) Datapath profile for MLD interfaces on the CAP. An explicit empty string restores the router default.
 - `mld_static` (Boolean) Create static MLD interfaces on this CAP. Omitted values are not changed.
-- `slaves_datapath` (String) Name of the bridge interface the CAP will be added to.
+- `slaves_datapath` (String) Name of the datapath profile for the slave interfaces that CAPsMAN creates on the CAP, usually to add them to a bridge.
 - `slaves_static` (Boolean) An option that creates static virtual interfaces.
 
 ### Read-Only

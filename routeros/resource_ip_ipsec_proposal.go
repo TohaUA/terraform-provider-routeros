@@ -18,7 +18,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/IPsec#IPsec-Proposals
+// https://manual.mikrotik.com/docs/cli-reference/ip/ipsec/proposal/
 func ResourceIpIpsecProposal() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/ipsec/proposal"),
@@ -56,7 +56,7 @@ func ResourceIpIpsecProposal() *schema.Resource {
 			Description:      "How long to use SA before throwing it out.",
 			DiffSuppressFunc: TimeEqual,
 		},
-		KeyName: PropName(""),
+		KeyName: PropName("Name of the proposal."),
 		"pfs_group": {
 			Type:        schema.TypeString,
 			Optional:    true,

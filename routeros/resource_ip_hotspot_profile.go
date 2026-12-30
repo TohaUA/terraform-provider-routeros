@@ -24,7 +24,7 @@ import (
   }
 */
 
-// https://wiki.mikrotik.com/wiki/Manual:IP/Hotspot/Profile
+// https://manual.mikrotik.com/docs/cli-reference/ip/hotspot/profile/
 func ResourceIpHotspotProfile() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/hotspot/profile"),
@@ -47,13 +47,9 @@ func ResourceIpHotspotProfile() *schema.Resource {
 		"html_directory": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Directory name in which HotSpot HTML pages are stored (by default hotspot directory). It is " +
-				"possible to specify different directory with modified HTML pages. To change HotSpot login page, connect " +
-				"to the router with FTP and download hotspot directory contents. v6.31 and older software builds: For " +
-				"devices where `flash` directory is present, hotspot html directory must be stored there and path must " +
-				"be typed in as follows: `/(hotspot_dir)`. This must be done in this order as hotspot sees `flash` " +
-				"directory as root location. v6.32 and newer software builds: full path must be typed in html-directory " +
-				"field, including `/flash/(hotspot_dir)`.",
+			Description: "Directory name in which HotSpot HTML pages are stored: by default `hotspot`, or `flash/hotspot` on a " +
+				"router that has a `flash` folder in its file list. It is possible to specify a different directory with " +
+				"modified HTML pages.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"html_directory_override": {
@@ -80,9 +76,8 @@ func ResourceIpHotspotProfile() *schema.Resource {
 		"https_redirect": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "Whether to redirect unauthenticated user to hotspot login page, if he is visiting a https:// " +
-				"url. Since certificate domain name will mismatch, often this leads to errors, so you can set this parameter " +
-				"to `no` and all https requests will simply be rejected and user will have to visit a http page.",
+			Description: "The RouterOS 7 HotSpot profile has no such " +
+				"property, so it cannot be used.",
 		},
 		"login_by": {
 			Type:     schema.TypeSet,
@@ -156,14 +151,14 @@ func ResourceIpHotspotProfile() *schema.Resource {
 		"radius_location_id": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "`RADIUS-Location-Id` property.",
+			Description:      "Value of the `WISPr-Location-ID` attribute sent to the RADIUS server.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"radius_location_name": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "`RADIUS-Location-Id` to be sent to RADIUS server. Used to identify location of the HotSpot server " +
-				"during the communication with RADIUS server. Value is optional and used together with RADIUS server.",
+			Description: "Value of the `WISPr-Location-Name` attribute sent to the RADIUS server. Used to identify the location " +
+				"of the HotSpot server during the communication with the RADIUS server.",
 		},
 		"radius_mac_format": {
 			Type:     schema.TypeString,
@@ -201,7 +196,7 @@ func ResourceIpHotspotProfile() *schema.Resource {
 		"ssl_certificate": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "Name of the SSL certificate on the router to to use only for HTTPS authentication.",
+			Description:      "Name of the SSL certificate on the router to use only for HTTPS authentication.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"trial_uptime_limit": {

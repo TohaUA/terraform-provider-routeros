@@ -4,9 +4,9 @@
 ## Example Usage
 ```terraform
 resource "routeros_ip_upnp_interfaces" "test" {
-  interface          = "ether1"
-  type               = "external"
-  forced_external_ip = "0.0.0.0"
+  interface = "ether1"
+  type      = "external"
+  forced_ip = "203.0.113.10"
 }
 ```
 
@@ -37,5 +37,5 @@ Import is supported using the following syntax:
 #The command for the terminal is -> :put [/ip/upnp/interfaces get [print show-ids]]
 terraform import routeros_ip_upnp_interfaces.test '*1'
 #Or you can import a resource using one of its attributes
-terraform import routeros_ip_upnp_interfaces.test "name=xxx"
+terraform import routeros_ip_upnp_interfaces.test "interface=ether1"
 ```

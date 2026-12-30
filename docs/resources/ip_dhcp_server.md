@@ -26,8 +26,8 @@ resource "routeros_ip_dhcp_server" "server" {
 ### Optional
 
 - `add_arp` (Boolean) Whether to add dynamic ARP entry.
-- `add_dns_entries` (Boolean) Whether the DHCP server creates a dynamic DNS A record for each lease from the client host name, suffixed with `add-dns-entries-suffix` or, if that is empty, the DHCP network `domain`. Introduced in RouterOS 7.23.
-- `add_dns_entries_suffix` (String) Suffix appended to the host name of the DNS entries created by `add-dns-entries`; when empty the DHCP network `domain` is used instead. Introduced in RouterOS 7.23.
+- `add_dns_entries` (Boolean) Whether the DHCP server creates a dynamic DNS A record for each bound lease. The name of the record is the client host name followed by `add_dns_entries_suffix`. Introduced in RouterOS 7.23.
+- `add_dns_entries_suffix` (String) Suffix appended to the client host name in the DNS entries created by `add_dns_entries`, for example `lan` for `laptop.lan`. It cannot be empty; the default is `lan`. When the DHCP network has no `domain`, the server also sends this suffix to the clients as the domain name. Introduced in RouterOS 7.23.
 - `address_lists` (Set of String) Address list to which address will be added if lease is bound.
 - `address_pool` (String) IP pool, from which to take IP addresses for the clients. If set to static-only, then only the clients that have a static lease (added in lease submenu) will be allowed.
 - `allow_dual_stack_queue` (Boolean) Creates a single simple queue entry for both IPv4 and IPv6 addresses, uses the MAC address and DUID for identification. Requires IPv6 DHCP Server to have this option enabled as well to work properly.
@@ -41,15 +41,15 @@ resource "routeros_ip_dhcp_server" "server" {
 - `delay_threshold` (String) If secs field in DHCP packet is smaller than delay-threshold, then this packet is ignored. If set to none - there is no threshold (all DHCP packets are processed).
 - `dhcp_option_set` (String) Use custom set of DHCP options defined in option sets menu.
 - `disabled` (Boolean)
-- `dynamic_lease_identifiers` (String) Dynamic lease identifier
-- `insert_queue_before` (String) Specify where to place dynamic simple queue entries for static DCHP leases with rate-limit parameter set.
+- `dynamic_lease_identifiers` (String) Identifiers the server uses to recognize a client for dynamic leases, separated with commas: `client-mac`, `client-id` and `opt-82`. Default: `client-mac,client-id`.
+- `insert_queue_before` (String) Specify where to place dynamic simple queue entries for static DHCP leases with rate-limit parameter set.
 - `ipv6_only_preferred` (Boolean) Send the IPv6-Only Preferred DHCP option (108) to clients that request it, allowing them to use IPv6 without an IPv4 lease. Requires RouterOS 7.25.1 or later.
 - `lease_script` (String) A script that will be executed after a lease is assigned or de-assigned.
 - `lease_time` (String) The time that a client may use the assigned address. The client will try to renew this address after half of this time and will request a new address after the time limit expires.
-- `parent_queue` (String)
-- `relay` (String) The IP address of the relay this DHCP server.
+- `parent_queue` (String) Parent of the dynamic simple queues created for leases with a `rate-limit`.
+- `relay` (String) Which requests the server answers. `0.0.0.0` (default) - only requests from directly connected clients. `255.255.255.255` - requests from any DHCP relay, except those answered by another server that has the address of this relay set. An IP address - only requests from the DHCP relay with this address.
 - `src_address` (String) The address which the DHCP client must send requests to in order to renew an IP address lease.
-- `support_broadband_tr101` (Boolean) Support broadband TR101
+- `support_broadband_tr101` (Boolean) Whether to pass additional Option 82 suboptions to the RADIUS server, as described in RFC 4679 and Broadband Forum TR-101.
 - `use_framed_as_classless` (Boolean) Forward RADIUS Framed-Route as a DHCP Classless-Static-Route to DHCP-client.
 - `use_radius` (String) Whether to use RADIUS server.
 - `use_reconfigure` (Boolean) Allow the server to send Reconfigure (forcerenew) messages to clients, prompting them to renew configuration without waiting for their lease to expire.

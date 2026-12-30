@@ -54,15 +54,11 @@ resource "routeros_ipv6_firewall_mangle" "rule" {
 - `log_prefix` (String) Adds specified text at the beginning of every log message. Applicable if action=log or log=yes configured.
 - `new_connection_mark` (String) Sets a new connection-mark value.
 - `new_dscp` (Number) Sets a new DSCP value for a packet.
-- `new_mss` (String) Sets a new MSS for a packet.  
-	> clamp-to-pmtu feature sets (DF) bit in the IP header to dynamically discover the PMTU of a path.  
-	> Host sends all datagrams on that path with the DF bit set until receives ICMP.  
-	> Destination Unreachable messages with a code meaning "fragmentation needed and DF set".    
-	> Upon receipt of such a message, the source host reduces its assumed PMTU for the path.
+- `new_mss` (String) Sets a new MSS value for a packet: a number or `clamp-to-pmtu`.
 - `new_packet_mark` (String) Sets a new packet-mark value.
 - `new_priority` (String) Sets a new priority for a packet. This can be the VLAN, WMM, DSCP or MPLS EXP priority. This property can also be used to set an internal priority.
 - `new_routing_mark` (String) Sets a new routing-mark value.
-- `new_ttl` (String) Sets a new TTL for a packet.
+- `new_ttl` (String) RouterOS has no `new-ttl` property for IPv6 (it has `new-hop-limit`), so it cannot be used.
 - `nth` (String) Matches every nth packet: nth=2,1 rule will match every first packet of 2, hence, 50% of all the traffic that is matched by the rule
 - `out_bridge_port` (String) Actual interface the packet is leaving the router if the outgoing interface is a bridge. Works only if use-ip-firewall is enabled in bridge settings.
 - `out_bridge_port_list` (String) Set of interfaces defined in interface list. Works the same as out-bridge-port.
@@ -89,7 +85,7 @@ resource "routeros_ipv6_firewall_mangle" "rule" {
 - `tcp_mss` (String) Matches TCP MSS value of an IP packet.
 - `time` (String) Allows to create a filter based on the packets' arrival time and date or, for locally generated packets, departure time and date.
 - `tls_host` (String) Allows matching HTTPS traffic based on TLS SNI hostname.
-- `ttl` (String) Matches packets TTL value.
+- `ttl` (String) RouterOS has no `ttl` matcher for IPv6 (it has `hop-limit`), so it cannot be used.
 
 ### Read-Only
 
@@ -104,5 +100,5 @@ Import is supported using the following syntax:
 #The command for the terminal is -> :put [/ipv6/firewall/mangle get [print show-ids]]
 terraform import routeros_ipv6_firewall_mangle.rule "*0"
 #Or you can import a resource using one of its attributes
-terraform import routeros_ipv6_firewall_mangle.rule "name=xxx"
+terraform import routeros_ipv6_firewall_mangle.rule "comment=xxx"
 ```

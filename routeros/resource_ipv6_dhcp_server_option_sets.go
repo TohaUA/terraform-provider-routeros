@@ -12,14 +12,14 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/
+// https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-server/option/sets/
 func ResourceIpv6DhcpServerOptionSets() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ipv6/dhcp-server/option/sets"),
 		MetaId:           PropId(Id),
 
 		KeyComment: PropCommentRw,
-		KeyName:    PropName("The name of the DHCPv6 option."),
+		KeyName:    PropName("The name of the DHCPv6 option set."),
 		"options": {
 			Type:        schema.TypeSet,
 			Optional:    true,

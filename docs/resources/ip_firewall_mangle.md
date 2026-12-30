@@ -60,9 +60,8 @@ resource "routeros_ip_firewall_mangle" "rule" {
 - `new_connection_mark` (String) Sets a new connection-mark value.
 - `new_dscp` (Number) Sets a new DSCP value for a packet.
 - `new_mss` (String) Sets a new MSS for a packet.
-  * clamp-to-pmtu feature sets (DF) bit in the IP header to dynamically discover the PMTU of a path.
-  * Host sends all datagrams on that path with the DF bit set until receives ICMP.
-  * Destination Unreachable messages with a code meaning `fragmentation needed and DF set`.
+  * `clamp-to-pmtu` sets the (DF) bit in the IP header to dynamically discover the PMTU of a path.
+  * The host sends all datagrams on that path with the DF bit set until it receives ICMP Destination Unreachable messages with a code meaning `fragmentation needed and DF set`.
   * Upon receipt of such a message, the source host reduces its assumed PMTU for the path.
 - `new_packet_mark` (String) Sets a new packet-mark value.
 - `new_priority` (String) Sets a new priority for a packet. This can be the VLAN, WMM, DSCP or MPLS EXP priority. This property can also be used to set an internal priority.
@@ -84,7 +83,7 @@ resource "routeros_ip_firewall_mangle" "rule" {
 - `protocol` (String) Matches particular IP protocol specified by protocol name or number.
 - `psd` (String) Attempts to detect TCP and UDP scans. Parameters are in the following format WeightThreshold, DelayThreshold, LowPortWeight, HighPortWeight.
 - `random` (Number) Matches packets randomly with a given probability.
-- `route_dst` (String) Matches packets with a specific gateway.
+- `route_dst` (String) Specifies the route destination for the `route` action.
 - `routing_mark` (String) Matches packets marked by mangle facility with particular routing mark.
 - `src_address` (String) Matches packets which source is equal to specified IP or falls into a specified IP range.
 - `src_address_list` (String) Matches source address of a packet against user-defined address list.
@@ -110,5 +109,5 @@ Import is supported using the following syntax:
 #The command for the terminal is -> :put [/ip/firewall/mangle get [print show-ids]]
 terraform import routeros_ip_firewall_mangle.rule "*0"
 #Or you can import a resource using one of its attributes
-terraform import routeros_ip_firewall_mangle.rule "name=xxx"
+terraform import routeros_ip_firewall_mangle.rule "comment=xxx"
 ```

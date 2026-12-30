@@ -34,5 +34,5 @@ Import is supported using the following syntax:
 #The command for the terminal is -> :put [/interface/list/member get [print show-ids]]
 terraform import routeros_interface_list_member.list_member "*0"
 #Or you can import a resource using one of its attributes
-terraform import routeros_interface_list_member.list_member "name=xxx"
+terraform import routeros_interface_list_member.list_member "interface=ether1"
 ```

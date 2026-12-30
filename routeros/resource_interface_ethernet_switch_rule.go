@@ -9,7 +9,7 @@ import (
 ???
 */
 
-// https://help.mikrotik.com/docs/display/ROS/Switch+Chip+Features#SwitchChipFeatures-RuleTable
+// https://manual.mikrotik.com/docs/bridging-and-switching/switch-chip-features/#rule-table
 func ResourceInterfaceEthernetSwitchRule() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/ethernet/switch/rule"),
@@ -23,8 +23,8 @@ func ResourceInterfaceEthernetSwitchRule() *schema.Resource {
 		"copy_to_cpu": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "Whether to send a frame copy to switch CPU port from a frame with matching MAC destination address " +
-				"(matching destination or source address for CRS3xx series switches).",
+			Description: "Clones the matching packet and " +
+				"sends it to the CPU.",
 		},
 		"dst_address": {
 			Type:        schema.TypeString,
@@ -44,7 +44,7 @@ func ResourceInterfaceEthernetSwitchRule() *schema.Resource {
 		"dst_port": {
 			Type:         schema.TypeInt,
 			Optional:     true,
-			Description:  "Matching destination protocol port number or range.",
+			Description:  "Matching destination protocol port number.",
 			ValidateFunc: Validation64k,
 		},
 		"dscp": {
@@ -67,8 +67,8 @@ func ResourceInterfaceEthernetSwitchRule() *schema.Resource {
 		"mirror": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "Whether to send a frame copy to mirror-target port from a frame with matching MAC destination address " +
-				"(matching destination or source address for CRS3xx series switches).",
+			Description: "Clones the matching packet and sends it to " +
+				"the mirror-target port.",
 		},
 		"mirror_ports": {
 			Type:     schema.TypeSet,
@@ -93,15 +93,16 @@ func ResourceInterfaceEthernetSwitchRule() *schema.Resource {
 			Type:     schema.TypeInt,
 			Optional: true,
 			Description: "Changes the VLAN ID to the specified value or adds a new VLAN tag if one was not already present " +
-				"(the property only applies to the Atheros8316, and 88E6393X switch chips).",
+				"(the property only applies to the Marvell Prestera, Atheros8316 and 88E6393X switch chips). On Marvell Prestera and 88E6393X " +
+				"it requires vlan-filtering=yes on the bridge.",
 			ValidateFunc:     validation.IntBetween(0, 4094),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"new_vlan_priority": {
 			Type:     schema.TypeInt,
 			Optional: true,
-			Description: "Changes the VLAN priority field (priority code point, the property only applies to Atheros8327, QCA8337 " +
-				"and Atheros8316 switch chips).",
+			Description: "Changes the VLAN priority field (priority code point, the property only applies to Marvell Prestera, Atheros8327, QCA8337 " +
+				"and Atheros8316 switch chips). On Marvell Prestera it requires vlan-filtering=yes on the bridge.",
 			ValidateFunc:     validation.IntBetween(0, 7),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
@@ -122,8 +123,8 @@ func ResourceInterfaceEthernetSwitchRule() *schema.Resource {
 		"rate": {
 			Type:     schema.TypeInt,
 			Optional: true,
-			Description: "Sets ingress traffic limitation (bits per second) for matched traffic, can only be applied to the first 32 rule slots " +
-				"(the property only applies to Atheros8327/QCA8337 switch chips).",
+			Description: "Sets ingress traffic limitation (bits per second) for matched traffic. On the Atheros8327 and QCA8337 " +
+				"switch chips, only the first 32 rule slots can use it.",
 			ValidateFunc:     validation.IntAtLeast(0),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
@@ -150,7 +151,7 @@ func ResourceInterfaceEthernetSwitchRule() *schema.Resource {
 		"src_port": {
 			Type:         schema.TypeInt,
 			Optional:     true,
-			Description:  "Matching source protocol port number or range.",
+			Description:  "Matching source protocol port number.",
 			ValidateFunc: Validation64k,
 		},
 		"switch": {
@@ -167,11 +168,12 @@ func ResourceInterfaceEthernetSwitchRule() *schema.Resource {
 		"vlan_header": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Matching VLAN header, whether the VLAN header is present or not (the property only applies to the " +
-				"Atheros8316, Atheros8327, QCA8337, 88E6393X switch chips).",
+			Description: "Matching VLAN header, whether the VLAN header is present or not (the property only applies to the Marvell Prestera, " +
+				"Atheros8316, Atheros8327, QCA8337 and 88E6393X switch chips). On Marvell Prestera and 88E6393X it requires " +
+				"vlan-filtering=yes on the bridge.",
 			ValidateFunc: validation.StringInSlice([]string{"not-present", "present"}, false),
 		},
-		KeyVlanId: PropVlanIdRw("Matching VLAN ID (the property only applies to the Atheros8316, Atheros8327, QCA8337, 88E6393X switch chips).", false),
+		KeyVlanId: PropVlanIdRw("Matching VLAN ID (the property only applies to the Marvell Prestera, Atheros8316, Atheros8327, QCA8337 and 88E6393X switch chips). On Marvell Prestera and 88E6393X it requires vlan-filtering=yes on the bridge.", false),
 		"vlan_priority": {
 			Type:         schema.TypeInt,
 			Optional:     true,

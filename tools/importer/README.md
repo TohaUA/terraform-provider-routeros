@@ -17,6 +17,14 @@ If neither `ROS_PASSWORD` nor `MIKROTIK_PASSWORD` is set (or is empty), the tool
 
 The tool searches for each entry by its main fields. If several entries have the same values there, it also uses the other exported fields, except sensitive ones. If this does not leave exactly one entry, the import ID is `?`, and a warning and a comment above the `import` block name the problem. Set this ID by hand before you run Terraform.
 
+## Check the result
+
+Check the generated file before you use it:
+
+- `id = "?"` means that the tool did not find a single matching object, see [Import IDs](#import-ids).
+- A required attribute that the export does not have gets a placeholder: `"?"`, `false`, `0` or `[]`, depending on its type. The log has no message about it.
+- `hosturl` is `https://` followed by the value of `-host`. If you gave an SSH port there, remove it.
+
 ## Flags
 
 | Flag | Default | Description |
@@ -31,7 +39,7 @@ The tool searches for each entry by its main fields. If several entries have the
 ## Environment Variables
 
 - `ROS_PASSWORD`: SSH login password (checked first).
-- `MIKROTIK_PASSWORD`: Fallback SSH login password if `ROS_PASSWORD` is unset or empty.
+- `MIKROTIK_PASSWORD`: Fallback SSH login password if `ROS_PASSWORD` is unset or empty. Only this tool reads it. The provider reads only `ROS_PASSWORD`.
 
 ## SSH Host Key Verification
 
@@ -42,5 +50,7 @@ ssh-keyscan -t ed25519 192.168.88.1 >> ~/.ssh/known_hosts
 # Or inspect the fingerprint first and pass -host-key-fingerprint:
 ssh-keyscan -t ed25519 192.168.88.1 | ssh-keygen -lf -
 ```
+
+`ssh-keyscan` does not prove that the key belongs to the router. Compare the fingerprint with `host-key-fingerprint` in `/ip/ssh/print` on the router. A router that was upgraded from an older RouterOS version can still have an RSA host key: use `-t rsa` if the command prints no key. See [SSH](https://manual.mikrotik.com/docs/management-tools/ssh/) in the manual.
 
 Use `-insecure-ignore-host-key` only in trusted, isolated lab environments.

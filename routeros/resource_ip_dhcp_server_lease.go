@@ -5,7 +5,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
 
-// ResourceDhcpServerLease https://wiki.mikrotik.com/wiki/Manual:IP/DHCP_Server
+// ResourceDhcpServerLease https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/lease/
 func ResourceDhcpServerLease() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/dhcp-server/lease"),
@@ -132,7 +132,7 @@ func ResourceDhcpServerLease() *schema.Resource {
 		"insert_queue_before": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Specify where to place dynamic simple queue entries for static DCHP leases with " +
+			Description: "Specify where to place dynamic simple queue entries for static DHCP leases with " +
 				"rate-limit parameter set.",
 		},
 		"last_seen": {
@@ -142,7 +142,7 @@ func ResourceDhcpServerLease() *schema.Resource {
 		"lease_time": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "Time that the client may use the address. If set to 0s lease will never expire.",
+			Description: "Lease time for this client. When it is not set or is `0s`, the `lease_time` of the DHCP server is used.",
 		},
 		"mac_address": {
 			Type:             schema.TypeString,

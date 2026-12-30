@@ -22,7 +22,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/CAPsMAN
+// https://manual.mikrotik.com/docs/wireless/abgn/capsman/ap-controller-capsman/#provisioning
 func ResourceCapsManProvisioning() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/caps-man/provisioning"),

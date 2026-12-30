@@ -21,7 +21,7 @@ resource "routeros_queue_tree" "test" {
 
 ### Optional
 
-- `bucket_size` (String)
+- `bucket_size` (String) Size of the HTB token bucket as a multiple of `max_limit`.
 - `burst_limit` (String) Maximal data rate which can be reached while the burst is active.
 - `burst_threshold` (String) When average data rate is below this value - burst is allowed, as soon as average data rate reach this value - burst is denied (basically this is burst on/off switch). For optimal burst behavior this value should above `limit-at` value and below `max-limit` value.
 - `burst_time` (String) Period of time, in seconds, over which the average data rate is calculated. This is NOT the time of actual burst.
@@ -29,7 +29,7 @@ resource "routeros_queue_tree" "test" {
 - `disabled` (Boolean)
 - `limit_at` (String) Normal data rate that is guaranteed to a target.
 - `max_limit` (String) Maximal data rate that is allowed for a target to reach.
-- `packet_mark` (Set of String) Allows to use marked packets from `/ip firewall mangle`. Take look at this packet flow diagram. You need to make sure that packets are marked before the simple queues (before global-in HTB queue).
+- `packet_mark` (Set of String) Allows to use marked packets from `/ip firewall mangle`. `no-mark` takes the packets that have no packet mark. Leave it empty on a queue that has child queues.
 - `priority` (Number) Prioritize one child queue over other child queue. Does not work on parent queues (if queue has at least one child). One is the highest, eight is the lowest priority. Child queue with higher priority will have chance to reach its `max-limit` before child with lower priority. Priority have nothing to do with bursts.
 - `queue` (String) Choose the type of the queue.
 
@@ -44,7 +44,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/queue/tree get [print show-ids]]
-terraform import routeros_queue_tree.test *1000000
+terraform import routeros_queue_tree.test "*1000000"
 #Or you can import a resource using one of its attributes
 terraform import routeros_queue_tree.test "name=server"
 ```

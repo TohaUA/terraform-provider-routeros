@@ -19,7 +19,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/WiFi#WiFi-AAAproperties
+// https://manual.mikrotik.com/docs/cli-reference/interface/wifi/aaa/
 func ResourceWifiAaa() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/wifi/aaa"),

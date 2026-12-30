@@ -4,7 +4,7 @@ Resource for managing CRS (Cloud Router Switch) series device properties.
 ## Example Usage
 ```terraform
 resource "routeros_interface_ethernet_switch_crs_vlan" "test" {
-  ports   = ["ether1"]
+  ports   = "ether1"
   vlan_id = 10
 }
 ```
@@ -20,7 +20,7 @@ resource "routeros_interface_ethernet_switch_crs_vlan" "test" {
 
 - `comment` (String)
 - `disabled` (Boolean)
-- `flood` (Boolean) Enables or disables forced VLAN flooding per VLAN. If the feature is enabled, the result of the destination MAC lookup in the UFDB or MFDB is ignored,and the packet is forced to flood in the VLAN.
+- `flood` (Boolean) Enables or disables forced VLAN flooding per VLAN. If the feature is enabled, the result of the destination MAC lookup in the UFDB or MFDB is ignored, and the packet is forced to flood in the VLAN.
 - `ingress_mirror` (Boolean) Enable the ingress mirror per VLAN to support the VLAN-based mirror function.
 - `learn` (Boolean) Enables or disables source MAC learning for VLAN.
 - `ports` (String) Member ports of the VLAN.
@@ -39,7 +39,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/interface/ethernet/switch/vlan get [print show-ids]]
-terraform import routeros_interface_ethernet_switch_crs_vlan.test *3
+terraform import routeros_interface_ethernet_switch_crs_vlan.test "*3"
 #Or you can import a resource using one of its attributes
 terraform import routeros_interface_ethernet_switch_crs_vlan.test "comment=xxx"
 ```

@@ -16,7 +16,7 @@ import (
 ]
 */
 
-// https://help.mikrotik.com/docs/display/ROS/
+// https://manual.mikrotik.com/docs/cli-reference/routing/bgp/evpn/
 func ResourceRoutingBgpEvpn() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/routing/bgp/evpn"),
@@ -77,7 +77,7 @@ func ResourceRoutingBgpEvpn() *schema.Resource {
 		"vni": {
 			Type:        schema.TypeInt,
 			Optional:    true,
-			Description: "Range of Virtual Network Identifiers.",
+			Description: "Virtual Network Identifier (VNI) that this entry controls.",
 		},
 		"vrf": {
 			Type:        schema.TypeString,

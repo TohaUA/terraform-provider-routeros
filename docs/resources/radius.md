@@ -20,10 +20,10 @@ resource "routeros_radius" "user_manager" {
 
 > **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
 
-- `accounting_backup` (Boolean) An option whether the configuration is for the backup RADIUS server.
+- `accounting_backup` (Boolean) Whether the RADIUS server gets a copy of every accounting request of its services, in addition to the server that answers. Such a server gets no authentication requests.
 - `accounting_port` (Number) RADIUS server port used for accounting.
 - `authentication_port` (Number) RADIUS server port used for authentication.
-- `called_id` (String) RADIUS calling station identifier.
+- `called_id` (String) The RADIUS server is used only for requests with this Called-Station-Id. For PPPoE it is the service name, for PPTP and L2TP the IP address of the server.
 - `certificate` (String) Certificate to use for communication with RADIUS Server with RadSec enabled.
 - `comment` (String)
 - `disabled` (Boolean)
@@ -48,7 +48,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/radius get [print show-ids]]
-terraform import routeros_radius.user_manager *1
+terraform import routeros_radius.user_manager "*1"
 #Or you can import a resource using one of its attributes
-terraform import routeros_radius.user_manager "name=xxx"
+terraform import routeros_radius.user_manager "address=127.0.0.1"
 ```

@@ -5,7 +5,7 @@
 ```terraform
 resource "routeros_interface_ethernet_switch_host" "test" {
   switch      = "switch1"
-  mac_address = "00:00:00:00:00:00"
+  mac_address = "00:00:5E:00:53:01"
   ports       = ["ether1"]
   mirror      = true
 }
@@ -17,7 +17,7 @@ resource "routeros_interface_ethernet_switch_host" "test" {
 ### Required
 
 - `mac_address` (String) Host's MAC address.
-- `ports` (List of String) Name of the interface, static MAC address can be mapped to more that one port, including switch CPU port.
+- `ports` (List of String) Name of the interface, static MAC address can be mapped to more than one port, including switch CPU port.
 - `switch` (String) Name of the switch to which the MAC address is going to be assigned to.
 
 ### Optional
@@ -40,7 +40,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/interface/ethernet/switch/host get [print show-ids]]
-terraform import routeros_interface_ethernet_switch_host.test *0
+terraform import routeros_interface_ethernet_switch_host.test "*0"
 #Or you can import a resource using one of its attributes
-terraform import routeros_interface_ethernet_switch_host.test "name=xxx"
+terraform import routeros_interface_ethernet_switch_host.test "mac_address=00:00:5E:00:53:01"
 ```

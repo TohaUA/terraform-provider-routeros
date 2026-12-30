@@ -14,7 +14,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/117145608/SMB
+// https://manual.mikrotik.com/docs/cli-reference/ip/smb/
 func ResourceIpSMB() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/smb"),

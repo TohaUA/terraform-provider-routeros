@@ -18,22 +18,22 @@ resource "routeros_ip_dhcp_client" "client" {
 ### Optional
 
 - `add_default_route` (String) Whether to install default route in routing table received from DHCP server.
-- `allow_reconfigure` (Boolean)
+- `allow_reconfigure` (Boolean) Whether to accept Reconfigure (FORCERENEW) messages from the DHCP server. On such a message, the client renews its lease immediately.
 - `check_gateway` (String) Method on how to check gateway reachability.
 - `comment` (String)
 - `default_route_distance` (Number) Distance of default route. Applicable if add-default-route is set to yes.
-- `default_route_tables` (Set of String) Default route tables.
+- `default_route_tables` (Set of String) Routing tables to add the default route to, as `table` or `table:distance` entries.
 - `dhcp_options` (String) Options that are sent to the DHCP server.
 - `disabled` (Boolean)
 - `dscp` (Number) Sets the DSCP (Differentiated Services Code Point) value for outgoing DHCP client packets. This value is part of the IP header and is used to indicate the desired Quality of Service (QoS) level for network traffic.
-- `script` (String) A script.
+- `script` (String) Script that runs when the client gets a lease and when it loses or releases the lease.
 - `use_broadcast` (String) Whether to set broadcast bit in DHCPDISCOVER and DHCPREQUEST messages.
     -  `always` - broadcast bit is set always
     -  `both` - broadcast bit is set only first 15 seconds
     -  `never` - broadcast bit is not set
-- `use_peer_dns` (Boolean) Whether to accept the DNS settings advertised by DHCP Server (will override the settings put in the /ip dns submenu).
+- `use_peer_dns` (Boolean) Whether to use the DNS servers received from the DHCP server. They are added to the dynamic servers of `/ip/dns`.
 - `use_peer_ntp` (Boolean) Whether to accept the NTP settings advertised by DHCP Server (will override the settings put in the /system ntp client submenu).
-- `use_reconfigure` (Boolean) Allow the server to send Reconfigure messages to clients, prompting them to renew or update their configuration without waiting for their lease to expire.
+- `use_reconfigure` (Boolean) The RouterOS DHCP client has no such property. Use `allow_reconfigure` to accept Reconfigure messages from the DHCP server.
 - `vlan_priority` (Number) If the DHCP client is running on a VLAN interface (`/interface/vlan`), you can specify the Priority Code Point (PCP) value. PCP is a 3-bit field in the VLAN header used to mark the priority of packets within a VLAN, allowing traffic to be prioritized accordingly. This setting applies only to VLAN interfaces and affects the priority of outgoing DHCP client packets.
 
 ### Read-Only
@@ -45,7 +45,7 @@ resource "routeros_ip_dhcp_client" "client" {
 - `gateway` (String) The IP address of the gateway which is assigned by DHCP server.
 - `id` (String) The ID of this resource.
 - `invalid` (Boolean)
-- `name` (String) The name of the DHCP client, derived by RouterOS 7.24 from the interface the client runs on. Read-only; the property is not covered by the MikroTik DHCP documentation.
+- `name` (String) Name of the DHCP client. RouterOS generates it, for example `client1`. Read-only in this provider.
 - `primary_dns` (String) The IP address of the first DNS resolver, that was assigned by the DHCP server.
 - `primary_ntp` (String) The IP address of the primary NTP server, assigned by the DHCP server.
 - `secondary_dns` (String) The IP address of the second DNS resolver, assigned by the DHCP server.

@@ -21,7 +21,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/ZeroTier#ZeroTier-Parameters
+// https://manual.mikrotik.com/docs/cli-reference/zerotier/
 func ResourceZerotier() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/zerotier"),
@@ -33,7 +33,7 @@ func ResourceZerotier() *schema.Resource {
 		"identity": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "The 40-bit unique instance address.",
+			Description:      "The identity of the instance: its ZeroTier address (the first ten characters), the public key and the secret key.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"identity_public": {

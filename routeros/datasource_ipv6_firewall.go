@@ -14,6 +14,9 @@ func DatasourceIPv6Firewall() *schema.Resource {
 		ReadContext: datasourceIPv6FirewallFilterRead,
 		Description: `This datasource contains all supported firewall resources:
 - rules (aka filter)
+
+At least one rules block is required. The schema also has the blocks mangle and nat, but the provider does not read
+these tables: the blocks return no rules.
 `,
 		Schema: map[string]*schema.Schema{
 			MetaSkipFields: PropSkipFields("packets"),

@@ -22,7 +22,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/pages/viewpage.action?pageId=1409149#APController(CAPsMAN)-CAPtoCAPsMANConnection
+// https://manual.mikrotik.com/docs/wireless/abgn/capsman/ap-controller-capsman/#how-a-cap-connects-to-capsman
 func ResourceInterfaceWirelessCap() *schema.Resource {
 
 	resSchema := map[string]*schema.Schema{

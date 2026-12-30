@@ -16,7 +16,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/LEDs
+// https://manual.mikrotik.com/docs/cli-reference/system/leds/
 func ResourceSystemLed() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/system/leds"),
@@ -40,7 +40,7 @@ func ResourceSystemLed() *schema.Resource {
 		"modem_signal_treshold": {
 			Type:             schema.TypeInt,
 			Optional:         true,
-			Description:      "An option to set the signal strength threshold for the modem LED.",
+			Description:      "The name of this attribute is misspelled: the RouterOS property is `modem-signal-threshold`, so this attribute cannot be used.",
 			ValidateFunc:     validation.IntBetween(-113, -51),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},

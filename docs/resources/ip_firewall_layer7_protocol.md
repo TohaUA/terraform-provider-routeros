@@ -15,7 +15,7 @@ resource "routeros_ip_firewall_layer7_protocol" "test" {
 ### Optional
 
 - `name` (String) Descriptive name of l7 pattern used by configuration in firewall rules.
-- `regexp` (String) POSIX compliant regular expression is used to match a pattern.
+- `regexp` (String) Regular expression that is matched against the payload of the connection. POSIX character classes, such as `[[:digit:]]`, do not work; use character ranges, such as `[0-9]`.
 
 ### Read-Only
 
@@ -26,7 +26,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/ip/firewall/layer7-protocol get [print show-ids]]
-terraform import routeros_ip_firewall_layer7_protocol.test *3
+terraform import routeros_ip_firewall_layer7_protocol.test "*3"
 #Or you can import a resource using one of its attributes
 terraform import routeros_ip_firewall_layer7_protocol.test "name=xxx"
 ```

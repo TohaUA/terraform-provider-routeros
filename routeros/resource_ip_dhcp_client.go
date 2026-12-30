@@ -5,7 +5,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
 
-// ResourceDhcpClient https://help.mikrotik.com/docs/display/ROS/DHCP#DHCP-DHCPClient
+// ResourceDhcpClient https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-client/
 func ResourceDhcpClient() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/dhcp-client"),
@@ -26,7 +26,7 @@ func ResourceDhcpClient() *schema.Resource {
 		"allow_reconfigure": {
 			Type:             schema.TypeBool,
 			Optional:         true,
-			Description:      "",
+			Description:      "Whether to accept Reconfigure (FORCERENEW) messages from the DHCP server. On such a message, the client renews its lease immediately.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"check_gateway": {
@@ -54,7 +54,7 @@ func ResourceDhcpClient() *schema.Resource {
 		"default_route_tables": {
 			Type:        schema.TypeSet,
 			Optional:    true,
-			Description: "Default route tables.",
+			Description: "Routing tables to add the default route to, as `table` or `table:distance` entries.",
 			Elem: &schema.Schema{
 				Type: schema.TypeString,
 			},
@@ -97,8 +97,8 @@ func ResourceDhcpClient() *schema.Resource {
 		"name": {
 			Type:     schema.TypeString,
 			Computed: true,
-			Description: "The name of the DHCP client, derived by RouterOS 7.24 from the interface the client runs on. " +
-				"Read-only; the property is not covered by the MikroTik DHCP documentation.",
+			Description: "Name of the DHCP client. RouterOS generates it, for example " +
+				"`client1`. Read-only in this provider.",
 		},
 		"primary_dns": {
 			Type:        schema.TypeString,
@@ -113,7 +113,7 @@ func ResourceDhcpClient() *schema.Resource {
 		"script": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "A script.",
+			Description: "Script that runs when the client gets a lease and when it loses or releases the lease.",
 		},
 		"secondary_dns": {
 			Type:        schema.TypeString,
@@ -142,8 +142,8 @@ func ResourceDhcpClient() *schema.Resource {
 			Type:     schema.TypeBool,
 			Optional: true,
 			Default:  true,
-			Description: "Whether to accept the DNS settings advertised by DHCP Server (will override the settings " +
-				"put in the /ip dns submenu).",
+			Description: "Whether to use the DNS servers received from the DHCP server. They are added to the dynamic servers of " +
+				"`/ip/dns`.",
 		},
 		"use_peer_ntp": {
 			Type:     schema.TypeBool,
@@ -155,8 +155,8 @@ func ResourceDhcpClient() *schema.Resource {
 		"use_reconfigure": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "Allow the server to send Reconfigure messages to clients, prompting them to renew or " +
-				"update their configuration without waiting for their lease to expire.",
+			Description: "The RouterOS DHCP client has no such property. Use `allow_reconfigure` to accept Reconfigure messages " +
+				"from the DHCP server.",
 		},
 		"vlan_priority": {
 			Type:     schema.TypeInt,

@@ -27,7 +27,7 @@ import (
 ]
 */
 
-// ResourceIPv6DhcpClient https://help.mikrotik.com/docs/display/ROS/DHCP#DHCP-DHCPv6Client
+// ResourceIPv6DhcpClient https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-client/
 func ResourceIPv6DhcpClient() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ipv6/dhcp-client"),
@@ -133,9 +133,9 @@ func ResourceIPv6DhcpClient() *schema.Resource {
 		"pool_prefix_length": {
 			Type:     schema.TypeInt,
 			Optional: true,
-			Description: "Prefix length parameter that will be set for IPv6 pool in which received IPv6 prefix is " +
-				"added. Prefix length must be greater than the length of the received prefix, otherwise, prefix-length " +
-				"will be set to received prefix length + 8 bits.",
+			Description: "Prefix length that the pool with the received IPv6 prefix hands out, for example `64`. It must be equal " +
+				"to or longer than the received prefix. When it is not set, the length is chosen automatically, for " +
+				"example `64` for a received `/56`.",
 			ValidateFunc: validation.IntBetween(0, 128),
 		},
 		"prefix": {
@@ -188,8 +188,8 @@ func ResourceIPv6DhcpClient() *schema.Resource {
 			Computed: true,
 			Description: "Shows the status of DHCPv6 Client:" +
 				"\n  * stopped - dhcpv6 client is stopped" +
-				"\n  * searching - sending `solicit` and trying to get `advertise`  Shows actual (resolved) gateway and " +
-				"interface that will be used for packet forwarding.requesting - sent `request` waiting for `reply`" +
+				"\n  * searching - sending `solicit` and trying to get `advertise`" +
+				"\n  * requesting - sent `request` waiting for `reply`" +
 				"\n  * bound - received `reply`. Prefix assigned." +
 				"\n  * renewing - sent `renew`, waiting for `reply`" +
 				"\n  * rebinding - sent `rebind`, waiting for `reply`" +

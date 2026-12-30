@@ -63,8 +63,8 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/BGP#BGP-ConnectionMenu
-// https://help.mikrotik.com/docs/spaces/ROS/pages/331612228/routing+bgp
+// https://manual.mikrotik.com/docs/cli-reference/routing/bgp/connection/
+// https://manual.mikrotik.com/docs/user-guides/routing-and-networking-protocols/unicast/bgp/
 func ResourceRoutingBgpConnection() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath:   PropResourcePath("/routing/bgp/connection"),
@@ -275,7 +275,7 @@ func ResourceRoutingBgpConnection() *schema.Resource {
 			Type:             schema.TypeString,
 			Optional:         true,
 			Default:          "3m",
-			Description:      "How long to keep the BGP session open after the last received 'keepalive' message.",
+			Description:      "Interval between the keepalive messages. This provider sends `3m` when it is not set. The usual value is 1/3 of `hold_time`.",
 			DiffSuppressFunc: TimeEqual,
 		},
 		"listen": {
@@ -287,7 +287,7 @@ func ResourceRoutingBgpConnection() *schema.Resource {
 		"local": {
 			Type:        schema.TypeList,
 			Optional:    true,
-			Description: "A group of parameters associated with BGP input.",
+			Description: "A group of parameters associated with the local side of the connection.",
 			MaxItems:    1,
 			Elem: &schema.Resource{
 				Schema: map[string]*schema.Schema{
@@ -299,7 +299,7 @@ func ResourceRoutingBgpConnection() *schema.Resource {
 					"default_address": {
 						Type:        schema.TypeString,
 						Computed:    true,
-						Description: "",
+						Description: "Local address that the router chose for the connection when `address` is not set.",
 					},
 					"port": {
 						Type:         schema.TypeInt,
@@ -480,7 +480,7 @@ func ResourceRoutingBgpConnection() *schema.Resource {
 		"remote": {
 			Type:        schema.TypeList,
 			Optional:    true,
-			Description: "A group of parameters associated with BGP input.",
+			Description: "A group of parameters associated with the remote side of the connection.",
 			MaxItems:    1,
 			Elem: &schema.Resource{
 				Schema: map[string]*schema.Schema{
@@ -504,7 +504,7 @@ func ResourceRoutingBgpConnection() *schema.Resource {
 					"port": {
 						Type:         schema.TypeInt,
 						Optional:     true,
-						Description:  "Local connection port.",
+						Description:  "Remote connection port.",
 						Default:      179,
 						ValidateFunc: Validation64k,
 					},
@@ -559,7 +559,7 @@ func ResourceRoutingBgpConnection() *schema.Resource {
 	}
 
 	return &schema.Resource{
-		Description: "> [!WARNING] Using this resource you may happen unexpected behavior, for example, some of the attributes " +
+		Description: "~> **Warning** This resource can behave unexpectedly, for example, some of the attributes " +
 			"may not be removable after adding them to the TF configuration. Please report this to GitHub and it " +
 			"may be possible to fix it. Use the resource at your own risk as it is!",
 		CreateContext: DefaultCreate(resSchema),

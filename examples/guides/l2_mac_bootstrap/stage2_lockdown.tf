@@ -2,7 +2,7 @@ terraform {
   required_version = ">= 1.11.0"
   required_providers {
     routeros = {
-      source = "terraform-routeros/routeros"
+      source = "TohaUA/routeros"
     }
   }
 }

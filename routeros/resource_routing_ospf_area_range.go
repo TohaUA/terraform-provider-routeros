@@ -17,7 +17,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/331612216/routing+ospf#id-/routing/ospf-/routing/ospf/area/range
+// https://manual.mikrotik.com/docs/cli-reference/routing/ospf/area/range/
 func ResourceRoutingOspfAreaRange() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/routing/ospf/area/range"),
@@ -38,7 +38,7 @@ func ResourceRoutingOspfAreaRange() *schema.Resource {
 		"cost": {
 			Type:     schema.TypeInt,
 			Optional: true,
-			Description: "The cost of the summary LSA this range will createdefault - use the largest cost of all routes " +
+			Description: "The cost of the summary LSA this range will create. Default - use the largest cost of all routes " +
 				"used (i.e. routes that fall within this range).",
 		},
 		KeyDisabled: PropDisabledRw,

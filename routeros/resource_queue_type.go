@@ -35,8 +35,8 @@ var cakeOverheadSchemes = []string{
   },
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/328088/Queues#Queues-QueueTypes
-// https://wiki.mikrotik.com/Manual:Queue#Queue_Types
+// https://manual.mikrotik.com/docs/cli-reference/queue/type/
+// https://manual.mikrotik.com/docs/firewall-and-quality-of-service/queues/queue-types/
 func ResourceQueueType() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/queue/type"),
@@ -98,7 +98,7 @@ func ResourceQueueType() *schema.Resource {
 		"red_min_threshold": {
 			Type:             schema.TypeInt,
 			Optional:         true,
-			Description:      "Average queue size in bytes.",
+			Description:      "Average queue size, in packets, at which RED starts to drop packets at random.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		// SFQ
@@ -277,7 +277,7 @@ func ResourceQueueType() *schema.Resource {
 		"cake_ack_filter": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "",
+			Description:      "Whether CAKE removes redundant TCP acknowledgments: `none`, `filter` or `aggressive`.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"cake_atm": {
@@ -315,7 +315,7 @@ func ResourceQueueType() *schema.Resource {
 		"cake_flowmode": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "\n  * `flowblind` - Disables flow isolation; all traffic passes through a single queue for each tin." +
+			Description: "How CAKE separates traffic into queues:\n  * `flowblind` - Disables flow isolation; all traffic passes through a single queue for each tin." +
 				"\n  * `srchost` - Flows are defined only by source address." +
 				"\n  * `dsthost` Flows are defined only by destination address." +
 				"\n  * `hosts` - Flows are defined by source-destination host pairs. This is host isolation, rather " +
@@ -329,13 +329,8 @@ func ResourceQueueType() *schema.Resource {
 				"\n  * `dual-dsthost` Flows are defined by the 5-tuple, and fairness is applied first over destination " +
 				"addresses, then over individual flows. Good for use on ingress traffic to a LAN from the internet, " +
 				"where it'll prevent any LAN host from monopolizing the downlink, regardless of the number of flows they use." +
-				"\n  * `triple-isolate` - Flows are defined by the 5-tuple, and fairness is applied over source *and* " +
-				"destination addresses intelligently (ie. not merely by host-pairs), and also over individual flows." +
-				"\n  * `nat` Instructs Cake to perform a NAT lookup before applying flow- isolation rules, to determine " +
-				"the true addresses and port numbers of the packet, to improve fairness between hosts `inside` the NAT. " +
-				"This has no practical effect in `flowblind` or `flows` modes, or if NAT is performed on a different host." +
-				"\n  * `nonat` (default) The cake will not perform a NAT lookup. Flow isolation will be performed using " +
-				"the addresses and port numbers directly visible to the interface Cake is attached to.",
+				"\n  * `triple-isolate` (default) - Flows are defined by the 5-tuple, and fairness is applied over source *and* " +
+				"destination addresses intelligently (ie. not merely by host-pairs), and also over individual flows.",
 			ValidateFunc: validation.StringInSlice([]string{"dsthost", "dual-dsthost", "dual-srchost", "flowblind",
 				"flows", "hosts", "srchost", "triple-isolate"}, false),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
@@ -380,10 +375,11 @@ func ResourceQueueType() *schema.Resource {
 		"cake_rtt_scheme": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "\n  * `datacentre` - For extremely high-performance 10GigE+ networks only. Equivalent to `RTT 100us`." +
+			Description: "Preset for `cake_rtt`:\n  * `datacentre` - For extremely high-performance 10GigE+ networks only. Equivalent to `RTT 100us`." +
 				"\n  * `lan` - For pure Ethernet (not Wi-Fi) networks, at home or in the office. Don't use this when " +
 				"shaping for an Internet access link. Equivalent to `RTT 1ms`." +
-				"\n  * `metro` - For traffic mostly within a single city. Equivalent to `RTT 10ms`. regional For traffic " +
+				"\n  * `metro` - For traffic mostly within a single city. Equivalent to `RTT 10ms`." +
+				"\n  * `regional` - For traffic " +
 				"mostly within a European-sized country. Equivalent to `RTT 30ms`." +
 				"\n  * `internet` (default) This is suitable for most Internet traffic. Equivalent to `RTT 100ms`." +
 				"\n  * `oceanic` - For Internet traffic with generally above-average latency, such as that suffered by " +

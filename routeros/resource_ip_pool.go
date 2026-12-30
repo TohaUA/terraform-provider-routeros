@@ -4,7 +4,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
-// ResourceIPPool https://help.mikrotik.com/docs/display/ROS/IP+Pools
+// ResourceIPPool https://manual.mikrotik.com/docs/cli-reference/ip/pool/
 func ResourceIPPool() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/pool"),

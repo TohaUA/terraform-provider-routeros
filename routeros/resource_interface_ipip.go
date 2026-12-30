@@ -5,7 +5,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
-// ResourceInterfaceIPIP https://wiki.mikrotik.com/wiki/Manual:Interface/IPIP
+// ResourceInterfaceIPIP https://manual.mikrotik.com/docs/virtual-private-networks/ipip/
 func ResourceInterfaceIPIP() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/ipip"),

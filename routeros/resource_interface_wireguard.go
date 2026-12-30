@@ -22,7 +22,7 @@ import (
   }
 */
 
-// ResourceInterfaceWireguard https://help.mikrotik.com/docs/display/ROS/WireGuard
+// ResourceInterfaceWireguard https://manual.mikrotik.com/docs/virtual-private-networks/wireguard/
 func ResourceInterfaceWireguard() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/wireguard"),

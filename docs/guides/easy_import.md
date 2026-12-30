@@ -1,7 +1,11 @@
+---
+page_title: "Import existing RouterOS configuration"
+---
+
 # Import existing RouterOS configuration
 
 Use import to adopt a RouterOS object into an existing Terraform root. Follow
-the [fork installation instructions](https://github.com/TohaUA/terraform-provider-routeros#installing-the-fork),
+the [installation instructions](https://github.com/TohaUA/terraform-provider-routeros#installing-the-provider),
 initialize the root, and confirm its backend key and provider endpoint before
 importing. Import binds the object to the resource address in that root's state.
 

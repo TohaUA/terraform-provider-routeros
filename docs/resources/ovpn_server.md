@@ -3,6 +3,12 @@ Manage a named OpenVPN server instance on RouterOS 7.25.1. Configure `name` and 
 
 ## Example Usage
 ```terraform
+variable "vpn_user_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
 resource "routeros_ip_pool" "ovpn-pool" {
   name   = "ovpn-pool"
   ranges = ["192.168.77.2-192.168.77.254"]
@@ -36,9 +42,10 @@ resource "routeros_ppp_profile" "test" {
 }
 
 resource "routeros_ppp_secret" "test" {
-  name     = "user-test"
-  password = "123"
-  profile  = routeros_ppp_profile.test.name
+  name                = "user-test"
+  password            = var.vpn_user_password
+  password_wo_version = 1
+  profile             = routeros_ppp_profile.test.name
 }
 
 resource "routeros_ovpn_server" "server" {
@@ -53,7 +60,7 @@ resource "routeros_ovpn_server" "server" {
 # Create the server instance before its static interfaces.
 resource "routeros_interface_ovpn_server" "user1" {
   name       = "ovpn-in1"
-  user       = "user1"
+  user       = routeros_ppp_secret.test.name
   depends_on = [routeros_ovpn_server.server]
 }
 ```
@@ -102,5 +109,9 @@ resource "routeros_interface_ovpn_server" "user1" {
 ## Import
 Import is supported using the following syntax:
 ```shell
-terraform import routeros_openvpn_server.server .
+#The ID can be found via API or the terminal
+#The command for the terminal is -> :put [/interface/ovpn-server/server get [print show-ids]]
+terraform import routeros_ovpn_server.server "*1"
+#Or you can import a resource using one of its attributes
+terraform import routeros_ovpn_server.server "name=site-ovpn"
 ```

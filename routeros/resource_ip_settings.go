@@ -30,7 +30,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/103841817/IP+Settings
+// https://manual.mikrotik.com/docs/cli-reference/ip/settings/
 func ResourceIpSettings() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/settings"),
@@ -47,7 +47,7 @@ func ResourceIpSettings() *schema.Resource {
 		"accept_source_route": {
 			Type:        schema.TypeBool,
 			Optional:    true,
-			Description: "Whether to accept packets with the SRR option. Typically should be enabled on the router.",
+			Description: "Whether to accept packets with the SRR option. Source-routed packets are a known spoofing and security risk: keep this disabled unless your setup requires it.",
 		},
 		"allow_fast_path": {
 			Type:             schema.TypeBool,
@@ -142,8 +142,8 @@ func ResourceIpSettings() *schema.Resource {
 		"route_cache": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "Disable or enable the Linux route cache. Note that disabling the route cache, will also " +
-				"disable the fast path.",
+			Description: "RouterOS has no such property since version " +
+				"7.13, so it cannot be used.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"rp_filter": {
@@ -184,10 +184,10 @@ func ResourceIpSettings() *schema.Resource {
 		"tcp_syncookies": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "end out syncookies when the syn backlog queue of a socket overflows. This is to prevent " +
+			Description: "Send out syncookies when the syn backlog queue of a socket overflows. This is to prevent " +
 				"the common 'SYN flood attack'. syncookies seriously violate TCP protocol, and disallow the use of TCP " +
 				"extensions, which can result in serious degradation of some services (f.e. SMTP relaying), visible not " +
-				"by you, but to your clients and relays, contacting you.",
+				"to you, but to your clients and relays, contacting you.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 	}

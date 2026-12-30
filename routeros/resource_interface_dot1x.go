@@ -5,7 +5,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
 
-// https://help.mikrotik.com/docs/display/ROS/Dot1X#Dot1X-Client
+// https://manual.mikrotik.com/docs/authentication-authorization-accounting/dot1x/#connect-a-routeros-port-as-a-supplicant
 func ResourceInterfaceDot1xClient() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/dot1x/client"),
@@ -68,7 +68,7 @@ func ResourceInterfaceDot1xClient() *schema.Resource {
 	}
 }
 
-// https://help.mikrotik.com/docs/display/ROS/Dot1X#Dot1X-Server
+// https://manual.mikrotik.com/docs/authentication-authorization-accounting/dot1x/#authenticate-the-devices-on-a-port
 func ResourceInterfaceDot1xServer() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/dot1x/server"),

@@ -15,14 +15,14 @@ resource "routeros_routing_bfd_configuration" "test" {
 
 ### Optional
 
-- `address_list` (String) Name of the address list in which users IP address will be added.
+- `address_list` (String) Name of the firewall address list with the neighbor addresses to which this entry applies.
 - `addresses` (Set of String) Set of IP (v4 or v6) addresses or CIDR networks.
 - `disabled` (Boolean)
-- `forbid_bfd` (Boolean)
+- `forbid_bfd` (Boolean) Whether the BFD sessions that match this entry are forbidden.
 - `interfaces` (Set of String) List of interfaces.
-- `min_rx` (String)
-- `min_tx` (String)
-- `multiplier` (Number)
+- `min_rx` (String) Minimum interval between received BFD packets that this router accepts.
+- `min_tx` (String) Desired interval at which this router sends BFD packets to the neighbor.
+- `multiplier` (Number) Detection multiplier. A session goes down when no BFD packet is received for this number of negotiated intervals.
 - `vrf` (String) The VRF table this resource operates on.
 
 ### Read-Only
@@ -35,5 +35,5 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/routing/bfd/configuration get [print show-ids]]
-terraform import routeros_routing_bfd_configuration.test *3
+terraform import routeros_routing_bfd_configuration.test "*3"
 ```
