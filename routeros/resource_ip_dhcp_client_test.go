@@ -24,6 +24,7 @@ func TestAccIpDhcpClientTest_basic(t *testing.T) {
 						Check: resource.ComposeTestCheckFunc(
 							testResourcePrimaryInstanceId(testIpDhcpClientAddress),
 							resource.TestCheckResourceAttr(testIpDhcpClientAddress, "interface", "bridge"),
+							resource.TestCheckResourceAttr(testIpDhcpClientAddress, "add_default_route", "yes"),
 						),
 					},
 				},

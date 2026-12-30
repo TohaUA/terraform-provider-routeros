@@ -68,6 +68,7 @@ func testUpgradesFrom(t *testing.T, version string, cases []upgradeCase) {
 					ProtoV6ProviderFactories: testAccProtoV6ProviderFactories, Config: config, ConfigPlanChecks: nothing,
 				}
 				// One test cannot go back to the released provider after the new code: Terraform has locked another one then.
+				forgotten := false
 				all := map[string][]resource.TestStep{"created": {created, upgraded}}
 				if tc.change != [2]string{} {
 					all["created"] = append(all["created"], resource.TestStep{
@@ -82,10 +83,10 @@ func testUpgradesFrom(t *testing.T, version string, cases []upgradeCase) {
 				if tc.importID != "" {
 					all["imported"] = []resource.TestStep{
 						created,
-						{ExternalProviders: released, Config: providerConfig + forget(tc)},
+						{ExternalProviders: released, Config: providerConfig + forget(tc), PreConfig: func() { forgotten = true }},
 						{
 							ExternalProviders: released,
-							Config:            config + fmt.Sprintf("\nimport {\n  to = %s\n  id = %q\n}\n", tc.importOf, tc.importID),
+							Config:            importing(config, tc),
 							ConfigPlanChecks:  resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{noChange{except: tc.importUpdates}}},
 						},
 						upgraded,
@@ -93,6 +94,17 @@ func testUpgradesFrom(t *testing.T, version string, cases []upgradeCase) {
 				}
 				for name, steps := range all {
 					t.Run(name, func(t *testing.T) {
+						if name == "imported" {
+							// Before the import only the router has the object. The new code imports it and destroys it. If the
+							// import did work, the object is gone by now and this is one more error.
+							t.Cleanup(func() {
+								if t.Failed() && forgotten {
+									resource.Test(t, resource.TestCase{Steps: []resource.TestStep{{
+										ProtoV6ProviderFactories: testAccProtoV6ProviderFactories, Config: importing(config, tc),
+									}}})
+								}
+							})
+						}
 						resource.Test(t, resource.TestCase{
 							PreCheck: func() {
 								testAccPreCheck(t)
@@ -105,6 +117,10 @@ func testUpgradesFrom(t *testing.T, version string, cases []upgradeCase) {
 			})
 		}
 	}
+}
+
+func importing(config string, tc upgradeCase) string {
+	return config + fmt.Sprintf("\nimport {\n  to = %s\n  id = %q\n}\n", tc.importOf, tc.importID)
 }
 
 // inUpgradePart says that a CI job runs the case with this index. part is "upgrade 1/4", or anything else for all cases.
