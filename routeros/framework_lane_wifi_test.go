@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"reflect"
+	"strconv"
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
@@ -477,6 +478,11 @@ var followers = []struct {
 	{"routeros_wifi_cap", "requested_certificate", map[string]cty.Value{"certificate": cty.StringVal("none")}, map[string]cty.Value{"certificate": cty.StringVal("request")}, cty.StringVal("old"), cty.StringVal("new")},
 	{"routeros_wifi_capsman", "generated_ca_certificate", map[string]cty.Value{"ca_certificate": cty.StringVal("none")}, map[string]cty.Value{"ca_certificate": cty.StringVal("auto")}, cty.StringVal("old"), cty.StringVal("new")},
 	{"routeros_wifi_capsman", "generated_certificate", nil, map[string]cty.Value{"certificate": cty.StringVal("auto")}, cty.StringVal("old"), cty.StringVal("new")},
+	{"routeros_wifi_capsman", "generated_ca_certificate", map[string]cty.Value{"certificate": cty.StringVal("none")}, map[string]cty.Value{"certificate": cty.StringVal("auto")}, cty.StringVal("old"), cty.StringVal("new")},
+	{"routeros_wifi_capsman", "generated_ca_certificate", map[string]cty.Value{"enabled": cty.False}, map[string]cty.Value{"enabled": cty.True}, cty.StringVal("old"), cty.StringVal("new")},
+	{"routeros_wifi_capsman", "generated_certificate", map[string]cty.Value{"ca_certificate": cty.StringVal("none")}, map[string]cty.Value{"ca_certificate": cty.StringVal("auto")}, cty.StringVal("old"), cty.StringVal("new")},
+	{"routeros_wifi_capsman", "generated_certificate", map[string]cty.Value{"enabled": cty.False}, map[string]cty.Value{"enabled": cty.True}, cty.StringVal("old"), cty.StringVal("new")},
+	{"routeros_wifi_cap", "requested_certificate", map[string]cty.Value{"enabled": cty.False}, map[string]cty.Value{"enabled": cty.True}, cty.StringVal("old"), cty.StringVal("new")},
 }
 
 func TestWifiReadOnlyAttributesFollowAnUpdate(t *testing.T) {
@@ -510,12 +516,14 @@ func TestWifiReadOnlyAttributesFollowAnUpdate(t *testing.T) {
 	}
 }
 
-// The state has the flags of the router right after an update, so another refresh changes nothing.
+// The state has the flags of the router right after an update, so another refresh changes nothing. The last config makes the
+// interface a virtual one, which changes master. Without a radio inactive is always true, so this proves nothing about it.
 func TestAccWifiFlagsFollowAnUpdate(t *testing.T) {
 	config := func(arguments string) string {
 		return providerConfig + `
 resource "routeros_wifi" "master" {
   name        = "wifi-flags-master"
+  mld_name    = "wifi-flags-master"
   disabled    = true
   mac_address = "02:00:00:00:51:11"
 }
@@ -527,7 +535,7 @@ resource "routeros_wifi" "test" {
 `
 	}
 	testFlagsFollowAnUpdate(t, "/interface/wifi", "routeros_wifi",
-		config("disabled = true"), config("disabled = false"),
+		config("mld_name = \"wifi-flags\"\n  disabled = true"), config("mld_name = \"wifi-flags\"\n  disabled = false"),
 		config("disabled = false\n  master_interface = routeros_wifi.master.name"))
 }
 
@@ -543,6 +551,9 @@ func testFlagsFollowAnUpdate(t *testing.T, menu, typeName string, configs ...str
 					t.Logf("step %d: inactive %q, master %q, running %q, bound %q", i, applied["inactive"], applied["master"], applied["running"], applied["bound"])
 					return nil
 				}}, resource.TestStep{RefreshState: true, Check: func(s *terraform.State) error {
+					if want := strconv.FormatBool(i < len(configs)-1); applied["master"] != want {
+						return fmt.Errorf("step %d: master is %q, want %s", i, applied["master"], want)
+					}
 					for _, flag := range []string{"inactive", "master"} {
 						if got := s.RootModule().Resources[address].Primary.Attributes[flag]; got == "" || got != applied[flag] {
 							return fmt.Errorf("step %d: %s is %q after the update and %q after a refresh", i, flag, applied[flag], got)
