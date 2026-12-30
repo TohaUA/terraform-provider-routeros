@@ -31,8 +31,14 @@ import (
   }
 */
 
+const ospfVirtualLink = "RouterOS 7.25 has this property only in /routing/ospf/interface, which this provider does not support, " +
+	"and refuses the command while it is set. Remove it."
+
 // ResourceRoutingOspfInterfaceTemplate https://manual.mikrotik.com/docs/cli-reference/routing/ospf/interface-template/
 func ResourceRoutingOspfInterfaceTemplate() *schema.Resource {
+	authenticationKeyVersion := PropWriteOnlyVersion("authentication_key")
+	authenticationKeyVersion.Deprecated = "It belongs to authentication_key, which RouterOS 7.25 does not have. Use auth_key_wo_version instead."
+
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath:   PropResourcePath("/routing/ospf/interface-template"),
 		MetaId:             PropId(Id),
@@ -56,14 +62,15 @@ func ResourceRoutingOspfInterfaceTemplate() *schema.Resource {
 			ValidateFunc: validation.IntBetween(0, 255),
 		},
 		"authentication_key": {
-			Type:      schema.TypeString,
-			Optional:  true,
-			Sensitive: true,
-			WriteOnly: true,
+			Type:       schema.TypeString,
+			Optional:   true,
+			Sensitive:  true,
+			WriteOnly:  true,
+			Deprecated: refusedArgument("auth_key"),
 			Description: "The authentication key to be used, should match on all the neighbors of the network segment " +
-				"(for versions before RouterOS 7.x). RouterOS 7 has no such property, use `auth_key`. This is a write-only attribute (not stored in plan or state); increment `authentication_key_wo_version` to update it.",
+				"(for versions before RouterOS 7.x). RouterOS 7 has no such property, so it cannot be used: the apply fails while it is set. Use `auth_key`. This is a write-only attribute (not stored in plan or state); increment `authentication_key_wo_version` to update it.",
 		},
-		"authentication_key_wo_version": PropWriteOnlyVersion("authentication_key"),
+		"authentication_key_wo_version": authenticationKeyVersion,
 		"auth_key": {
 			Type:      schema.TypeString,
 			Optional:  true,
@@ -171,13 +178,15 @@ func ResourceRoutingOspfInterfaceTemplate() *schema.Resource {
 		"vlink_neighbor_id": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "RouterOS 7.25 has no such property in the interface template, so it cannot be used: virtual links are configured in `/routing/ospf/interface`.",
+			Deprecated:  ospfVirtualLink,
+			Description: "RouterOS 7.25 has no such property in the interface template, so it cannot be used: the apply fails while it is set. Virtual links are configured in `/routing/ospf/interface`, which this provider does not support.",
 		},
 		"vlink_transit_area": {
-			Type:     schema.TypeString,
-			Optional: true,
-			Description: "RouterOS 7.25 has no such property in the interface template, so it cannot be used: virtual links are " +
-				"configured in `/routing/ospf/interface`.",
+			Type:       schema.TypeString,
+			Optional:   true,
+			Deprecated: ospfVirtualLink,
+			Description: "RouterOS 7.25 has no such property in the interface template, so it cannot be used: the apply fails while it is set. " +
+				"Virtual links are configured in `/routing/ospf/interface`, which this provider does not support.",
 		},
 		"use_bfd": {
 			Type:             schema.TypeBool,
@@ -190,7 +199,7 @@ func ResourceRoutingOspfInterfaceTemplate() *schema.Resource {
 	return &schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: DefaultUpdate(resSchema),
+		UpdateContext: updateWithoutRemoved(resSchema, "authentication_key", "vlink_neighbor_id", "vlink_transit_area"),
 		DeleteContext: DefaultDelete(resSchema),
 		Importer: &schema.ResourceImporter{
 			StateContext: ImportStateCustomContext(resSchema),

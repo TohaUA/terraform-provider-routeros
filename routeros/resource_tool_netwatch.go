@@ -34,7 +34,7 @@ func ResourceToolNetwatch() *schema.Resource {
 			// TCP
 			"tcp_connect_time",
 			// HTTP, HTTPS
-			"http_status_code", "http_codes",
+			"http_status_code",
 			// DNS
 			"ip", "ip6", "mail_servers", "name_servers",
 		),
@@ -216,17 +216,25 @@ func ResourceToolNetwatch() *schema.Resource {
 			Description:      "Fail threshold for http-resp-time.",
 			DiffSuppressFunc: TimeEqual,
 		},
+		"http_codes": {
+			Type:        schema.TypeString,
+			Optional:    true,
+			Description: "HTTP status codes that count as `up`: codes and ranges from 100 to 599, for example `200-299,404`. If it is not set, the value on the router stays as it is. To remove it, set `\"\"`.",
+			// The provider did not read this property before, so a probe can have a value that no configuration knows.
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+		},
 		"http_code_min": {
 			Type:             schema.TypeInt,
 			Optional:         true,
-			Description:      "RouterOS has no such property, so it cannot be used. RouterOS uses `http-codes` instead, which this resource does not support.",
+			Deprecated:       refusedArgument("http_codes"),
+			Description:      "RouterOS has no such property, so it cannot be used: the apply fails while it is set. Use `http_codes`.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"http_code_max": {
-			Type:     schema.TypeInt,
-			Optional: true,
-			Description: "RouterOS has no such property, so it cannot be used. RouterOS uses `http-codes` instead, which this " +
-				"resource does not support.",
+			Type:             schema.TypeInt,
+			Optional:         true,
+			Deprecated:       refusedArgument("http_codes"),
+			Description:      "RouterOS has no such property, so it cannot be used: the apply fails while it is set. Use `http_codes`.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 

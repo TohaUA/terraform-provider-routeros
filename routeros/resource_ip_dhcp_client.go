@@ -153,9 +153,10 @@ func ResourceDhcpClient() *schema.Resource {
 				"put in the /system ntp client submenu).",
 		},
 		"use_reconfigure": {
-			Type:     schema.TypeBool,
-			Optional: true,
-			Description: "The RouterOS DHCP client has no such property. Use `allow_reconfigure` to accept Reconfigure messages " +
+			Type:       schema.TypeBool,
+			Optional:   true,
+			Deprecated: refusedArgument("allow_reconfigure"),
+			Description: "The RouterOS DHCP client has no such property, so it cannot be used: the apply fails while it is set. Use `allow_reconfigure` to accept Reconfigure messages " +
 				"from the DHCP server.",
 		},
 		"vlan_priority": {
@@ -172,7 +173,7 @@ func ResourceDhcpClient() *schema.Resource {
 	return &schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: DefaultUpdate(resSchema),
+		UpdateContext: updateWithoutRemoved(resSchema, "use_reconfigure"),
 		DeleteContext: DefaultDelete(resSchema),
 		Importer: &schema.ResourceImporter{
 			StateContext: ImportStateCustomContext(resSchema),

@@ -139,6 +139,14 @@ func ResourceIPv6FirewallNat() *schema.Resource {
 		},
 		KeyDynamic: PropDynamicRo,
 		// fragment, hotspot.
+		"hop_limit": {
+			Type:     schema.TypeString,
+			Optional: true,
+			Description: "Matches the hop limit of the IPv6 header, for example `equal:64`. The mode is `equal`, `not-equal`, " +
+				"`less-than` or `greater-than`. If it is not set, the value on the router stays as it is. To remove it, set `\"\"`.",
+			// The provider did not read this property before, so a rule can have a value that no configuration knows.
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+		},
 		"icmp_options": {
 			Type:        schema.TypeString,
 			Optional:    true,
@@ -275,7 +283,8 @@ func ResourceIPv6FirewallNat() *schema.Resource {
 		"randomise_ports": {
 			Type:             schema.TypeBool,
 			Optional:         true,
-			Description:      "RouterOS has no such property for IPv6 NAT, so it cannot be used.",
+			Deprecated:       refusedArgument(""),
+			Description:      "RouterOS has no such property for IPv6 NAT, so it cannot be used: the apply fails while it is set.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"routing_mark": {
@@ -337,7 +346,8 @@ func ResourceIPv6FirewallNat() *schema.Resource {
 		"ttl": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "RouterOS has no `ttl` matcher for IPv6 NAT, so it cannot be used.",
+			Deprecated:  refusedArgument("hop_limit"),
+			Description: "RouterOS has no `ttl` matcher for IPv6 NAT, so it cannot be used: the apply fails while it is set. Use `hop_limit`.",
 		},
 	}
 	resSchema[MetaSetUnsetFields] = firewallOptionalStringUnsetFields(resSchema)
@@ -350,7 +360,7 @@ func ResourceIPv6FirewallNat() *schema.Resource {
 			// resSchema is shared by every invocation, and writing its Default
 			// here raced with concurrent creates, and two overlapping updates
 			// could leave place_before in the shared list for the rest of the run.
-			return ResourceUpdate(ctx, schemaWithSkipFields(resSchema, KeyPlaceBefore), d, m)
+			return ResourceUpdate(ctx, schemaWithSkipFields(withoutRemoved(resSchema, d, "randomise_ports", "ttl"), KeyPlaceBefore), d, m)
 		},
 		DeleteContext: DefaultDelete(resSchema),
 		Importer: &schema.ResourceImporter{

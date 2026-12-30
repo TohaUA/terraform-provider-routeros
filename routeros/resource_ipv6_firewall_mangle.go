@@ -37,6 +37,7 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 			Description: "Action to take if a packet is matched by the rule.",
 			ValidateFunc: validation.StringInSlice([]string{
 				"accept", "add-dst-to-address-list", "add-src-to-address-list", "change-dscp", "change-mss",
+				"change-hop-limit",
 				"change-ttl", "clear-df", "fasttrack-connection", "jump", "log", "mark-connection", "mark-packet",
 				"mark-routing", "passthrough", "return", "route", "set-priority", "sniff-pc", "sniff-tzsp",
 				"strip-ipv4-options",
@@ -156,6 +157,14 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 			Description: "List of destination port numbers or port number ranges.",
 		},
 		KeyDynamic: PropDynamicRo,
+		"hop_limit": {
+			Type:     schema.TypeString,
+			Optional: true,
+			Description: "Matches the hop limit of the IPv6 header, for example `equal:64`. The mode is `equal`, `not-equal`, " +
+				"`less-than` or `greater-than`. If it is not set, the value on the router stays as it is. To remove it, set `\"\"`.",
+			// The provider did not read this property before, so a rule can have a value that no configuration knows.
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+		},
 		"icmp_options": {
 			Type:        schema.TypeString,
 			Optional:    true,
@@ -200,6 +209,13 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 			ValidateFunc: validation.StringMatch(regexp.MustCompile(`^(in|out)\s?,\s?(ipsec|none)$`),
 				"Value must be written in the following format: direction, policy."),
 		},
+		"jump_target": {
+			Type:        schema.TypeString,
+			Optional:    true,
+			Description: "Name of the target chain to jump to. Applicable only if action=jump. If it is not set, the value on the router stays as it is. To remove it, set `\"\"`.",
+			// The provider did not read this property before, so a rule can have a value that no configuration knows.
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+		},
 		"limit": {
 			Type:     schema.TypeString,
 			Optional: true,
@@ -230,6 +246,14 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 			Description:  "Sets a new DSCP value for a packet.",
 			ValidateFunc: validation.IntBetween(0, 63),
 		},
+		"new_hop_limit": {
+			Type:     schema.TypeString,
+			Optional: true,
+			Description: "Sets a new hop limit, for example `set:64`. The mode is `set`, `increment` or `decrement`. Applicable " +
+				"only if action=change-hop-limit. If it is not set, the value on the router stays as it is. To remove it, set `\"\"`.",
+			// The provider did not read this property before, so a rule can have a value that no configuration knows.
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+		},
 		"new_mss": {
 			Type:     schema.TypeString,
 			Optional: true,
@@ -257,7 +281,8 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 		"new_ttl": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "RouterOS has no `new-ttl` property for IPv6 (it has `new-hop-limit`), so it cannot be used.",
+			Deprecated:  refusedArgument("new_hop_limit"),
+			Description: "RouterOS has no `new-ttl` property for IPv6, so it cannot be used: the apply fails while it is set. Use `new_hop_limit`.",
 		},
 		"nth": {
 			Type:     schema.TypeString,
@@ -392,7 +417,8 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 		"ttl": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "RouterOS has no `ttl` matcher for IPv6 (it has `hop-limit`), so it cannot be used.",
+			Deprecated:  refusedArgument("hop_limit"),
+			Description: "RouterOS has no `ttl` matcher for IPv6, so it cannot be used: the apply fails while it is set. Use `hop_limit`.",
 		},
 	}
 	resSchema[MetaSetUnsetFields] = firewallOptionalStringUnsetFields(resSchema)
@@ -405,7 +431,7 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 			// resSchema is shared by every invocation, and writing its Default
 			// here raced with concurrent creates, and two overlapping updates
 			// could leave place_before in the shared list for the rest of the run.
-			return ResourceUpdate(ctx, schemaWithSkipFields(resSchema, KeyPlaceBefore), d, m)
+			return ResourceUpdate(ctx, schemaWithSkipFields(withoutRemoved(resSchema, d, "new_ttl", "ttl"), KeyPlaceBefore), d, m)
 		},
 		DeleteContext: DefaultDelete(resSchema),
 		Importer: &schema.ResourceImporter{

@@ -75,12 +75,13 @@ func ResourceRoutingBgpTemplate() *schema.Resource {
 				"43, then as configuration should be as =43/34.",
 		},
 		"as_override": {
-			Type:     schema.TypeBool,
-			Optional: true,
+			Type:       schema.TypeBool,
+			Optional:   true,
+			Deprecated: refusedArgument("as_override in the output block"),
 			Description: "If set, then all instances of the remote peer's AS number in the BGP AS-PATH attribute are replaced " +
 				"with the local AS number before sending a route update to that peer. RouterOS 7.25 has this property " +
-				"only as `output.as-override`, so it cannot be used here. Use `output.as_override` of " +
-				"`routeros_routing_bgp_connection`.",
+				"only as `output.as-override`, so it cannot be used: the apply fails while it is set. Use `as_override` in the " +
+				"`output` block.",
 		},
 		"cisco_vpls_nlri_len_fmt": {
 			Type:         schema.TypeString,
@@ -318,6 +319,14 @@ func ResourceRoutingBgpTemplate() *schema.Resource {
 							"cores) input - run output in the same process as input (can be set only for output " +
 							"affinity).",
 					},
+					"as_override": {
+						Type:     schema.TypeBool,
+						Optional: true,
+						Description: "If set, then all instances of the remote peer's AS number in the BGP AS-PATH attribute " +
+							"are replaced with the local AS number before sending a route update to that peer. " +
+							"Happens before routing filters and prepending.",
+						DiffSuppressFunc: notInOutputBlock,
+					},
 					"default_originate": {
 						Type:         schema.TypeString,
 						Optional:     true,
@@ -378,15 +387,24 @@ func ResourceRoutingBgpTemplate() *schema.Resource {
 							"bgp", "connected", "bgp-mpls-vpn", "dhcp", "fantasy", "modem", "ospf", "rip", "static", "vpn",
 						}, false, false),
 					},
+					"remove_private_as": {
+						Type:     schema.TypeBool,
+						Optional: true,
+						Description: "If set, then the BGP AS-PATH attribute is removed before sending out route updates if " +
+							"the attribute contains only private AS numbers. The removal process happens before " +
+							"routing filters are applied and before the local AS number is prepended to the AS path.",
+						DiffSuppressFunc: notInOutputBlock,
+					},
 				},
 			},
 		},
 		"remove_private_as": {
-			Type:     schema.TypeBool,
-			Optional: true,
+			Type:       schema.TypeBool,
+			Optional:   true,
+			Deprecated: refusedArgument("remove_private_as in the output block"),
 			Description: "If set, then the BGP AS-PATH attribute is removed before sending out route updates if the attribute " +
 				"contains only private AS numbers. RouterOS 7.25 has this property only as `output.remove-private-as`, " +
-				"so it cannot be used here. Use `output.remove_private_as` of `routeros_routing_bgp_connection`.",
+				"so it cannot be used: the apply fails while it is set. Use `remove_private_as` in the `output` block.",
 		},
 		"routing_table": {
 			Type:        schema.TypeString,
@@ -426,7 +444,7 @@ func ResourceRoutingBgpTemplate() *schema.Resource {
 			"may be possible to fix it. Use the resource at your own risk as it is!",
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: DefaultUpdate(resSchema),
+		UpdateContext: updateWithoutRemoved(resSchema, "as_override", "remove_private_as"),
 		DeleteContext: DefaultDelete(resSchema),
 
 		Importer: &schema.ResourceImporter{

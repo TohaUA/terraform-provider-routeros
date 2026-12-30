@@ -54,7 +54,8 @@ func ResourceIPv6NeighborDiscovery() *schema.Resource {
 		"dns_servers": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "RouterOS 7 has no such property, so it cannot be used. Use `dns`.",
+			Deprecated:  refusedArgument("dns"),
+			Description: "RouterOS 7 has no such property, so it cannot be used: the apply fails while it is set. Use `dns`.",
 		},
 		"dns": {
 			Type:        schema.TypeString,
@@ -146,7 +147,7 @@ func ResourceIPv6NeighborDiscovery() *schema.Resource {
 	return &schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: DefaultUpdate(resSchema),
+		UpdateContext: updateWithoutRemoved(resSchema, "dns_servers"),
 		DeleteContext: DefaultDelete(resSchema),
 		Importer: &schema.ResourceImporter{
 			StateContext: ImportStateCustomContext(resSchema),
