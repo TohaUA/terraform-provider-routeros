@@ -24,6 +24,7 @@ resource "routeros_interface_bonding" "test" {
   * enabled - the interface will use ARP
   * proxy-arp - the interface will use the ARP proxy feature
   * reply-only - the interface will only reply to requests originated from matching IP address/MAC address combinations which are entered as static entries in the '/ip arp' table. No dynamic entries will be automatically stored in the '/ip arp' table. Therefore for communications to be successful, a valid static entry must already exist.
+  * local-proxy-arp - the router performs proxy ARP on the interface and sends replies to the same interface
 - `arp_interval` (String) Time in milliseconds defines how often to monitor ARP requests.
 - `arp_ip_targets` (String) IP target address which will be monitored if link-monitoring is set to arp. You can specify multiple IP addresses, separated by a comma.
 - `arp_timeout` (String) ARP timeout is time how long ARP record is kept in ARP table after no packets are received from IP. Value auto equals to the value of arp-timeout in IP/Settings, default is 30s. Can use postfix `ms`, `s`, `m`, `h`, `d` for milliseconds, seconds, minutes, hours or days. If no postfix is set then seconds (s) is used.

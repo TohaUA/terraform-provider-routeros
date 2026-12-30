@@ -250,8 +250,9 @@ func ResourcePPPProfile() *schema.Resource {
 				"\n  * no - disable data encryption;" +
 				"\n  * default - derive this value from the interface default profile; same as `no` if this is the " +
 				"interface default profile;" +
-				"\n  * require - explicitly requires encryption.",
-			ValidateFunc: validation.StringInSlice([]string{"yes", "no", "default", "require"}, false),
+				"\n  * required - explicitly requires encryption. RouterOS also accepts `require`, but returns `required`.",
+			ValidateFunc:     validation.StringInSlice([]string{"yes", "no", "default", "require", "required"}, false),
+			DiffSuppressFunc: AliasEqual("require", "required"),
 		},
 		"use_ipv6": {
 			Type:     schema.TypeString,
@@ -262,8 +263,9 @@ func ResourcePPPProfile() *schema.Resource {
 				"\n  * no - disable IPv6 support;" +
 				"\n  * default - derive this value from the interface default profile; same as `no` if this is the " +
 				"interface default profile;" +
-				"\n  * require - explicitly requires IPv6 support.",
-			ValidateFunc: validation.StringInSlice([]string{"yes", "no", "default", "require"}, false),
+				"\n  * required - explicitly requires IPv6 support. RouterOS also accepts `require`, but returns `required`.",
+			ValidateFunc:     validation.StringInSlice([]string{"yes", "no", "default", "require", "required"}, false),
+			DiffSuppressFunc: AliasEqual("require", "required"),
 		},
 		"use_mpls": {
 			Type:     schema.TypeString,
@@ -274,8 +276,9 @@ func ResourcePPPProfile() *schema.Resource {
 				"\n  * no - disable MPLS support;" +
 				"\n  * default - derive this value from the interface default profile; same as `no` if this is the " +
 				"interface default profile;" +
-				"\n  * require - explicitly requires MPLS support.",
-			ValidateFunc: validation.StringInSlice([]string{"yes", "no", "default", "require"}, false),
+				"\n  * required - explicitly requires MPLS support. RouterOS also accepts `require`, but returns `required`.",
+			ValidateFunc:     validation.StringInSlice([]string{"yes", "no", "default", "require", "required"}, false),
+			DiffSuppressFunc: AliasEqual("require", "required"),
 		},
 		"use_upnp": {
 			Type:         schema.TypeString,

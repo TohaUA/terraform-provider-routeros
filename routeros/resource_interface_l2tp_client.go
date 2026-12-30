@@ -111,7 +111,7 @@ func ResourceInterfaceL2tpClient() *schema.Resource {
 			Type:             schema.TypeString,
 			Optional:         true,
 			Description:      "Specify protocol version.",
-			ValidateFunc:     validation.StringInSlice([]string{"l2tpv2", "l2tpv3-ip", "l2tpv3-udp", "l2tpv"}, false),
+			ValidateFunc:     validation.StringInSlice([]string{"l2tpv2", "l2tpv3-ip", "l2tpv3-udp"}, false),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"max_mru": {

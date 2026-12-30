@@ -98,7 +98,7 @@ func ResourceCapsManConfiguration() *schema.Resource {
 			Description: "Whether to allow use of short guard interval (refer to 802.11n MCS specification to see how " +
 				`this may affect throughput). "any" will use either short or long, depending on data rate, "long" will ` +
 				"use long.",
-			ValidateFunc: validation.StringInSlice([]string{"any ", "long"}, false),
+			ValidateFunc: validation.StringInSlice([]string{"any", "long"}, false),
 		},
 		"hide_ssid": {
 			Type:     schema.TypeBool,

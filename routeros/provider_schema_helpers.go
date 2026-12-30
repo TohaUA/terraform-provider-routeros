@@ -956,6 +956,13 @@ var (
 		return normalize(old) == normalize(new)
 	}
 
+	// AliasEqual is for a value that RouterOS accepts under two names, but always returns as name.
+	AliasEqual = func(alias, name string) schema.SchemaDiffSuppressFunc {
+		return func(k, old, new string, d *schema.ResourceData) bool {
+			return old == new || old == alias && new == name || old == name && new == alias
+		}
+	}
+
 	BitsEqual = func(k, old, new string, d *schema.ResourceData) bool {
 		if old == "" {
 			return false
