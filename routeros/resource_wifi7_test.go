@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 func wifi7SchemaShape(f *schema.Schema) map[string]interface{} {
@@ -104,7 +104,7 @@ func TestWifi7FullDocumentedControls(t *testing.T) {
 	if Provider().ResourcesMap["routeros_interface_wifi_network"].Schema["mlo"].Default != nil {
 		t.Fatal("network MLO acquired a provider default")
 	}
-	if err := Provider().InternalValidate(); err != nil {
+	if err := providerOnSDK(Provider()).InternalValidate(); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -192,7 +192,7 @@ func TestWifi7ExplicitFalseAndStringsWritten(t *testing.T) {
 
 func TestWifi7OperationalState(t *testing.T) {
 	r := DatasourceWifiRadios()
-	d := r.TestResourceData()
+	d := dataOnSDK(r, nil)
 	c := &wifi7Recorder{row: MikrotikItem{".id": "*R", "hw-caps": "mlo,beacon-protection", "ml-group": "AA:BB:CC:DD:EE:FF", "2g-channels": "2412,2437", "bands": "6ghz-be:20/40/80/160/320mhz"}}
 	if ds := r.ReadContext(context.Background(), d, c); ds.HasError() {
 		t.Fatal(ds)
@@ -223,7 +223,7 @@ func TestWifi7UpgradeNoOpPlans(t *testing.T) {
 				values["name"] = cty.StringVal("legacy-wifi")
 			}
 			config := api725ActionConfig(r, values)
-			d := r.TestResourceData()
+			d := dataOnSDK(r, nil)
 			d.SetId("*legacy")
 			for name, f := range r.Schema {
 				if f.Default != nil {
@@ -237,7 +237,7 @@ func TestWifi7UpgradeNoOpPlans(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			state := d.State()
+			state := stateOf(d)
 			state.RawConfig = config.CtyValue
 			// An old state has none of the newly introduced properties/metadata.
 			for _, wire := range wifi7Fields[path] {
@@ -249,7 +249,7 @@ func TestWifi7UpgradeNoOpPlans(t *testing.T) {
 				}
 			}
 			delete(state.Attributes, MetaSetUnsetFields)
-			diff, err := r.Diff(context.Background(), state, config, nil)
+			diff, err := onSDK(r).Diff(context.Background(), state, config, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -273,9 +273,9 @@ func TestWifi7UpgradeNoOpPlans(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			state = d.State()
+			state = stateOf(d)
 			state.RawConfig = config.CtyValue
-			diff, err = r.Diff(context.Background(), state, config, nil)
+			diff, err = onSDK(r).Diff(context.Background(), state, config, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

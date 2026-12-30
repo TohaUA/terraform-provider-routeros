@@ -195,7 +195,7 @@ func TestResourceInterfaceEthernetPowerCyclePingAddressDiffSuppress(t *testing.T
 		"power_cycle_ping_enabled": cty.True,
 		"power_cycle_ping_address": cty.StringVal("AA:BB:CC:DD:EE:FF"),
 	}).GetRawConfig()
-	diff, err := res.Diff(context.Background(), state, cfgSame, nil)
+	diff, err := onSDK(res).Diff(context.Background(), state, cfgSame, nil)
 	if err != nil {
 		t.Fatalf("diff same MAC: %v", err)
 	}
@@ -213,7 +213,7 @@ func TestResourceInterfaceEthernetPowerCyclePingAddressDiffSuppress(t *testing.T
 		"name":                     cty.StringVal("ether1"),
 		"power_cycle_ping_enabled": cty.True,
 	}).GetRawConfig()
-	diff, err = res.Diff(context.Background(), state, cfgRemoved, nil)
+	diff, err = onSDK(res).Diff(context.Background(), state, cfgRemoved, nil)
 	if err != nil {
 		t.Fatalf("diff removed MAC: %v", err)
 	}

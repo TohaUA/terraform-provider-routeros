@@ -36,13 +36,13 @@ func TestWireguardPeerPublicKeyWhitespacePlanning(t *testing.T) {
 			if err := d.Set("allowed_address", []interface{}{"192.0.2.1/32"}); err != nil {
 				t.Fatal(err)
 			}
-			state := d.State()
+			state := stateOf(d)
 			values["public_key"] = cty.StringVal(tc.key)
 			config := terraform.NewResourceConfigRaw(map[string]interface{}{
 				"interface": "wg1", "allowed_address": []interface{}{"192.0.2.1/32"}, "public_key": tc.key,
 			})
 			config.CtyValue = resourceDataWithRawConfig(r, "*1", values).GetRawConfig()
-			diff, err := r.Diff(context.Background(), state, config, nil)
+			diff, err := onSDK(r).Diff(context.Background(), state, config, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

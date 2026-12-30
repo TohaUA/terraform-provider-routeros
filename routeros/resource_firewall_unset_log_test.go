@@ -7,9 +7,9 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 func allFirewallResources() []struct {
@@ -195,7 +195,7 @@ func TestFirewallLogDefaultAndRemovalPlan(t *testing.T) {
 				"chain":  chain,
 				"action": action,
 			}
-			diff, err := res.Diff(context.Background(), stateTrue, terraform.NewResourceConfigRaw(cfg), nil)
+			diff, err := onSDK(res).Diff(context.Background(), stateTrue, terraform.NewResourceConfigRaw(cfg), nil)
 			if err != nil {
 				t.Fatalf("diff (log=true -> omitted): %v", err)
 			}
@@ -225,7 +225,7 @@ func TestFirewallLogDefaultAndRemovalPlan(t *testing.T) {
 				},
 				RawConfig: cty.ObjectVal(attrs),
 			}
-			diffFalse, err := res.Diff(context.Background(), stateFalse, terraform.NewResourceConfigRaw(cfg), nil)
+			diffFalse, err := onSDK(res).Diff(context.Background(), stateFalse, terraform.NewResourceConfigRaw(cfg), nil)
 			if err != nil {
 				t.Fatalf("diff (log=false -> omitted): %v", err)
 			}

@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 const testDatasourceWiFiEasyConnect = "data.routeros_wifi_easy_connect.test"

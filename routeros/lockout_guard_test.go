@@ -13,8 +13,8 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 type lockoutMockClient struct {
@@ -468,7 +468,7 @@ func TestCheckMacWinboxLockout(t *testing.T) {
 
 func ipServiceTestResourceData(res *schema.Resource, id string, set map[string]cty.Value, attrs map[string]string) *schema.ResourceData {
 	vals := map[string]cty.Value{}
-	for name, aType := range res.CoreConfigSchema().ImpliedType().AttributeTypes() {
+	for name, aType := range res.ImpliedType().AttributeTypes() {
 		if v, ok := set[name]; ok {
 			vals[name] = v
 		} else {
@@ -479,7 +479,7 @@ func ipServiceTestResourceData(res *schema.Resource, id string, set map[string]c
 	for k, v := range attrs {
 		stateAttrs[k] = v
 	}
-	return res.Data(&terraform.InstanceState{
+	return dataOnSDK(res, &terraform.InstanceState{
 		ID:         id,
 		Attributes: stateAttrs,
 		RawConfig:  cty.ObjectVal(vals),
@@ -591,7 +591,7 @@ func TestLockoutGuardResourceHandlers(t *testing.T) {
 			"port":     cty.NumberIntVal(443),
 			"disabled": cty.True,
 		}, nil).GetRawConfig()
-		if _, err := res.Diff(ctx, state, cfgUnrelated, client); err != nil {
+		if _, err := onSDK(res).Diff(ctx, state, cfgUnrelated, client); err != nil {
 			t.Fatalf("expected unrelated diff to pass CustomizeDiff, got %v", err)
 		}
 
@@ -606,7 +606,7 @@ func TestLockoutGuardResourceHandlers(t *testing.T) {
 			"port":     cty.NumberIntVal(8443),
 			"disabled": cty.False,
 		}, nil).GetRawConfig()
-		if _, err := res.Diff(ctx, state, cfgRisky, client); err == nil || !strings.Contains(err.Error(), "ip-service:www-ssl:port=8443") {
+		if _, err := onSDK(res).Diff(ctx, state, cfgRisky, client); err == nil || !strings.Contains(err.Error(), "ip-service:www-ssl:port=8443") {
 			t.Fatalf("expected CustomizeDiff to block port change, got %v", err)
 		}
 	})
@@ -669,7 +669,7 @@ func TestLockoutGuardResourceHandlers(t *testing.T) {
 		cfgNone := terraform.NewResourceConfigRaw(map[string]interface{}{
 			"allowed_interface_list": "none",
 		})
-		if _, err := res.Diff(ctx, stateLAN, cfgNone, client); err == nil || !strings.Contains(err.Error(), "mac-winbox:LAN->none") {
+		if _, err := onSDK(res).Diff(ctx, stateLAN, cfgNone, client); err == nil || !strings.Contains(err.Error(), "mac-winbox:LAN->none") {
 			t.Fatalf("expected Diff to block LAN->none, got %v", err)
 		}
 
@@ -681,7 +681,7 @@ func TestLockoutGuardResourceHandlers(t *testing.T) {
 				KeyLockoutAck:            "mac-winbox:LAN->none",
 			},
 		}
-		if _, err := res.Diff(ctx, stateNone, cfgNone, client); err != nil {
+		if _, err := onSDK(res).Diff(ctx, stateNone, cfgNone, client); err != nil {
 			t.Fatalf("expected Diff with unchanged allowed_interface_list to pass, got %v", err)
 		}
 	})

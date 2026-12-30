@@ -15,8 +15,8 @@ import (
 	"github.com/go-routeros/routeros/v3/proto"
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-log/tflogtest"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 const appTestYAML = "name: tf-test\nservices:\n  web:\n    image: docker.io/library/alpine:3.22\n    privileged: true\n    environment:\n      ROUTER: '[networkRouterIP]'\n      TOKEN: arbitrary-secret\n"
@@ -282,7 +282,7 @@ func TestAppActionPlanning(t *testing.T) {
 		for _, next := range []string{"*A", "*B"} {
 			config := api725ActionConfig(r, map[string]cty.Value{"numbers": cty.StringVal(next)})
 			state := &terraform.InstanceState{ID: "app-action", Attributes: map[string]string{"id": "app-action", "numbers": "*A"}, RawConfig: config.CtyValue}
-			diff, err := r.Diff(context.Background(), state, config, nil)
+			diff, err := onSDK(r).Diff(context.Background(), state, config, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -296,7 +296,7 @@ func TestAppActionPlanning(t *testing.T) {
 				t.Fatal("selector change suppressed")
 			}
 			c := &api725Recorder{}
-			if _, ds := r.Apply(context.Background(), state, diff, c); ds.HasError() {
+			if _, ds := onSDK(r).Apply(context.Background(), state, diff, c); ds.HasError() {
 				t.Fatal(ds)
 			}
 			if c.calls != 1 || c.body["numbers"] != "*B" {

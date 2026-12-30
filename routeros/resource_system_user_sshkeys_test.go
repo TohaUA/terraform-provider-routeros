@@ -154,7 +154,7 @@ func TestResourceUserSshKeysInfoForceNewAndDiffSuppress(t *testing.T) {
 			"info": cty.StringVal("new-label"),
 		}).GetRawConfig()
 
-		diff, err := res.Diff(context.Background(), state, cfg, nil)
+		diff, err := onSDK(res).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff failed: %v", err)
 		}
@@ -183,7 +183,7 @@ func TestResourceUserSshKeysInfoForceNewAndDiffSuppress(t *testing.T) {
 			"info": cty.StringVal("laptop"),
 		}).GetRawConfig()
 
-		diff, err := res.Diff(context.Background(), state, cfg, nil)
+		diff, err := onSDK(res).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff failed: %v", err)
 		}
@@ -211,7 +211,7 @@ func TestResourceUserSshKeysInfoForceNewAndDiffSuppress(t *testing.T) {
 			"key":  cty.StringVal(sampleKey),
 		}).GetRawConfig()
 
-		diff, err := res.Diff(context.Background(), state, cfg, nil)
+		diff, err := onSDK(res).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff failed: %v", err)
 		}

@@ -51,7 +51,7 @@ func TestToolNetwatchTimeNotationPlan(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/%s to %s", transport, tc.reported, tc.configured), func(t *testing.T) {
 				ctx, r := context.Background(), ResourceToolNetwatch()
 				client := router(t, transport, MikrotikItem{".id": "*1", "host": "192.0.2.1", "thr-max": tc.reported})
-				state, diags := r.RefreshWithoutUpgrade(ctx, &terraform.InstanceState{ID: "*1"}, client)
+				state, diags := onSDK(r).RefreshWithoutUpgrade(ctx, &terraform.InstanceState{ID: "*1"}, client)
 				if diags.HasError() {
 					t.Fatalf("refresh failed: %v", diags)
 				}
@@ -63,7 +63,7 @@ func TestToolNetwatchTimeNotationPlan(t *testing.T) {
 					"host": cty.StringVal("192.0.2.1"), "thr_max": cty.StringVal(tc.configured),
 				})
 				state.RawConfig = config.CtyValue
-				diff, err := r.Diff(ctx, state, config, client)
+				diff, err := onSDK(r).Diff(ctx, state, config, client)
 				if err != nil {
 					t.Fatal(err)
 				}

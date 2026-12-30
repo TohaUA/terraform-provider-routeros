@@ -16,7 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/hashicorp/terraform-plugin-mux/tf5to6server"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 func testClearProviderEnv(t *testing.T) {
@@ -255,7 +255,7 @@ func TestMuxServerValidateFractionalNumberMatchesSDK(t *testing.T) {
 		return resp.Diagnostics
 	}
 
-	sdkServer, err := tf5to6server.UpgradeServer(context.Background(), NewProvider().GRPCProvider)
+	sdkServer, err := tf5to6server.UpgradeServer(context.Background(), providerOnSDK(NewProvider()).GRPCProvider)
 	if err != nil {
 		t.Fatalf("UpgradeServer() failed: %v", err)
 	}
@@ -275,7 +275,7 @@ func TestMuxServerValidateFractionalNumberMatchesSDK(t *testing.T) {
 func testFrameworkConfigure(t *testing.T, sdkProvider *schema.Provider, values map[string]any) provider.ConfigureResponse {
 	t.Helper()
 
-	p := newFrameworkProvider(sdkProvider)
+	p := newFrameworkProvider(sdkProvider, frameworkNames())
 
 	var schemaResp provider.SchemaResponse
 	p.Schema(context.Background(), provider.SchemaRequest{}, &schemaResp)
@@ -380,7 +380,7 @@ func TestMuxServerConfigureUnknownValuesMatchesSDK(t *testing.T) {
 			values := map[string]any{"hosturl": url, "username": "admin", "password": "secret"}
 			values[name] = tftypes.UnknownValue
 
-			sdkServer, err := tf5to6server.UpgradeServer(context.Background(), NewProvider().GRPCProvider)
+			sdkServer, err := tf5to6server.UpgradeServer(context.Background(), providerOnSDK(NewProvider()).GRPCProvider)
 			if err != nil {
 				t.Fatalf("UpgradeServer() failed: %v", err)
 			}

@@ -1,6 +1,6 @@
 package routeros
 
-import "github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+import "github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 
 // ResourceIpSSHKnownHost manages /ip/ssh/known-hosts on RouterOS 7.25.1+.
 // https://manual.mikrotik.com/docs/7.25/cli-reference/ip/ssh/known-hosts/

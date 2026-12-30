@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // refusingClient is a recordingClient, which answers reads and refuses every write, over the native API.
@@ -22,7 +22,7 @@ func applyVersion(t *testing.T, res *schema.Resource, id, version string, client
 	t.Helper()
 
 	attrs := map[string]cty.Value{}
-	for name, attrType := range res.CoreConfigSchema().ImpliedType().AttributeTypes() {
+	for name, attrType := range res.ImpliedType().AttributeTypes() {
 		attrs[name] = cty.NullVal(attrType)
 	}
 	attrs[version] = cty.NumberIntVal(2)
@@ -33,7 +33,7 @@ func applyVersion(t *testing.T, res *schema.Resource, id, version string, client
 		state.Attributes = map[string]string{"id": id, version: "1"}
 		change.Old = "1"
 	}
-	after, diags := res.Apply(context.Background(), state, &terraform.InstanceDiff{
+	after, diags := onSDK(res).Apply(context.Background(), state, &terraform.InstanceDiff{
 		Attributes: map[string]*terraform.ResourceAttrDiff{version: change},
 		RawConfig:  cty.ObjectVal(attrs),
 	}, client)

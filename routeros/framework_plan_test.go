@@ -1,0 +1,281 @@
+package routeros
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/hashicorp/go-cty/cty"
+	"github.com/hashicorp/go-cty/cty/msgpack"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+)
+
+// planOf asks one library for a plan, as Terraform does: the proposed state has the prior value of a Computed attribute that
+// is not configured.
+func planOf(t *testing.T, server tfprotov6.ProviderServer, announced *tfprotov6.SchemaBlock, name string, r *schema.Resource, prior, config cty.Value) (action string, planned cty.Value) {
+	t.Helper()
+	pack := func(value cty.Value) *tfprotov6.DynamicValue {
+		packed, err := msgpack.Marshal(value, r.ImpliedType())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &tfprotov6.DynamicValue{MsgPack: packed}
+	}
+	proposed := config.AsValueMap()
+	for _, a := range announced.Attributes {
+		if a.Computed && proposed[a.Name].IsNull() {
+			if prior.IsNull() {
+				proposed[a.Name] = cty.UnknownVal(proposed[a.Name].Type())
+			} else {
+				proposed[a.Name] = prior.GetAttr(a.Name)
+			}
+		}
+	}
+	resp, err := server.PlanResourceChange(context.Background(), &tfprotov6.PlanResourceChangeRequest{
+		TypeName: name, PriorState: pack(prior), Config: pack(config), ProposedNewState: pack(cty.ObjectVal(proposed)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if testHasErrorDiagnostic(resp.Diagnostics) {
+		return "error", cty.NullVal(r.ImpliedType())
+	}
+	planned, err = msgpack.Unmarshal(resp.PlannedState.MsgPack, r.ImpliedType())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !resp.UnsafeToUseLegacyTypeSystem {
+		for _, refused := range refusedPlan(announced, prior, config, planned) {
+			t.Errorf("Terraform refuses the plan of %s: %s", name, refused)
+		}
+	}
+	switch {
+	case prior.IsNull():
+		return "create", planned
+	case len(resp.RequiresReplace) != 0:
+		return "replace", planned
+	case planned.RawEquals(prior):
+		return "nothing", planned
+	}
+	return "update", planned
+}
+
+// samples returns two values and the zero value of an attribute.
+func samples(s *schema.Schema, t cty.Type) (a, b, zero cty.Value) {
+	switch {
+	case t == cty.String:
+		return cty.StringVal("7"), cty.StringVal("8"), cty.StringVal("")
+	case t == cty.Bool:
+		return cty.True, cty.False, cty.False
+	case t == cty.Number:
+		return cty.NumberIntVal(7), cty.NumberIntVal(8), cty.NumberIntVal(0)
+	case t.IsMapType():
+		a, b, _ := samples(nil, t.ElementType())
+		return cty.MapVal(map[string]cty.Value{"k": a}), cty.MapVal(map[string]cty.Value{"k": b}), cty.MapValEmpty(t.ElementType())
+	case t.IsListType():
+		a, b, _ := samples(nil, t.ElementType())
+		return cty.ListVal([]cty.Value{a}), cty.ListVal([]cty.Value{b}), cty.ListValEmpty(t.ElementType())
+	case t.IsSetType():
+		a, b, _ := samples(nil, t.ElementType())
+		return cty.SetVal([]cty.Value{a}), cty.SetVal([]cty.Value{b}), cty.SetValEmpty(t.ElementType())
+	}
+	first, second, empty := map[string]cty.Value{}, map[string]cty.Value{}, map[string]cty.Value{}
+	for name, nested := range t.AttributeTypes() {
+		first[name], second[name], empty[name] = samples(nil, nested)
+	}
+	return cty.ObjectVal(first), cty.ObjectVal(second), cty.ObjectVal(empty)
+}
+
+type planCase struct {
+	name          string
+	prior, config func(a, b, zero, null cty.Value) cty.Value // a nil prior is a create
+}
+
+func pickA(a, _, _, _ cty.Value) cty.Value       { return a }
+func pickB(_, b, _, _ cty.Value) cty.Value       { return b }
+func pickZero(_, _, zero, _ cty.Value) cty.Value { return zero }
+func pickNull(_, _, _, null cty.Value) cty.Value { return null }
+
+var planCases = []planCase{
+	{"new", nil, pickA},
+	{"new zero", nil, pickZero},
+	{"new null", nil, pickNull},
+	{"kept", pickA, pickA},
+	{"changed", pickA, pickB},
+	{"removed", pickA, pickNull},
+	{"zeroed", pickA, pickZero},
+	{"kept zero", pickZero, pickZero},
+	{"zero to null", pickZero, pickNull},
+	{"null to zero", pickNull, pickZero},
+	{"added", pickNull, pickA},
+	{"kept null", pickNull, pickNull},
+}
+
+// planDifferences are the cases that differ between the libraries for a known reason. The key is the case, or the path of an
+// attribute and the case.
+var planDifferences = map[string]string{}
+
+// The plans of both libraries for every attribute of every resource: the same action, and for a configured value the same
+// plan. A value of the router that is not known yet can be null in the plan of the SDK, which is not bound to it.
+func TestPlansAreTheSame(t *testing.T) {
+	testClearProviderEnv(t)
+	p := NewProvider()
+	names := everything(p)
+	sdkServer, err := newRouterServer(context.Background(), p, servedNames{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	framework, err := newRouterServer(context.Background(), p, names)
+	if err != nil {
+		t.Fatal(err)
+	}
+	announced := func(server tfprotov6.ProviderServer) map[string]*tfprotov6.Schema {
+		resp, err := server.GetProviderSchema(context.Background(), &tfprotov6.GetProviderSchemaRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp.ResourceSchemas
+	}
+	ofSDK, ofFramework := announced(sdkServer), announced(framework)
+
+	count, found := 0, map[string][]string{}
+	for _, name := range names.resources {
+		r := p.ResourcesMap[name]
+		types := r.ImpliedType().AttributeTypes()
+		empty := map[string]cty.Value{}
+		var together []string
+		var groups [][]string
+		for _, attribute := range slices.Sorted(maps.Keys(types)) {
+			attributeType := types[attribute]
+			empty[attribute] = cty.NullVal(attributeType)
+			s := r.Schema[attribute]
+			if s == nil {
+				continue
+			}
+			if isConfigurableBlock(s) {
+				_, _, empty[attribute] = samples(s, attributeType)
+			}
+			if s.Required {
+				empty[attribute], _, _ = samples(s, attributeType)
+			}
+			switch {
+			case s.ReadOnly() || attribute == "id" || strings.HasPrefix(attribute, "___"):
+			case s.ForceNew: // a replacement plans every attribute anew
+				groups = append(groups, []string{attribute})
+			default:
+				together = append(together, attribute)
+			}
+		}
+		groups = append(groups, together)
+
+		for _, attributes := range groups {
+			for _, c := range planCases {
+				config, prior := maps.Clone(empty), maps.Clone(empty)
+				prior["id"] = cty.StringVal("*1")
+				for other, o := range r.Schema { // a state of v2.23.0 has the defaults
+					if o.Default != nil && !strings.HasPrefix(other, "___") {
+						prior[other] = defaultOf(o, types[other])
+					}
+				}
+				var tested []string
+				for _, attribute := range attributes {
+					s := r.Schema[attribute]
+					a, b, zero := samples(s, types[attribute])
+					null := cty.NullVal(types[attribute])
+					if isConfigurableBlock(s) {
+						null = zero
+					}
+					configured := c.config(a, b, zero, null)
+					if s.WriteOnly && c.prior != nil || s.Required && configured.IsNull() { // no such state, no such configuration
+						continue
+					}
+					config[attribute] = configured
+					if c.prior != nil {
+						prior[attribute] = c.prior(a, b, zero, null)
+					}
+					tested = append(tested, attribute)
+				}
+				if len(tested) == 0 {
+					continue
+				}
+				state := cty.NullVal(r.ImpliedType())
+				if c.prior != nil {
+					state = cty.ObjectVal(prior)
+				}
+				count++
+				wantAction, want := planOf(t, sdkServer, ofSDK[name].Block, name, r, state, cty.ObjectVal(config))
+				gotAction, got := planOf(t, framework, ofFramework[name].Block, name, r, state, cty.ObjectVal(config))
+				note := func(path, difference string) {
+					if planDifferences[c.name] == "" && planDifferences[path+" "+c.name] == "" {
+						key := c.name + ": " + difference
+						found[key] = append(found[key], path)
+					}
+				}
+				if gotAction != wantAction {
+					note(name+"."+strings.Join(tested[:min(3, len(tested))], ","), gotAction+", SDK "+wantAction)
+				}
+				if gotAction == "error" || wantAction == "error" || gotAction == "nothing" && wantAction == "nothing" {
+					continue
+				}
+				for _, attribute := range tested {
+					if g, w := got.GetAttr(attribute), want.GetAttr(attribute); !samePlan(g, w) {
+						note(name+"."+attribute, fmt.Sprintf("%s with %#v, SDK %#v", gotAction, g, w))
+					}
+				}
+			}
+		}
+	}
+	t.Logf("%d plans of each library", count)
+	for _, difference := range slices.Sorted(maps.Keys(found)) {
+		paths := found[difference]
+		t.Errorf("%s: %d attributes, such as %v", difference, len(paths), paths[:min(4, len(paths))])
+	}
+}
+
+func isConfigurableBlock(s *schema.Schema) bool {
+	_, ok := s.Elem.(*schema.Resource)
+	return ok && !s.ReadOnly()
+}
+
+func defaultOf(s *schema.Schema, t cty.Type) cty.Value {
+	switch value := s.Default.(type) {
+	case string:
+		return cty.StringVal(value)
+	case bool:
+		return cty.BoolVal(value)
+	case int:
+		return cty.NumberIntVal(int64(value))
+	case float64:
+		return cty.NumberFloatVal(value)
+	}
+	return cty.NullVal(t)
+}
+
+// samePlan takes null, a zero value and, in the plan of the Framework, an unknown value for the same: "nothing is set".
+func samePlan(got, want cty.Value) bool {
+	if got.RawEquals(want) {
+		return true
+	}
+	return nothingSet(got) && nothingSet(want)
+}
+
+func nothingSet(value cty.Value) bool {
+	switch {
+	case !value.IsKnown() || value.IsNull():
+		return true
+	case value.Type() == cty.String:
+		return value.AsString() == ""
+	case value.Type() == cty.Bool:
+		return value.False()
+	case value.Type() == cty.Number:
+		return value.Equals(cty.Zero).True()
+	case value.Type().IsObjectType():
+		return false
+	}
+	return value.LengthInt() == 0
+}

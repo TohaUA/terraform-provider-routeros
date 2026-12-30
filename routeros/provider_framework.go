@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/action"
@@ -15,17 +16,20 @@ import (
 	fwschema "github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/fwadapter"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // frameworkClientFunc is the provider data handed to Framework resources, list resources and actions. It returns the
-// client of the SDKv2 provider, so both providers share one connection pool. Call it when an operation runs, not in the
+// client that the SDKv2 half has configured, so both halves share one connection pool. Call it when an operation runs, not in the
 // resource's Configure: that is where an unknown provider value or a missing client becomes an error.
 type frameworkClientFunc func() (Client, error)
 
-// frameworkProvider is the Plugin Framework half of the muxed provider. It has no managed resources of its own yet.
+// frameworkProvider is the Plugin Framework half of the muxed provider.
 type frameworkProvider struct {
-	sdkProvider *schema.Provider
+	provider *schema.Provider
+	served   servedNames
 }
 
 var (
@@ -35,8 +39,8 @@ var (
 	_ provider.ProviderWithListResources      = (*frameworkProvider)(nil)
 )
 
-func newFrameworkProvider(sdkProvider *schema.Provider) provider.Provider {
-	return &frameworkProvider{sdkProvider: sdkProvider}
+func newFrameworkProvider(p *schema.Provider, served servedNames) provider.Provider {
+	return &frameworkProvider{provider: p, served: served}
 }
 
 func (p *frameworkProvider) Metadata(_ context.Context, _ provider.MetadataRequest, resp *provider.MetadataResponse) {
@@ -45,9 +49,9 @@ func (p *frameworkProvider) Metadata(_ context.Context, _ provider.MetadataReque
 
 // Schema converts the SDKv2 provider schema, because the mux rejects the provider unless both schemas are identical.
 func (p *frameworkProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
-	attributes := make(map[string]fwschema.Attribute, len(p.sdkProvider.Schema))
+	attributes := make(map[string]fwschema.Attribute, len(p.provider.Schema))
 
-	for name, s := range p.sdkProvider.Schema {
+	for name, s := range p.provider.Schema {
 		// The SDK exports a Required attribute as Optional while its DefaultFunc returns a value (or an error), that
 		// is, when ROS_HOSTURL or ROS_USERNAME is set. See coreConfigSchemaAttribute in helper/schema/core_schema.go.
 		required := s.Required
@@ -98,7 +102,7 @@ func (p *frameworkProvider) Configure(_ context.Context, req provider.ConfigureR
 			return nil, fmt.Errorf("the provider configuration is not known yet: %s", strings.Join(unknown, ", "))
 		}
 
-		client, ok := p.sdkProvider.Meta().(Client)
+		client, ok := p.provider.Meta().(Client)
 		if !ok {
 			return nil, errors.New("the provider is not configured")
 		}
@@ -128,18 +132,33 @@ func (p *frameworkProvider) Actions(context.Context) []func() action.Action {
 }
 
 func (p *frameworkProvider) DataSources(context.Context) []func() datasource.DataSource {
-	return nil
+	constructors := make([]func() datasource.DataSource, 0, len(p.served.dataSources))
+	for _, name := range p.served.dataSources {
+		constructors = append(constructors, func() datasource.DataSource {
+			return fwadapter.NewDataSource(name, p.provider.DataSourcesMap[name], p.provider.Meta)
+		})
+	}
+	return constructors
 }
 
 func (p *frameworkProvider) Resources(context.Context) []func() resource.Resource {
-	return nil
+	constructors := make([]func() resource.Resource, 0, len(p.served.resources))
+	for _, name := range p.served.resources {
+		constructors = append(constructors, func() resource.Resource {
+			return fwadapter.NewResource(name, p.provider.ResourcesMap[name], p.provider.Meta)
+		})
+	}
+	return constructors
 }
 
 func (p *frameworkProvider) ListResources(context.Context) []func() list.ListResource {
 	constructors := make([]func() list.ListResource, 0, len(listedResources))
 	for _, listed := range listedResources {
 		constructors = append(constructors, func() list.ListResource {
-			return &routerListResource{listedResource: listed, resource: p.sdkProvider.ResourcesMap[listed.typeName]}
+			return &routerListResource{
+				listedResource: listed, resource: p.provider.ResourcesMap[listed.typeName],
+				framework: slices.Contains(p.served.resources, listed.typeName),
+			}
 		})
 	}
 

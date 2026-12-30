@@ -17,9 +17,9 @@ import (
 
 	"github.com/go-routeros/routeros/v3/proto"
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 const build726 = "7.26rc4 (testing)"
@@ -142,7 +142,7 @@ func apply726(t *testing.T, r *schema.Resource, prior map[string]string, values 
 	t.Helper()
 	raw := map[string]cty.Value{}
 	legacy := map[string]interface{}{}
-	for name, typ := range r.CoreConfigSchema().ImpliedType().AttributeTypes() {
+	for name, typ := range r.ImpliedType().AttributeTypes() {
 		raw[name] = cty.NullVal(typ)
 		if typ.IsListType() && typ.ElementType().IsObjectType() {
 			raw[name] = cty.ListValEmpty(typ.ElementType())
@@ -160,7 +160,7 @@ func apply726(t *testing.T, r *schema.Resource, prior map[string]string, values 
 		state.Attributes = maps.Clone(prior)
 		state.Attributes["id"] = "*1"
 	}
-	diff, err := r.Diff(context.Background(), state, config, m)
+	diff, err := onSDK(r).Diff(context.Background(), state, config, m)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ func apply726(t *testing.T, r *schema.Resource, prior map[string]string, values 
 		t.Fatal("nothing was planned")
 	}
 	diff.RawConfig = config.CtyValue
-	return r.Apply(context.Background(), state, diff, m)
+	return onSDK(r).Apply(context.Background(), state, diff, m)
 }
 
 func optionalComputed726(t schema.ValueType) *schema.Schema {
@@ -610,7 +610,7 @@ func TestRouterOS726ActionArguments(t *testing.T) {
 	menu := fixtureMenu726([]string{"new-flag", "new-option", "extra"}, []string{"bad-option", "hidden"}, "run")
 	useCatalog726(t, path, menu)
 	r := newCatalogAction(path, fields)
-	if err := r.InternalValidate(nil, true); err != nil {
+	if err := onSDK(r).InternalValidate(nil, true); err != nil {
 		t.Fatal(err)
 	}
 	if r.Schema["private_key"] != nil {
@@ -732,7 +732,7 @@ func TestRouterOS726ActionArguments(t *testing.T) {
 		}
 		// Selector-free actions carry no App selector rule.
 		free := newCatalogAction("/app/settings/remove-certificate", nil)
-		if err := free.InternalValidate(nil, true); err != nil {
+		if err := onSDK(free).InternalValidate(nil, true); err != nil {
 			t.Fatal(err)
 		}
 		if _, diags := apply726(t, free, nil, map[string]cty.Value{}, c); diags.HasError() || len(c.writes) != 1 {

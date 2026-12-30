@@ -17,7 +17,7 @@ import (
 	"github.com/go-routeros/routeros/v3/proto"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // menuRouter keeps menus in memory and answers print, add, set and remove over the native API and REST. A menu whose

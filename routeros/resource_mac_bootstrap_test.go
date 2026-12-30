@@ -18,17 +18,17 @@ import (
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/config"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/macboot"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 func TestResourceMacBootstrapSchemaAndMeta(t *testing.T) {
 	p := Provider()
-	if err := p.InternalValidate(); err != nil {
+	if err := providerOnSDK(p).InternalValidate(); err != nil {
 		t.Fatalf("Provider().InternalValidate() failed: %v", err)
 	}
 	res, ok := p.ResourcesMap["routeros_mac_bootstrap"]
@@ -43,7 +43,7 @@ func TestResourceMacBootstrapSchemaAndMeta(t *testing.T) {
 
 func TestResourceMacBootstrapRejectsWithoutAllowInsecureL2(t *testing.T) {
 	res := ResourceMacBootstrap()
-	diff, err := res.Diff(
+	diff, err := onSDK(res).Diff(
 		context.Background(),
 		nil,
 		terraform.NewResourceConfigRaw(map[string]interface{}{
@@ -103,7 +103,7 @@ func TestResourceMacBootstrapCreateWriteOnlyAndWarnings(t *testing.T) {
 	}, nil)
 
 	vals := map[string]cty.Value{}
-	for name, aType := range res.CoreConfigSchema().ImpliedType().AttributeTypes() {
+	for name, aType := range res.ImpliedType().AttributeTypes() {
 		vals[name] = cty.NullVal(aType)
 	}
 	vals["interface"] = cty.StringVal("macbootbr0")
@@ -118,7 +118,7 @@ func TestResourceMacBootstrapCreateWriteOnlyAndWarnings(t *testing.T) {
 	vals["enable_api_ssl"] = cty.False
 	vals["timeout"] = cty.StringVal("30s")
 
-	d := res.Data(&terraform.InstanceState{
+	d := dataOnSDK(res, &terraform.InstanceState{
 		RawConfig: cty.ObjectVal(vals),
 		Attributes: map[string]string{
 			"interface":           "macbootbr0",
@@ -352,7 +352,7 @@ func TestResourceMacBootstrapChanges(t *testing.T) {
 }
 
 func TestResourceMacBootstrapUpdateChecksTheFingerprint(t *testing.T) {
-	d := ResourceMacBootstrap().Data(&terraform.InstanceState{ID: "x", Attributes: map[string]string{
+	d := dataOnSDK(ResourceMacBootstrap(), &terraform.InstanceState{ID: "x", Attributes: map[string]string{
 		"tls_fingerprint": strings.Repeat("ab", 32), "expected_tls_fingerprint": strings.Repeat("cd", 32),
 	}})
 	if diags := resourceMacBootstrapUpdate(context.Background(), d, nil); !diags.HasError() {

@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // listedResource is a resource with an identity (Terraform 1.12) and a list resource for `terraform query` (1.14).
@@ -88,7 +88,7 @@ func (l listedResource) addIdentity(r *schema.Resource) {
 	// identity only if the versions differ. There is none to upgrade.
 	r.Identity = &schema.ResourceIdentity{SchemaFunc: func() map[string]*schema.Schema {
 		return map[string]*schema.Schema{
-			l.identityAttribute(): {Type: schema.TypeString, RequiredForImport: true, Description: description},
+			l.identityAttribute(): {Type: schema.TypeString, Description: description},
 		}
 	}}
 

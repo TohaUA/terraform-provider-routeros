@@ -10,9 +10,8 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 type resetTestClient struct {
@@ -39,16 +38,6 @@ func forEachResetTransport(t *testing.T, typeName string, extra ExtraParams, row
 	}
 }
 
-func testWarnings(diags []*tfprotov5.Diagnostic) string {
-	var text []string
-	for _, d := range diags {
-		if d.Severity == tfprotov5.DiagnosticSeverityWarning {
-			text = append(text, d.Summary+": "+d.Detail)
-		}
-	}
-	return strings.Join(text, "\n")
-}
-
 func (c *unsetCore) planWarnings(config unsetConfig) string {
 	c.t.Helper()
 	resp, err := c.server.PlanResourceChange(context.Background(), c.planRequest(config))
@@ -70,28 +59,14 @@ func (c *unsetCore) destroyInThisRun() (planned, applied string, err error) {
 	c.t.Helper()
 	plan := c.planDestroy()
 	applied, err = c.applyDestroy(plan.PlannedPrivate)
-	return testWarnings6(plan.Diagnostics), applied, err
-}
-
-func (c *unsetCore) mux() tfprotov6.ProviderServer {
-	c.t.Helper()
-	server, err := newMuxServer(context.Background(), c.server)
-	if err != nil {
-		c.t.Fatal(err)
-	}
-	return server
-}
-
-func (c *unsetCore) pack6(value cty.Value) *tfprotov6.DynamicValue {
-	c.t.Helper()
-	return &tfprotov6.DynamicValue{MsgPack: c.pack(value).MsgPack}
+	return testWarnings(plan.Diagnostics), applied, err
 }
 
 func (c *unsetCore) planDestroy() *tfprotov6.PlanResourceChangeResponse {
 	c.t.Helper()
-	null := c.pack6(cty.NullVal(c.block))
-	plan, err := c.mux().PlanResourceChange(context.Background(), &tfprotov6.PlanResourceChangeRequest{
-		TypeName: c.typeName, PriorState: c.pack6(c.state), PriorPrivate: c.private, Config: null, ProposedNewState: null,
+	null := c.pack(cty.NullVal(c.block))
+	plan, err := c.server.PlanResourceChange(context.Background(), &tfprotov6.PlanResourceChangeRequest{
+		TypeName: c.typeName, PriorState: c.pack(c.state), PriorPrivate: c.private, Config: null, ProposedNewState: null,
 	})
 	if err != nil {
 		c.t.Fatal(err)
@@ -104,23 +79,23 @@ func (c *unsetCore) planDestroy() *tfprotov6.PlanResourceChangeResponse {
 
 func (c *unsetCore) applyDestroy(private []byte) (warnings string, err error) {
 	c.t.Helper()
-	null := c.pack6(cty.NullVal(c.block))
-	resp, err := c.mux().ApplyResourceChange(context.Background(), &tfprotov6.ApplyResourceChangeRequest{
-		TypeName: c.typeName, PriorState: c.pack6(c.state), PlannedState: null, PlannedPrivate: private, Config: null,
+	null := c.pack(cty.NullVal(c.block))
+	resp, err := c.server.ApplyResourceChange(context.Background(), &tfprotov6.ApplyResourceChangeRequest{
+		TypeName: c.typeName, PriorState: c.pack(c.state), PlannedState: null, PlannedPrivate: private, Config: null,
 	})
 	if err != nil {
 		return "", err
 	}
 	for _, d := range resp.Diagnostics {
 		if d.Severity == tfprotov6.DiagnosticSeverityError {
-			return testWarnings6(resp.Diagnostics), fmt.Errorf("%s: %s", d.Summary, d.Detail)
+			return testWarnings(resp.Diagnostics), fmt.Errorf("%s: %s", d.Summary, d.Detail)
 		}
 	}
 	c.state = cty.NullVal(c.block)
-	return testWarnings6(resp.Diagnostics), nil
+	return testWarnings(resp.Diagnostics), nil
 }
 
-func testWarnings6(diags []*tfprotov6.Diagnostic) string {
+func testWarnings(diags []*tfprotov6.Diagnostic) string {
 	var text []string
 	for _, d := range diags {
 		if d.Severity == tfprotov6.DiagnosticSeverityWarning {
@@ -218,7 +193,7 @@ func TestResetRemovedPair(t *testing.T) {
 }
 
 func TestProviderOnlyAttributesAreNotRecorded(t *testing.T) {
-	server := &sdkServer{provider: Provider()}
+	server := &routerServer{provider: Provider()}
 	for typeName := range server.provider.ResourcesMap {
 		_, names := server.recordedNames(typeName)
 		for _, name := range names {
@@ -500,7 +475,7 @@ func TestResetReferenceFitsTheSchema(t *testing.T) {
 	// An integer cannot hold "unlimited", so a removal only gets the warning.
 	noFit := []string{"routeros_ip_dhcp_server.client_mac_limit"}
 
-	server := &sdkServer{provider: Provider()}
+	server := &routerServer{provider: Provider()}
 	resets := 0
 	for typeName := range server.provider.ResourcesMap {
 		r, names := server.recordedNames(typeName)
@@ -511,7 +486,7 @@ func TestResetReferenceFitsTheSchema(t *testing.T) {
 		if _, ok := resetReference()[menu]; !ok {
 			t.Errorf("%s: %s is not in reset_reference.json", typeName, menu)
 		}
-		types := r.CoreConfigSchema().ImpliedType()
+		types := r.ImpliedType()
 		wires := map[string]string{}
 		for _, name := range names {
 			// The removal of an old name must not reset what the new name has set.
@@ -540,7 +515,7 @@ func TestResetReferenceFitsTheSchema(t *testing.T) {
 }
 
 func TestResetIgnoresCommands(t *testing.T) {
-	server := &sdkServer{provider: Provider()}
+	server := &routerServer{provider: Provider()}
 	for _, typeName := range []string{"routeros_app_restart", "routeros_tool_fetch", "routeros_move_items", "routeros_wireguard_keys"} {
 		if r, _ := server.recordedNames(typeName); r != nil {
 			t.Errorf("%s is recorded", typeName)
@@ -568,7 +543,7 @@ func TestResetSettingsReachTheClient(t *testing.T) {
 
 // The SDK plans the default of the schema for a missing attribute. A reset to another value would flip or never settle.
 func TestResetPrefersTheSchemaDefault(t *testing.T) {
-	server := &sdkServer{provider: Provider()}
+	server := &routerServer{provider: Provider()}
 	both := 0
 	for typeName := range server.provider.ResourcesMap {
 		r, names := server.recordedNames(typeName)
@@ -593,7 +568,7 @@ func TestResetPrefersTheSchemaDefault(t *testing.T) {
 			if _, ok := reference.Defaults[wire]; ok || slices.Contains(reference.Unset, wire) {
 				both++
 			}
-			current := cty.UnknownVal(r.CoreConfigSchema().ImpliedType().AttributeType(name))
+			current := cty.UnknownVal(r.ImpliedType().AttributeType(name))
 			if reset, ok := resetOf(r, name, current); !ok || !reset.planned.RawEquals(want) {
 				t.Errorf("%s.%s: the reset is %#v, want the default of the schema %#v", typeName, name, reset.planned, want)
 			}
@@ -708,7 +683,7 @@ func TestApplyDropsAResetOfAConfiguredKey(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		resp, err := core.server.ApplyResourceChange(context.Background(), &tfprotov5.ApplyResourceChangeRequest{
+		resp, err := core.server.ApplyResourceChange(context.Background(), &tfprotov6.ApplyResourceChangeRequest{
 			TypeName: core.typeName, PriorState: core.pack(core.state), PlannedState: core.pack(planned), PlannedPrivate: private,
 			Config: core.pack(core.object(config)),
 		})
@@ -725,9 +700,9 @@ func TestApplyDropsAResetOfAConfiguredKey(t *testing.T) {
 }
 
 func TestResetRemovedBlock(t *testing.T) {
-	server := &sdkServer{provider: Provider()}
+	server := &routerServer{provider: Provider()}
 	r, names := server.recordedNames("routeros_routing_bgp_connection")
-	blockType := r.CoreConfigSchema().ImpliedType()
+	blockType := r.ImpliedType()
 	object := func(outputs cty.Value) cty.Value {
 		attrs := map[string]cty.Value{}
 		for name, attrType := range blockType.AttributeTypes() {
@@ -760,16 +735,16 @@ func TestResetRemovedBlock(t *testing.T) {
 
 func TestPlanDestroyIsAnnounced(t *testing.T) {
 	testClearProviderEnv(t)
-	server := &sdkServer{ProviderServer: NewProvider().GRPCProvider()}
-	metadata, err := server.GetMetadata(context.Background(), &tfprotov5.GetMetadataRequest{})
+	server := testRouterServer(t, NewProvider())
+	metadata, err := server.GetMetadata(context.Background(), &tfprotov6.GetMetadataRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	schemas, err := server.GetProviderSchema(context.Background(), &tfprotov5.GetProviderSchemaRequest{})
+	schemas, err := server.GetProviderSchema(context.Background(), &tfprotov6.GetProviderSchemaRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range []*tfprotov5.ServerCapabilities{metadata.ServerCapabilities, schemas.ServerCapabilities} {
+	for _, c := range []*tfprotov6.ServerCapabilities{metadata.ServerCapabilities, schemas.ServerCapabilities} {
 		if !c.PlanDestroy || !c.GetProviderSchemaOptional || !c.GenerateResourceConfig {
 			t.Errorf("capabilities = %+v", c)
 		}
@@ -783,7 +758,7 @@ func TestPlanDestroyWithoutHostURL(t *testing.T) {
 		core := newUnsetCore(t, "REST", typeName, &unsetRouter{})
 		core.server.provider.SetMeta(&unconfiguredClient{extra: &ExtraParams{}})
 		core.state = core.object(unsetConfig{"id": cty.StringVal("*1")})
-		got := testWarnings6(core.planDestroy().Diagnostics)
+		got := testWarnings(core.planDestroy().Diagnostics)
 		if want == "" && got != "" || !strings.Contains(got, want) {
 			t.Errorf("%s: warnings = %q, want %q", typeName, got, want)
 		}
@@ -797,7 +772,7 @@ func TestPlanDestroyWithUnknownReset(t *testing.T) {
 	core.state = core.object(unsetConfig{"id": cty.StringVal("system.ntp.client")})
 
 	plan := core.planDestroy()
-	got := testWarnings6(plan.Diagnostics)
+	got := testWarnings(plan.Diagnostics)
 	wantText(t, got, "not known yet if the destroy resets the settings of /system/ntp/client", "`reset_settings_on_destroy` is not known yet")
 	if strings.Contains(got, "keeps the settings") {
 		t.Errorf("warnings = %q, want no promise to keep the settings", got)
@@ -856,7 +831,7 @@ func TestDestroyResetsEverySettingsMenu(t *testing.T) {
 		if _, ok := settingsMenus.Load(menu); !ok || settingsEntries[menu] != nil {
 			continue
 		}
-		d := r.Data(nil)
+		d := dataOnSDK(r, nil)
 		d.SetId(settingsID(menu))
 		router.sets = nil
 		if err := resetSettings(r.Schema, d, MikrotikItem{"probe": "default"}, client); err != nil {

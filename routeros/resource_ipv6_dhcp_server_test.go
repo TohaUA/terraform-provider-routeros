@@ -107,7 +107,7 @@ func TestResourceIpv6DhcpServerPoolDiffSuppress(t *testing.T) {
 			"address_pool": cty.StringVal("pool-a"),
 		}).GetRawConfig()
 
-		diff, err := res.Diff(context.Background(), state, cfg, nil)
+		diff, err := onSDK(res).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff failed: %v", err)
 		}
@@ -138,7 +138,7 @@ func TestResourceIpv6DhcpServerPoolDiffSuppress(t *testing.T) {
 			"prefix_pool": cty.StringVal("pool-p"),
 		}).GetRawConfig()
 
-		diff, err := res.Diff(context.Background(), state, cfg, nil)
+		diff, err := onSDK(res).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff failed: %v", err)
 		}
@@ -171,7 +171,7 @@ func TestResourceIpv6DhcpServerPoolDiffSuppress(t *testing.T) {
 			"prefix_pool":  cty.StringVal("pool-p2"),
 		}).GetRawConfig()
 
-		diff, err := res.Diff(context.Background(), state, cfg, nil)
+		diff, err := onSDK(res).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff failed: %v", err)
 		}

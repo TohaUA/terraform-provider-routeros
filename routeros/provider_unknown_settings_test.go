@@ -216,7 +216,7 @@ func TestProviderRefusesUnknownSettings(t *testing.T) {
 				values := map[string]any{"hosturl": r.url, "username": "admin", "password": "secret"}
 				maps.Copy(values, tc.values)
 
-				sdkOnly, err := tf5to6server.UpgradeServer(context.Background(), NewProvider().GRPCProvider)
+				sdkOnly, err := tf5to6server.UpgradeServer(context.Background(), providerOnSDK(NewProvider()).GRPCProvider)
 				if err != nil {
 					t.Fatalf("UpgradeServer() failed: %v", err)
 				}

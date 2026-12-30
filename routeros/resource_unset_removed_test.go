@@ -18,8 +18,8 @@ import (
 	"github.com/go-routeros/routeros/v3/proto"
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/go-cty/cty/msgpack"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // unsetRouter keeps the rows of one menu and answers REST and the native API from them. It listens on a random port of
@@ -291,11 +291,12 @@ func (r *unsetRouter) setCount() int {
 // unsetCore is the part of Terraform that keeps the state of one resource and its private data, and calls the provider.
 type unsetCore struct {
 	t        *testing.T
-	server   *sdkServer
+	server   *routerServer
 	router   *unsetRouter
 	typeName string
 	resource *schema.Resource
 	block    cty.Type
+	schema   *tfprotov6.SchemaBlock // see announced
 
 	state         cty.Value
 	private       []byte
@@ -313,24 +314,47 @@ func newUnsetCore(t *testing.T, transport, typeName string, router *unsetRouter)
 	p := Provider()
 	p.SetMeta(router.client(t, transport))
 	r := p.ResourcesMap[typeName]
-	block := r.CoreConfigSchema().ImpliedType()
+	block := r.ImpliedType()
 
 	return &unsetCore{
-		t: t, server: &sdkServer{ProviderServer: p.GRPCProvider(), provider: p}, router: router,
+		t: t, server: testRouterServer(t, p), router: router,
 		typeName: typeName, resource: r, block: block, state: cty.NullVal(block),
 	}
 }
 
-func (c *unsetCore) pack(value cty.Value) *tfprotov5.DynamicValue {
+func testRouterServer(t *testing.T, p *schema.Provider) *routerServer {
+	t.Helper()
+	server, err := newRouterServer(context.Background(), p, frameworkNames())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return server
+}
+
+// announced returns the schema that Terraform gets, from the library that serves the resource.
+func (c *unsetCore) announced() *tfprotov6.SchemaBlock {
+	c.t.Helper()
+	if c.schema != nil {
+		return c.schema
+	}
+	resp, err := c.server.GetProviderSchema(context.Background(), &tfprotov6.GetProviderSchemaRequest{})
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	c.schema = resp.ResourceSchemas[c.typeName].Block
+	return c.schema
+}
+
+func (c *unsetCore) pack(value cty.Value) *tfprotov6.DynamicValue {
 	c.t.Helper()
 	packed, err := msgpack.Marshal(value, c.block)
 	if err != nil {
 		c.t.Fatal(err)
 	}
-	return &tfprotov5.DynamicValue{MsgPack: packed}
+	return &tfprotov6.DynamicValue{MsgPack: packed}
 }
 
-func (c *unsetCore) unpack(value *tfprotov5.DynamicValue) cty.Value {
+func (c *unsetCore) unpack(value *tfprotov6.DynamicValue) cty.Value {
 	c.t.Helper()
 	unpacked, err := msgpack.Unmarshal(value.MsgPack, c.block)
 	if err != nil {
@@ -348,9 +372,9 @@ func (c *unsetCore) object(config unsetConfig) cty.Value {
 	return cty.ObjectVal(values)
 }
 
-func unsetErrors(diags []*tfprotov5.Diagnostic) error {
+func unsetErrors(diags []*tfprotov6.Diagnostic) error {
 	for _, d := range diags {
-		if d.Severity == tfprotov5.DiagnosticSeverityError {
+		if d.Severity == tfprotov6.DiagnosticSeverityError {
 			return fmt.Errorf("%s: %s", d.Summary, d.Detail)
 		}
 	}
@@ -359,7 +383,7 @@ func unsetErrors(diags []*tfprotov5.Diagnostic) error {
 
 func (c *unsetCore) read() {
 	c.t.Helper()
-	resp, err := c.server.ReadResource(context.Background(), &tfprotov5.ReadResourceRequest{
+	resp, err := c.server.ReadResource(context.Background(), &tfprotov6.ReadResourceRequest{
 		TypeName: c.typeName, CurrentState: c.pack(c.state), Private: c.private,
 	})
 	if err == nil {
@@ -371,7 +395,7 @@ func (c *unsetCore) read() {
 	c.state, c.private = c.unpack(resp.NewState), resp.Private
 }
 
-func (c *unsetCore) planRequest(config unsetConfig) *tfprotov5.PlanResourceChangeRequest {
+func (c *unsetCore) planRequest(config unsetConfig) *tfprotov6.PlanResourceChangeRequest {
 	c.t.Helper()
 	configured := c.object(config).AsValueMap()
 	if !c.state.IsNull() {
@@ -381,12 +405,12 @@ func (c *unsetCore) planRequest(config unsetConfig) *tfprotov5.PlanResourceChang
 		}
 	}
 	proposed := maps.Clone(configured)
-	for name, attr := range c.resource.CoreConfigSchema().Attributes {
-		if attr.Computed && proposed[name].IsNull() && !c.state.IsNull() {
-			proposed[name] = c.state.GetAttr(name)
+	for _, attr := range c.announced().Attributes {
+		if attr.Computed && proposed[attr.Name].IsNull() && !c.state.IsNull() {
+			proposed[attr.Name] = c.state.GetAttr(attr.Name)
 		}
 	}
-	return &tfprotov5.PlanResourceChangeRequest{
+	return &tfprotov6.PlanResourceChangeRequest{
 		TypeName: c.typeName, PriorState: c.pack(c.state), PriorPrivate: c.private,
 		Config: c.pack(cty.ObjectVal(configured)), ProposedNewState: c.pack(cty.ObjectVal(proposed)),
 	}
@@ -395,12 +419,18 @@ func (c *unsetCore) planRequest(config unsetConfig) *tfprotov5.PlanResourceChang
 // plan returns the planned state. A plan without changes returns the state itself.
 func (c *unsetCore) plan(config unsetConfig) (cty.Value, []byte) {
 	c.t.Helper()
-	resp, err := c.server.PlanResourceChange(context.Background(), c.planRequest(config))
+	req := c.planRequest(config)
+	resp, err := c.server.PlanResourceChange(context.Background(), req)
 	if err == nil {
 		err = unsetErrors(resp.Diagnostics)
 	}
 	if err != nil {
 		c.t.Fatalf("plan: %v", err)
+	}
+	if !resp.UnsafeToUseLegacyTypeSystem {
+		for _, refused := range refusedPlan(c.announced(), c.state, c.unpack(req.Config), c.unpack(resp.PlannedState)) {
+			c.t.Errorf("Terraform refuses the plan: %s", refused)
+		}
 	}
 	return c.unpack(resp.PlannedState), resp.PlannedPrivate
 }
@@ -415,7 +445,7 @@ func (c *unsetCore) tryApply(config unsetConfig) (changed bool, err error) {
 	if planned.RawEquals(c.state) {
 		return false, nil
 	}
-	resp, err := c.server.ApplyResourceChange(context.Background(), &tfprotov5.ApplyResourceChangeRequest{
+	resp, err := c.server.ApplyResourceChange(context.Background(), &tfprotov6.ApplyResourceChangeRequest{
 		TypeName: c.typeName, PriorState: c.pack(c.state), PlannedState: c.pack(planned), PlannedPrivate: private,
 		Config: c.pack(c.object(config)),
 	})
@@ -423,7 +453,12 @@ func (c *unsetCore) tryApply(config unsetConfig) (changed bool, err error) {
 		c.t.Fatalf("apply: %v", err)
 	}
 	c.state, c.private = c.unpack(resp.NewState), resp.Private
-	return true, unsetErrors(resp.Diagnostics)
+	if err = unsetErrors(resp.Diagnostics); err == nil && !resp.UnsafeToUseLegacyTypeSystem {
+		for _, refused := range refusedResult(c.typeName, planned, c.state) {
+			c.t.Errorf("Terraform refuses the result: %s", refused)
+		}
+	}
+	return true, err
 }
 
 func (c *unsetCore) apply(config unsetConfig) {
@@ -508,6 +543,7 @@ func TestUnsetRemovedInlineKey(t *testing.T) {
 		if row := core.router.row(); row["channel"] != "ch1" || row["channel.reselect-interval"] != "1h" || row["channel.width"] != "20mhz" {
 			t.Errorf("the other values changed: %v", row)
 		}
+		core.read() // in an apply, only SDKv2 can add what the router has to a configured map
 		if want := stringMap(map[string]string{"config": "ch1", "reselect_interval": "1h", "width": "20mhz"}); !core.state.GetAttr("channel").RawEquals(want) {
 			t.Errorf("channel = %#v", core.state.GetAttr("channel"))
 		}
@@ -542,6 +578,7 @@ func TestUnsetRemovedMap(t *testing.T) {
 					want := tc.empty
 					if byHand {
 						want = stringMap(map[string]string{"width": "20mhz"})
+						core.read()
 					}
 					if got := core.state.GetAttr("channel"); want != cty.NilVal && !got.RawEquals(want) {
 						t.Errorf("channel = %#v, want %#v", got, want)
@@ -681,12 +718,16 @@ func TestUnsetRemovedStateWithoutRecord(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				want, err := core.server.ProviderServer.PlanResourceChange(context.Background(), req)
+				want, err := core.server.fullProviderServer.PlanResourceChange(context.Background(), req)
 				if err != nil {
 					t.Fatal(err)
 				}
+				if gotPlan, wantPlan := core.unpack(got.PlannedState), core.unpack(want.PlannedState); !gotPlan.RawEquals(wantPlan) {
+					t.Errorf("the plan differs from the one without the record: %v", refusedResult("", wantPlan, gotPlan))
+				}
+				got.PlannedState, want.PlannedState = nil, nil // the Framework writes a map in any order
 				if !reflect.DeepEqual(got, want) {
-					t.Errorf("the plan differs from the one of the SDK: %#v", core.unpack(got.PlannedState))
+					t.Errorf("the plan is %+v, without the record %+v", got, want)
 				}
 
 				// country has no suppression, so this removal was always planned. It used to send an empty value.
@@ -750,9 +791,9 @@ func TestUnsetRemovedUnknownValues(t *testing.T) {
 				core.router.hand(MikrotikItem{"channel.width": "20mhz"})
 				core.read()
 
-				// The SDK plans a map with one unknown element as unknown.
+				// The SDK plans a map with one unknown element as unknown, the Framework only the element.
 				planned, _ := core.plan(config(tc.planned))
-				if got := planned.GetAttr("channel"); got.IsKnown() {
+				if got := planned.GetAttr("channel"); got.IsWhollyKnown() {
 					t.Errorf("planned %#v, want an unknown value", got)
 				}
 
@@ -931,7 +972,7 @@ func TestUnsetRemovedRecordStartsAgainAfterReplacement(t *testing.T) {
 	forEachUnsetTransport(t, "routeros_wifi_configuration", func(t *testing.T, core *unsetCore) {
 		config := unsetConfig{"name": cty.StringVal("example"), "ssid": cty.StringVal("new")}
 		planned, _ := core.plan(config)
-		resp, err := core.server.ApplyResourceChange(context.Background(), &tfprotov5.ApplyResourceChangeRequest{
+		resp, err := core.server.ApplyResourceChange(context.Background(), &tfprotov6.ApplyResourceChangeRequest{
 			TypeName: core.typeName, PriorState: core.pack(core.state), PlannedState: core.pack(planned), Config: core.pack(core.object(config)),
 			PlannedPrivate: []byte(`{"routeros_configured":["channel.frequency","country"]}`),
 		})
@@ -950,7 +991,7 @@ func TestUnsetRemovedAfterImport(t *testing.T) {
 	forEachUnsetTransport(t, "routeros_wifi_configuration", func(t *testing.T, core *unsetCore) {
 		core.apply(unsetConfig{"name": cty.StringVal("example")})
 		core.router.hand(MikrotikItem{"beacon-interval": "1s", "channel.frequency": "2412", "channel.width": "20mhz"})
-		resp, err := core.server.ImportResourceState(context.Background(), &tfprotov5.ImportResourceStateRequest{TypeName: core.typeName, ID: "example"})
+		resp, err := core.server.ImportResourceState(context.Background(), &tfprotov6.ImportResourceStateRequest{TypeName: core.typeName, ID: "example"})
 		if err != nil || unsetErrors(resp.Diagnostics) != nil {
 			t.Fatal(err, unsetErrors(resp.Diagnostics))
 		}
@@ -1017,7 +1058,7 @@ func TestUnsetRemovedOtherResources(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, err := core.server.ProviderServer.PlanResourceChange(context.Background(), req)
+		want, err := core.server.fullProviderServer.PlanResourceChange(context.Background(), req)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -7,13 +7,13 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 func TestResourceUserManagerUserSchema(t *testing.T) {
-	if err := Provider().InternalValidate(); err != nil {
+	if err := providerOnSDK(Provider()).InternalValidate(); err != nil {
 		t.Fatalf("Provider().InternalValidate() failed: %v", err)
 	}
 
@@ -79,7 +79,7 @@ func TestResourceUserManagerUserSharedUsersSerialization(t *testing.T) {
 			t.Run(tt.name, func(t *testing.T) {
 				cfg := api725ActionConfig(r, tt.set)
 				state := &terraform.InstanceState{RawConfig: cfg.CtyValue}
-				diff, err := r.Diff(context.Background(), state, cfg, nil)
+				diff, err := onSDK(r).Diff(context.Background(), state, cfg, nil)
 				if err != nil {
 					t.Fatalf("Diff failed: %v", err)
 				}
@@ -90,7 +90,7 @@ func TestResourceUserManagerUserSharedUsersSerialization(t *testing.T) {
 						"shared-users": tt.want,
 					},
 				}
-				_, diags := r.Apply(context.Background(), state, diff, client)
+				_, diags := onSDK(r).Apply(context.Background(), state, diff, client)
 				if diags.HasError() {
 					t.Fatalf("Apply failed: %v", diags)
 				}
@@ -107,7 +107,7 @@ func TestResourceUserManagerUserSharedUsersSerialization(t *testing.T) {
 	t.Run("from mikrotik", func(t *testing.T) {
 		for _, want := range []string{"1", "3", "unlimited"} {
 			t.Run(want, func(t *testing.T) {
-				d := r.TestResourceData()
+				d := dataOnSDK(r, nil)
 				item := MikrotikItem{
 					".id":          "*1",
 					"name":         "test",
@@ -133,7 +133,7 @@ func TestResourceUserManagerUserSharedUsersDiff(t *testing.T) {
 			"name":         cty.StringVal("test"),
 			"shared_users": cty.StringVal("unlimited"),
 		})
-		diff, err := r.Diff(context.Background(), nil, cfg, nil)
+		diff, err := onSDK(r).Diff(context.Background(), nil, cfg, nil)
 		if err != nil {
 			t.Fatalf("Diff failed: %v", err)
 		}
@@ -150,7 +150,7 @@ func TestResourceUserManagerUserSharedUsersDiff(t *testing.T) {
 			"name":         cty.StringVal("test"),
 			"shared_users": cty.StringVal("3"),
 		})
-		diff, err := r.Diff(context.Background(), nil, cfg, nil)
+		diff, err := onSDK(r).Diff(context.Background(), nil, cfg, nil)
 		if err != nil {
 			t.Fatalf("Diff failed: %v", err)
 		}
@@ -166,7 +166,7 @@ func TestResourceUserManagerUserSharedUsersDiff(t *testing.T) {
 		cfg := api725ActionConfig(r, map[string]cty.Value{
 			"name": cty.StringVal("test"),
 		})
-		diff, err := r.Diff(context.Background(), nil, cfg, nil)
+		diff, err := onSDK(r).Diff(context.Background(), nil, cfg, nil)
 		if err != nil {
 			t.Fatalf("Diff failed: %v", err)
 		}
@@ -183,7 +183,7 @@ func TestResourceUserManagerUserSharedUsersDiff(t *testing.T) {
 			"name":         cty.StringVal("test"),
 			"shared_users": cty.StringVal("unlimited"),
 		})
-		d := r.TestResourceData()
+		d := dataOnSDK(r, nil)
 		d.SetId("*1")
 		if err := d.Set("name", "test"); err != nil {
 			t.Fatal(err)
@@ -191,10 +191,10 @@ func TestResourceUserManagerUserSharedUsersDiff(t *testing.T) {
 		if err := d.Set("shared_users", "unlimited"); err != nil {
 			t.Fatal(err)
 		}
-		state := d.State()
+		state := stateOf(d)
 		state.RawConfig = cfg.CtyValue
 
-		diff, err := r.Diff(context.Background(), state, cfg, nil)
+		diff, err := onSDK(r).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("Diff failed: %v", err)
 		}
@@ -208,7 +208,7 @@ func TestResourceUserManagerUserSharedUsersDiff(t *testing.T) {
 			"name":         cty.StringVal("test"),
 			"shared_users": cty.StringVal("unlimited"),
 		})
-		d := r.TestResourceData()
+		d := dataOnSDK(r, nil)
 		d.SetId("*1")
 		if err := d.Set("name", "test"); err != nil {
 			t.Fatal(err)
@@ -216,10 +216,10 @@ func TestResourceUserManagerUserSharedUsersDiff(t *testing.T) {
 		if err := d.Set("shared_users", "3"); err != nil {
 			t.Fatal(err)
 		}
-		state := d.State()
+		state := stateOf(d)
 		state.RawConfig = cfg.CtyValue
 
-		diff, err := r.Diff(context.Background(), state, cfg, nil)
+		diff, err := onSDK(r).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("Diff failed: %v", err)
 		}
@@ -272,7 +272,7 @@ func TestResourceUserManagerUserReadImportUnlimited(t *testing.T) {
 				"shared-users": "unlimited",
 			},
 		}
-		d := r.TestResourceData()
+		d := dataOnSDK(r, nil)
 		d.SetId("test")
 
 		imported, err := r.Importer.StateContext(context.Background(), d, client)

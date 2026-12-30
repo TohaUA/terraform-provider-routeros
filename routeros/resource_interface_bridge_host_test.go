@@ -259,7 +259,7 @@ func testBridgeHostPlan(t *testing.T, state *terraform.InstanceState, config map
 	}
 	prior.RawConfig = cty.ObjectVal(attrs)
 
-	diff, err := res.Diff(context.Background(), prior, terraform.NewResourceConfigShimmed(prior.RawConfig, res.CoreConfigSchema()), nil)
+	diff, err := onSDK(res).Diff(context.Background(), prior, terraform.NewResourceConfigShimmed(prior.RawConfig, onSDK(res).CoreConfigSchema()), nil)
 	if err != nil {
 		t.Fatalf("plan: %v", err)
 	}
@@ -276,7 +276,7 @@ func testBridgeHostApply(t *testing.T, client Client, state *terraform.InstanceS
 	if state != nil && diff.RequiresNew() {
 		t.Fatalf("the plan replaces the entry: %v", diff.Attributes)
 	}
-	next, diags := ResourceInterfaceBridgeHost().Apply(context.Background(), prior, diff, client)
+	next, diags := onSDK(ResourceInterfaceBridgeHost()).Apply(context.Background(), prior, diff, client)
 	if len(diags) != 0 {
 		t.Fatalf("apply: %+v", diags)
 	}
@@ -286,7 +286,7 @@ func testBridgeHostApply(t *testing.T, client Client, state *terraform.InstanceS
 
 func testBridgeHostRefresh(t *testing.T, client Client, state *terraform.InstanceState) *terraform.InstanceState {
 	t.Helper()
-	next, diags := ResourceInterfaceBridgeHost().RefreshWithoutUpgrade(context.Background(), state, client)
+	next, diags := onSDK(ResourceInterfaceBridgeHost()).RefreshWithoutUpgrade(context.Background(), state, client)
 	if len(diags) != 0 {
 		t.Fatalf("refresh: %+v", diags)
 	}
@@ -364,7 +364,7 @@ func TestInterfaceBridgeHostLifecycle(t *testing.T) {
 			t.Errorf("the entry on the router = %v", row)
 		}
 
-		if _, diags := ResourceInterfaceBridgeHost().Apply(context.Background(), state, &terraform.InstanceDiff{Destroy: true}, client); len(diags) != 0 {
+		if _, diags := onSDK(ResourceInterfaceBridgeHost()).Apply(context.Background(), state, &terraform.InstanceDiff{Destroy: true}, client); len(diags) != 0 {
 			t.Fatalf("destroy: %+v", diags)
 		}
 		if want := []string{"add", "set *2", "remove *2"}; !slices.Equal(table.writes, want) {
@@ -381,7 +381,7 @@ func TestInterfaceBridgeHostCreateRejectsDynamicEntry(t *testing.T) {
 		table := &fakeBridgeHostTable{added: MikrotikItem{"dynamic": "true"}}
 		prior, diff := testBridgeHostPlan(t, nil, testBridgeHostConfig(nil))
 
-		state, diags := ResourceInterfaceBridgeHost().Apply(context.Background(), prior, diff, table.client(t, transport))
+		state, diags := onSDK(ResourceInterfaceBridgeHost()).Apply(context.Background(), prior, diff, table.client(t, transport))
 		assertDiagHasError(t, diags, "does not exist or is dynamic")
 		if state != nil {
 			t.Errorf("state = %v, want none", state)
@@ -443,10 +443,10 @@ func TestInterfaceBridgeHostLeavesOtherEntriesAlone(t *testing.T) {
 				}
 
 				prior, diff := testBridgeHostPlan(t, state, testBridgeHostConfig(map[string]cty.Value{"comment": cty.StringVal("new")}))
-				_, diags := ResourceInterfaceBridgeHost().Apply(context.Background(), prior, diff, client)
+				_, diags := onSDK(ResourceInterfaceBridgeHost()).Apply(context.Background(), prior, diff, client)
 				assertDiagHasError(t, diags, errorNoLongerExists.Error())
 
-				deleted, diags := ResourceInterfaceBridgeHost().Apply(context.Background(), state, &terraform.InstanceDiff{Destroy: true}, client)
+				deleted, diags := onSDK(ResourceInterfaceBridgeHost()).Apply(context.Background(), state, &terraform.InstanceDiff{Destroy: true}, client)
 				if diags.HasError() || deleted != nil {
 					t.Errorf("destroy: state %v, diagnostics %+v", deleted, diags)
 				}
@@ -468,13 +468,13 @@ func TestInterfaceBridgeHostImport(t *testing.T) {
 		res := ResourceInterfaceBridgeHost()
 
 		for _, id := range []string{"*2", "comment=printer"} {
-			d := res.Data(nil)
+			d := dataOnSDK(res, nil)
 			d.SetId(id)
 			imported, err := res.Importer.StateContext(context.Background(), d, client)
 			if err != nil || len(imported) != 1 {
 				t.Fatalf("import %s: %v, error %v", id, imported, err)
 			}
-			state := testBridgeHostRefresh(t, client, imported[0].State())
+			state := testBridgeHostRefresh(t, client, stateOf(imported[0]))
 			testBridgeHostAttributes(t, state, map[string]string{
 				"id": "*2", "bridge": "bridge1", "interface": "ether2", "mac_address": "02:00:5E:00:53:01",
 				"comment": "printer", "invalid": "false",
@@ -486,7 +486,7 @@ func TestInterfaceBridgeHostImport(t *testing.T) {
 		}
 
 		for _, id := range []string{"*1", "vid=10"} {
-			d := res.Data(nil)
+			d := dataOnSDK(res, nil)
 			d.SetId(id)
 			_, err := res.Importer.StateContext(context.Background(), d, client)
 			if err == nil || !strings.Contains(err.Error(), "*1") || !strings.Contains(err.Error(), "it is dynamic") {
@@ -494,13 +494,13 @@ func TestInterfaceBridgeHostImport(t *testing.T) {
 			}
 		}
 
-		d := res.Data(nil)
+		d := dataOnSDK(res, nil)
 		d.SetId("*9")
 		imported, err := res.Importer.StateContext(context.Background(), d, client)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if state := testBridgeHostRefresh(t, client, imported[0].State()); state != nil {
+		if state := testBridgeHostRefresh(t, client, stateOf(imported[0])); state != nil {
 			t.Errorf("import of a missing entry returned %v", state)
 		}
 	})
@@ -511,7 +511,7 @@ func TestInterfaceBridgeHostVidRange(t *testing.T) {
 		config := terraform.NewResourceConfigRaw(map[string]interface{}{
 			"bridge": "bridge1", "interface": "ether2", "mac_address": "02:00:5E:00:53:01", "vid": vid,
 		})
-		if diags := ResourceInterfaceBridgeHost().Validate(config); diags.HasError() == valid {
+		if diags := onSDK(ResourceInterfaceBridgeHost()).Validate(config); diags.HasError() == valid {
 			t.Errorf("vid %d: diagnostics %+v, want valid = %v", vid, diags, valid)
 		}
 	}

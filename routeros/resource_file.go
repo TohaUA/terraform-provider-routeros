@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 const (
@@ -66,9 +66,10 @@ func ResourceFile() *schema.Resource {
 			Description: "A time when the file was created",
 		},
 		"last_modified": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "A time when the file was modified",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{KeyName},
+			Description:  "A time when the file was modified",
 		},
 		KeyName: PropName("Name of the file"),
 		"package_architecture": {

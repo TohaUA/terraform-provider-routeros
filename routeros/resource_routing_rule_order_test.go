@@ -18,10 +18,10 @@ import (
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/go-cty/cty/msgpack"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 const routingRulePath = "/routing/rule"
@@ -273,7 +273,7 @@ func newRoutingRuleServer(t *testing.T, table *fakeRuleTable, transport string) 
 	res := ResourceRoutingRule()
 	p := &schema.Provider{ResourcesMap: map[string]*schema.Resource{routingRuleType: res}}
 	p.SetMeta(table.client(t, transport))
-	return &routingRuleServer{t: t, server: schema.NewGRPCProviderServer(p), ty: res.CoreConfigSchema().ImpliedType()}
+	return &routingRuleServer{t: t, server: providerOnSDK(p).GRPCProvider(), ty: res.ImpliedType()}
 }
 
 func (s *routingRuleServer) object(attrs map[string]any) cty.Value {

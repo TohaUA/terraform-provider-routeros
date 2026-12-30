@@ -6,9 +6,9 @@ import (
 	"strings"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 const localResourcePath = "local"
@@ -79,27 +79,27 @@ func extraParamsWithoutConnection(d *schema.ResourceData) *ExtraParams {
 
 // planWithHostURL rejects a resource that needs a router when the provider has no connection. Without this check the plan
 // of a new resource shows no error, and only the apply fails. A destroy keeps its plan: it needs no router.
-func (s *sdkServer) planWithHostURL(ctx context.Context, req *tfprotov5.PlanResourceChangeRequest) (*tfprotov5.PlanResourceChangeResponse, error) {
+func (s *routerServer) planWithHostURL(ctx context.Context, req *tfprotov6.PlanResourceChangeRequest) (*tfprotov6.PlanResourceChangeResponse, error) {
 	isDestroy, err := req.ProposedNewState.IsNull()
 	if err != nil {
 		return nil, err
 	}
 	if client, ok := s.provider.Meta().(*unconfiguredClient); ok && !isDestroy && !isLocalResource(s.provider.ResourcesMap[req.TypeName]) {
 		summary, detail := client.refusal()
-		return &tfprotov5.PlanResourceChangeResponse{Diagnostics: []*tfprotov5.Diagnostic{{
-			Severity: tfprotov5.DiagnosticSeverityError,
+		return &tfprotov6.PlanResourceChangeResponse{Diagnostics: []*tfprotov6.Diagnostic{{
+			Severity: tfprotov6.DiagnosticSeverityError,
 			Summary:  summary,
 			Detail:   detail,
 		}}}, nil
 	}
 
-	return s.ProviderServer.PlanResourceChange(ctx, req)
+	return s.fullProviderServer.PlanResourceChange(ctx, req)
 }
 
 func isLocalResource(r *schema.Resource) bool {
 	if r == nil {
 		return false
 	}
-	path := r.SchemaMap()[MetaResourcePath]
+	path := r.Schema[MetaResourcePath]
 	return path != nil && path.Default == localResourcePath
 }

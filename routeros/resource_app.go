@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 	"gopkg.in/yaml.v3"
 )
 
@@ -38,7 +38,8 @@ func ResourceApp() *schema.Resource {
 		},
 		"name": {
 			Type: schema.TypeString, Optional: true, Computed: true, ForceNew: true, ExactlyOneOf: source, ValidateFunc: validation.StringIsNotWhiteSpace,
-			Description: "Name of an existing catalog App to adopt. Terraform enables, disables and configures the App, but never creates or removes its entry. For a custom App the name comes from `yaml`, and this attribute is read-only.",
+			ComputedWhen: []string{"yaml"},
+			Description:  "Name of an existing catalog App to adopt. Terraform enables, disables and configures the App, but never creates or removes its entry. For a custom App the name comes from `yaml`, and this attribute is read-only.",
 		},
 		"cleanup_on_destroy": {
 			Type: schema.TypeBool, Optional: true,

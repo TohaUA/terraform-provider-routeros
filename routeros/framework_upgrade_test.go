@@ -1,0 +1,82 @@
+package routeros
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+)
+
+const releasedVersion = "2.23.0"
+
+// upgradeCase is an existing configuration of a moved resource or data source. Set arguments to empty values too, such as
+// `comment = ""`: they are where the libraries differ.
+type upgradeCase struct {
+	name   string // the resource or data source, which a lane has to serve with the Framework
+	config string // without a provider block
+
+	// importID also checks a state that v2.23.0 has imported, for the resource address in importOf.
+	importOf, importID string
+}
+
+// testUpgrades creates each object with the released provider from the Terraform Registry. Then the new code has to read this
+// state and plan nothing, over the API and over REST.
+func testUpgrades(t *testing.T, cases []upgradeCase) {
+	served := frameworkNames()
+	released := map[string]resource.ExternalProvider{"routeros": {Source: "TohaUA/routeros", VersionConstraint: releasedVersion}}
+	for _, tc := range cases {
+		if !slices.Contains(served.resources, tc.name) && !slices.Contains(served.dataSources, tc.name) {
+			t.Errorf("%s is not in a lane, so this test would prove nothing", tc.name)
+			continue
+		}
+		for _, transport := range testNames {
+			t.Run(tc.name+"/"+transport, func(t *testing.T) {
+				// The state names the provider that wrote it, so the new code has to have the same name.
+				t.Setenv("TF_ACC_PROVIDER_NAMESPACE", "tohaua")
+				config := providerConfig + tc.config
+				nothing := resource.ConfigPlanChecks{
+					PreApply:             []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				}
+				upgraded := resource.TestStep{
+					ProtoV6ProviderFactories: testAccProtoV6ProviderFactories, Config: config, ConfigPlanChecks: nothing,
+				}
+				steps := []resource.TestStep{{ExternalProviders: released, Config: config}, upgraded}
+				if tc.importID != "" {
+					steps = append(steps,
+						resource.TestStep{
+							ExternalProviders: released, Config: config, ResourceName: tc.importOf,
+							ImportState: true, ImportStateId: tc.importID, ImportStatePersist: true,
+						},
+						// If v2.23.0 plans a change itself here, the case says nothing about the upgrade.
+						resource.TestStep{ExternalProviders: released, Config: config, PlanOnly: true},
+						upgraded,
+					)
+				}
+				resource.Test(t, resource.TestCase{
+					PreCheck: func() {
+						testAccPreCheck(t)
+						testSetTransportEnv(t, transport)
+					},
+					Steps: steps,
+				})
+			})
+		}
+	}
+}
+
+// Every moved name needs an upgrade case, or a reason why the test router cannot have it.
+func testLaneIsCovered(t *testing.T, served servedNames, cases []upgradeCase, notOnTestRouter map[string]string) {
+	t.Helper()
+	covered := map[string]bool{}
+	for _, tc := range cases {
+		covered[tc.name] = true
+	}
+	for _, name := range slices.Concat(served.resources, served.dataSources) {
+		if reason := strings.TrimSpace(notOnTestRouter[name]); !covered[name] && reason == "" {
+			t.Errorf("%s has no upgrade case", name)
+		}
+	}
+}

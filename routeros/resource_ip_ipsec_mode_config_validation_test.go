@@ -30,7 +30,7 @@ func TestIpsecModeConfigSplitDNSValidation(t *testing.T) {
 			if tt.include != nil {
 				config["split_include"] = tt.include
 			}
-			diagnostics := ResourceIpIpsecModeConfig().Validate(terraform.NewResourceConfigRaw(config))
+			diagnostics := onSDK(ResourceIpIpsecModeConfig()).Validate(terraform.NewResourceConfigRaw(config))
 			if diagnostics.HasError() != tt.wantError {
 				t.Errorf("validation errors = %t, want %t: %v", diagnostics.HasError(), tt.wantError, diagnostics)
 			}

@@ -1,6 +1,6 @@
 package routeros
 
-import "github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+import "github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 
 func getIPFirewallAddrListSchema() *schema.Schema {
 	return &schema.Schema{

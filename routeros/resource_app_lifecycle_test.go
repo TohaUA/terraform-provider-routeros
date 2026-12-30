@@ -689,7 +689,7 @@ func TestAppUpgradePlansNothing(t *testing.T) {
 			state := &terraform.InstanceState{ID: "*A", RawConfig: config.CtyValue, Attributes: map[string]string{
 				"id": "*A", "yaml": appTestYAML, "disabled": "false", "name": "tf-test", "custom": "true", "from_app_store": store, "network": "lan", "status": "starting",
 			}}
-			diff, err := r.Diff(context.Background(), state, config, nil)
+			diff, err := onSDK(r).Diff(context.Background(), state, config, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

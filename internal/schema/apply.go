@@ -1,0 +1,183 @@
+package schema
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/hashicorp/go-cty/cty"
+
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+)
+
+// Result is the outcome of an operation. State is null if the object is gone.
+type Result struct {
+	State       cty.Value
+	Identity    map[string]string
+	Diagnostics diag.Diagnostics
+}
+
+func (r *Resource) result(d *values, state cty.Value, diags diag.Diagnostics) Result {
+	result := Result{State: state, Diagnostics: diags}
+	if d.identity != nil {
+		result.Identity = d.identity.Values
+	}
+	return result
+}
+
+func (r *Resource) run(ctx context.Context, d *values, operation string, f func(context.Context, *ResourceData, any) diag.Diagnostics, meta any) diag.Diagnostics {
+	ctx, cancel := context.WithTimeout(ctx, d.timeouts[operation])
+	defer cancel()
+	return f(ctx, &ResourceData{Backend: d}, meta)
+}
+
+// Read returns the state of the object now. After an error it is the prior one.
+func (r *Resource) Read(ctx context.Context, v Values, meta any) Result {
+	d := r.newValues(Values{State: v.State, Identity: v.Identity})
+	diags := r.run(ctx, d, TimeoutRead, r.ReadContext, meta)
+	switch {
+	case diags.HasError():
+		return r.result(d, v.State, diags)
+	case d.id == "":
+		return r.result(d, cty.NullVal(r.ImpliedType()), diags)
+	}
+
+	state := d.object(v.State)
+	for name, s := range r.Schema {
+		prior, value := attribute(v.State, name), state.GetAttr(name)
+		if prior == cty.NilVal || value.RawEquals(prior) {
+			continue
+		}
+		emptied := value.Type().IsCollectionType() && value.IsNull() && isZero(prior)
+		if emptied || s.DiffSuppressOnRefresh && !prior.IsNull() && !value.IsNull() &&
+			(&planner{d: r.NewData(Values{State: v.State})}).suppressed(s, name, value, prior) {
+			state = withAttr(state, name, prior)
+		}
+	}
+
+	return r.result(d, state, diags)
+}
+
+// Apply creates or updates the object.
+func (r *Resource) Apply(ctx context.Context, v Values, meta any) Result {
+	planned := v.Plan
+	v.Plan = r.effective(v.State, planned, v.Config, v.Removed)
+	d := r.newValues(v)
+	operation, f := TimeoutUpdate, r.UpdateContext
+	if !isObject(v.State) {
+		d.id, d.isNew = "", true
+		operation, f = TimeoutCreate, r.CreateContext
+	}
+	if f == nil {
+		return r.result(d, v.State, diag.Errorf("the resource does not support this change"))
+	}
+
+	diags := r.run(ctx, d, operation, f, meta)
+	switch {
+	case d.id == "":
+		if !diags.HasError() {
+			diags = append(diags, diag.Errorf("the object is gone after the %s", operation)...)
+		}
+		return r.result(d, cty.NullVal(r.ImpliedType()), diags)
+	case d.partial && diags.HasError() && !d.isNew:
+		return r.result(d, v.State, diags)
+	}
+
+	state := d.object(v.Plan)
+	if !diags.HasError() {
+		state = r.keepPlanned(state, planned)
+	}
+
+	return r.result(d, state, diags)
+}
+
+// keepPlanned puts the planned values back where the router reports others: Terraform refuses a result that differs from
+// the plan. The next read finds the value of the router, and the next plan shows a real difference.
+func (r *Resource) keepPlanned(state, planned cty.Value) cty.Value {
+	attributes := state.AsValueMap()
+	for name, s := range r.Schema {
+		attributes[name] = s.keepPlanned(attributes[name], planned.GetAttr(name))
+	}
+	return cty.ObjectVal(attributes)
+}
+
+func (s *Schema) keepPlanned(value, planned cty.Value) cty.Value {
+	switch {
+	case !planned.IsKnown():
+		return value
+	case planned.IsWhollyKnown():
+		return planned
+	}
+
+	// A list with something unknown in it. Only a block can have that and be known itself, or a list of the configuration,
+	// which has no unknown value left in an apply.
+	block, ok := s.Elem.(*Resource)
+	elements := planned.AsValueSlice()
+	if !ok || s.Type != TypeList {
+		return cty.UnknownAsNull(planned)
+	}
+	var reported []cty.Value
+	if !value.IsNull() {
+		reported = value.AsValueSlice()
+	}
+	for i, element := range elements {
+		attributes := element.AsValueMap()
+		for name, nested := range block.Schema {
+			now := cty.NullVal(attributes[name].Type())
+			if i < len(reported) && isObject(reported[i]) {
+				now = reported[i].GetAttr(name)
+			}
+			attributes[name] = nested.keepPlanned(now, attributes[name])
+		}
+		elements[i] = cty.ObjectVal(attributes)
+	}
+	return s.collection(elements)
+}
+
+// Destroy deletes the object. After an error the state stays.
+func (r *Resource) Destroy(ctx context.Context, v Values, meta any) Result {
+	d := r.newValues(Values{State: v.State, Identity: v.Identity})
+	diags := r.run(ctx, d, TimeoutDelete, r.DeleteContext, meta)
+	if diags.HasError() && d.id != "" {
+		return r.result(d, d.object(v.State), diags)
+	}
+	return r.result(d, cty.NullVal(r.ImpliedType()), diags)
+}
+
+// Import finds the object for an ID, or for an identity if the ID is empty. Terraform reads it afterwards.
+func (r *Resource) Import(ctx context.Context, id string, identity map[string]string, meta any) Result {
+	d := r.newValues(Values{Identity: identity})
+	d.id = id
+	fail := func(diags diag.Diagnostics) Result { return r.result(d, cty.NullVal(r.ImpliedType()), diags) }
+	if r.Importer == nil || r.Importer.StateContext == nil {
+		return fail(diag.Errorf("the resource does not support import"))
+	}
+	imported, err := r.Importer.StateContext(ctx, &ResourceData{Backend: d}, meta)
+	if err != nil {
+		return fail(diag.FromErr(err))
+	}
+	if len(imported) != 1 || imported[0].Id() == "" {
+		return fail(diag.FromErr(fmt.Errorf("the import found %d objects instead of one with an ID", len(imported))))
+	}
+	return r.result(d, imported[0].Backend.(*values).object(cty.NilVal), nil)
+}
+
+// State returns the object that d holds now, and its identity.
+func (r *Resource) State(d *ResourceData) Result {
+	v := d.Backend.(*values)
+	return r.result(v, v.object(v.planned()), nil)
+}
+
+// ReadData runs the read of a data source.
+func (r *Resource) ReadData(ctx context.Context, config cty.Value, meta any) Result {
+	// The defaults belong to the configuration of a data source.
+	planned, err := r.Plan(ctx, cty.NullVal(r.ImpliedType()), config, meta)
+	if err != nil {
+		return Result{State: cty.NullVal(r.ImpliedType()), Diagnostics: diag.FromErr(err)}
+	}
+	d := r.newValues(Values{Config: config, Plan: planned.Planned})
+	diags := r.run(ctx, d, TimeoutRead, r.ReadContext, meta)
+	if diags.HasError() {
+		return r.result(d, cty.NullVal(r.ImpliedType()), diags)
+	}
+	return r.result(d, r.keepPlanned(d.object(planned.Planned), planned.Planned), diags)
+}

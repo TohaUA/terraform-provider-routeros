@@ -12,7 +12,7 @@ import (
 	"github.com/go-routeros/routeros/v3"
 	"github.com/go-routeros/routeros/v3/proto"
 	"github.com/hashicorp/terraform-plugin-log/tflogtest"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // Every Sensitive field in the provider has to be in the redaction set, nested
@@ -339,7 +339,7 @@ func TestSensitiveSecretsInventory(t *testing.T) {
 			// Terraform core decides what is hidden, from the core schema. A
 			// Computed-only list becomes one attribute there and takes only
 			// its own Sensitive flag, so a nested flag alone has no effect.
-			core := res.CoreConfigSchema()
+			core := onSDK(res).CoreConfigSchema()
 			for _, block := range parts[:len(parts)-1] {
 				if attr, ok := core.Attributes[block]; ok {
 					if !attr.Sensitive {

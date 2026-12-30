@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // The delta is taken independently from MikroTik's public cli-compare.json.
@@ -114,7 +114,7 @@ func api725CoversWire(s map[string]*schema.Schema, wire string) bool {
 }
 
 func TestRouterOS725ProviderSchema(t *testing.T) {
-	if err := Provider().InternalValidate(); err != nil {
+	if err := providerOnSDK(Provider()).InternalValidate(); err != nil {
 		t.Fatal(err)
 	}
 }

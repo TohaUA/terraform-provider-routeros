@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 func textSet(values ...string) cty.Value {
@@ -37,8 +37,8 @@ func (c *unsetCore) upgradeState(state map[string]any) {
 	if err != nil {
 		c.t.Fatal(err)
 	}
-	resp, err := c.server.UpgradeResourceState(context.Background(), &tfprotov5.UpgradeResourceStateRequest{
-		TypeName: c.typeName, RawState: &tfprotov5.RawState{JSON: raw},
+	resp, err := c.server.UpgradeResourceState(context.Background(), &tfprotov6.UpgradeResourceStateRequest{
+		TypeName: c.typeName, RawState: &tfprotov6.RawState{JSON: raw},
 	})
 	if err == nil {
 		err = unsetErrors(resp.Diagnostics)
@@ -63,7 +63,7 @@ func (c *unsetCore) wantEmptyPlan(config unsetConfig) {
 func (c *unsetCore) mustDestroy() {
 	c.t.Helper()
 	null := c.pack(cty.NullVal(c.block))
-	resp, err := c.server.ApplyResourceChange(context.Background(), &tfprotov5.ApplyResourceChangeRequest{
+	resp, err := c.server.ApplyResourceChange(context.Background(), &tfprotov6.ApplyResourceChangeRequest{
 		TypeName: c.typeName, PriorState: c.pack(c.state), PlannedState: null, Config: null,
 	})
 	if err == nil {
@@ -186,7 +186,7 @@ func TestContainerMountsFormerState(t *testing.T) {
 		twin := maps.Clone(own)
 		twin[".id"] = "*C"
 		start(own, twin)
-		resp, err := core.server.ReadResource(context.Background(), &tfprotov5.ReadResourceRequest{TypeName: mountsType, CurrentState: core.pack(core.state)})
+		resp, err := core.server.ReadResource(context.Background(), &tfprotov6.ReadResourceRequest{TypeName: mountsType, CurrentState: core.pack(core.state)})
 		if err != nil || unsetErrors(resp.Diagnostics) == nil {
 			t.Errorf("two equal mounts gave no error: %v", err)
 		}
@@ -233,7 +233,7 @@ func TestContainerListImport(t *testing.T) {
 				if typeName != mountsType && strings.HasPrefix(id, "dst") {
 					id = "key=A"
 				}
-				resp, err := core.server.ImportResourceState(context.Background(), &tfprotov5.ImportResourceStateRequest{TypeName: typeName, ID: id})
+				resp, err := core.server.ImportResourceState(context.Background(), &tfprotov6.ImportResourceStateRequest{TypeName: typeName, ID: id})
 				if err == nil {
 					err = unsetErrors(resp.Diagnostics)
 				}
@@ -742,9 +742,9 @@ func TestContainerRejectsAmbiguousValues(t *testing.T) {
 		"labels before 7.26": {"labels": stringMap(map[string]string{"a": "b"})},
 	} {
 		config = containerConfig(config)
-		validated, err := core.server.ValidateResourceTypeConfig(context.Background(), &tfprotov5.ValidateResourceTypeConfigRequest{
+		validated, err := core.server.ValidateResourceConfig(context.Background(), &tfprotov6.ValidateResourceConfigRequest{
 			TypeName: containerType, Config: core.pack(core.object(config)),
-			ClientCapabilities: &tfprotov5.ValidateResourceTypeConfigClientCapabilities{WriteOnlyAttributesAllowed: true}})
+			ClientCapabilities: &tfprotov6.ValidateResourceConfigClientCapabilities{WriteOnlyAttributesAllowed: true}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -767,20 +767,20 @@ func TestContainerRejectsAmbiguousValues(t *testing.T) {
 func TestContainerGeneratedConfigIsValid(t *testing.T) {
 	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
 		core.apply(containerConfig(unsetConfig{"mountlists": textSet("a"), "envlists": textSet("e"), "cmd": cty.StringVal("run it")}))
-		resp, err := core.server.ImportResourceState(context.Background(), &tfprotov5.ImportResourceStateRequest{TypeName: containerType, ID: "*1"})
+		resp, err := core.server.ImportResourceState(context.Background(), &tfprotov6.ImportResourceStateRequest{TypeName: containerType, ID: "*1"})
 		if err != nil || unsetErrors(resp.Diagnostics) != nil {
 			t.Fatal(err, resp.Diagnostics)
 		}
 		core.state = core.unpack(resp.ImportedResources[0].State)
 		core.read()
-		generated, err := core.server.GenerateResourceConfig(context.Background(), &tfprotov5.GenerateResourceConfigRequest{TypeName: containerType, State: core.pack(core.state)})
+		generated, err := core.server.GenerateResourceConfig(context.Background(), &tfprotov6.GenerateResourceConfigRequest{TypeName: containerType, State: core.pack(core.state)})
 		if err != nil {
 			t.Fatal(err)
 		}
 		// The image reference comes from the tag, which this router does not print.
 		config := unsetConfig(core.unpack(generated.Config).AsValueMap())
 		config["remote_image"] = cty.StringVal("library/alpine:latest")
-		validated, err := core.server.ValidateResourceTypeConfig(context.Background(), &tfprotov5.ValidateResourceTypeConfigRequest{
+		validated, err := core.server.ValidateResourceConfig(context.Background(), &tfprotov6.ValidateResourceConfigRequest{
 			TypeName: containerType, Config: core.pack(core.object(config))})
 		if err != nil || unsetErrors(validated.Diagnostics) != nil {
 			t.Errorf("generated configuration: %v %v", err, unsetErrors(validated.Diagnostics))

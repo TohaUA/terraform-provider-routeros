@@ -224,7 +224,7 @@ func (s destroyWarningServer) PlanResourceChange(ctx context.Context, req *tfpro
 	if isDestroy, nullErr := req.ProposedNewState.IsNull(); err == nil && nullErr == nil && isDestroy {
 		s.warnings.mu.Lock()
 		defer s.warnings.mu.Unlock()
-		s.warnings.text += testWarnings6(resp.Diagnostics)
+		s.warnings.text += testWarnings(resp.Diagnostics)
 	}
 	return resp, err
 }

@@ -6,15 +6,15 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
 )
 
 // A read writes the router's running clock into the resource data. What goes
 // into state afterwards has to be what was applied, or the next plan compares
 // the configuration against a clock that has moved on.
 func TestSystemClockKeepsTheAppliedDateAndTime(t *testing.T) {
-	d := ResourceSystemClock().Data(&terraform.InstanceState{
+	d := dataOnSDK(ResourceSystemClock(), &terraform.InstanceState{
 		ID: "system.clock",
 		Attributes: map[string]string{
 			"id":             "system.clock",
@@ -64,7 +64,7 @@ func TestSystemClockEmptyDateAndTime(t *testing.T) {
 		{"refresh", true, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			d := ResourceSystemClock().Data(&terraform.InstanceState{
+			d := dataOnSDK(ResourceSystemClock(), &terraform.InstanceState{
 				ID:         "system.clock",
 				Attributes: map[string]string{"id": "system.clock"},
 			})
@@ -124,14 +124,14 @@ func planAndApply(t *testing.T, state *terraform.InstanceState, config map[strin
 	r := ResourceSystemClock()
 
 	if state.ID != "" {
-		refreshed, diags := r.RefreshWithoutUpgrade(ctx, state, router)
+		refreshed, diags := onSDK(r).RefreshWithoutUpgrade(ctx, state, router)
 		if diags.HasError() {
 			t.Fatalf("refresh: %v", diags)
 		}
 		state = refreshed
 	}
 
-	block := r.CoreConfigSchema()
+	block := onSDK(r).CoreConfigSchema()
 	attrs := map[string]cty.Value{}
 	for name, ty := range block.ImpliedType().AttributeTypes() {
 		attrs[name] = cty.NullVal(ty)
@@ -145,7 +145,7 @@ func planAndApply(t *testing.T, state *terraform.InstanceState, config map[strin
 	// form; the diff suppression functions read it from there.
 	rc := terraform.NewResourceConfigShimmed(cfg, block)
 	rc.CtyValue = cfg
-	diff, err := r.SimpleDiff(ctx, state, rc, router)
+	diff, err := onSDK(r).SimpleDiff(ctx, state, rc, router)
 	if err != nil {
 		t.Fatalf("plan: %v", err)
 	}
@@ -154,7 +154,7 @@ func planAndApply(t *testing.T, state *terraform.InstanceState, config map[strin
 	}
 	diff.RawConfig = cfg
 
-	applied, diags := r.Apply(ctx, state, diff, router)
+	applied, diags := onSDK(r).Apply(ctx, state, diff, router)
 	if diags.HasError() {
 		t.Fatalf("apply: %v", diags)
 	}

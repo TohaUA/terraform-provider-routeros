@@ -17,7 +17,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/hashicorp/terraform-plugin-log/tflogtest"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // testActionServer is the mux server configured for a fake router over one transport.
@@ -298,7 +298,7 @@ func TestActionsNeedAConfiguredProvider(t *testing.T) {
 	invokeAll("not known yet: password")
 
 	// On its own, the Framework provider has to refuse as well.
-	s.ProviderServer = providerserver.NewProtocol6(newFrameworkProvider(NewProvider()))()
+	s.ProviderServer = providerserver.NewProtocol6(newFrameworkProvider(NewProvider(), frameworkNames()))()
 	testConfigureServer(t, s, values)
 	invokeAll("not known yet: password")
 	if got := requests.Load(); got != 0 {

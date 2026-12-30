@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // These tests drive the real SDK Diff -> Apply path with a Create/UpdateContext that only
@@ -19,7 +19,7 @@ import (
 // list or null and must not be indexed.
 
 func blockTestNullRawConfig(res *schema.Resource) (cty.Type, map[string]cty.Value) {
-	ty := res.CoreConfigSchema().ImpliedType()
+	ty := res.ImpliedType()
 	attrs := map[string]cty.Value{}
 	for name, aty := range ty.AttributeTypes() {
 		attrs[name] = cty.NullVal(aty)
@@ -38,14 +38,14 @@ func blockTestApplyUpdate(t *testing.T, res *schema.Resource, state *terraform.I
 		}()
 		return nil
 	}
-	diff, err := res.Diff(context.Background(), state, terraform.NewResourceConfigRaw(cfg), nil)
+	diff, err := onSDK(res).Diff(context.Background(), state, terraform.NewResourceConfigRaw(cfg), nil)
 	if err != nil {
 		t.Fatalf("diff: %v", err)
 	}
 	if diff == nil {
 		t.Fatalf("expected a diff")
 	}
-	if _, diags := res.Apply(context.Background(), state, diff, nil); diags.HasError() {
+	if _, diags := onSDK(res).Apply(context.Background(), state, diff, nil); diags.HasError() {
 		t.Fatalf("apply: %v", diags)
 	}
 	return
@@ -222,14 +222,14 @@ func Test_terraformResourceDataToMikrotik_ComputedBlockAbsentOnCreate(t *testing
 		d.SetId("*1")
 		return nil
 	}
-	diff, err := res.Diff(context.Background(), nil, terraform.NewResourceConfigRaw(map[string]interface{}{
+	diff, err := onSDK(res).Diff(context.Background(), nil, terraform.NewResourceConfigRaw(map[string]interface{}{
 		"name": "peer1", "as": "65000",
 	}), nil)
 	if err != nil {
 		t.Fatalf("diff: %v", err)
 	}
 	diff.RawConfig = cty.ObjectVal(attrs)
-	if _, diags := res.Apply(context.Background(), nil, diff, nil); diags.HasError() {
+	if _, diags := onSDK(res).Apply(context.Background(), nil, diff, nil); diags.HasError() {
 		t.Fatalf("apply: %v", diags)
 	}
 	if recovered != nil {

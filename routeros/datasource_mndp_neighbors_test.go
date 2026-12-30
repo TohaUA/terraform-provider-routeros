@@ -11,13 +11,13 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/macboot"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 func TestDatasourceMNDPNeighborsSchemaAndRead(t *testing.T) {
-	if err := Provider().InternalValidate(); err != nil {
+	if err := providerOnSDK(Provider()).InternalValidate(); err != nil {
 		t.Fatalf("Provider().InternalValidate() failed: %v", err)
 	}
 
