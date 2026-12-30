@@ -87,7 +87,7 @@ func ResourceQueueSimple() *schema.Resource {
 				"interface.",
 		},
 		KeyDynamic: PropDynamicRo,
-		KeyInvalid: PropInvalidRo,
+		KeyInvalid: computedWhen(PropInvalidRo, "dst", "parent", "target"),
 		"limit_at": {
 			Type:             schema.TypeString,
 			Optional:         true,

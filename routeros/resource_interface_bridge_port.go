@@ -511,7 +511,7 @@ func ResourceInterfaceBridgePort() *schema.Resource {
 		"hw_offload_group", KeyInactive, "last_topology_change", "learning", "point_to_point_port", "port_id", "role",
 		"root_path_cost", "sending_rstp", "status",
 	} {
-		resSchema[name] = computedWhen(resSchema[name], "bridge", KeyDisabled, "edge", KeyInterface, "path_cost", "point_to_point", "priority")
+		resSchema[name] = computedWhen(resSchema[name], "bridge", KeyDisabled, "edge", "horizon", "hw", KeyInterface, "path_cost", "point_to_point", "priority")
 	}
 
 	addAPI725Fields(resSchema)

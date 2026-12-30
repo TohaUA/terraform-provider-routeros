@@ -1,6 +1,11 @@
 package routeros
 
-import "testing"
+import (
+	"maps"
+	"testing"
+
+	"github.com/hashicorp/go-cty/cty"
+)
 
 var interfacesUpgrades = []upgradeCase{
 	{
@@ -90,7 +95,10 @@ resource "routeros_interface_bridge_settings" "test" {
 }
 `,
 		importOf: "routeros_interface_bridge_settings.test", importID: ".",
-		change: [2]string{"allow_fast_path          = false", "allow_fast_path          = true"},
+		change: [2]string{ // with the IP firewall there is no fast path
+			"= true\n  use_ip_firewall_for_vlan = false\n  allow_fast_path          = false",
+			"= false\n  use_ip_firewall_for_vlan = false\n  allow_fast_path          = true",
+		},
 	},
 	{
 		name: "routeros_interface_bridge_vlan",
@@ -229,7 +237,7 @@ resource "routeros_interface_bridge_host" "test" {
 }
 `,
 		importOf: "routeros_interface_bridge_host.test", importID: "mac_address=02:00:5E:00:53:01",
-		change: [2]string{"53:01", "53:02"},
+		change: [2]string{"53:01\"\n  vid         = 10", "53:02\"\n  vid         = 11"}, // the port is not in VLAN 11, so the entry becomes invalid
 	},
 	{
 		name: "routeros_interface_bridge_port",
@@ -341,7 +349,6 @@ func TestLaneInterfacesIsCovered(t *testing.T) {
 		"routeros_interface_ethernet_switch_crs_ingress_vlan_translation": noSwitchChip,
 		"routeros_interface_ethernet_switch_crs_vlan":                     noSwitchChip,
 		"routeros_interface_ethernet_switch_host":                         noSwitchChip,
-		"routeros_interface_ethernet_switch_rule":                         noSwitchChip,
 		"routeros_interface_ethernet_switch_vlan":                         noSwitchChip,
 		"routeros_user_manager_advanced":                                  noUserManager,
 		"routeros_user_manager_attribute":                                 noUserManager,
@@ -355,4 +362,46 @@ func TestLaneInterfacesIsCovered(t *testing.T) {
 		"routeros_user_manager_user_group":                                noUserManager,
 		"routeros_user_manager_user_profile":                              noUserManager,
 	})
+}
+
+// A change of the argument makes the read-only attribute unknown in the plan, so the state does not keep an old value.
+func TestInterfacesReadOnlyFollowsArgument(t *testing.T) {
+	for _, tc := range []struct{ name, argument, readOnly string }{
+		{"routeros_interface_bridge", "admin_mac", "mac_address"},
+		{"routeros_interface_bridge", "mtu", "actual_mtu"},
+		{"routeros_interface_bridge_settings", "allow_fast_path", "bridge_fast_path_active"},
+		{"routeros_interface_bridge_vlan", "tagged", "current_tagged"},
+		{"routeros_interface_bridge_host", "vid", "invalid"},
+		{"routeros_interface_bridge_port", "horizon", "hw_offload"},
+		{"routeros_interface_bridge_port", "hw", "hw_offload"},
+		{"routeros_interface_bridge_port", "priority", "port_id"},
+		{"routeros_interface_ethernet", "loop_protect", "loop_protect_status"},
+		{"routeros_queue_simple", "parent", "invalid"},
+		{"routeros_queue_tree", "parent", "invalid"},
+		{"routeros_snmp", "engine_id_suffix", "engine_id"},
+	} {
+		l := newLife(t, tc.name, "REST", true)
+		arguments := map[string]cty.Value{}
+		for attribute, s := range l.r.Schema {
+			if s.Required {
+				arguments[attribute], _, _ = samples(s, s.AttributeType())
+			}
+		}
+		s := l.r.Schema[tc.argument]
+		before, after, _ := samples(s, s.AttributeType())
+		arguments[tc.argument] = before
+		prior := maps.Clone(arguments)
+		prior["id"] = cty.StringVal("*1")
+		prior[tc.readOnly], _, _ = samples(nil, l.r.Schema[tc.readOnly].AttributeType())
+		l.state = l.config(prior)
+		arguments[tc.argument] = after
+		action, planned, _, err := l.plan(l.config(arguments))
+		if err != nil || action != "update" {
+			t.Errorf("%s %s: %s, error %v", tc.name, tc.argument, action, err)
+			continue
+		}
+		if value := planned.GetAttr(tc.readOnly); value.IsKnown() {
+			t.Errorf("%s: a change of %s plans %s = %#v", tc.name, tc.argument, tc.readOnly, value)
+		}
+	}
 }

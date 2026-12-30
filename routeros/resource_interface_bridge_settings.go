@@ -57,8 +57,9 @@ func ResourceInterfaceBridgeSettings() *schema.Resource {
 			Description: "Whether to enable a bridge FastPath globally.",
 		},
 		"bridge_fast_path_active": {
-			Type:     schema.TypeBool,
-			Computed: true,
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{"allow_fast_path", "use_ip_firewall"},
 			Description: "Shows whether a bridge FastPath is active globally, FastPath status per bridge " +
 				"interface is not displayed.",
 		},

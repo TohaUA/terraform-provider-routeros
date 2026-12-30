@@ -40,8 +40,9 @@ func ResourceInterfaceBridgeHost() *schema.Resource {
 			Description: "The bridge port through which traffic for this MAC address is forwarded.",
 		},
 		KeyInvalid: {
-			Type:     schema.TypeBool,
-			Computed: true,
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{"bridge", KeyDisabled, KeyInterface, "vid"},
 			Description: "Whether RouterOS considers the entry invalid, for example because its interface has been " +
 				"removed or is not a member of the VLAN in `vid`.",
 		},

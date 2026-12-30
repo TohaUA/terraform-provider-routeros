@@ -18,7 +18,6 @@ var frameworkLaneInterfaces = servedNames{
 		"routeros_interface_ethernet_switch_crs_ingress_vlan_translation",
 		"routeros_interface_ethernet_switch_crs_vlan",
 		"routeros_interface_ethernet_switch_host",
-		"routeros_interface_ethernet_switch_rule",
 		"routeros_interface_ethernet_switch_vlan",
 		"routeros_interface_list",
 		"routeros_interface_list_member",
