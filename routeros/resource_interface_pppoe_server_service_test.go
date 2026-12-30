@@ -394,12 +394,12 @@ func TestAccInterfacePPPoEServerService_session(t *testing.T) {
 		return providerConfig + fmt.Sprintf(`
 resource "routeros_interface_macvlan" "server" {
   name      = "tf-acc-pppoe-a"
-  interface = "ether2"
+  interface = "ether1"
   mode      = "bridge"
 }
 resource "routeros_interface_macvlan" "client" {
   name      = "tf-acc-pppoe-b"
-  interface = "ether2"
+  interface = "ether1"
   mode      = "bridge"
 }
 resource "routeros_ppp_secret" "test" {
