@@ -486,6 +486,55 @@ resource "routeros_port" "test" {
 		importOf: "routeros_port.test", importID: "name=serial0",
 		change: [2]string{`"57600"`, `"115200"`},
 	},
+	{
+		name: "routeros_port",
+		config: `
+resource "routeros_port" "signals" {
+  name = "serial0"
+  dtr  = "on"
+  rts  = "on"
+}
+`,
+		change: [2]string{`dtr  = "on"`, `dtr  = "off"`},
+	},
+}
+
+// The manual: "setting a new password clears the flag" expired.
+func TestNewPasswordClearsExpired(t *testing.T) {
+	l := newLife(t, "routeros_system_user", "REST", true)
+	l.router.hook = func(_ string, arguments map[string]string) (string, bool) {
+		if arguments["password"] == "second" {
+			for _, row := range l.router.rows {
+				row["expired"] = "false"
+			}
+			arguments["expired"] = "false"
+		}
+		return "", false
+	}
+	for version, password := range []string{"first", "second"} {
+		config := l.config(map[string]cty.Value{
+			"name": cty.StringVal("a"), "group": cty.StringVal("read"),
+			"password": cty.StringVal(password), "password_wo_version": cty.NumberIntVal(int64(version + 1)),
+		})
+		_, planned, private, err := l.plan(config)
+		if err == nil {
+			err = l.apply(planned, private, config)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if version == 0 { // the password expires
+			for _, row := range l.router.rows {
+				row["expired"] = "true"
+			}
+			if err := l.read(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if expired := l.state.GetAttr("expired"); !expired.RawEquals(cty.False) {
+		t.Errorf("expired is %#v after a new password", expired)
+	}
 }
 
 func TestAccUpgradeSystem(t *testing.T) {
