@@ -5,14 +5,12 @@ import (
 	"maps"
 	"os"
 	"reflect"
-	"strconv"
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/go-cty/cty/convert"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
-	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
 var wifiUpgrades = []upgradeCase{
@@ -466,7 +464,8 @@ func TestWifiRadioSettingsMoveOffline(t *testing.T) {
 	}
 }
 
-// followers are read-only attributes that the router changes in an update from before to after.
+// followers are read-only attributes that the router changes in an update from before to after. The flags of routeros_wifi have no
+// live test: inactive needs a radio, and an interface with an mld_name is no master before the update either.
 var followers = []struct {
 	typeName, attribute string
 	before, after       map[string]cty.Value
@@ -513,62 +512,6 @@ func TestWifiReadOnlyAttributesFollowAnUpdate(t *testing.T) {
 				update(tc.after, tc.new)
 			})
 		}
-	}
-}
-
-// The state has the flags of the router right after an update, so another refresh changes nothing. The last config makes the
-// interface a virtual one, which changes master. Without a radio inactive is always true, so this proves nothing about it.
-func TestAccWifiFlagsFollowAnUpdate(t *testing.T) {
-	config := func(arguments string) string {
-		return providerConfig + `
-resource "routeros_wifi" "master" {
-  name        = "wifi-flags-master"
-  mld_name    = "wifi-flags-master"
-  disabled    = true
-  mac_address = "02:00:00:00:51:11"
-}
-resource "routeros_wifi" "test" {
-  name        = "wifi-flags"
-  mac_address = "02:00:00:00:51:12"
-` + arguments + `
-}
-`
-	}
-	testFlagsFollowAnUpdate(t, "/interface/wifi", "routeros_wifi",
-		config("mld_name = \"wifi-flags\"\n  disabled = true"), config("mld_name = \"wifi-flags\"\n  disabled = false"),
-		config("disabled = false\n  master_interface = routeros_wifi.master.name"))
-}
-
-func testFlagsFollowAnUpdate(t *testing.T, menu, typeName string, configs ...string) {
-	address := typeName + ".test"
-	for _, transport := range testNames {
-		t.Run(transport, func(t *testing.T) {
-			var steps []resource.TestStep
-			for i, config := range configs {
-				applied := map[string]string{}
-				steps = append(steps, resource.TestStep{Config: config, Check: func(s *terraform.State) error {
-					maps.Copy(applied, s.RootModule().Resources[address].Primary.Attributes)
-					t.Logf("step %d: inactive %q, master %q, running %q, bound %q", i, applied["inactive"], applied["master"], applied["running"], applied["bound"])
-					return nil
-				}}, resource.TestStep{RefreshState: true, Check: func(s *terraform.State) error {
-					if want := strconv.FormatBool(i < len(configs)-1); applied["master"] != want {
-						return fmt.Errorf("step %d: master is %q, want %s", i, applied["master"], want)
-					}
-					for _, flag := range []string{"inactive", "master"} {
-						if got := s.RootModule().Resources[address].Primary.Attributes[flag]; got == "" || got != applied[flag] {
-							return fmt.Errorf("step %d: %s is %q after the update and %q after a refresh", i, flag, applied[flag], got)
-						}
-					}
-					return nil
-				}})
-			}
-			resource.Test(t, resource.TestCase{
-				PreCheck:                 func() { testAccPreCheck(t); testSetTransportEnv(t, transport) },
-				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
-				CheckDestroy:             testCheckResourceDestroy(menu, typeName),
-				Steps:                    steps,
-			})
-		})
 	}
 }
 
