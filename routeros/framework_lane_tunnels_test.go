@@ -544,6 +544,8 @@ func TestLaneTunnelsIsCovered(t *testing.T) {
 	testLaneIsCovered(t, frameworkLaneTunnels, tunnelsUpgrades, map[string]string{
 		"routeros_interface_lte_run_modem_update": "it would update the firmware of a modem",
 		"routeros_interface_pwr_line":             "a CHR has no menu /interface/pwr-line",
+		"routeros_interface_w60g":                 "a CHR has no menu /interface/w60g",
+		"routeros_interface_lte":                  "a CHR has the menu, but no modem in it",
 		"routeros_interface_w60g_station":         "a CHR has no menu /interface/w60g",
 		"routeros_zerotier":                       noZerotier,
 		"routeros_zerotier_controller":            noZerotier,
