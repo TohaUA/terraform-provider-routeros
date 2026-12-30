@@ -564,7 +564,19 @@ func recordApply(r *schema.Resource, names, resets []string, prior, planned, con
 				recorded = append(recorded, sentMark+key)
 			}
 		}
-		resp.Private, err = recordKeys(resp.Private, recorded)
+		if resp.Private, err = recordKeys(resp.Private, recorded); err != nil || prior.IsNull() {
+			return err
+		}
+		// A failed removal of a former name must stay visible. The resource cannot put a set back into the state itself.
+		kept, wanted := state, heldKeys(planned, formerNames[resourceMenu(r)])
+		for key, value := range heldKeys(prior, formerNames[resourceMenu(r)]) {
+			if !wanted.has(key) {
+				kept = withKey(kept, planned, key, value)
+			}
+		}
+		if !kept.RawEquals(state) {
+			resp.NewState, err = packState(r, kept)
+		}
 		return err
 	}
 

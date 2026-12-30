@@ -72,6 +72,9 @@ var sameProperty = map[string]map[string]string{
 	"/container/mounts": {"list": KeyName},
 }
 
+// formerNames are attributes that a read only fills if the state has them.
+var formerNames = map[string][]string{"/container": {"envlist", "mounts"}}
+
 // configuresProperty also finds a key that the configuration sets under its other name.
 func configuresProperty(r *schema.Resource, config cty.Value, configured keyValues, key string) bool {
 	other, ok := sameProperty[resourceMenu(r)][key]
