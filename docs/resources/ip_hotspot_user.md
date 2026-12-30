@@ -19,15 +19,15 @@ resource "routeros_ip_hotspot_user" "test" {
 
 > **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
 
-- `address` (Number) IP address, when specified client will get the address from the HotSpot one-to-one NAT translations. Address does not restrict HotSpot login only from this address.
+- `address` (String) IP address, when specified client will get the address from the HotSpot one-to-one NAT translations. Address does not restrict HotSpot login only from this address. `0.0.0.0` clears it.
 - `comment` (String)
 - `disabled` (Boolean)
 - `email` (String) HotSpot client's e-mail, informational value for the HotSpot user.
 - `limit_bytes_in` (Number) Maximal amount of bytes that can be received from the user. User is disconnected from HotSpot after the limit is reached.
 - `limit_bytes_out` (Number) Maximal amount of bytes that can be transmitted to the user. User is disconnected from HotSpot after the limit is reached.
 - `limit_bytes_total` (Number) (limit-bytes-in+limit-bytes-out). User is disconnected from HotSpot after the limit is reached.
-- `limit_uptime` (Number) Uptime limit for the HotSpot client, user is disconnected from HotSpot as soon as uptime is reached.
-- `mac_address` (Number) Client is allowed to login only from the specified MAC-address. If value is 00:00:00:00:00:00, any mac address is allowed.
+- `limit_uptime` (String) Uptime limit for the HotSpot client, user is disconnected from HotSpot as soon as uptime is reached. A time such as `1h30m` or a number of seconds; `0s` is no limit.
+- `mac_address` (String) Client is allowed to login only from the specified MAC-address. If value is 00:00:00:00:00:00, any mac address is allowed.
 - `password` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) User password. This is a write-only attribute (not stored in plan or state); increment `password_wo_version` to update it.
 - `password_wo_version` (Number) Increment this value to update the write-only `password` attribute on the router.
 - `profile` (String) User profile configured in `/ip hotspot user profile`.

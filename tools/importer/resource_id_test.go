@@ -160,6 +160,22 @@ func TestImporterIDSearchLeavesSecretsOut(t *testing.T) {
 	}
 }
 
+// Two instances can have the same name in an export only by mistake, but then the search must not use the secret key.
+func TestImporterIDSearchLeavesZerotierIdentityOut(t *testing.T) {
+	entry := func(id, comment string) map[string]string {
+		return map[string]string{".id": id, "dynamic": "no", "name": "zt1", "comment": comment, "identity": "TOPSECRET"}
+	}
+	router := &fakeRouter{path: "/zerotier", entries: []map[string]string{entry("*1", "one"), entry("*2", "two")}}
+	ids, _ := importIDs(t, router, "/zerotier add name=zt1 identity=TOPSECRET comment=two")
+
+	if !slices.Equal(ids, []string{"*2"}) {
+		t.Errorf("import IDs = %q, want *2", ids)
+	}
+	if commands := strings.Join(router.commands, "\n"); strings.Contains(commands, "TOPSECRET") {
+		t.Errorf("a search holds the secret:\n%s", commands)
+	}
+}
+
 // The main filter can hold a secret, which must not get into the log.
 func TestImporterIDLogsOnlyNames(t *testing.T) {
 	var logged bytes.Buffer

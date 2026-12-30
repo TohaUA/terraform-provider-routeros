@@ -1,6 +1,8 @@
 package routeros
 
 import (
+	"strings"
+
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
@@ -44,6 +46,7 @@ func ResourceWifiInterworking() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/wifi/interworking"),
 		MetaId:           PropId(Id),
+		MetaTransformSet: PropTransformSet("3gpp_raw: 3gpp-info-raw"),
 
 		"3gpp_info": {
 			Type:        schema.TypeList,
@@ -54,7 +57,12 @@ func ResourceWifiInterworking() *schema.Resource {
 		"3gpp_raw": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "RouterOS has no such property (it has `3gpp-info-raw`), so it cannot be used.",
+			Description: "Raw form of the cellular network advertisement information as hex digits (RouterOS `3gpp-info-raw`). If it was never set, the value on the router stays as it is. The name starts with a digit, so it can only be set in the JSON configuration syntax (`.tf.json`).",
+			// The provider did not read this property before, so a profile can have a value that no configuration knows.
+			// RouterOS prints the hex digits in upper case.
+			DiffSuppressFunc: func(k, old, new string, d *schema.ResourceData) bool {
+				return AlwaysPresentNotUserProvided(k, old, new, d) || strings.EqualFold(old, new)
+			},
 		},
 		"asra": {
 			Type:        schema.TypeBool,

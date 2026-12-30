@@ -7,16 +7,17 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
-var ipv6firewallSections = []string{"rules"}
+var ipv6firewallSections = []string{"nat", "mangle", "rules"}
 
 func DatasourceIPv6Firewall() *schema.Resource {
 	return &schema.Resource{
 		ReadContext: datasourceIPv6FirewallFilterRead,
 		Description: `This datasource contains all supported firewall resources:
+- nat
+- mangle
 - rules (aka filter)
 
-At least one rules block is required. The schema also has the blocks mangle and nat, but the provider does not read
-these tables: the blocks return no rules.
+At least one of these blocks is required.
 `,
 		Schema: map[string]*schema.Schema{
 			MetaSkipFields: PropSkipFields("packets"),

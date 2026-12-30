@@ -392,6 +392,44 @@ func TestCaptureRefusesUselessAnswers(t *testing.T) {
 	}
 }
 
+// Properties that CHR 7.25.3 or 7.26rc4 has and no resource of the menu supports yet, in the form of
+// fixtures/known-missing.txt. That file is only for captures of hardware.
+const chrMissing = `
+/interface/ethernet equipment-id
+/interface/ethernet hw-version
+/interface/ethernet loid
+/interface/ethernet loid-password
+/interface/ethernet omcc-version
+/interface/ethernet ploam-password
+/interface/ethernet registration-id
+/interface/ethernet serial-number
+/interface/ethernet sw-version
+/interface/ethernet vendor-id
+/interface/ethernet/pon disabled
+/interface/ethernet/pon equipment-id
+/interface/ethernet/pon hw-version
+/interface/ethernet/pon loid
+/interface/ethernet/pon loid-password
+/interface/ethernet/pon omcc-version
+/interface/ethernet/pon ploam-password
+/interface/ethernet/pon registration-id
+/interface/ethernet/pon serial-number
+/interface/ethernet/pon sw-version
+/interface/ethernet/pon vendor-id
+/interface/wifi/access-list days
+/interface/wifi/access-list multi-passphrase-group
+/interface/wifi/datapath batman-adv
+/interface/wifi/interworking 3gpp-info-raw
+/interface/wifi/network datapath.batman-adv
+/interface/wifi/radio/settings default-country
+/interface/wifi/steering 2g-probe-delay
+/interface/wifi/steering transition-request-count
+/interface/wifi/steering transition-request-period
+/interface/wifi/steering transition-threshold
+/interface/wifi/steering transition-threshold-time
+/interface/wifi/steering transition-time
+`
+
 // Runs in CI against CHR. It checks the console answers the capture relies on; CHR itself has no PoE
 // and no switch chip, so both must come out as absent menus.
 func TestAccCapture(t *testing.T) {
@@ -428,5 +466,45 @@ func TestAccCapture(t *testing.T) {
 	}
 	if got := classOf(cmps, "routeros_interface_ethernet", "poe_out"); got != ClassUnsupported {
 		t.Errorf("poe_out = %q, want %s", got, ClassUnsupported)
+	}
+	// A menu that CHR does not have says nothing about its attributes.
+	absent := 0
+	for _, c := range cmps {
+		if f.Menus[c.Path].Status != StatusAbsent {
+			continue
+		}
+		absent++
+		if !strings.HasPrefix(c.Skipped, "menu absent: ") || c.Failed || len(c.Fields) != 0 {
+			t.Errorf("%s (%s) = %q, failed %v, %d fields; want an absent menu without fields", c.Path, c.Resources, c.Skipped, c.Failed, len(c.Fields))
+		}
+	}
+	if absent == 0 {
+		t.Error("no menu of the provider is absent")
+	}
+
+	// A name that was left out hides a missing property. Check it and add it to allowed-names.txt; the log above has it.
+	if f.WithheldPackages != 0 {
+		t.Errorf("%d packages were withheld", f.WithheldPackages)
+	}
+	for path, m := range f.Menus {
+		if m.Withheld != 0 || m.WithheldMenus != 0 {
+			t.Errorf("%s: %d properties and %d menus were withheld", path, m.Withheld, m.WithheldMenus)
+		}
+	}
+
+	// The check that TestCommittedFixtures makes for a committed file.
+	if err := os.WriteFile(filepath.Join(filepath.Dir(dest), "known-missing.txt"), []byte(chrMissing), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	n, problems := fixtureProblems(t, filepath.Dir(dest))
+	if n != 1 {
+		t.Errorf("%d fixtures compared, want 1", n)
+	}
+	for _, p := range problems {
+		if strings.HasPrefix(p, "known-missing.txt: ") {
+			t.Log(p) // the other version has it, or a resource got it since
+			continue
+		}
+		t.Error(p)
 	}
 }

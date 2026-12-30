@@ -33,6 +33,7 @@ func ResourceZerotier() *schema.Resource {
 		"identity": {
 			Type:             schema.TypeString,
 			Optional:         true,
+			Sensitive:        true,
 			Description:      "The identity of the instance: its ZeroTier address (the first ten characters), the public key and the secret key.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},

@@ -94,7 +94,7 @@ func ResourceInterfaceL2tpClient() *schema.Resource {
 			Description: "Set the virtual circuit identifier to bind the one end of the L2TPv3 control channel.",
 		},
 		"l2tpv3_cookie_length": {
-			Type:             schema.TypeInt,
+			Type:             schema.TypeString,
 			Optional:         true,
 			Description:      "Configures an L2TPv3 pseudowire static session cookie.",
 			ValidateFunc:     validation.StringInSlice([]string{"0", "4-bytes", "8-bytes"}, false),
@@ -111,7 +111,7 @@ func ResourceInterfaceL2tpClient() *schema.Resource {
 			Type:             schema.TypeString,
 			Optional:         true,
 			Description:      "Specify protocol version.",
-			ValidateFunc:     validation.StringInSlice([]string{"l2tpv2", "l2tpv3-ip", "l2tpv3-udp", "l2tpv"}, false),
+			ValidateFunc:     validation.StringInSlice([]string{"l2tpv2", "l2tpv3-ip", "l2tpv3-udp"}, false),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"max_mru": {

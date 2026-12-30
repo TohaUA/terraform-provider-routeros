@@ -48,7 +48,7 @@ func ResourceCapsManChannel() *schema.Resource {
 				"eC = extension channel is below Control channel)",
 			ValidateFunc: validation.StringInSlice([]string{"Ce", "Ceee", "Ceeeeeee", "eC", "eCee", "eCeeeeee",
 				"eeCe", "eeCeeeee", "eeeC", "eeeCeeee", "eeeeCeee", "eeeeeCee", "eeeeeeCe", "eeeeeeeC",
-				"xx", "xxxx", "xxxxxxxx", "disabled"}, false),
+				"XX", "XXXX", "XXXXXXXX", "disabled"}, false),
 		},
 		"frequency": {
 			Type:     schema.TypeList,

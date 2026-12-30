@@ -35,7 +35,7 @@ resource "routeros_zerotier" "zt1" {
 
 - `comment` (String)
 - `disabled` (Boolean)
-- `identity` (String) The identity of the instance: its ZeroTier address (the first ten characters), the public key and the secret key.
+- `identity` (String, Sensitive) The identity of the instance: its ZeroTier address (the first ten characters), the public key and the secret key.
 - `interfaces` (Set of String) The interfaces to discover ZeroTier peers by ARP and IP type connections.
 - `port` (Number) The port number the instance listens to.
 - `route_distance` (Number) The route distance for routes obtained from the planet/moon server.

@@ -54,8 +54,9 @@ import (
 // https://manual.mikrotik.com/docs/cli-reference/routing/bgp/template/
 func ResourceRoutingBgpTemplate() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
-		MetaResourcePath: PropResourcePath("/routing/bgp/template"),
-		MetaId:           PropId(Id),
+		MetaResourcePath:   PropResourcePath("/routing/bgp/template"),
+		MetaId:             PropId(Id),
+		MetaSetUnsetFields: PropSetUnsetFields("keepalive_time"),
 
 		"address_families": {
 			Type:     schema.TypeString,
@@ -255,8 +256,7 @@ func ResourceRoutingBgpTemplate() *schema.Resource {
 		"keepalive_time": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Default:          "3m",
-			Description:      "Interval between the keepalive messages. This provider sends `3m` when it is not set. The usual value is 1/3 of `hold_time`.",
+			Description:      "Interval between the keepalive messages. If it is not set, RouterOS uses 1/3 of `hold_time`. Provider versions up to 2.23.0 sent `3m` in that case, and an update of the provider keeps this value on the router. Set an empty string to remove it.",
 			DiffSuppressFunc: TimeEqual,
 		},
 		"multihop": {

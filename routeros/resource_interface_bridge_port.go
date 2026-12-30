@@ -1,8 +1,11 @@
 package routeros
 
 import (
+	"context"
 	"fmt"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -79,6 +82,40 @@ dprio: RBI: 8000:744D288FCA7D RPC: 10 BI: 8000:C4AD3407AD79 tP: 0x2 rP: 0x2\n
   },
   {...}
 */
+
+var bridgePortRetryLimit, bridgePortRetryInterval = 3 * time.Second, 100 * time.Millisecond
+
+// bridgePortClient repeats a write that RouterOS refuses with "ambiguous value of interface". Shortly after an enabled member of
+// a Wi-Fi MLD is added or set, the API does not accept the name of the MLD if the names of its members begin with it. It took
+// about 0.2 seconds on CHR 7.25.3 and 7.26rc4, without a radio. The refused command has changed nothing.
+type bridgePortClient struct {
+	Client
+	ctx context.Context
+}
+
+func (c bridgePortClient) GetRouterOSVersion() string {
+	return wifi7InputClient{Client: c.Client}.GetRouterOSVersion()
+}
+
+func (c bridgePortClient) GetRouterOSBuild() string {
+	return wifi7InputClient{Client: c.Client}.GetRouterOSBuild()
+}
+
+func (c bridgePortClient) SendRequest(method crudMethod, url *URL, item MikrotikItem, result interface{}) error {
+	deadline := time.Now().Add(bridgePortRetryLimit)
+	for {
+		err := c.Client.SendRequest(method, url, item, result)
+		if err == nil || (method != crudCreate && method != crudUpdate) ||
+			!strings.Contains(err.Error(), "ambiguous value of interface,") || time.Now().After(deadline) {
+			return err
+		}
+		select {
+		case <-c.ctx.Done():
+			return err
+		case <-time.After(bridgePortRetryInterval):
+		}
+	}
+}
 
 // ResourceInterfaceBridgePort https://manual.mikrotik.com/docs/bridging-and-switching/#port-settings
 func ResourceInterfaceBridgePort() *schema.Resource {
@@ -469,9 +506,13 @@ func ResourceInterfaceBridgePort() *schema.Resource {
 
 	addAPI725Fields(resSchema)
 	return &schema.Resource{
-		CreateContext: DefaultCreate(resSchema),
-		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: DefaultUpdate(resSchema),
+		CreateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+			return ResourceCreate(ctx, resSchema, d, bridgePortClient{m.(Client), ctx})
+		},
+		ReadContext: DefaultRead(resSchema),
+		UpdateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+			return ResourceUpdate(ctx, resSchema, d, bridgePortClient{m.(Client), ctx})
+		},
 		DeleteContext: DefaultDelete(resSchema),
 		Importer: &schema.ResourceImporter{
 			StateContext: ImportStateCustomContext(resSchema),

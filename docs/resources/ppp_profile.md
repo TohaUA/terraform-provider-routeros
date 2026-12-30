@@ -59,17 +59,17 @@ resource "routeros_ppp_profile" "test" {
   * yes - enable data encryption;
   * no - disable data encryption;
   * default - derive this value from the interface default profile; same as `no` if this is the interface default profile;
-  * require - explicitly requires encryption.
+  * required - explicitly requires encryption. RouterOS also accepts `require`, but returns `required`.
 - `use_ipv6` (String) Specifies whether to allow IPv6.
   * yes - enable IPv6 support;
   * no - disable IPv6 support;
   * default - derive this value from the interface default profile; same as `no` if this is the interface default profile;
-  * require - explicitly requires IPv6 support.
+  * required - explicitly requires IPv6 support. RouterOS also accepts `require`, but returns `required`.
 - `use_mpls` (String) Specifies whether to allow MPLS over PPP.
   * yes - enable MPLS support;
   * no - disable MPLS support;
   * default - derive this value from the interface default profile; same as `no` if this is the interface default profile;
-  * require - explicitly requires MPLS support.
+  * required - explicitly requires MPLS support. RouterOS also accepts `require`, but returns `required`.
 - `use_upnp` (String) Specifies whether to allow UPnP.
 - `wins_server` (Set of String) IP address of the WINS server to supply to Windows clients.
 

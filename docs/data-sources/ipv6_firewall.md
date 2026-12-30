@@ -1,9 +1,10 @@
 # routeros_ipv6_firewall (Data Source)
 This datasource contains all supported firewall resources:
+- nat
+- mangle
 - rules (aka filter)
 
-At least one rules block is required. The schema also has the blocks mangle and nat, but the provider does not read
-these tables: the blocks return no rules.
+At least one of these blocks is required.
 
 ## Example Usage
 ```terraform
@@ -57,7 +58,7 @@ Read-Only:
 - `connection_type` (String)
 - `content` (String)
 - `disabled` (Boolean)
-- `dscp` (Number)
+- `dscp` (String)
 - `dst_address` (String)
 - `dst_address_list` (String)
 - `dst_address_type` (String)
@@ -70,7 +71,7 @@ Read-Only:
 - `in_bridge_port_list` (String)
 - `in_interface` (String)
 - `in_interface_list` (String)
-- `ingress_priority` (Number)
+- `ingress_priority` (String)
 - `invalid` (Boolean)
 - `ipsec_policy` (String)
 - `jump_target` (String)
@@ -94,7 +95,7 @@ Read-Only:
 - `passthrough` (Boolean)
 - `per_connection_classifier` (String)
 - `port` (String)
-- `priority` (Number)
+- `priority` (String)
 - `protocol` (String)
 - `random` (Number)
 - `routing_mark` (String)
@@ -132,7 +133,7 @@ Read-Only:
 - `connection_type` (String)
 - `content` (String)
 - `disabled` (Boolean)
-- `dscp` (Number)
+- `dscp` (String)
 - `dst_address` (String)
 - `dst_address_list` (String)
 - `dst_address_type` (String)
@@ -145,7 +146,7 @@ Read-Only:
 - `in_bridge_port_list` (String)
 - `in_interface` (String)
 - `in_interface_list` (String)
-- `ingress_priority` (Number)
+- `ingress_priority` (String)
 - `invalid` (Boolean)
 - `ipsec_policy` (String)
 - `jump_target` (String)
@@ -161,7 +162,7 @@ Read-Only:
 - `packet_size` (String)
 - `per_connection_classifier` (String)
 - `port` (String)
-- `priority` (Number)
+- `priority` (String)
 - `protocol` (String)
 - `random` (Number)
 - `routing_mark` (String)
