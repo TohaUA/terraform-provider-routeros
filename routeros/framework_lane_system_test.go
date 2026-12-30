@@ -819,6 +819,18 @@ func TestPlanDoesNotPromiseOldValues(t *testing.T) {
 			"routeros_app_settings", map[string]cty.Value{"router_ip": text("192.0.2.1")},
 			map[string]cty.Value{"router_ip": text("192.0.2.2")}, []string{"assumed_router_ip"}, []string{"assumed_lan_bridge"},
 		},
+		"App media path": {
+			"routeros_app_settings", map[string]cty.Value{"media_path": text("a")},
+			map[string]cty.Value{"media_path": text("b")}, []string{"assumed_media_path", "assumed_download_path"}, []string{"assumed_router_ip"},
+		},
+		"port signals": {
+			"routeros_port", map[string]cty.Value{"name": text("serial0"), "rts": text("on")},
+			map[string]cty.Value{"rts": text("off")}, []string{"line_state"}, nil,
+		},
+		"port speed": {
+			"routeros_port", map[string]cty.Value{"name": text("serial0"), "baud_rate": text("57600")},
+			map[string]cty.Value{"baud_rate": text("115200")}, nil, []string{"line_state"},
+		},
 		"new image": {
 			"routeros_container", map[string]cty.Value{"interface": text("veth1"), "remote_image": text("a:1"), "repull_triggers": stringMap(map[string]string{"a": "1"})},
 			map[string]cty.Value{"repull_triggers": stringMap(map[string]string{"a": "2"})}, []string{"image_id", "tag", "healthcheck_status"}, []string{"name"},
