@@ -161,7 +161,7 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 			Type:     schema.TypeString,
 			Optional: true,
 			Description: "Matches the hop limit of the IPv6 header, for example `equal:64`. The mode is `equal`, `not-equal`, " +
-				"`less-than` or `greater-than`. If it is not set, the value on the router stays as it is. To remove it, set `\"\"`.",
+				"`less-than` or `greater-than`." + removedWithRecord,
 			// The provider did not read this property before, so a rule can have a value that no configuration knows.
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
@@ -212,7 +212,7 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 		"jump_target": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "Name of the target chain to jump to. Applicable only if action=jump. If it is not set, the value on the router stays as it is. To remove it, set `\"\"`.",
+			Description: "Name of the target chain to jump to. Applicable only if action=jump." + removedWithRecord,
 			// The provider did not read this property before, so a rule can have a value that no configuration knows.
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
@@ -250,7 +250,7 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 			Type:     schema.TypeString,
 			Optional: true,
 			Description: "Sets a new hop limit, for example `set:64`. The mode is `set`, `increment` or `decrement`. Applicable " +
-				"only if action=change-hop-limit. If it is not set, the value on the router stays as it is. To remove it, set `\"\"`.",
+				"only if action=change-hop-limit." + removedWithRecord,
 			// The provider did not read this property before, so a rule can have a value that no configuration knows.
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
@@ -281,8 +281,8 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 		"new_ttl": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Deprecated:  refusedArgument("new_hop_limit"),
-			Description: "RouterOS has no `new-ttl` property for IPv6, so it cannot be used: the apply fails while it is set. Use `new_hop_limit`.",
+			Deprecated:  refusedArgument(`new_hop_limit with action = "change-hop-limit"`),
+			Description: "RouterOS has no `new-ttl` property for IPv6, so it cannot be used: the apply fails while it is set. Use `new_hop_limit` with `action = \"change-hop-limit\"`.",
 		},
 		"nth": {
 			Type:     schema.TypeString,
@@ -422,7 +422,7 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 		},
 	}
 	resSchema[MetaSetUnsetFields] = firewallOptionalStringUnsetFields(resSchema)
-	return &schema.Resource{
+	return unsetRemoved(&schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
 		UpdateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
@@ -431,7 +431,7 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 			// resSchema is shared by every invocation, and writing its Default
 			// here raced with concurrent creates, and two overlapping updates
 			// could leave place_before in the shared list for the rest of the run.
-			return ResourceUpdate(ctx, schemaWithSkipFields(withoutRemoved(resSchema, d, "new_ttl", "ttl"), KeyPlaceBefore), d, m)
+			return ResourceUpdate(ctx, schemaWithSkipFields(withoutRemoved(resSchema, d), KeyPlaceBefore), d, m)
 		},
 		DeleteContext: DefaultDelete(resSchema),
 		Importer: &schema.ResourceImporter{
@@ -439,5 +439,5 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 		},
 
 		Schema: resSchema,
-	}
+	})
 }

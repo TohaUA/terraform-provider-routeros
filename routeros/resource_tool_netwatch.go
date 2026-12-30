@@ -38,6 +38,7 @@ func ResourceToolNetwatch() *schema.Resource {
 			// DNS
 			"ip", "ip6", "mail_servers", "name_servers",
 		),
+		MetaSetUnsetFields: PropSetUnsetFields("http_codes"), // RouterOS stores an empty value as one
 
 		KeyComment:  PropCommentRw,
 		KeyDisabled: PropDisabledRw,
@@ -219,7 +220,7 @@ func ResourceToolNetwatch() *schema.Resource {
 		"http_codes": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "HTTP status codes that count as `up`: codes and ranges from 100 to 599, for example `200-299,404`. If it is not set, the value on the router stays as it is. To remove it, set `\"\"`.",
+			Description: "HTTP status codes that count as `up`: codes and ranges from 100 to 599, for example `200-299,404`." + removedWithRecord,
 			// The provider did not read this property before, so a probe can have a value that no configuration knows.
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
@@ -254,7 +255,7 @@ func ResourceToolNetwatch() *schema.Resource {
 		},
 	}
 
-	return &schema.Resource{
+	return unsetRemoved(&schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
 		UpdateContext: DefaultUpdate(resSchema),
@@ -265,5 +266,5 @@ func ResourceToolNetwatch() *schema.Resource {
 		},
 
 		Schema: resSchema,
-	}
+	})
 }

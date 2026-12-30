@@ -107,7 +107,7 @@ func ResourceCapsManChannel() *schema.Resource {
 	return &schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: updateWithoutRemoved(resSchema, "width"),
+		UpdateContext: updateWithoutRemoved(resSchema),
 		DeleteContext: DefaultDelete(resSchema),
 
 		Importer: &schema.ResourceImporter{

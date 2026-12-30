@@ -66,9 +66,9 @@ func ResourceRoutingOspfInterfaceTemplate() *schema.Resource {
 			Optional:   true,
 			Sensitive:  true,
 			WriteOnly:  true,
-			Deprecated: refusedArgument("auth_key"),
+			Deprecated: refusedArgument("auth_key with auth_key_wo_version"),
 			Description: "The authentication key to be used, should match on all the neighbors of the network segment " +
-				"(for versions before RouterOS 7.x). RouterOS 7 has no such property, so it cannot be used: the apply fails while it is set. Use `auth_key`. This is a write-only attribute (not stored in plan or state); increment `authentication_key_wo_version` to update it.",
+				"(for versions before RouterOS 7.x). RouterOS 7 has no such property, so it cannot be used: the apply fails while it is set. Use `auth_key` with `auth_key_wo_version`. This is a write-only attribute (not stored in plan or state); increment `authentication_key_wo_version` to update it.",
 		},
 		"authentication_key_wo_version": authenticationKeyVersion,
 		"auth_key": {
@@ -199,7 +199,7 @@ func ResourceRoutingOspfInterfaceTemplate() *schema.Resource {
 	return &schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: updateWithoutRemoved(resSchema, "authentication_key", "vlink_neighbor_id", "vlink_transit_area"),
+		UpdateContext: updateWithoutRemoved(resSchema),
 		DeleteContext: DefaultDelete(resSchema),
 		Importer: &schema.ResourceImporter{
 			StateContext: ImportStateCustomContext(resSchema),

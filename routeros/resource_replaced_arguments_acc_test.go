@@ -34,7 +34,8 @@ resource "routeros_routing_ospf_area" "test" {
 		{"routing_bgp_template", `name = "tf-acc-replaced"
   as = "65000"`, []string{`as_override = true`, `remove_private_as = true`}},
 		{"routing_ospf_interface_template", `area = routeros_routing_ospf_area.test.name`, []string{
-			`authentication_key = "example"`, `vlink_neighbor_id = "192.0.2.1"`, `vlink_transit_area = "example"`}},
+			`authentication_key = "example"`,
+			"authentication_key = \"example\"\n  auth_key = \"example\"", `vlink_neighbor_id = "192.0.2.1"`, `vlink_transit_area = "example"`}},
 		{"tool_netwatch", `name = "tf-acc-replacement"
   host = "192.0.2.1"
   type = "http-get"`, []string{`http_code_min = 200`, `http_code_max = 299`}},
@@ -139,7 +140,7 @@ func TestAccReplacementArguments(t *testing.T) {
   host = "192.0.2.1"
   type = "http-get"
   http_codes = ""`,
-		}, []MikrotikItem{{"http-codes": "200-299,404"}, {"http-codes": "200"}, {"http-codes": ""}}},
+		}, []MikrotikItem{{"http-codes": "200-299,404"}, {"http-codes": "200"}, {}}},
 	} {
 		t.Run(tt.typeName, func(t *testing.T) {
 			testAccResetCase(t, func(string) []resource.TestStep {
@@ -218,6 +219,102 @@ resource "routeros_routing_bgp_template" "test" {
 					resource.TestCheckResourceAttr("routeros_tool_netwatch.test", "http_codes", "200-299"),
 					resource.TestCheckResourceAttr("routeros_routing_bgp_template.test", "output.0.as_override", "true"),
 				),
+			},
+		}
+	}, nil)
+}
+
+// A row without the property does not print its name. An empty value would be there.
+func testAccRowLacks(menu, comment string, properties ...string) resource.TestCheckFunc {
+	return func(*terraform.State) error {
+		rows, err := ReadItemsFiltered([]string{"comment=" + comment}, menu, testAccProvider.Meta().(Client))
+		if err != nil {
+			return err
+		}
+		if len(*rows) != 1 {
+			return fmt.Errorf("%s has %d rows", menu, len(*rows))
+		}
+		for _, property := range properties {
+			if value, ok := (*rows)[0][property]; ok {
+				return fmt.Errorf("%s still has %s=%q", menu, property, value)
+			}
+		}
+		return nil
+	}
+}
+
+func TestAccReplacementArgumentsRemoved(t *testing.T) {
+	const comment = "tf-acc-replacement"
+	for _, tt := range []struct {
+		name, typeName, menu string
+		with, empty, without string
+		properties           []string
+	}{
+		{"mangle_hop_limit", "ipv6_firewall_mangle", "/ipv6/firewall/mangle",
+			"action = \"change-hop-limit\"\n  hop_limit = \"equal:64\"\n  new_hop_limit = \"set:64\"",
+			"action = \"accept\"\n  hop_limit = \"\"\n  new_hop_limit = \"\"",
+			`action = "accept"`, []string{"hop-limit", "new-hop-limit"}},
+		{"mangle_jump_target", "ipv6_firewall_mangle", "/ipv6/firewall/mangle",
+			"action = \"jump\"\n  jump_target = \"tf-acc-one\"", "action = \"accept\"\n  jump_target = \"\"",
+			`action = "accept"`, []string{"jump-target"}},
+		{"nat_hop_limit", "ipv6_firewall_nat", "/ipv6/firewall/nat",
+			"action = \"accept\"\n  hop_limit = \"equal:64\"", "action = \"accept\"\n  hop_limit = \"\"",
+			`action = "accept"`, []string{"hop-limit"}},
+		{"netwatch_http_codes", "tool_netwatch", "/tool/netwatch",
+			`http_codes = "200-299"`, `http_codes = ""`, ``, []string{"http-codes"}},
+	} {
+		base := "chain = \"tf-acc\""
+		if tt.typeName == "tool_netwatch" {
+			base = "name = \"tf-acc-replacement\"\n  host = \"192.0.2.1\"\n  type = \"http-get\""
+		}
+		config := func(arguments string) string {
+			return providerConfig + fmt.Sprintf("resource \"routeros_%s\" \"test\" {\n  %s\n  comment = %q\n  %s\n}\n",
+				tt.typeName, base, comment, arguments)
+		}
+		gone := testAccRowLacks(tt.menu, comment, tt.properties...)
+		t.Run(tt.name, func(t *testing.T) {
+			testAccResetCase(t, func(string) []resource.TestStep {
+				return []resource.TestStep{
+					{Config: config(tt.empty), Check: gone}, // an add takes the unset too
+					{Config: config(tt.with), Check: func(s *terraform.State) error {
+						if gone(s) == nil {
+							return fmt.Errorf("the router has none of %v", tt.properties)
+						}
+						return nil
+					}},
+					{Config: config(tt.without), Check: gone}, // the framework also checks that the next plan is empty
+					{Config: config(tt.with)},
+					{Config: config(tt.empty), Check: gone},
+				}
+			}, testCheckResourceDestroy(tt.menu, "routeros_"+tt.typeName))
+		})
+	}
+}
+
+// RouterOS refuses the update. The same configuration must fail again, and the new argument alone must then get through.
+func TestAccReplacedArgumentRefusedTwice(t *testing.T) {
+	config := func(arguments string) string {
+		return providerConfig + fmt.Sprintf(`
+resource "routeros_ipv6_firewall_mangle" "test" {
+  chain   = "tf-acc"
+  action  = "accept"
+  comment = "tf-acc-replacement"
+  %s
+}
+`, arguments)
+	}
+	refused := resource.TestStep{
+		Config:      config("ttl = \"equal:64\"\n  hop_limit = \"equal:64\""),
+		ExpectError: regexp.MustCompile(`unknown\s+parameter\s+ttl`),
+	}
+	testAccResetCase(t, func(string) []resource.TestStep {
+		return []resource.TestStep{
+			{Config: config("")},
+			refused,
+			refused,
+			{
+				Config: config(`hop_limit = "equal:64"`),
+				Check:  testAccMenuHas("/ipv6/firewall/mangle", []string{"comment=tf-acc-replacement"}, MikrotikItem{"hop-limit": "equal:64"}),
 			},
 		}
 	}, nil)

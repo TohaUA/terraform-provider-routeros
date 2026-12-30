@@ -324,7 +324,7 @@ func ResourceRoutingBgpTemplate() *schema.Resource {
 						Optional: true,
 						Description: "If set, then all instances of the remote peer's AS number in the BGP AS-PATH attribute " +
 							"are replaced with the local AS number before sending a route update to that peer. " +
-							"Happens before routing filters and prepending.",
+							"Happens before routing filters and prepending. Removing it from the block keeps the value on the router: set `false` to turn it off.",
 						DiffSuppressFunc: notInOutputBlock,
 					},
 					"default_originate": {
@@ -392,7 +392,7 @@ func ResourceRoutingBgpTemplate() *schema.Resource {
 						Optional: true,
 						Description: "If set, then the BGP AS-PATH attribute is removed before sending out route updates if " +
 							"the attribute contains only private AS numbers. The removal process happens before " +
-							"routing filters are applied and before the local AS number is prepended to the AS path.",
+							"routing filters are applied and before the local AS number is prepended to the AS path. Removing it from the block keeps the value on the router: set `false` to turn it off.",
 						DiffSuppressFunc: notInOutputBlock,
 					},
 				},
@@ -444,7 +444,7 @@ func ResourceRoutingBgpTemplate() *schema.Resource {
 			"may be possible to fix it. Use the resource at your own risk as it is!",
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: updateWithoutRemoved(resSchema, "as_override", "remove_private_as"),
+		UpdateContext: updateWithoutRemoved(resSchema),
 		DeleteContext: DefaultDelete(resSchema),
 
 		Importer: &schema.ResourceImporter{

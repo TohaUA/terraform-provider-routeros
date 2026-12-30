@@ -27,7 +27,7 @@ func replacedArguments() []replacedArgument {
 
 	return []replacedArgument{
 		{"routeros_ipv6_firewall_mangle", "ttl", "ttl", str("equal:64"), "equal:64", rule, "hop_limit"},
-		{"routeros_ipv6_firewall_mangle", "new_ttl", "new-ttl", str("set:64"), "set:64", rule, "new_hop_limit"},
+		{"routeros_ipv6_firewall_mangle", "new_ttl", "new-ttl", str("set:64"), "set:64", rule, `new_hop_limit with action = "change-hop-limit"`},
 		{"routeros_ipv6_firewall_nat", "ttl", "ttl", str("equal:64"), "equal:64", rule, "hop_limit"},
 		{"routeros_ipv6_firewall_nat", "randomise_ports", "randomise-ports", yes, "yes", rule, ""},
 		{"routeros_routing_bgp_template", "as_override", "as-override", yes, "yes", template, "as_override in the output block"},
@@ -108,7 +108,7 @@ func (a replacedArgument) refuse(router *unsetRouter) {
 }
 
 func TestReplacedArgumentsAreDeprecated(t *testing.T) {
-	p := Provider()
+	p, listed := Provider(), map[string]bool{}
 	check := func(resource, name, successor string) {
 		attribute := p.ResourcesMap[resource].Schema[name]
 		if !strings.Contains(attribute.Deprecated, successor) || attribute.Deprecated == "" {
@@ -117,8 +117,20 @@ func TestReplacedArgumentsAreDeprecated(t *testing.T) {
 	}
 	for _, a := range replacedArguments() {
 		check(a.resource, a.name, a.successor)
+		listed[p.ResourcesMap[a.resource].Schema[MetaResourcePath].Default.(string)+a.name] = true
 	}
-	check("routeros_routing_ospf_interface_template", "authentication_key", "auth_key")
+	for menu, names := range refusedArguments {
+		for _, name := range names {
+			if !listed[menu+name] && name != "authentication_key" {
+				t.Errorf("%s %s has no test", menu, name)
+			}
+			delete(listed, menu+name)
+		}
+	}
+	if len(listed) != 0 {
+		t.Errorf("not in refusedArguments: %v", listed)
+	}
+	check("routeros_routing_ospf_interface_template", "authentication_key", "auth_key with auth_key_wo_version")
 	check("routeros_routing_ospf_interface_template", "authentication_key_wo_version", "auth_key_wo_version")
 }
 
@@ -141,6 +153,77 @@ func TestReplacedArgumentIsRefused(t *testing.T) {
 			t.Errorf("sent %s=%q, want %q", a.wire, sent, a.sent)
 		}
 	})
+}
+
+// wantRefusedTwice checks that a refused update leaves nothing of it in the state: a second apply must not succeed.
+func (a replacedArgument) wantRefusedTwice(core *unsetCore, config unsetConfig) {
+	core.t.Helper()
+	for i := range 2 {
+		changed, err := core.tryApply(config)
+		if !changed || err == nil || !strings.Contains(err.Error(), "unknown parameter "+a.wire) {
+			core.t.Fatalf("apply %d: changed = %v, error = %v", i+1, changed, err)
+		}
+	}
+}
+
+func TestReplacedArgumentIsRefusedAgain(t *testing.T) {
+	forEachReplacedArgument(t, func(t *testing.T, a replacedArgument, core *unsetCore) {
+		core.apply(a.base)
+		a.refuse(core.router)
+		a.wantRefusedTwice(core, a.with(unsetConfig{a.name: a.value}))
+		core.wantNoChange(a.base)
+	})
+}
+
+// The refused command also had the new argument in it, so that one is not on the router either.
+func TestReplacedArgumentMovedAfterRefusal(t *testing.T) {
+	forEachReplacedArgument(t, func(t *testing.T, a replacedArgument, core *unsetCore) {
+		replacement := replacements()[a.name]
+		if replacement == nil {
+			t.Skip("it has no replacement")
+		}
+		core.apply(a.base)
+		a.refuse(core.router)
+		both := a.with(replacement)
+		both[a.name] = a.value
+		a.wantRefusedTwice(core, both)
+		core.apply(a.with(replacement))
+		core.wantNoChange(a.with(replacement))
+	})
+}
+
+// A value that somebody set by hand is not one of the configuration, only because a refused command had another one.
+func TestRefusedCommandRecordsNothing(t *testing.T) {
+	a := replacedArgument{name: "ttl", wire: "ttl", base: unsetConfig{"chain": cty.StringVal("example"), "action": cty.StringVal("accept")}}
+	forEachUnsetTransport(t, "routeros_ipv6_firewall_mangle", func(t *testing.T, core *unsetCore) {
+		core.apply(a.base)
+		core.router.hand(MikrotikItem{"hop-limit": "equal:5"})
+		a.refuse(core.router)
+		a.wantRefusedTwice(core, a.with(unsetConfig{"ttl": cty.StringVal("equal:64"), "hop_limit": cty.StringVal("equal:64")}))
+		core.wantNoChange(a.base)
+	})
+}
+
+func TestReplacedOspfKeyIsRefused(t *testing.T) {
+	a := replacedArgument{wire: "authentication-key", base: unsetConfig{"area": cty.StringVal("example")}}
+	alone := a.with(unsetConfig{"authentication_key": cty.StringVal("old"), "authentication_key_wo_version": cty.NumberIntVal(1)})
+	both := maps.Clone(alone)
+	maps.Copy(both, unsetConfig{"auth_key": cty.StringVal("new"), "auth_key_wo_version": cty.NumberIntVal(1)})
+	for name, config := range map[string]unsetConfig{"alone": alone, "both": both} {
+		t.Run(name, func(t *testing.T) {
+			forEachUnsetTransport(t, "routeros_routing_ospf_interface_template", func(t *testing.T, core *unsetCore) {
+				a.refuse(core.router)
+				if _, err := core.tryApply(config); err == nil || !strings.Contains(err.Error(), "unknown parameter authentication-key") {
+					t.Errorf("create: error = %v", err)
+				}
+			})
+			forEachUnsetTransport(t, "routeros_routing_ospf_interface_template", func(t *testing.T, core *unsetCore) {
+				core.apply(a.base)
+				a.refuse(core.router)
+				a.wantRefusedTwice(core, config)
+			})
+		})
+	}
 }
 
 // replacements are the configurations that take the place of an argument.
@@ -281,13 +364,34 @@ func TestReplacementArguments(t *testing.T) {
 				if value := core.router.row()[tt.wire]; value != "" {
 					t.Errorf("the router still has %s=%q", tt.wire, value)
 				}
-				if tt.resource != "routeros_tool_netwatch" { // RouterOS refuses an empty matcher, but takes http-codes=""
-					core.wantUnset(tt.wire)
-				}
+				core.wantUnset(tt.wire)
 				core.wantNoChange(config(""))
+
+				core.apply(config(tt.value))
+				core.apply(tt.base)
+				core.wantUnset(tt.wire)
+				core.wantNoChange(tt.base)
+				core.apply(a.with(unsetConfig{"comment": str("changed")}))
+				if args, unset := core.router.lastSet(t); args[tt.wire] != "" || len(unset) != 0 {
+					t.Errorf("an unrelated update sent %v and unset %v", args, unset)
+				}
 			})
 		})
 	}
+}
+
+func TestJumpTargetRemovedWithTheAction(t *testing.T) {
+	forEachUnsetTransport(t, "routeros_ipv6_firewall_mangle", func(t *testing.T, core *unsetCore) {
+		str := cty.StringVal
+		core.apply(unsetConfig{"chain": str("example"), "action": str("jump"), "jump_target": str("one")})
+		accept := unsetConfig{"chain": str("example"), "action": str("accept")}
+		core.apply(accept)
+		core.wantUnset("jump-target")
+		if got := core.router.row()["action"]; got != "accept" {
+			t.Errorf("action = %q", got)
+		}
+		core.wantNoChange(accept)
+	})
 }
 
 func TestReplacementBgpTemplateOutput(t *testing.T) {

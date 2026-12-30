@@ -199,7 +199,7 @@ func ResourceIpSettings() *schema.Resource {
 		CreateContext: DefaultSystemCreate(resSchema),
 		ReadContext:   DefaultSystemRead(resSchema),
 		UpdateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
-			return SystemResourceCreateUpdate(ctx, withoutRemoved(resSchema, d, "route_cache"), d, m)
+			return SystemResourceCreateUpdate(ctx, withoutRemoved(resSchema, d), d, m)
 		},
 		DeleteContext: DefaultSystemDelete(resSchema),
 

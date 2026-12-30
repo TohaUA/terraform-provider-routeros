@@ -44,7 +44,7 @@ resource "routeros_tool_netwatch" "web" {
 - `early_success_detection` (Boolean) Netwatch will not wait to finish all the packets to be processed to change probe status if it is already known that host will be considered as `up`.
 - `http_code_max` (Number, Deprecated) RouterOS has no such property, so it cannot be used: the apply fails while it is set. Use `http_codes`.
 - `http_code_min` (Number, Deprecated) RouterOS has no such property, so it cannot be used: the apply fails while it is set. Use `http_codes`.
-- `http_codes` (String) HTTP status codes that count as `up`: codes and ranges from 100 to 599, for example `200-299,404`. If it is not set, the value on the router stays as it is. To remove it, set `""`.
+- `http_codes` (String) HTTP status codes that count as `up`: codes and ranges from 100 to 599, for example `200-299,404`. Removing it from the configuration unsets it on the router, and the plan shows it. An imported value, or one that the router already had when you added it, can stay on the router: set `""` to unset it.
 - `interval` (String) The time interval between probe tests.
 - `packet_count` (Number) Total count of ICMP packets to send out within a single test.
 - `packet_interval` (String) The time between ICMP-request packet send.

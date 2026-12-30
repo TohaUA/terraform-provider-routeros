@@ -409,7 +409,7 @@ func ResourceIPFirewallFilter() *schema.Resource {
 			return orderedRuleRead(ctx, resSchema, d, m)
 		},
 		UpdateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
-			return orderedRuleUpdate(ctx, withoutRemoved(resSchema, d, "routing_table"), d, m)
+			return orderedRuleUpdate(ctx, withoutRemoved(resSchema, d), d, m)
 		},
 		DeleteContext: DefaultDelete(resSchema),
 		Importer: &schema.ResourceImporter{
