@@ -24,7 +24,8 @@ import (
 var staleIsFine = []string{
 	"/interface/vlan running", "/interface/wireguard running", "/routing/bgp/vpn inactive", "/system/ntp/client status",
 	"/system/ntp/client freq_drift", "/system/ntp/client synced_server", "/system/ntp/client synced_stratum", "/system/ntp/client system_offset",
-	// CAPsMAN creates its certificates about a second after the update, and their names never change after that.
+	// CAPsMAN creates its certificates up to a second after the update. In a probe on 7.25.3 and 7.26rc4 no later change of its
+	// settings changed the names.
 	"/interface/wifi/capsman generated_ca_certificate", "/interface/wifi/capsman generated_certificate",
 }
 
