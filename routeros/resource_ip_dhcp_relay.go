@@ -36,7 +36,7 @@ func ResourceDhcpRelay() *schema.Resource {
 			Required:    true,
 			Description: "Interface name the DHCP relay will be working on.",
 		},
-		KeyInvalid: PropInvalidRo,
+		KeyInvalid: computedWhen(PropInvalidRo, KeyInterface, KeyDisabled),
 		"local_address": {
 			Type:     schema.TypeString,
 			Optional: true,
