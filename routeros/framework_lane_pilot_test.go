@@ -108,10 +108,11 @@ resource "routeros_routing_bgp_vpn" "empty" {
   import {
     route_targets = ["1:2"]
   }
-  instance            = routeros_routing_bgp_instance.empty.name
-  name                = "bgp-vpn-empty"
-  route_distinguisher = "1.2.3.4:3"
-  vrf                 = "main"
+  instance                = routeros_routing_bgp_instance.empty.name
+  label_allocation_policy = "per-vrf"
+  name                    = "bgp-vpn-empty"
+  route_distinguisher     = "1.2.3.4:3"
+  vrf                     = "main"
 }
 `,
 		change: [2]string{`["1:2"]`, "[]"},
