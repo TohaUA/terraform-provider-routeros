@@ -151,13 +151,13 @@ func TestAccMisspelledNames(t *testing.T) {
 		},
 		{
 			typeName: "routeros_system_led", menu: "/system/leds", attribute: "modem_signal_treshold", wire: "modem-signal-threshold",
-			filter: []string{"type=modem-signal"}, required: map[string]any{"type": "modem-signal", "leds": []string{"user-led"}},
+			filter: []string{"type=modem-signal"}, required: map[string]any{"type": "modem-signal"},
 			values: []any{-91, -80}, printed: []string{"-91", "-80"},
 		},
 		{
 			typeName: "routeros_wifi_interworking", menu: "/interface/wifi/interworking", attribute: "3gpp_raw", wire: "3gpp-info-raw",
 			filter: []string{"name=tf-acc-name"}, required: map[string]any{"name": "tf-acc-name"},
-			values: []any{"000700050102f810", "000700050102f820"}, printed: []string{"000700050102f810", "000700050102f820"},
+			values: []any{"000700050102f810", "000700050102f820"}, printed: []string{"000700050102F810", "000700050102F820"},
 		},
 	} {
 		config := func(value any) string {
@@ -185,4 +185,19 @@ func TestAccMisspelledNames(t *testing.T) {
 			}, nil)
 		})
 	}
+}
+
+func TestWifiInterworking3gppRawIgnoresTheCase(t *testing.T) {
+	forEachUnsetTransport(t, "routeros_wifi_interworking", func(t *testing.T, core *unsetCore) {
+		config := unsetConfig{"name": cty.StringVal("test"), "3gpp_raw": cty.StringVal("000700050102f810")}
+		core.apply(config)
+		core.router.hand(MikrotikItem{"3gpp-info-raw": "000700050102F810"})
+		core.wantNoChange(config)
+
+		config["3gpp_raw"] = cty.StringVal("000700050102f820")
+		core.apply(config)
+		if got := core.router.row()["3gpp-info-raw"]; got != "000700050102f820" {
+			t.Errorf("the router has %q", got)
+		}
+	})
 }
