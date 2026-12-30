@@ -657,6 +657,10 @@
    "unset": [],
    "defaults": {}
   },
+  "/interface/pppoe-server/server": {
+   "unset": [],
+   "defaults": {}
+  },
   "/interface/pwr-line": {
    "unset": [],
    "defaults": {
