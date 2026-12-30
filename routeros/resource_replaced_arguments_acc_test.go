@@ -34,7 +34,8 @@ resource "routeros_routing_ospf_area" "test" {
   as = "65000"`, []string{`as_override = true`, `remove_private_as = true`}},
 		{"routing_ospf_interface_template", `area = routeros_routing_ospf_area.test.name`, []string{
 			`authentication_key = "example"`, `vlink_neighbor_id = "192.0.2.1"`, `vlink_transit_area = "example"`}},
-		{"tool_netwatch", `host = "192.0.2.1"
+		{"tool_netwatch", `name = "tf-acc-replacement"
+  host = "192.0.2.1"
   type = "http-get"`, []string{`http_code_min = 200`, `http_code_max = 299`}},
 		{"ip_dhcp_client", `interface = "ether4"
   disabled = true`, []string{`use_reconfigure = true`}},
@@ -125,13 +126,16 @@ func TestAccReplacementArguments(t *testing.T) {
 			{"output.as-override": "false", "output.remove-private-as": "false"},
 		}},
 		{"tool_netwatch", "/tool/netwatch", []string{
-			`host = "192.0.2.1"
+			`name = "tf-acc-replacement"
+  host = "192.0.2.1"
   type = "http-get"
   http_codes = "200-299,404"`,
-			`host = "192.0.2.1"
+			`name = "tf-acc-replacement"
+  host = "192.0.2.1"
   type = "http-get"
   http_codes = "200"`,
-			`host = "192.0.2.1"
+			`name = "tf-acc-replacement"
+  host = "192.0.2.1"
   type = "http-get"
   http_codes = ""`,
 		}, []MikrotikItem{{"http-codes": "200-299,404"}, {"http-codes": "200"}, {"http-codes": ""}}},
@@ -161,6 +165,7 @@ resource "routeros_ipv6_firewall_mangle" "test" {
   disabled = true
 }
 resource "routeros_tool_netwatch" "test" {
+  name    = "tf-acc-replacement"
   host    = "192.0.2.1"
   type    = "http-get"
   comment = "tf-acc-replacement"

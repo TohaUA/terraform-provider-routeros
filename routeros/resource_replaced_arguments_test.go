@@ -22,7 +22,7 @@ func replacedArguments() []replacedArgument {
 	rule := unsetConfig{"chain": str("example"), "action": str("accept")}
 	template := bgpTemplateConfig(unsetConfig{"default_originate": str("never")})
 	ospf := unsetConfig{"area": str("example")}
-	probe := unsetConfig{"host": str("192.0.2.1")}
+	probe := unsetConfig{"name": str("example"), "host": str("192.0.2.1")}
 	named := unsetConfig{"name": str("example")}
 
 	return []replacedArgument{
@@ -254,7 +254,7 @@ func TestReplacementArguments(t *testing.T) {
 		{"routeros_ipv6_firewall_mangle", "jump_target", "jump-target", "one", "two",
 			unsetConfig{"chain": str("example"), "action": str("jump")}},
 		{"routeros_ipv6_firewall_nat", "hop_limit", "hop-limit", "equal:64", "less-than:5", rule},
-		{"routeros_tool_netwatch", "http_codes", "http-codes", "200-299", "200-299,404", unsetConfig{"host": str("192.0.2.1")}},
+		{"routeros_tool_netwatch", "http_codes", "http-codes", "200-299", "200-299,404", unsetConfig{"name": str("example"), "host": str("192.0.2.1")}},
 	} {
 		t.Run(tt.resource+"."+tt.name, func(t *testing.T) {
 			forEachUnsetTransport(t, tt.resource, func(t *testing.T, core *unsetCore) {
