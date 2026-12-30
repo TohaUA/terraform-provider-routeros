@@ -358,6 +358,10 @@ func (r *Resource) effective(prior, planned, config cty.Value, removed []string)
 	for name, s := range r.Schema {
 		// The plan has the configured value, except for an element in ignore_changes. In an apply config lacks that.
 		before, after := attribute(prior, name), attributes[name]
+		if len(s.ComputedWhen) != 0 && before != cty.NilVal && !after.IsKnown() && config.GetAttr(name).IsNull() {
+			attributes[name] = before // only Terraform has to know that it can change
+			continue
+		}
 		if _, isBlock := s.Block(); before == cty.NilVal || isBlock || s.WriteOnly || config.GetAttr(name).IsNull() || after.IsNull() ||
 			!after.IsWhollyKnown() || after.RawEquals(before) {
 			continue
