@@ -61,6 +61,8 @@ func ResourceMoveItems() *schema.Resource {
 			d.SetId("")
 			return nil
 		}
+		// A move to another path that failed leaves the ID of the old one.
+		d.SetId(moveItemsID(path))
 
 		pos := moveItemsPositionMap(*res)
 		conf := make(map[string]struct{})
@@ -192,7 +194,7 @@ func ResourceMoveItems() *schema.Resource {
 			return append(diags, diag.Errorf("sequence %v was not in expected order in %s after move", list, path)...)
 		}
 
-		d.SetId(strings.ReplaceAll(strings.TrimLeft(path, "/"), "/", "."))
+		d.SetId(moveItemsID(path))
 
 		return resRead(ctx, d, m)
 	}
@@ -208,6 +210,10 @@ func ResourceMoveItems() *schema.Resource {
 		// The ID is the path.
 		OtherObjectWhen: []string{"resource_name", "resource_path"},
 	}
+}
+
+func moveItemsID(path string) string {
+	return strings.ReplaceAll(strings.TrimLeft(path, "/"), "/", ".")
 }
 
 func moveItemsResourcePath(d *schema.ResourceData) string {

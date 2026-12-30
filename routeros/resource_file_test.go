@@ -509,6 +509,27 @@ func TestFileImport(t *testing.T) {
 	}
 }
 
+// null contents mean that the file can hold a secret, "" that it holds none. A new name does not change that.
+func TestFileRenameKeepsWhatContentsMean(t *testing.T) {
+	testFileTransports(t, func(t *testing.T, s *testFileServer) {
+		state := s.apply(nil, testFileValues{"name": "empty"})
+		state = s.apply(state, testFileValues{"name": "renamed"})
+		s.wantState(state, testFileValues{"name": "renamed", "contents": ""})
+		s.wantNoChanges(state, testFileValues{"name": "renamed"})
+	})
+	testFileTransports(t, func(t *testing.T, s *testFileServer) {
+		s.router.files = []MikrotikItem{{
+			".id": "*7", "name": "token.txt", "type": "file", "contents": "s3cret-on-router", "size": "16", "last-modified": "1",
+		}}
+		state := s.apply(s.importFile("*7"), testFileValues{"name": "renamed"})
+		s.wantCommands("/file/set")
+		s.wantOnRouter("renamed", "s3cret-on-router")
+		s.wantState(state, testFileValues{"name": "renamed", "contents": nil})
+		s.wantNoChanges(state, testFileValues{"name": "renamed"})
+		s.wantHidden("s3cret")
+	})
+}
+
 // The import cannot know that the configuration uses `contents`, so the next apply saves it, without a replacement.
 func TestFileImportWithContents(t *testing.T) {
 	for _, contents := range []string{"This is a test", ""} {

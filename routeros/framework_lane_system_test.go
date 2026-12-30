@@ -10,6 +10,8 @@ import (
 
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // systemRead is a case for a data source. value is what an output takes from it, without anything that changes on its own:
@@ -860,25 +862,59 @@ func systemLife(t *testing.T, name string, client any) *life {
 	}
 }
 
-// The ID of routeros_move_items is the path, so another path gives another ID.
+// The ID of routeros_move_items is the path, so another path gives another ID, also after a move that failed.
 func TestMoveItemsToAnotherPath(t *testing.T) {
-	const filter, nat = "/ip/firewall/filter", "/ip/firewall/nat"
-	client := &mockMoveTableClient{transport: TransportAPI, items: map[string][]MikrotikItem{
-		filter: {{".id": "*2"}, {".id": "*1"}}, nat: {{".id": "*2"}, {".id": "*1"}},
-	}}
-	l := systemLife(t, "routeros_move_items", client)
-	for _, path := range []string{filter, nat} {
-		config := l.config(map[string]cty.Value{"resource_path": cty.StringVal(path), "sequence": textList("*1", "*2")})
-		_, planned, private, err := l.plan(config)
-		if err == nil {
-			err = l.apply(planned, private, config)
+	for attribute, paths := range map[string][2]string{
+		"resource_path": {"/ip/firewall/filter", "/ip/firewall/nat"},
+		"resource_name": {"routeros_ip_firewall_filter", "routeros_ip_firewall_nat"},
+	} {
+		for name, failure := range map[string]string{"moved": "", "failed before": "*9"} {
+			t.Run(attribute+"/"+name, func(t *testing.T) {
+				client := &mockMoveTableClient{transport: TransportAPI, items: map[string][]MikrotikItem{
+					"/ip/firewall/filter": {{".id": "*2"}, {".id": "*1"}}, "/ip/firewall/nat": {{".id": "*2"}, {".id": "*1"}},
+				}}
+				l := systemLife(t, "routeros_move_items", client)
+				move := func(path, first string) error {
+					t.Helper()
+					config := l.config(map[string]cty.Value{attribute: cty.StringVal(path), "sequence": textList(first, "*2")})
+					_, planned, private, err := l.plan(config)
+					if err != nil {
+						t.Fatal(err)
+					}
+					return l.apply(planned, private, config)
+				}
+				if err := move(paths[0], "*1"); err != nil {
+					t.Fatal(err)
+				}
+				if failure != "" {
+					if err := move(paths[1], failure); err == nil {
+						t.Fatal("the move of an entry that does not exist worked")
+					}
+				}
+				if err := move(paths[1], "*1"); err != nil {
+					t.Fatal(err)
+				}
+				if id := l.state.GetAttr("id").AsString(); id != "ip.firewall.nat" {
+					t.Errorf("id = %q", id)
+				}
+			})
 		}
-		if err != nil {
-			t.Fatal(err)
-		}
-		if id, want := l.state.GetAttr("id").AsString(), strings.ReplaceAll(path[1:], "/", "."); id != want {
-			t.Errorf("id = %q after a move in %s, want %q", id, path, want)
-		}
+	}
+}
+
+// v2.24.0 leaves the ID of the old path in the state if the move to another one fails.
+func TestMoveItemsRepairsTheID(t *testing.T) {
+	l := systemLife(t, "routeros_move_items", &mockMoveTableClient{transport: TransportAPI, items: map[string][]MikrotikItem{
+		"/ip/firewall/nat": {{".id": "*1"}, {".id": "*2"}},
+	}})
+	l.state = l.config(map[string]cty.Value{
+		"id": cty.StringVal("ip.firewall.filter"), "resource_path": cty.StringVal("/ip/firewall/nat"), "sequence": textList("*1", "*2"),
+	})
+	if err := l.read(); err != nil {
+		t.Fatal(err)
+	}
+	if id := l.state.GetAttr("id").AsString(); id != "ip.firewall.nat" {
+		t.Errorf("id = %q after a read", id)
 	}
 }
 
@@ -893,7 +929,7 @@ func TestPlanDoesNotPromiseOldValues(t *testing.T) {
 	}{
 		"deployed App": {
 			"routeros_app", map[string]cty.Value{"yaml": text("name: a\nservices: {a: {image: a}}"), "disabled": cty.True},
-			map[string]cty.Value{"disabled": cty.False}, []string{"running", "status", "ui_url", "ip_address"}, []string{"adopted", "name"},
+			map[string]cty.Value{"disabled": cty.False}, []string{"running", "status", "ui_url", "ip_address"}, []string{"adopted", "name", "description", "default_network"},
 		},
 		"App with another switch": {
 			"routeros_app", map[string]cty.Value{"yaml": text("name: a\nservices: {a: {image: a}}"), "disabled": cty.True},
@@ -990,7 +1026,16 @@ func TestResetReadsWhatItChanges(t *testing.T) {
 				}
 				report("before")
 				core.apply(tc.config)
-				report("after")
+				execute := core.router.hook
+				core.router.hook = func(command string, args map[string]string) (string, bool) {
+					if command == "set" {
+						report("after") // not before the plan
+					}
+					if execute == nil {
+						return "", false
+					}
+					return execute(command, args)
+				}
 				config := maps.Clone(tc.config)
 				delete(config, tc.removed)
 				core.apply(config)
@@ -999,5 +1044,109 @@ func TestResetReadsWhatItChanges(t *testing.T) {
 				}
 			})
 		})
+	}
+}
+
+// A removed argument of a certificate leads to the same plan and the same commands as with SDKv2.
+func TestCertificateRemovalsAreTheSame(t *testing.T) {
+	testClearProviderEnv(t)
+	text := cty.StringVal
+	values := map[string]cty.Value{
+		"country": text("UA"), "key_size": text("4096"), "key_usage": textSet("crl-sign", "tls-server"), "trust_store": text("www"),
+		"days_valid": cty.NumberIntVal(30), "trusted": cty.True, "import_wo_version": cty.NumberIntVal(1),
+	}
+	block := func(r *schema.Resource, name string, set map[string]cty.Value) cty.Value {
+		all := map[string]cty.Value{}
+		for attribute, s := range r.Schema[name].Elem.(*schema.Resource).Schema {
+			all[attribute] = cty.NullVal(s.AttributeType())
+		}
+		maps.Copy(all, set)
+		if name == "import" {
+			return cty.ListVal([]cty.Value{cty.ObjectVal(all)})
+		}
+		return cty.SetVal([]cty.Value{cty.ObjectVal(all)})
+	}
+	compared := 0
+	for attribute, s := range ResourceSystemCertificate().Schema {
+		if !s.Optional || strings.HasPrefix(attribute, "___") {
+			continue
+		}
+		for _, transport := range testNames {
+			for i := range 4 {
+				resets, renamed := i&1 != 0, i&2 != 0
+				t.Run(fmt.Sprintf("%s/%s/resets %t, renamed %t", attribute, transport, resets, renamed), func(t *testing.T) {
+					var got [2][]string
+					for i := range got {
+						l := newLife(t, "routeros_system_certificate", transport, i == 1)
+						if resets {
+							l.resetRemoved()
+						}
+						note := func(format string, arguments ...any) { got[i] = append(got[i], fmt.Sprintf(format, arguments...)) }
+						l.router.hook = func(command string, arguments map[string]string) (string, bool) {
+							if command == "print" {
+								return "", false
+							}
+							note("%s %v", command, arguments)
+							if command == "import" || command == "add-scep" {
+								l.router.rows["*9"] = MikrotikItem{".id": "*9", "name": "a", "common-name": "b"}
+							}
+							return "", command != "add" && command != "set" && command != "remove"
+						}
+						required := map[string]cty.Value{"name": text("a"), "common_name": text("b")}
+						with := maps.Clone(required)
+						switch value, ok := values[attribute]; {
+						case ok:
+							with[attribute] = value
+						case attribute == "sign":
+							with[attribute] = block(l.r, attribute, map[string]cty.Value{"ca": text("ca")})
+						case attribute == "sign_via_scep":
+							with[attribute] = block(l.r, attribute, map[string]cty.Value{"scep_url": text("http://192.0.2.1/scep")})
+						case attribute == "import":
+							with[attribute] = block(l.r, attribute, map[string]cty.Value{"cert_file_name": text("a.crt")})
+						default:
+							with[attribute], _, _ = samples(s, s.AttributeType())
+						}
+						_, planned, private, err := l.plan(l.config(with))
+						if err == nil {
+							err = l.apply(planned, private, l.config(with))
+						}
+						if err == nil {
+							err = l.read()
+						}
+						if err != nil {
+							t.Fatalf("framework %t: %v", i == 1, err)
+						}
+						note("removed")
+						if renamed { // an update sends the other attributes too
+							required["name"] = text("c")
+						}
+						action, planned, private, err := l.plan(l.config(required))
+						note("%s, error %v", action, err)
+						switch {
+						case err != nil || action == "nothing":
+							continue
+						case action == "replace": // Terraform plans the new object again
+							l.state = cty.NullVal(l.state.Type())
+							if _, planned, private, err = l.plan(l.config(required)); err != nil {
+								t.Fatal(err)
+							}
+						}
+						note("apply error %v", l.apply(planned, private, l.config(required)))
+						if err := l.read(); err != nil {
+							t.Fatal(err)
+						}
+						action, _, _, err = l.plan(l.config(required))
+						note("%s, error %v", action, err)
+					}
+					if !slices.Equal(got[0], got[1]) {
+						t.Errorf("Framework:\n%s\nSDK:\n%s", strings.Join(got[1], "\n"), strings.Join(got[0], "\n"))
+					}
+					compared++
+				})
+			}
+		}
+	}
+	if compared == 0 {
+		t.Error("nothing compared")
 	}
 }
