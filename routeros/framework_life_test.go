@@ -22,6 +22,7 @@ import (
 
 // staleIsFine are read-only attributes that change on their own, so a value from before the update is not wrong: "menu attribute".
 var staleIsFine = []string{
+	// A DHCPv6 client starts to search on its own. RouterOS 7.25.3 reports a new rule as invalid for about a second.
 	"/ipv6/dhcp-client status", "/ipv6/firewall/filter invalid", "/ipv6/firewall/mangle invalid",
 	"/interface/vlan running", "/interface/wireguard running", "/routing/bgp/vpn inactive", "/system/ntp/client status",
 	"/system/ntp/client freq_drift", "/system/ntp/client synced_server", "/system/ntp/client synced_stratum", "/system/ntp/client system_offset",
