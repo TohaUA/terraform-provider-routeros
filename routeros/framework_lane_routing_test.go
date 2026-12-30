@@ -25,6 +25,7 @@ resource "routeros_ipv6_address" "test" {
 resource "routeros_ipv6_address" "plain" {
   interface = "bridge"
   address   = "fc00:5::1/64"
+  advertise = true
   eui_64    = false
 }
 `,
@@ -190,9 +191,8 @@ resource "routeros_ipv6_route" "test" {
 		name: "routeros_ipv6_settings",
 		config: `
 resource "routeros_ipv6_settings" "test" {
-  accept_redirects       = "no"
-  disable_ipv6           = false
-  stale_neighbor_timeout = "2m"
+  accept_redirects = "no"
+  disable_ipv6     = false
 }
 `,
 		importOf: "routeros_ipv6_settings.test", importID: ".",
