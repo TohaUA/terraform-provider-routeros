@@ -14,7 +14,6 @@ import (
 
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	tfstate "github.com/hashicorp/terraform-plugin-testing/terraform"
@@ -681,21 +680,12 @@ func TestAppWaitRetriesOnlyReadErrors(t *testing.T) {
 
 // The state of a release without name, adopted, cleanup_on_destroy, wait_for_running and timeouts.
 func TestAppUpgradePlansNothing(t *testing.T) {
-	for _, store := range []string{"false", "true"} {
-		t.Run("from_app_store "+store, func(t *testing.T) {
-			r := ResourceApp()
-			config := terraform.NewResourceConfigRaw(map[string]any{"yaml": appTestYAML, "disabled": false})
-			config.CtyValue = resourceDataWithRawConfig(r, "*A", map[string]cty.Value{"yaml": cty.StringVal(appTestYAML), "disabled": cty.False}).GetRawConfig()
-			state := &terraform.InstanceState{ID: "*A", RawConfig: config.CtyValue, Attributes: map[string]string{
-				"id": "*A", "yaml": appTestYAML, "disabled": "false", "name": "tf-test", "custom": "true", "from_app_store": store, "network": "lan", "status": "starting",
-			}}
-			diff, err := onSDK(r).Diff(context.Background(), state, config, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !diff.Empty() {
-				t.Fatalf("an upgrade plans %v", diff)
-			}
+	for _, store := range []bool{false, true} {
+		forEachUnsetTransport(t, "routeros_app", func(t *testing.T, core *unsetCore) {
+			core.upgradeState(map[string]any{
+				"id": "*A", "yaml": appTestYAML, "disabled": false, "name": "tf-test", "custom": true, "from_app_store": store, "network": "lan", "status": "starting",
+			})
+			core.wantEmptyPlan(unsetConfig{"yaml": cty.StringVal(appTestYAML), "disabled": cty.False})
 		})
 	}
 }

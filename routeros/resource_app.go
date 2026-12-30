@@ -472,7 +472,7 @@ func ResourceAppSettings() *schema.Resource {
 	}
 	for name, settings := range map[string][]string{
 		"assumed_router_ip": {"router_ip"}, "assumed_lan_bridge": {"lan_bridge"},
-		"assumed_media_path": {"disk", "media_path"}, "assumed_download_path": {"disk", "download_path"},
+		"assumed_media_path": {"disk", "media_path"}, "assumed_download_path": {"disk", "download_path", "media_path"},
 	} {
 		s[name].ComputedWhen = settings
 	}

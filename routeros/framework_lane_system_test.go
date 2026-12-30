@@ -658,7 +658,7 @@ func TestLaneSystemIsCovered(t *testing.T) {
 		"routeros_app":                                    noContainers, "routeros_app_settings": noContainers,
 		"routeros_container": noContainers, "routeros_container_config": noContainers,
 		"routeros_container_envs": noContainers, "routeros_container_mounts": noContainers,
-		"routeros_mac_bootstrap":              "it needs a layer-2 segment, which only the layer-2 job has: see TestAccMacBootstrap",
+		"routeros_mac_bootstrap":              "it needs a layer-2 segment, which only the layer-2 job has: see TestAccMacBootstrap, and TestResourceMacBootstrapChanges for the plans",
 		"routeros_system_certificate_acme":    "it needs an ACME server that can reach the router",
 		"routeros_system_user_sshkeys change": "the menu has no set command, so an update fails in v2.24.0 too",
 		"routeros_system_user_sshkeys import": "the router does not show the key, so v2.24.0 replaces the object after its import",
@@ -786,6 +786,10 @@ func TestPlanDoesNotPromiseOldValues(t *testing.T) {
 		"new image": {
 			"routeros_container", map[string]cty.Value{"interface": text("veth1"), "remote_image": text("a:1"), "repull_triggers": stringMap(map[string]string{"a": "1"})},
 			map[string]cty.Value{"repull_triggers": stringMap(map[string]string{"a": "2"})}, []string{"image_id", "tag", "healthcheck_status"}, []string{"name"},
+		},
+		"other command": {
+			"routeros_container", map[string]cty.Value{"interface": text("veth1"), "remote_image": text("a:1"), "cmd": text("a")},
+			map[string]cty.Value{"cmd": text("b")}, []string{"status", "healthcheck_status", "restart_count"}, []string{"image_id", "workdir"},
 		},
 		"stopped container": {
 			"routeros_container", map[string]cty.Value{"interface": text("veth1"), "remote_image": text("a:1"), "running": cty.True},

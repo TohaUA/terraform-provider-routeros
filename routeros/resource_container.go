@@ -166,10 +166,9 @@ func ResourceContainer() *schema.Resource {
 		"healthcheck_start_interval": healthcheckTime("Time between checks during the start period."),
 		"healthcheck_start_period":   healthcheckTime("Time after the start during which failed checks do not count."),
 		"healthcheck_status": {
-			Type:         schema.TypeString,
-			Computed:     true,
-			ComputedWhen: []string{"repull_triggers", "running"},
-			Description:  "Result of the last health check and the output of its command.",
+			Type:        schema.TypeString,
+			Computed:    true,
+			Description: "Result of the last health check and the output of its command.",
 		},
 		"healthcheck_timeout": healthcheckTime("A check that takes longer counts as failed."),
 		"hostname": {
@@ -214,10 +213,9 @@ func ResourceContainer() *schema.Resource {
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"memory_current": {
-			Type:         schema.TypeString,
-			Computed:     true,
-			ComputedWhen: []string{"repull_triggers", "running"},
-			Description:  "Memory the container uses now.",
+			Type:        schema.TypeString,
+			Computed:    true,
+			Description: "Memory the container uses now.",
 		},
 		"memory_max": {
 			Type:             schema.TypeString,
@@ -296,10 +294,9 @@ func ResourceContainer() *schema.Resource {
 				"the `update` timeout. Removing the map does nothing.",
 		},
 		"restart_count": {
-			Type:         schema.TypeInt,
-			Computed:     true,
-			ComputedWhen: []string{"repull_triggers", "running"},
-			Description:  "Number of restarts done by `restart_policy`.",
+			Type:        schema.TypeInt,
+			Computed:    true,
+			Description: "Number of restarts done by `restart_policy`.",
 		},
 		"restart_interval": {
 			Type:             schema.TypeString,
@@ -352,10 +349,9 @@ func ResourceContainer() *schema.Resource {
 			Description: "Start the container on boot",
 		},
 		"status": {
-			Type:         schema.TypeString,
-			Computed:     true,
-			ComputedWhen: []string{"repull_triggers", "running"},
-			Description:  "The status of the container",
+			Type:        schema.TypeString,
+			Computed:    true,
+			Description: "The status of the container",
 		},
 		"stop_on_unhealthy": {
 			Type:             schema.TypeBool,
@@ -406,6 +402,17 @@ func ResourceContainer() *schema.Resource {
 			Computed:    true,
 			Description: "The working directory for cmd entrypoint",
 		},
+	}
+
+	// Every update stops the container, and starts it again if it runs.
+	var settings []string
+	for name, field := range resSchema {
+		if (field.Optional || field.Required) && !field.WriteOnly && name != MetaId && name != MetaResourcePath {
+			settings = append(settings, name)
+		}
+	}
+	for _, name := range []string{"healthcheck_status", "memory_current", "restart_count", "status"} {
+		resSchema[name].ComputedWhen = settings
 	}
 
 	resRead := func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
