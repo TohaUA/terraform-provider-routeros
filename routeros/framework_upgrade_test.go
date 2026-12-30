@@ -64,7 +64,7 @@ func testUpgrades(t *testing.T, cases []upgradeCase) {
 						ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 						Config:                   strings.Replace(config, tc.change[0], tc.change[1], 1),
 						ConfigPlanChecks: resource.ConfigPlanChecks{
-							PreApply:             []plancheck.PlanCheck{plancheck.ExpectNonEmptyPlan()},
+							PreApply:             []plancheck.PlanCheck{plancheck.ExpectResourceAction(addressIn(tc), plancheck.ResourceActionUpdate)},
 							PostApplyPostRefresh: nothing.PostApplyPostRefresh,
 						},
 					})
@@ -128,6 +128,13 @@ func (c noChange) CheckPlan(_ context.Context, req plancheck.CheckPlanRequest, r
 	resp.Error = errors.Join(errs...)
 }
 
+// addressIn returns the address of the first resource of this kind in the configuration.
+func addressIn(tc upgradeCase) string {
+	_, rest, _ := strings.Cut(tc.config, fmt.Sprintf("resource %q \"", tc.name))
+	label, _, _ := strings.Cut(rest, `"`)
+	return tc.name + "." + label
+}
+
 // forget returns the configuration that takes the object out of the state and leaves it on the router.
 func forget(tc upgradeCase) string {
 	resourceType, name, _ := strings.Cut(tc.importOf, ".")
@@ -136,13 +143,14 @@ func forget(tc upgradeCase) string {
 	return before + after + fmt.Sprintf("\nremoved {\n  from = %s\n  lifecycle {\n    destroy = false\n  }\n}\n", tc.importOf)
 }
 
-// Every moved name needs an upgrade case, and a resource one with an import, or a reason why the test router cannot have it:
-// notOnTestRouter["name"] or notOnTestRouter["name import"].
+// Every moved name needs an upgrade case, and a resource one with an import and one with a change, or a reason why the test router cannot have it:
+// notOnTestRouter["name"], ["name import"] or ["name change"].
 func testLaneIsCovered(t *testing.T, served servedNames, cases []upgradeCase, notOnTestRouter map[string]string) {
 	t.Helper()
 	covered := map[string]bool{}
 	for _, tc := range cases {
 		covered[tc.name] = true
+		covered[tc.name+" change"] = covered[tc.name+" change"] || tc.change != [2]string{}
 		covered[tc.name+" import"] = covered[tc.name+" import"] || tc.importID != ""
 		if !strings.Contains(tc.config, fmt.Sprintf("resource %q", tc.name)) && !strings.Contains(tc.config, fmt.Sprintf("data %q", tc.name)) {
 			t.Errorf("the configuration of a case for %s does not have it", tc.name)
@@ -160,8 +168,10 @@ func testLaneIsCovered(t *testing.T, served servedNames, cases []upgradeCase, no
 		}
 	}
 	for _, name := range served.resources {
-		if reason := strings.TrimSpace(notOnTestRouter[name] + notOnTestRouter[name+" import"]); !covered[name+" import"] && reason == "" {
-			t.Errorf("%s has no upgrade case with an import", name)
+		for _, what := range []string{" import", " change"} {
+			if reason := strings.TrimSpace(notOnTestRouter[name] + notOnTestRouter[name+what]); !covered[name+what] && reason == "" {
+				t.Errorf("%s has no upgrade case with%s", name, what)
+			}
 		}
 	}
 }

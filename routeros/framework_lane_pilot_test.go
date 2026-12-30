@@ -111,6 +111,7 @@ resource "routeros_routing_bgp_vpn" "empty" {
   instance            = routeros_routing_bgp_instance.empty.name
   name                = "bgp-vpn-empty"
   route_distinguisher = "1.2.3.4:3"
+  vrf                 = "main"
 }
 `,
 		change: [2]string{`["1:2"]`, "[]"},

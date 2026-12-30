@@ -76,6 +76,13 @@ func PropResourcePath(p string) *schema.Schema {
 	}
 }
 
+// computedWhen returns a copy of a read-only property that the router changes together with one of the attributes.
+func computedWhen(s *schema.Schema, attributes ...string) *schema.Schema {
+	c := *s
+	c.ComputedWhen = attributes
+	return &c
+}
+
 // PropId Resource ID property.
 func PropId(t IdType) *schema.Schema {
 	return &schema.Schema{

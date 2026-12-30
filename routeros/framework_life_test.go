@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
@@ -19,9 +20,28 @@ import (
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
-// Search the log of a live run for STALE. See ComputedWhen in tools/framework-parity/README.md.
-func init() {
-	schema.Stale = func(attribute string) { fmt.Fprintln(os.Stderr, "STALE", attribute) }
+// staleIsFine are read-only attributes that change on their own, so a value from before the update is not wrong: "attribute", or
+// "menu attribute" if it is so for one menu.
+var staleIsFine = []string{
+	"running", "inactive", "invalid", "dynamic", "status",
+	"/system/ntp/client freq_drift", "/system/ntp/client synced_server", "/system/ntp/client synced_stratum", "/system/ntp/client system_offset",
+}
+
+// An update that leaves an old value in a read-only attribute fails the run. See ComputedWhen in tools/framework-parity/README.md.
+func TestMain(m *testing.M) {
+	var stale sync.Map
+	schema.Stale = func(r *schema.Resource, attribute string) {
+		if key := resourceMenu(r) + " " + attribute; !slices.Contains(staleIsFine, attribute) && !slices.Contains(staleIsFine, key) {
+			stale.Store(key, true)
+		}
+	}
+	code := m.Run()
+	stale.Range(func(key, _ any) bool {
+		fmt.Fprintln(os.Stderr, "STALE", key)
+		code = max(code, 1)
+		return true
+	})
+	os.Exit(code)
 }
 
 // life is one object on a router of its own, served by one library. Unlike unsetCore it returns every error.
@@ -210,7 +230,7 @@ func randomConfig(random *rand.Rand, r *schema.Resource, prior cty.Value) cty.Va
 		switch {
 		case s == nil, s.ReadOnly(), strings.HasPrefix(name, "___"):
 			config[name] = cty.NullVal(types[name])
-		case prior != cty.NilVal && (s.ForceNew || random.Intn(4) != 0):
+		case prior != cty.NilVal && (s.ForceNew && random.Intn(5) != 0 || random.Intn(4) != 0):
 			config[name] = prior.GetAttr(name)
 		default:
 			config[name] = randomValue(random, s, types[name])
@@ -222,6 +242,13 @@ func randomConfig(random *rand.Rand, r *schema.Resource, prior cty.Value) cty.Va
 // These do more than write an entry of a menu, which the router of the tests cannot answer. They have tests of their own.
 var notInLifeTest = []string{
 	"routeros_app", "routeros_container", "routeros_container_mounts", "routeros_ip_ipsec_key", "routeros_mac_bootstrap", "routeros_wireguard_keys",
+}
+
+// The router of the tests refuses every update of these, so only their plans are compared.
+var noUpdateInLifeTest = []string{
+	"routeros_interface_ethernet", "routeros_interface_ethernet_pon", "routeros_interface_ethernet_switch_port",
+	"routeros_interface_ethernet_switch_port_isolation", "routeros_ip_hotspot_service_port", "routeros_ip_service",
+	"routeros_ip_ssh_known_hosts", "routeros_system_certificate_acme",
 }
 
 // clearedByFramework are properties that only the Framework clears for an explicit [] in a block without another value. The SDK
@@ -239,12 +266,13 @@ var testPort = regexp.MustCompile(`127\.0\.0\.1:\d+`)
 func TestLivesAreTheSame(t *testing.T) {
 	testClearProviderEnv(t)
 	p := NewProvider()
-	steps := 0
+	steps, replaced := 0, 0
 	for _, name := range everything(p).resources {
 		if isCommand(p.ResourcesMap[name]) || slices.Contains(notInLifeTest, name) {
 			continue
 		}
 		t.Run(name, func(t *testing.T) {
+			updates := 0
 			for seed := range 4 {
 				sdk, framework := newLife(t, name, testNames[seed%2], false), newLife(t, name, testNames[seed%2], true)
 				random := rand.New(rand.NewSource(int64(seed)))
@@ -254,14 +282,24 @@ func TestLivesAreTheSame(t *testing.T) {
 						config = randomConfig(random, sdk.r, config)
 					}
 					steps++
-					if !sameStep(t, fmt.Sprintf("seed %d, step %d", seed, step), sdk, framework, config) {
+					action := sameStep(t, fmt.Sprintf("seed %d, step %d", seed, step), sdk, framework, config)
+					switch action {
+					case "update":
+						updates++
+					case "replace":
+						replaced++
+					}
+					if action == "" || action == "replace" {
 						break
 					}
 				}
 			}
+			if known := slices.Contains(noUpdateInLifeTest, name); updates == 0 != known && !t.Failed() {
+				t.Errorf("%d updates, in noUpdateInLifeTest: %v", updates, known)
+			}
 		})
 	}
-	t.Logf("%d steps", steps)
+	t.Logf("%d steps, %d replacements", steps, replaced)
 }
 
 // onlyZerosMore says that a has the entries of b, and more only by properties like disabled=no, which mean that nothing is set.
@@ -281,8 +319,8 @@ func onlyZerosMore(a, b map[string]MikrotikItem) bool {
 	return len(a) == len(b)
 }
 
-// sameStep says whether the life goes on.
-func sameStep(t *testing.T, at string, sdk, framework *life, config cty.Value) bool {
+// sameStep returns the action of both libraries, or nothing if they differ or fail.
+func sameStep(t *testing.T, at string, sdk, framework *life, config cty.Value) string {
 	var actions, errs [2]string
 	var changes [2]string
 	for i, l := range []*life{sdk, framework} {
@@ -316,7 +354,7 @@ func sameStep(t *testing.T, at string, sdk, framework *life, config cty.Value) b
 		t.Errorf("%s: error %q, SDK %q", at, errs[1], errs[0])
 	case errs[0] != "":
 	case actions[0] == "update" && actions[1] == "nothing" && onlyZerosMore(sdk.router.rows, framework.router.rows):
-		return true // the SDK plans null -> false, or an unknown read-only value, and changes nothing that counts on the router
+		return "nothing" // the SDK plans null -> false, or an unknown read-only value, and changes nothing that counts on the router
 	case actions[0] != actions[1]:
 		t.Errorf("%s: %s %.300s, SDK %s %.300s", at, actions[1], changes[1], actions[0], changes[0])
 	case !reflect.DeepEqual(sdk.router.sets, framework.router.sets):
@@ -324,9 +362,9 @@ func sameStep(t *testing.T, at string, sdk, framework *life, config cty.Value) b
 	case !onlyZerosMore(sdk.router.rows, framework.router.rows): // the values that were sent are the same
 		t.Errorf("%s: the router has %v, SDK %v", at, framework.router.rows, sdk.router.rows)
 	default:
-		return actions[0] != "replace"
+		return actions[0]
 	}
-	return false
+	return ""
 }
 
 // Terraform plans with the prior value of an element in ignore_changes and applies with the configuration as it is written.
@@ -407,5 +445,33 @@ func TestIgnoredAttributeOfCustomizeDiff(t *testing.T) {
 	_, planned, _, err := l.plan(mount(map[string]cty.Value{"name": cty.StringVal("a"), "list": cty.StringVal("b")}))
 	if err != nil || planned.GetAttr("name").AsString() != "a" || planned.GetAttr("list").AsString() != "b" {
 		t.Errorf("planned %#v, error %v", planned, err)
+	}
+}
+
+func TestVlanMacAddressFollowsTheInterface(t *testing.T) {
+	for _, framework := range []bool{false, true} {
+		l := newLife(t, "routeros_interface_vlan", "REST", framework)
+		l.router.hook = func(_ string, arguments map[string]string) (string, bool) {
+			if parent := arguments["interface"]; parent != "" {
+				for _, row := range l.router.rows {
+					row["mac-address"] = "mac of " + parent
+				}
+				arguments["mac-address"] = "mac of " + parent
+			}
+			return "", false
+		}
+		for _, parent := range []string{"ether1", "ether2"} {
+			config := l.config(map[string]cty.Value{"name": cty.StringVal("a"), "vlan_id": cty.NumberIntVal(5), "interface": cty.StringVal(parent)})
+			_, planned, private, err := l.plan(config)
+			if err == nil {
+				err = l.apply(planned, private, config)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if mac := l.state.GetAttr("mac_address"); !mac.RawEquals(cty.StringVal("mac of " + parent)) {
+				t.Errorf("framework %v: mac_address is %#v on %s", framework, mac, parent)
+			}
+		}
 	}
 }
