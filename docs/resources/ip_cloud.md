@@ -15,19 +15,21 @@ resource "routeros_ip_cloud" "test" {
 
 ### Optional
 
-- `back_to_home_vpn` (String) Enables or revokes and disables the Back to Home service. ddns-enabled has to be set to yes, for BTH to function.
-- `ddns_enabled` (String) If set to yes, then the device will send an encrypted message to the MikroTik's Cloud server. The server will then decrypt the message and verify that the sender is an authentic MikroTik device. If all is OK, then the MikroTik's Cloud server will create a DDNS record for this device and send a response to the device. Every minute the IP/Cloud service on the router will check if WAN IP address matches the one sent to MikroTik's Cloud server and will send encrypted update to cloud server if IP address changes.
+- `back_to_home_vpn` (String) Whether Back To Home runs: `revoked-and-disabled` (default) or `enabled`. With `ddns_enabled = "auto"`, `enabled` turns DDNS on too. `revoked-and-disabled` removes the Back To Home interface, its peers and all Back To Home users.
+- `ddns_enabled` (String) Whether the router registers its DNS name (`dns_name`) with the cloud server and keeps it pointing to the public address of the router:
+  * auto (default) - DDNS is on only while Back To Home is enabled;
+  * yes - DDNS is always on.
 - `ddns_update_interval` (String) If set DDNS will attempt to connect IP Cloud servers at the set interval. If set to none it will continue to internally check IP address update and connect to IP Cloud servers as needed. Useful if IP address used is not on the router itself and thus, cannot be checked as a value internal to the router.
-- `update_time` (String) If set to yes then router clock will be set to time, provided by cloud server IF there is no NTP or SNTP client enabled. If set to no, then IP/Cloud service will never update the device's clock. If update-time is set to yes, Clock will be updated even when ddns-enabled is set to no.
+- `update_time` (String) Whether the router sets its clock from the cloud server when it starts. It does so only while the NTP client is disabled, also with `ddns_enabled = "auto"`. If set to `no`, the cloud service never updates the clock.
 - `vpn_prefer_relay_code` (String) You can enter relay code that will be preferred for BTH connection, if not set, relay with smallest RTT will be chosen.
 
 ### Read-Only
 
-- `dns_name` (String) Shows DNS name assigned to the rdevice. Name consists of 12 character serial number appended by .sn.mynetname.net. This field is visible only after at least one ddns-request is successfully completed.
+- `dns_name` (String) Shows the DNS name of the device: its serial number followed by `.sn.mynetname.net`. This field is visible only after the name is registered.
 - `id` (String) The ID of this resource.
-- `public_address` (String) Shows device's IPv4 address that was sent to cloud server. This field is visible only after at least one IP Cloud request was successfully completed.
+- `public_address` (String) Shows the public IPv4 address of the device as the cloud server sees it. Behind NAT, this is the address of the NAT device. This field is visible only after the first reply from the cloud server.
 - `public_address_ipv6` (String) Shows device's IPv6 address that was sent to cloud server. This field is visible only after at least one IP Cloud request was successfully completed.
-- `status` (String) Contains text string that describes current dns-service state. The messages are self explanatory  updating... updated Error: no Internet connection Error: request timed out Error: REJECTED. Contact MikroTik support Error: internal error - should not happen. One possible cause is if router runs out of memory.
+- `status` (String) State of the last request to the cloud server, for example `updating...` (no reply yet), `updated` (the cloud server confirmed the request) or `failed to connect` (the cloud server did not answer).
 - `warning` (String) Shows a warning message if IP address sent by the device differs from the IP address in UDP packet header as visible by the MikroTik's Cloud server. Typically this happens if the device is behind NAT. Example: 'DDNS server received request from IP 123.123.123.123 but your local IP was 192.168.88.23; DDNS service might not work'
 
 ## Import

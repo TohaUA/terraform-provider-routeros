@@ -19,7 +19,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/40992815/IPv6+Neighbor+Discovery#IPv6NeighborDiscovery-Prefix
+// https://manual.mikrotik.com/docs/cli-reference/ipv6/nd/prefix/
 func ResourceIpv6NdPrefix() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ipv6/nd/prefix"),

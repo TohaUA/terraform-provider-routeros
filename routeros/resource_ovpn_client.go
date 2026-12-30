@@ -32,7 +32,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/OpenVPN
+// https://manual.mikrotik.com/docs/cli-reference/interface/ovpn-client/
 func ResourceOpenVPNClient() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/ovpn-client"),
@@ -76,7 +76,7 @@ func ResourceOpenVPNClient() *schema.Resource {
 		"hw_crypto": {
 			Type:        schema.TypeBool,
 			Computed:    true,
-			Description: "",
+			Description: "Whether hardware encryption is active.",
 		},
 		KeyMacAddress: PropMacAddressRw(`Mac address of OVPN interface. Will be automatically generated if not specified.`, false),
 		"max_mtu": {
@@ -125,8 +125,8 @@ func ResourceOpenVPNClient() *schema.Resource {
 		"route_nopull": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "Specifies whether to allow the OVPN server to add routes to the OVPN client instance " +
-				"routing table.",
+			Description: "If enabled, the OVPN client does not use the routes pushed by the server. If disabled, the server can " +
+				"add routes to the routing table of the client.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		KeyRunning: PropRunningRo,

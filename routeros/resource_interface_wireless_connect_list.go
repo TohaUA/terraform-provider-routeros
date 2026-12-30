@@ -19,8 +19,8 @@ iw-roaming-ois=""
 iw-venue=any
 iw-uesa=any
 */
-// https://help.mikrotik.com/docs/spaces/ROS/pages/8978446/Wireless+Interface#WirelessInterface-ConnectList
-// https://help.mikrotik.com/docs/spaces/ROS/pages/7962628/Interworking+Profiles
+// https://manual.mikrotik.com/docs/wireless/abgn/wireless-interface/#connect-list
+// https://manual.mikrotik.com/docs/wireless/abgn/interworking-profiles/
 func ResourceInterfaceWirelessConnectList() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/wireless/connect-list"),
@@ -35,14 +35,14 @@ func ResourceInterfaceWirelessConnectList() *schema.Resource {
 		"allow_signal_out_of_range": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "",
+			Description:      "Permits the signal of the access point to be out of the range always (`always`) or for some time interval.",
 			DiffSuppressFunc: TimeEqual,
 		},
 		"area_prefix": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Rule matches if area value of AP (a proprietary extension) begins with specified value.area " +
-				"value is a proprietary extension.",
+			Description: "Rule matches if area value of AP (a proprietary extension) begins with the specified value. The area value " +
+				"is a proprietary extension.",
 		},
 		KeyComment: PropCommentRw,
 		"connect": {
@@ -83,8 +83,8 @@ func ResourceInterfaceWirelessConnectList() *schema.Resource {
 				"information can be provided in ANQP response. The first number represents the IP protocol number, " +
 				"the second number represents a port number.\n  * closed - set if protocol and port combination is not " +
 				"allowed;\n  * open - set if protocol and port combination is allowed;\n  * unknown - set if protocol " +
-				"and port combination is either open or closed.\n\nExample: `connection-capabilities=6:80:open,17:5060:closed`" +
-				"Setting such a value on an Access Point informs the Wireless client, which is connecting to the " +
+				"and port combination is either open or closed.\n\n  Example: `connection-capabilities=6:80:open,17:5060:closed`. Setting " +
+				"such a value on an Access Point informs the Wireless client, which is connecting to the " +
 				"Access Point, that HTTP (6 - TCP, 80 - HTTP) is allowed and VoIP (17 - UDP; 5060 - VoIP) is not " +
 				"allowed. This property does not restrict or allow usage of these protocols and ports, it only gives " +
 				"information to station device which is connecting to Access Point.",
@@ -185,8 +185,8 @@ func ResourceInterfaceWirelessConnectList() *schema.Resource {
 			Type:     schema.TypeString,
 			Optional: true,
 			Description: "Organization identifier (OI) usually are 24-bit is unique identifiers like organizationally " +
-				"unique identifier (OUI) or company identifier (CID). In some cases, OI is longer for example OUI-36." +
-				"A subscription service provider (SSP) can be specified by its OI. roaming-ois property can contain " +
+				"unique identifier (OUI) or company identifier (CID). In some cases, OI is longer for example OUI-36. A " +
+				"subscription service provider (SSP) can be specified by its OI. roaming-ois property can contain " +
 				"zero or more SSPs OIs whose networks are accessible via this AP. Length of OI should be specified " +
 				"before OI itself. For example, to set E4-8D-8C and 6C-3B-6B: `roaming-ois=03E48D8C036C3B6B`",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,

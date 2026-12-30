@@ -26,7 +26,7 @@ import (
   }
 */
 
-// ResourceIPFirewallNat https://help.mikrotik.com/docs/display/ROS/NAT
+// ResourceIPFirewallNat https://manual.mikrotik.com/docs/cli-reference/ip/firewall/nat/
 func ResourceIPFirewallNat() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/firewall/nat"),
@@ -352,7 +352,7 @@ func ResourceIPFirewallNat() *schema.Resource {
 			Description:  "Matches source MAC address of the packet.",
 			ValidateFunc: validation.IsMACAddress,
 		},
-		// https://help.mikrotik.com/docs/spaces/ROS/pages/343244851/Socksify
+		// https://manual.mikrotik.com/docs/network-management/socks/socksify/
 		"socks5_port": {
 			Type:             schema.TypeInt,
 			Optional:         true,

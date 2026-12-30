@@ -1,3 +1,3 @@
 #The ID can be found via API or the terminal
-#The command for the terminal is -> :put [/ get [print show-ids]]
-terraform import routeros_interface_lte.test *3
+#The command for the terminal is -> :put [/interface/lte get [print show-ids]]
+terraform import routeros_interface_lte.test "*3"

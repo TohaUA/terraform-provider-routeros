@@ -6,7 +6,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
-// ResourceInterfaceWireguardPeer https://help.mikrotik.com/docs/display/ROS/WireGuard#WireGuard-Peers
+// ResourceInterfaceWireguardPeer https://manual.mikrotik.com/docs/cli-reference/interface/wireguard/peers/
 func ResourceInterfaceWireguardPeer() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/wireguard/peers"),
@@ -41,13 +41,13 @@ func ResourceInterfaceWireguardPeer() *schema.Resource {
 		"client_dns": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "Specify when using WireGuard Server as a VPN gateway for peer traffic.",
+			Description:      "DNS servers included in the generated client configuration. This does not change the DNS configuration of the router.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"client_endpoint": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "The IP address and port number of the WireGuard Server.",
+			Description:      "IP address or hostname used as the endpoint in the generated client configuration. The listen port of the WireGuard interface is appended to it.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"client_keepalive": {
@@ -101,8 +101,9 @@ func ResourceInterfaceWireguardPeer() *schema.Resource {
 			Type:     schema.TypeBool,
 			Optional: true,
 			Description: "Specifies if peer is intended to be connection initiator or only responder. Should be used on " +
-				"WireGuard devices that are used as `servers` for other devices as clients to connect to. Otherwise " +
-				"router will all repeatedly try to connect `endpoint-address` or `current-endpoint-address` causing " +
+				"WireGuard devices that are used as `servers` for other devices as clients to connect to. Otherwise the router will " +
+				"repeatedly try to connect to `endpoint-address` " +
+				"or `current-endpoint-address` causing " +
 				"unnecessary system logs to be written.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
@@ -111,7 +112,7 @@ func ResourceInterfaceWireguardPeer() *schema.Resource {
 			Computed:    true,
 			Description: "Time in seconds after the last successful handshake.",
 		},
-		KeyName: PropNameOptional("Name of the tunnel."),
+		KeyName: PropNameOptional("Name of the peer, used as a reference in WireGuard logs."),
 		"persistent_keepalive": {
 			Type:     schema.TypeString,
 			Optional: true,

@@ -17,7 +17,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/IPsec#IPsec-Identities
+// https://manual.mikrotik.com/docs/cli-reference/ip/ipsec/identity/
 func ResourceIpIpsecIdentity() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/ipsec/identity"),
@@ -45,7 +45,7 @@ func ResourceIpIpsecIdentity() *schema.Resource {
 			Optional: true,
 			Description: "Name of a certificate listed in System/Certificates (signing packets; the certificate must " +
 				"have the private key). Applicable if digital signature authentication method (`auth-method=digital-signature`) " +
-				"or EAP (a`uth-method=eap`) is used.",
+				"or EAP (`auth-method=eap`) is used.",
 		},
 		KeyComment:  PropCommentRw,
 		KeyDisabled: PropDisabledRw,
@@ -100,7 +100,7 @@ func ResourceIpIpsecIdentity() *schema.Resource {
 			Description: "On initiator, this controls what ID_i is sent to the responder. On responder, this controls " +
 				"what ID_r is sent to the initiator. In IKEv2, responder also expects this ID in received ID_r from initiator. `auto` " +
 				"- tries to use correct ID automatically: IP for pre-shared key, SAN (DN if not present) for certificate " +
-				"based connections; `address` - IP address is used as ID;dn - the binary Distinguished Encoding Rules (DER) " +
+				"based connections; `address` - IP address is used as ID; `dn` - the binary Distinguished Encoding Rules (DER) " +
 				"encoding of an ASN.1 X.500 Distinguished Name; `fqdn` - fully qualified domain name; `key-id` - use the specified " +
 				"key ID for the identity; `user-fqdn` - specifies a fully-qualified username string, for example, `user@domain.com`.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
@@ -145,14 +145,14 @@ func ResourceIpIpsecIdentity() *schema.Resource {
 			Type:     schema.TypeString,
 			Optional: true,
 			Description: "This parameter controls what ID value to expect from the remote peer. Note that all types " +
-				"except for ignoring will verify remote peer's ID with a received certificate. In case when the peer " +
+				"except for `ignore` will verify remote peer's ID with a received certificate. In case when the peer " +
 				"sends the certificate name as its ID, it is checked against the certificate, else the ID is checked " +
-				"against Subject Alt. Name. `auto` - accept all ID's;address - IP address is used as ID;dn - the binary " +
+				"against Subject Alt. Name. `auto` - accept all IDs; `address` - IP address is used as ID; `dn` - the binary " +
 				"Distinguished Encoding Rules (DER) encoding of an ASN.1 X.500 Distinguished Name; `fqdn` - fully qualified " +
 				"domain name. Only supported in IKEv2; `user-fqdn` - a fully-qualified username string, for example, `user@domain.com`. " +
 				"Only supported in IKEv2; `key-id` - specific key ID for the identity. Only supported in IKEv2; `ignore` - " +
 				"do not verify received ID with certificate (dangerous). * Wildcard key ID matching **is not supported**, " +
-				"for example `remote-id=`key-id:CN=*.domain.com`.",
+				"for example `remote-id=\"key-id:CN=*.domain.com\"`.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"remote_key": {

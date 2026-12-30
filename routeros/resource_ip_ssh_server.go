@@ -26,7 +26,7 @@ RouterOS 7.24 drops `always-allow-password-login` and `allow-none-crypto` and re
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/SSH#SSH-SSHServer
+// https://manual.mikrotik.com/docs/cli-reference/ip/ssh/
 func ResourceIpSSHServer() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/ssh"),
@@ -80,7 +80,7 @@ func ResourceIpSSHServer() *schema.Resource {
 			Optional: true,
 			Description: "Sets public key authentication options." +
 				"\nThe touch-required option causes public key authentication using a FIDO authenticator " +
-				"algorithm to always require the signature to attest that a physically present user explicitly" +
+				"algorithm to always require the signature to attest that a physically present user explicitly " +
 				"confirmed the authentication (usually by touching the authenticator)." +
 				"\nThe verify-required option requires a FIDO key signature attest that the user was verified, e.g. via a PIN.",
 			ValidateFunc:     validation.StringInSlice([]string{"none", "touch-required", "verify-required"}, false),

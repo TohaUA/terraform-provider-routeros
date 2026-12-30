@@ -5,7 +5,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
 
-// ResourceDhcpServer https://help.mikrotik.com/docs/display/ROS/DHCP#DHCP-Leases
+// ResourceDhcpServer https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/
 func ResourceDhcpServer() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/dhcp-server"),
@@ -26,16 +26,17 @@ func ResourceDhcpServer() *schema.Resource {
 		"add_dns_entries": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "Whether the DHCP server creates a dynamic DNS A record for each lease from the client host " +
-				"name, suffixed with `add-dns-entries-suffix` or, if that is empty, the DHCP network `domain`. " +
-				"Introduced in RouterOS 7.23.",
+			Description: "Whether the DHCP server creates a dynamic DNS A record for each bound lease. The name of the record is " +
+				"the client host name followed by `add_dns_entries_suffix`. Introduced in RouterOS 7.23.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"add_dns_entries_suffix": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Suffix appended to the host name of the DNS entries created by `add-dns-entries`; when empty " +
-				"the DHCP network `domain` is used instead. Introduced in RouterOS 7.23.",
+			Description: "Suffix appended to the client host name in the DNS entries created by `add_dns_entries`, for example " +
+				"`lan` for `laptop.lan`. It cannot be empty; the default is `lan`. When the DHCP network has no " +
+				"`domain`, the server also sends this suffix to the clients as the domain name. Introduced in RouterOS " +
+				"7.23.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"address_pool": {
@@ -113,20 +114,20 @@ func ResourceDhcpServer() *schema.Resource {
 		"dynamic_lease_identifiers": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "Dynamic lease identifier",
+			Description:      "Identifiers the server uses to recognize a client for dynamic leases, separated with commas: `client-mac`, `client-id` and `opt-82`. Default: `client-mac,client-id`.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"support_broadband_tr101": {
 			Type:        schema.TypeBool,
 			Optional:    true,
-			Description: "Support broadband TR101",
+			Description: "Whether to pass additional Option 82 suboptions to the RADIUS server, as described in RFC 4679 and Broadband Forum TR-101.",
 		},
 		KeyDisabled: PropDisabledRw,
 		KeyDynamic:  PropDynamicRo,
 		"insert_queue_before": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "Specify where to place dynamic simple queue entries for static DCHP leases with rate-limit parameter set.",
+			Description: "Specify where to place dynamic simple queue entries for static DHCP leases with rate-limit parameter set.",
 		},
 		KeyInterface: PropInterfaceRw,
 		KeyInvalid:   PropInvalidRo,
@@ -146,12 +147,12 @@ func ResourceDhcpServer() *schema.Resource {
 		"parent_queue": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "",
+			Description: "Parent of the dynamic simple queues created for leases with a `rate-limit`.",
 		},
 		"relay": {
 			Type:         schema.TypeString,
 			Optional:     true,
-			Description:  "The IP address of the relay this DHCP server.",
+			Description:  "Which requests the server answers. `0.0.0.0` (default) - only requests from directly connected clients. `255.255.255.255` - requests from any DHCP relay, except those answered by another server that has the address of this relay set. An IP address - only requests from the DHCP relay with this address.",
 			ValidateFunc: ValidationIpAddress,
 		},
 		"src_address": {

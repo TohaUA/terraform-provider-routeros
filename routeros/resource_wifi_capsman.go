@@ -19,7 +19,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/WiFi#WiFi-CAPsMANGlobalConfiguration
+// https://manual.mikrotik.com/docs/cli-reference/interface/wifi/capsman/
 func ResourceWifiCapsman() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/wifi/capsman"),

@@ -76,12 +76,12 @@ resource "routeros_ip_dns_record" "txt_record" {
 
 ### Optional
 
-- `address` (String) The A record to be returend from the DNS hostname.
+- `address` (String) The IPv4 address of an A record or the IPv6 address of an AAAA record.
 - `address_list` (String) Name of the Firewall address list to which address must be dynamically added when some request matches the entry.
 - `cname` (String) Alias name for a domain name.
 - `comment` (String)
 - `disabled` (Boolean)
-- `forward_to` (String) The IP address of a domain name server to which a particular DNS request must be forwarded.
+- `forward_to` (String) Where the queries of a FWD record are forwarded: the IP address or the DNS name of a DNS server, or the name of a forwarder in `/ip/dns/forwarders`.
 - `match_subdomain` (Boolean) Whether the record will match requests for subdomains.
 - `mx_exchange` (String) The domain name of the MX server.
 - `mx_preference` (Number) Preference of the particular MX record.
@@ -91,7 +91,7 @@ resource "routeros_ip_dns_record" "txt_record" {
 - `srv_port` (Number) The TCP or UDP port on which the service is to be found.
 - `srv_priority` (Number) Priority of the particular SRV record.
 - `srv_target` (String) The canonical hostname of the machine providing the service ends in a dot.
-- `srv_weight` (String) Weight of the particular SRC record.
+- `srv_weight` (String) Weight of the particular SRV record.
 - `text` (String) Textual information about the domain name.
 - `ttl` (String) The ttl of the DNS record.
 

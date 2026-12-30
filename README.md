@@ -15,37 +15,67 @@ from upstream commit `0d8c069`. Fork releases have their own version history.
 - **RouterOS schema inspection** compares resource schemas with RouterOS menu responses.
   [Schema-drift tool](tools/schema-drift/README.md)
 
-### Installing the fork
+### Installing the provider
 
-Use `source = "terraform-routeros/routeros"` with the fork binaries from
-[GitHub Releases](https://github.com/TohaUA/terraform-provider-routeros/releases).
-The provider keeps the existing source address so switching binaries requires no provider address
-change in state. Select the fork binary using one of the installation methods below.
-
-For local development, build from a working copy and use `dev_overrides`. Terraform uses the
-override for provider execution. It still resolves versions during `terraform init`, so use the
-mirror setup below when initializing a root against a fork release.
+The [Terraform Registry](https://registry.terraform.io/providers/TohaUA/routeros/latest) has this fork
+as `TohaUA/routeros`. Set that source, and `terraform init` downloads and verifies the provider:
 
 ```hcl
-# ~/.terraformrc
-provider_installation {
-  dev_overrides {
-    "terraform-routeros/routeros" = "/path/to/your/clone/of/this/fork"
+terraform {
+  required_providers {
+    routeros = {
+      source  = "TohaUA/routeros"
+      version = "~> 2.21"
+    }
   }
-  direct {}
 }
 ```
+
+`terraform-routeros/routeros` is the upstream provider. It has other versions (`1.x`) and does not have
+the features of this fork. Every module that uses RouterOS resources needs its own `required_providers`
+entry with the same source.
+
+### Moving from terraform-routeros/routeros
+
+This applies if your configuration has `source = "terraform-routeros/routeros"`, either with the upstream
+provider or with fork binaries from a mirror. Coming from upstream, read the
+[coverage and migration guide](docs/guides/routeros_7_25.md) first and make a backup of the state.
+
+1. Change `source`, and `version` if you set it, in every module.
+2. Change the provider address in the state, then install the provider:
+
+   ```bash
+   terraform state replace-provider terraform-routeros/routeros TohaUA/routeros
+   terraform init -upgrade
+   ```
+
+3. Run `terraform plan` and check it before you apply.
+
+### Other ways to install
+
+For local development, build from a working copy and use `dev_overrides`. Terraform then runs your
+binary and prints a warning about it. Skip `terraform init` if the configuration has no other provider.
 
 ```bash
 go build -o terraform-provider-routeros .
 ```
 
-For routine use and CI, copy the release ZIPs into a `filesystem_mirror` in the packed layout.
-This method uses the dependency lock file and works in air-gapped environments. Put one ZIP in
-the following location for each platform.
+```hcl
+# ~/.terraformrc
+provider_installation {
+  dev_overrides {
+    "TohaUA/routeros" = "/path/to/your/clone/of/this/fork"
+  }
+  direct {}
+}
+```
+
+Without access to the Registry, copy the ZIP files from
+[GitHub Releases](https://github.com/TohaUA/terraform-provider-routeros/releases) into a
+`filesystem_mirror`, one for each platform:
 
 ```
-<mirror>/registry.terraform.io/terraform-routeros/routeros/terraform-provider-routeros_<version>_<os>_<arch>.zip
+<mirror>/registry.terraform.io/tohaua/routeros/terraform-provider-routeros_<version>_<os>_<arch>.zip
 ```
 
 ```hcl
@@ -53,26 +83,16 @@ the following location for each platform.
 provider_installation {
   filesystem_mirror {
     path    = "/path/to/mirror"
-    include = ["registry.terraform.io/terraform-routeros/routeros"]
+    include = ["registry.terraform.io/TohaUA/routeros"]
   }
   direct {
-    exclude = ["registry.terraform.io/terraform-routeros/routeros"]
+    exclude = ["registry.terraform.io/TohaUA/routeros"]
   }
 }
 ```
 
-The fork's versions (`1.100.0` and up) are not upstream's, so a lock file that still records an
-upstream version such as `1.99.1` cannot be satisfied from the mirror: a plain `terraform init` fails
-with "the previously-selected version 1.99.1 is no longer available". Move the lock file to the
-fork with `-upgrade` (a `version` constraint in `required_providers`, if you have one, must allow
-the fork's version):
-
-```bash
-terraform init -upgrade
-```
-
-That records the checksum for the platform `init` runs on only. If the same lock file is used on
-other platforms (CI, colleagues), add them from the mirror, listing every platform including your
+With a mirror, `terraform init` records the checksum of its own platform only. If the same lock file is
+used on other platforms (CI, colleagues), add them from the mirror, listing every platform including your
 own, and commit the result:
 
 ```bash
@@ -89,7 +109,7 @@ Obtain the release signing public key through a trusted channel and save it as
 Set `version` to the downloaded release version and run these commands from the asset directory.
 
 ```bash
-version=2.5.0
+version=2.21.0
 checksums="terraform-provider-routeros_${version}_SHA256SUMS"
 gpg --import release-signing-key.asc &&
 gpg --verify "${checksums}.sig" "${checksums}" &&
@@ -126,7 +146,7 @@ Supply the provider password through `ROS_PASSWORD`. [RouterOS REST API](https:/
 terraform {
   required_providers {
     routeros = {
-      source = "terraform-routeros/routeros"
+      source = "TohaUA/routeros"
     }
   }
 }
@@ -157,7 +177,7 @@ For a detailed changelog, please see the [changelog.md](CHANGELOG.md).
 ## Contributing
 
 Use the Go version in `go.mod`. To test a local binary with Terraform, follow
-[Installing the fork](#installing-the-fork).
+[Other ways to install](#other-ways-to-install).
 
 ```bash
 go build ./...
@@ -177,17 +197,17 @@ make docs
 
 ### Fixing RouterOS property drift
 
-Sometimes RouterOS might introduce a breaking change on a property. You can easilfy contribute to the provider by following these intructions:
+Sometimes RouterOS might introduce a breaking change on a property. You can contribute a fix with these steps:
 
 - Edit `routeros/mikrotik_resource_drift.yaml`. Add the resource used as well as the old property name and the new one
-- Perform the generator. It should edit file `routeros/mikrotik_resource_drift.go`.
+- Run the generator. It updates `routeros/mikrotik_resource_drift.go`.
 ```bash
 cd routeros/
 go run ../tools/drift/main.go
 ```
 - Submit your changes!
 
-[Here](https://github.com/terraform-routeros/terraform-provider-routeros/pull/758/files) is a example of pull request.
+[Here](https://github.com/terraform-routeros/terraform-provider-routeros/pull/758/files) is an example of a pull request.
 
 A drift entry is only right when the property was *renamed*: the `tf` name must be the snake-case
 schema attribute and the new RouterOS key must carry the same kind of value. When RouterOS replaces

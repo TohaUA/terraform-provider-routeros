@@ -25,7 +25,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/PPP+AAA#PPPAAA-UserDatabase
+// https://manual.mikrotik.com/docs/cli-reference/ppp/secret/
 func ResourcePPPSecret() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ppp/secret"),
@@ -104,7 +104,7 @@ func ResourcePPPSecret() *schema.Resource {
 			Type:     schema.TypeString,
 			Optional: true,
 			Description: "IPv6 prefix assigned to ppp client. Prefix is added to ND prefix list enabling stateless " +
-				"address auto-configuration on ppp interface.Available starting from v5.0.",
+				"address auto-configuration on ppp interface.",
 		},
 		"routes": {
 			Type:     schema.TypeSet,

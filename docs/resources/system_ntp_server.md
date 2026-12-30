@@ -26,8 +26,8 @@ resource "routeros_system_ntp_server" "test" {
 - `broadcast_addresses` (String) Set broadcast address to use for NTP server broadcast mode.
 - `enabled` (Boolean) Enable NTP server.
 - `local_clock_stratum` (Number) Manually set stratum if ```use_local_clock = true```.
-- `manycast` (Boolean) Enable certain NTP server mode.
-- `multicast` (Boolean) Enable certain NTP server mode.
+- `manycast` (Boolean) Whether the server takes part in manycast discovery, in which clients find servers through multicast queries.
+- `multicast` (Boolean) Whether to distribute the time to the local network as multicast.
 - `use_local_clock` (Boolean) The server will supply its local system time as valid if others are not available.
 - `vrf` (String) The VRF table this resource operates on.
 

@@ -1,5 +1,5 @@
 # routeros_apps (Data Source)
-Read App definitions and deployment status on RouterOS 7.25.1 with the container package. Reading does not start or update Apps. Returned definitions may contain secrets and are stored in Terraform state.
+Read App definitions and deployment status on RouterOS 7.25.1 or later with the container package. Reading does not start or update Apps. Returned definitions may contain secrets and are stored in Terraform state.
 
 ## Example Usage
 ```terraform

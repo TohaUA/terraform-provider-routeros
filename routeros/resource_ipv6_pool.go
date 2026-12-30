@@ -15,7 +15,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/IP+Pools#IPPools-IPv6Pool
+// https://manual.mikrotik.com/docs/cli-reference/ipv6/pool/
 func ResourceIpv6Pool() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ipv6/pool"),

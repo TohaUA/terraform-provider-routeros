@@ -1,6 +1,5 @@
 resource "routeros_wifi_configuration" "configuration1" {
   country = "Netherlands"
-  manager = "capsman"
   mode    = "ap"
   name    = "configuration1"
   ssid    = "my-network"

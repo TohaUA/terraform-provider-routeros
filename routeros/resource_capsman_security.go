@@ -22,7 +22,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/CAPsMAN
+// https://manual.mikrotik.com/docs/cli-reference/caps-man/security/
 func ResourceCapsManSecurity() *schema.Resource {
 
 	resSchema := map[string]*schema.Schema{
@@ -43,7 +43,7 @@ func ResourceCapsManSecurity() *schema.Resource {
 		"disable_pmkid": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "Whether to include PMKID into the EAPOL frame sent out by the Access Point. Disabling PMKID " +
+			Description: "Whether to leave PMKID out of the EAPOL frame sent out by the Access Point. Disabling PMKID " +
 				"can cause compatibility issues with devices that use the PMKID to connect to an Access Point.",
 		},
 		"eap_methods": {
@@ -71,8 +71,8 @@ func ResourceCapsManSecurity() *schema.Resource {
 		"group_encryption": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Access Point advertises one of these ciphers, multiple values can be selected. Access Point " +
-				"uses it to encrypt all broadcast and multicast frames. Client attempts connection only to Access " +
+			Description: "Access Point advertises this cipher and uses it " +
+				"to encrypt all broadcast and multicast frames. Client attempts connection only to Access " +
 				"Points that use one of the specified group ciphers.",
 			ValidateFunc: validation.StringInSlice([]string{"aes-ccm", "tkip"}, false),
 		},

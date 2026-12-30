@@ -30,7 +30,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/IPsec#IPsec-Policies
+// https://manual.mikrotik.com/docs/cli-reference/ip/ipsec/policy/
 func ResourceIpIpsecPolicy() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/ipsec/policy"),
@@ -40,8 +40,10 @@ func ResourceIpIpsecPolicy() *schema.Resource {
 		"action": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Specifies what to do with the packet matched by the policy.none - pass the packet unchanged.discard " +
-				"- drop the packet.encrypt - apply transformations specified in this policy and it's SA.",
+			Description: "Specifies what to do with the packet matched by the policy:" +
+				"\n  * none - pass the packet unchanged;" +
+				"\n  * discard - drop the packet;" +
+				"\n  * encrypt - apply transformations specified in this policy and its SA.",
 			ValidateFunc:     validation.StringInSlice([]string{"discard", "encrypt", "none"}, false),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
@@ -127,7 +129,7 @@ func ResourceIpIpsecPolicy() *schema.Resource {
 		"template": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "Creates a template and assigns it to a specified policy group.Following parameters are used " +
+			Description: "Creates a template and assigns it to a specified policy group. The following parameters are used " +
 				"by template:\n  * group - name of the policy group to which this template is assigned;\n  * src-address,\n  * dst-address " +
 				"- Requested subnet must match in both directions (for example 0.0.0.0/0 to allow all);\n  * protocol - protocol " +
 				"to match, if set to all, then any protocol is accepted;\n  * proposal - SA parameters used for this template;\n  * level " +

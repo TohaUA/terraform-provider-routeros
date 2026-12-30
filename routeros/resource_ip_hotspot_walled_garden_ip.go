@@ -20,7 +20,7 @@ import (
 }
 */
 
-// https://wiki.mikrotik.com/wiki/Manual:IP/Hotspot/Walled_Garden#IP_Walled_Garden
+// https://manual.mikrotik.com/docs/cli-reference/ip/hotspot/walled-garden/ip/
 func ResourceIpHotspotWalledGardenIp() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/hotspot/walled-garden/ip"),
@@ -29,10 +29,10 @@ func ResourceIpHotspotWalledGardenIp() *schema.Resource {
 		"action": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Action to perform, when packet matches the rule allow - allow access to the web-page without " +
-				"authorization deny - the authorization is required to access the web-page reject - the authorization " +
-				"is required to access the resource, ICMP reject message will be sent to client, when packet will match " +
-				"the rule.",
+			Description: "Action to perform, when packet matches the rule:" +
+				"\n  * accept - the packet passes without login;" +
+				"\n  * drop - the packet is dropped;" +
+				"\n  * reject - the packet is dropped and an ICMP message is sent to the client.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		KeyComment:  PropCommentRw,

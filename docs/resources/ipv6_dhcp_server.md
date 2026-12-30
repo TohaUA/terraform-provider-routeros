@@ -47,12 +47,12 @@ resource "routeros_ipv6_dhcp_server" "test" {
 - `dhcp_option` (Set of String) Add additional DHCP options from option list.
 - `disabled` (Boolean)
 - `ignore_ia_na_bindings` (Boolean) Do not reply to DHCPv6 address requests and process only prefixes. Without this setting even if server does not have address-pool configured, it has to respond to client that there is no address available for the client. That can lead up to the situation when DHCPv6 client requests address and prefix in a loop.
-- `insert_queue_before` (String) Specify where to place dynamic simple queue entries for static DCHP leases with a rate-limit parameter set.
+- `insert_queue_before` (String) Specify where to place dynamic simple queue entries for static DHCP leases with a rate-limit parameter set.
 - `lease_time` (String) The time that a client may use the assigned address. The client will try to renew this address after half of this time and will request a new address after the time limit expires.
 - `parent_queue` (String) A dynamically created queue for this lease will be configured as a child queue of the specified parent queue.
-- `preference` (Number)
+- `preference` (Number) Preference value sent in Advertise messages. Clients prefer the server with the highest value.
 - `prefix_pool` (String) IPv6 pool, from which to take IPv6 prefix for the clients.
-- `rapid_commit` (Boolean)
+- `rapid_commit` (Boolean) Whether to answer a Solicit message that asks for Rapid Commit directly with a Reply (two-message exchange). When it is disabled, the server always answers with an Advertise first.
 - `route_distance` (Number) Distance of the route.
 - `use_radius` (Boolean) Whether to use RADIUS server.
 - `use_reconfigure` (Boolean) Allow the server to send Reconfigure messages to clients.
@@ -68,8 +68,8 @@ resource "routeros_ipv6_dhcp_server" "test" {
 Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
-#The command for the terminal is -> :put [/ipv6/dhcp/server get [print show-ids]]
-terraform import routeros_ipv6_dhcp_server.test *3
+#The command for the terminal is -> :put [/ipv6/dhcp-server get [print show-ids]]
+terraform import routeros_ipv6_dhcp_server.test "*3"
 #Or you can import a resource using one of its attributes
 terraform import routeros_ipv6_dhcp_server.test "name=test-dhcpv6"
 ```

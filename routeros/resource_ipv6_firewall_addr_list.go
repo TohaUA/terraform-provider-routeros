@@ -18,7 +18,7 @@ import (
   }
 */
 
-// ResourceIPv6FirewallAddrList https://help.mikrotik.com/docs/display/ROS/Address-lists
+// ResourceIPv6FirewallAddrList https://manual.mikrotik.com/docs/cli-reference/ipv6/firewall/address-list/
 // They work more or less the same as IPv4 address lists, except no ranges
 func ResourceIPv6FirewallAddrList() *schema.Resource {
 	resSchema := map[string]*schema.Schema{

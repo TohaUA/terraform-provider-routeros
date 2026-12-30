@@ -19,7 +19,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/IPsec#IPsec-Peers
+// https://manual.mikrotik.com/docs/cli-reference/ip/ipsec/peer/
 func ResourceIpIpsecPeer() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/ipsec/peer"),

@@ -19,7 +19,7 @@ import (
   }
 */
 
-// ResourceIPTFTP https://wiki.mikrotik.com/Manual:IP/TFTP
+// ResourceIPTFTP https://manual.mikrotik.com/docs/cli-reference/ip/tftp/
 func ResourceIpTFTP() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/tftp"),
@@ -63,8 +63,8 @@ func ResourceIpTFTP() *schema.Resource {
 		"read_only": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "Sets if file can be written to. If set to `false` write " +
-				"attempts will fail with an error.",
+			Description: "If set to `true`, clients can only read files: an upload fails with an error. Set it to `false` to " +
+				"accept uploads.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"reading_window_size": {
@@ -76,13 +76,9 @@ func ResourceIpTFTP() *schema.Resource {
 		"real_filename": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "If `req-filename` and `real-filename` values are set and " +
-				"valid, the requested filename will be replaced with " +
-				"matched file. This field has to be set. If multiple regex " +
-				"are specified in `req-filename`, with this field you can " +
-				"set which ones should match, so this rule is validated. " +
-				"`real-filename` format for using multiple regex is " +
-				"`filename\\0\\5\\6`.",
+			Description: "What the rule serves. If it is empty, the requested file is served. If it is a file, this file is " +
+				"served for every matching request. If it is a folder, it is put in front of the requested name. Uploads " +
+				"are written to the same place. References to parts of `req_filename`, such as `\\1`, are not supported.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"req_filename": {

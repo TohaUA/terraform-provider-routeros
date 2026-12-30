@@ -2,4 +2,4 @@
 #The command for the terminal is -> :put [/ip/upnp/interfaces get [print show-ids]]
 terraform import routeros_ip_upnp_interfaces.test '*1'
 #Or you can import a resource using one of its attributes
-terraform import routeros_ip_upnp_interfaces.test "name=xxx"
+terraform import routeros_ip_upnp_interfaces.test "interface=ether1"

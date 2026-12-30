@@ -40,8 +40,8 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/328088/Queues#Queues-SimpleQueue
-// https://wiki.mikrotik.com/Manual:Queue#Simple_Queues
+// https://manual.mikrotik.com/docs/cli-reference/queue/simple/
+// https://manual.mikrotik.com/docs/firewall-and-quality-of-service/queues/simple-queue/
 func ResourceQueueSimple() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/queue/simple"),
@@ -53,7 +53,7 @@ func ResourceQueueSimple() *schema.Resource {
 		"bucket_size": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "",
+			Description:      "Size of the HTB token bucket as a multiple of `max_limit`, as `upload/download`.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"burst_limit": {
@@ -82,8 +82,9 @@ func ResourceQueueSimple() *schema.Resource {
 		"dst": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Allows to select only specific stream (from target address to this destination address) " +
-				"for limitation explain what is target and what is dst and what is upload and what not.",
+			Description: "Allows to select only specific stream (from target address to this destination address) for limitation. " +
+				"The queue takes only the traffic between the target and this destination: an address, a network or an " +
+				"interface.",
 		},
 		KeyDynamic: PropDynamicRo,
 		KeyInvalid: PropInvalidRo,
@@ -96,15 +97,15 @@ func ResourceQueueSimple() *schema.Resource {
 		"max_limit": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "Maximal upload/download data rate that is allowed for a target to reach to reach what.",
+			Description:      "Maximal upload/download data rate that is allowed for a target to reach.",
 			DiffSuppressFunc: BitsEqual,
 		},
 		KeyName: PropName("Queue name."),
 		"packet_marks": {
 			Type:     schema.TypeSet,
 			Optional: true,
-			Description: "Allows to use marked packets from `/ip firewall mangle`. Take look at this packet flow diagram. " +
-				"You need to make sure that packets are marked before the simple queues (before global-in HTB queue).",
+			Description: "Allows to use marked packets from `/ip firewall mangle`. When it is empty, the queue does not check " +
+				"packet marks. You need to make sure that packets are marked before the simple queues.",
 			Elem: &schema.Schema{
 				Type: schema.TypeString,
 			},
@@ -148,43 +149,43 @@ func ResourceQueueSimple() *schema.Resource {
 		"total_bucket_size": {
 			Type:        schema.TypeInt,
 			Optional:    true,
-			Description: "",
+			Description: "The same as `bucket_size`, for upload and download together.",
 		},
 		"total_burst_limit": {
 			Type:        schema.TypeInt,
 			Optional:    true,
-			Description: "",
+			Description: "The same as `burst_limit`, for upload and download together.",
 		},
 		"total_burst_threshold": {
 			Type:        schema.TypeInt,
 			Optional:    true,
-			Description: "",
+			Description: "The same as `burst_threshold`, for upload and download together.",
 		},
 		"total_burst_time": {
 			Type:             schema.TypeInt,
 			Optional:         true,
-			Description:      "",
+			Description:      "The same as `burst_time`, for upload and download together.",
 			DiffSuppressFunc: TimeEqual,
 		},
 		"total_limit_at": {
 			Type:        schema.TypeInt,
 			Optional:    true,
-			Description: "",
+			Description: "The same as `limit_at`, for upload and download together.",
 		},
 		"total_max_limit": {
 			Type:        schema.TypeInt,
 			Optional:    true,
-			Description: "",
+			Description: "The same as `max_limit`, for upload and download together.",
 		},
 		"total_priority": {
 			Type:        schema.TypeInt,
 			Optional:    true,
-			Description: "",
+			Description: "Priority for the limit of upload and download together.",
 		},
 		"total_queue": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "",
+			Description: "Queue type for the limit of upload and download together.",
 		},
 	}
 

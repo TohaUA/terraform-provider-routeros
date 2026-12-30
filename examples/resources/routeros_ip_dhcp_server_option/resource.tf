@@ -1,6 +1,6 @@
 
 resource "routeros_ip_dhcp_server_option" "jumbo_frame_opt" {
-  code  = 77
+  code  = 26 # Interface MTU
   name  = "jumbo-mtu-opt"
   value = "0x2336"
 }

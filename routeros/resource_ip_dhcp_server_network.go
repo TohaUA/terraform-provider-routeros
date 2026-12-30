@@ -5,7 +5,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
 
-// ResourceDhcpServerNetwork https://help.mikrotik.com/docs/spaces/ROS/pages/24805500/DHCP#DHCP-Network
+// ResourceDhcpServerNetwork https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/network/
 func ResourceDhcpServerNetwork() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/dhcp-server/network"),

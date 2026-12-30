@@ -18,7 +18,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/Switch+Chip+Features#SwitchChipFeatures-Portisolation
+// https://manual.mikrotik.com/docs/bridging-and-switching/switch-chip-features/#port-isolation
 func ResourceInterfaceEthernetSwitchPortIsolation() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath:   PropResourcePath("/interface/ethernet/switch/port-isolation"),

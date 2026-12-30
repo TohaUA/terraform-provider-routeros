@@ -21,7 +21,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/SNMP
+// https://manual.mikrotik.com/docs/cli-reference/snmp/
 func ResourceSNMP() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/snmp"),
@@ -36,9 +36,8 @@ func ResourceSNMP() *schema.Resource {
 		"engine_id": {
 			Type:     schema.TypeString,
 			Computed: true,
-			Description: "For SNMP v3, used as part of identifier. You can configure suffix part of engine id " +
-				"using this argument. If SNMP client is not  capable to detect set engine-id value then " +
-				"this prefix hex have to be  used 0x80003a8c04",
+			Description: "For SNMP v3, the full engine ID of the router. You can configure the suffix part of the engine ID with " +
+				"`engine_id_suffix`. The router puts the prefix `80003a8c04` before the suffix.",
 		},
 		"engine_id_suffix": {
 			Type:        schema.TypeString,
@@ -62,14 +61,16 @@ func ResourceSNMP() *schema.Resource {
 			Type:     schema.TypeString,
 			Optional: true,
 			Computed: true,
-			Description: "What action will generate traps:\n  * interfaces - interface changes;\n  * start-trap - snmp " +
-				"server starting on the router.",
+			Description: "What action will generate traps:" +
+				"\n  * interfaces - interface changes;" +
+				"\n  * start-trap - snmp server starting on the router;" +
+				"\n  * temp-exception - the CPU temperature reaches the threshold in `/system/health`.",
 			ValidateFunc: validation.StringInSlice([]string{"interfaces", "start-trap", "temp-exception"}, false),
 		},
 		"trap_interfaces": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "List of interfaces that traps are going to be sent out.",
+			Description: "List of interfaces whose state changes generate `interfaces` traps.",
 		},
 		"trap_target": {
 			Type:        schema.TypeSet,

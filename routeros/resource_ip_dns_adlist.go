@@ -14,7 +14,7 @@ import (
 }
 */
 
-// ResourceDnsAdlist https://help.mikrotik.com/docs/display/ROS/DNS#DNS-Adlist
+// ResourceDnsAdlist https://manual.mikrotik.com/docs/cli-reference/ip/dns/adlist/
 func ResourceDnsAdlist() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/dns/adlist"),

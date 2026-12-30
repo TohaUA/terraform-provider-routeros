@@ -8,7 +8,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
 
-// https://help.mikrotik.com/docs/display/ROS/IPsec#IPsec-Keys
+// https://manual.mikrotik.com/docs/cli-reference/ip/ipsec/key/rsa/
 func ResourceIpIpsecKey() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/ipsec/key/rsa"),
@@ -23,7 +23,7 @@ func ResourceIpIpsecKey() *schema.Resource {
 			ValidateFunc:     validation.IntInSlice([]int{2048, 4096, 8192}),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
-		KeyName: PropName(""),
+		KeyName: PropName("Name of the key."),
 	}
 
 	return &schema.Resource{

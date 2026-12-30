@@ -58,17 +58,20 @@ locals {
 }
 
 resource "routeros_ip_firewall_filter" "rules" {
-  for_each          = local.rule_map
-  chain             = each.value.chain
-  action            = each.value.action
-  comment           = each.value.comment
-  log               = each.value.log
-  disabled          = each.value.disabled
-  connection_state  = each.value.connection_state
-  in_interface_list = each.value.in_interface_list
-  src_address       = each.value.src_address
-  dst_port          = each.value.dst_port
-  protocol          = each.value.protocol
+  for_each           = local.rule_map
+  chain              = each.value.chain
+  action             = each.value.action
+  comment            = each.value.comment
+  log                = each.value.log
+  disabled           = each.value.disabled
+  connection_state   = each.value.connection_state
+  in_interface_list  = each.value.in_interface_list
+  out_interface_list = each.value.out_interface_list
+  src_address        = each.value.src_address
+  dst_address        = each.value.dst_address
+  src_port           = each.value.src_port
+  dst_port           = each.value.dst_port
+  protocol           = each.value.protocol
 }
 
 resource "routeros_move_items" "fw_rules" {

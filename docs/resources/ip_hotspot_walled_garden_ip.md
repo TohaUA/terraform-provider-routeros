@@ -19,7 +19,10 @@ resource "routeros_ip_hotspot_walled_garden_ip" "test" {
 
 ### Optional
 
-- `action` (String) Action to perform, when packet matches the rule allow - allow access to the web-page without authorization deny - the authorization is required to access the web-page reject - the authorization is required to access the resource, ICMP reject message will be sent to client, when packet will match the rule.
+- `action` (String) Action to perform, when packet matches the rule:
+  * accept - the packet passes without login;
+  * drop - the packet is dropped;
+  * reject - the packet is dropped and an ICMP message is sent to the client.
 - `comment` (String)
 - `disabled` (Boolean)
 - `dst_address` (String) Destination IP address, IP address of the WEB-server. Ignored if dst-host is already specified.
@@ -41,7 +44,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/ip/hotspot/walled-garden/ip get [print show-ids]]
-terraform import routeros_ip_hotspot_walled_garden_ip.test *3
+terraform import routeros_ip_hotspot_walled_garden_ip.test "*3"
 #Or you can import a resource using one of its attributes
-terraform import routeros_ip_hotspot_walled_garden_ip.test "name=xxx"
+terraform import routeros_ip_hotspot_walled_garden_ip.test "dst_address_list=dlist"
 ```

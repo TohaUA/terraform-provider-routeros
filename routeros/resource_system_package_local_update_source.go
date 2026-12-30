@@ -18,21 +18,11 @@ import (
 // over WinBox rather than HTTP or FTP, so the address has to be one the source router answers WinBox on,
 // and the account named here lives on the source router, not on this one.
 //
-// The password is the field the resource lives or dies by: an entry without one cannot authenticate to
-// the source router, so it has to reach the device. RouterOS hides stored secrets from an account that
-// does not carry the `sensitive` policy, so a provider account without it reads the entry back with a mask
-// in place of the password, and the mask lands in the state. A declared password is then compared against
-// the mask on every plan, and each apply writes the real password again. That churn is left in place on
-// purpose: a suppression wide enough to swallow the mask would swallow a genuine rotation as well, and a
-// rotation that silently never reaches the device is the worse failure. Give the provider account the
-// `sensitive` policy for a quiet plan.
+// The password is write-only: it is sent on create and when password_wo_version changes, and it is never
+// stored in the plan or the state. An entry whose configuration has neither argument, such as an imported
+// one, keeps its credential on the source router, also when its user or address changes.
 //
-// An entry whose configuration declares no password, such as an imported one, is handled differently.
-// Its diff is suppressed so the plan does not offer to write a password nobody set, and the serializer
-// never writes back a sensitive value that configuration does not declare, so changing the entry's user
-// or address leaves the credential on the source router as it was.
-//
-// https://help.mikrotik.com/docs/display/ROS/Upgrading+and+installation
+// https://manual.mikrotik.com/docs/cli-reference/system/package/local-update/update-package-source/
 func ResourceSystemPackageLocalUpdateSource() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/system/package/local-update/update-package-source"),
@@ -55,8 +45,8 @@ func ResourceSystemPackageLocalUpdateSource() *schema.Resource {
 		"user": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Name of the account the client authenticates to the package source with. It is an " +
-				"account on the source router, and reading that router's file list is all it has to be able to do.",
+			Description: "Name of the account the client authenticates to the package source with. It is an account on the source " +
+				"router. Its group there needs the `read`, `winbox` and `ftp` policies.",
 		},
 	}
 

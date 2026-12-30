@@ -33,7 +33,7 @@ var deviceModeTypedFeatures = []deviceModeFeatureSpec{
 	{name: "zerotier", description: "Whether ZeroTier interfaces and controllers are permitted. Null if unavailable on the target router, distinct from explicit `false`."},
 	{name: "container", description: "Whether OCI containers (`/container`) are permitted. Null if unavailable on the target router, distinct from explicit `false`."},
 	{name: "install_any_version", description: "Whether installing RouterOS packages outside `allowed_versions` is permitted. Null if unavailable on the target router, distinct from explicit `false`."},
-	{name: "partitions", description: "Whether disk partition management is permitted. Null if unavailable on the target router, distinct from explicit `false`."},
+	{name: "partitions", description: "Whether changing the number of partitions in `/partitions` is permitted. Null if unavailable on the target router, distinct from explicit `false`."},
 	{name: "routerboard", description: "Whether RouterBOARD firmware/boot settings changes are permitted. Null if unavailable on the target router, distinct from explicit `false`."},
 	{name: "rose", description: "Whether ROSE storage features are permitted. Null if unavailable on the target router, distinct from explicit `false`."},
 }
@@ -55,7 +55,7 @@ func DatasourceSystemDeviceMode() *schema.Resource {
 		"mode": {
 			Type:        schema.TypeString,
 			Computed:    true,
-			Description: "Active device mode profile reported by RouterOS (for example `advanced`, `home`, `basic`, or `enterprise`). Null if unavailable.",
+			Description: "Active device mode profile reported by RouterOS (`advanced`, `home`, `basic`, or `rose`). Null if unavailable.",
 		},
 		"allowed_versions": {
 			Type:        schema.TypeString,

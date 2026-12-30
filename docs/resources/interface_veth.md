@@ -22,7 +22,7 @@ resource "routeros_interface_veth" "test" {
 
 - `address` (Set of String) Ip address.
 - `comment` (String)
-- `dhcp` (Boolean)
+- `dhcp` (Boolean) Whether RouterOS runs a DHCP client for the container on this interface and applies the lease inside the container.
 - `disabled` (Boolean)
 - `gateway` (String) Gateway IP address.
 - `gateway6` (String) Gateway IPv6 address.

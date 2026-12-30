@@ -5,7 +5,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
 
-// https://help.mikrotik.com/docs/display/ROS/RADIUS#RADIUS-RADIUSClient
+// https://manual.mikrotik.com/docs/cli-reference/radius/
 func ResourceRadius() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/radius"),
@@ -15,7 +15,7 @@ func ResourceRadius() *schema.Resource {
 			Type:        schema.TypeBool,
 			Optional:    true,
 			Default:     false,
-			Description: "An option whether the configuration is for the backup RADIUS server.",
+			Description: "Whether the RADIUS server gets a copy of every accounting request of its services, in addition to the server that answers. Such a server gets no authentication requests.",
 		},
 		"accounting_port": {
 			Type:         schema.TypeInt,
@@ -39,7 +39,7 @@ func ResourceRadius() *schema.Resource {
 		"called_id": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "RADIUS calling station identifier.",
+			Description: "The RADIUS server is used only for requests with this Called-Station-Id. For PPPoE it is the service name, for PPTP and L2TP the IP address of the server.",
 		},
 		"certificate": {
 			Type:        schema.TypeString,
@@ -132,7 +132,7 @@ func ResourceRadius() *schema.Resource {
 	}
 }
 
-// https://help.mikrotik.com/docs/display/ROS/RADIUS#RADIUS-ConnectionTerminatingfromRADIUS
+// https://manual.mikrotik.com/docs/cli-reference/radius/incoming/
 func ResourceRadiusIncoming() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/radius/incoming"),

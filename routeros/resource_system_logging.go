@@ -32,7 +32,7 @@ var validTopics = []string{
 }
 
 // ResourceSystemLogging defines the resource for configuring logging rules
-// https://help.mikrotik.com/docs/display/ROS/Log
+// https://manual.mikrotik.com/docs/cli-reference/system/logging/
 func ResourceSystemLogging() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/system/logging"),
@@ -73,9 +73,9 @@ func ResourceSystemLogging() *schema.Resource {
 				ValidateDiagFunc: ValidationValInSlice(validTopics, false, true),
 			},
 			Optional: true,
-			Description: `log all messages that falls into specified topic or list of topics.
-						  '!' character can be used before topic to exclude messages falling under this topic. For example, we want to log NTP debug info without too much details:
-						  /system logging add topics=ntp,debug,!packet`,
+			Description: "Topics that a message must have to match. A message matches only when it has every topic in the list; " +
+				"to log several topics, add one rule for each topic. The `!` character before a topic excludes the " +
+				"messages with this topic. For example, `ntp,debug,!packet` logs NTP debug info without the packet dumps.",
 		},
 	}
 

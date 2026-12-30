@@ -18,7 +18,7 @@ import (
   }
 */
 
-// ResourceRoutingOspfArea https://help.mikrotik.com/docs/display/ROS/OSPF
+// ResourceRoutingOspfArea https://manual.mikrotik.com/docs/cli-reference/routing/ospf/area/
 func ResourceRoutingOspfArea() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath:   PropResourcePath("/routing/ospf/area"),

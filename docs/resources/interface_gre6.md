@@ -35,7 +35,7 @@ resource "routeros_interface_gre6" "gre_hq" {
 
 - `actual_mtu` (Number)
 - `id` (String) The ID of this resource.
-- `l2mtu` (Number) Layer2 Maximum transmission unit. [See](https://wiki.mikrotik.com/wiki/Maximum_Transmission_Unit_on_RouterBoards).
+- `l2mtu` (Number) Layer2 Maximum transmission unit. [See](https://manual.mikrotik.com/docs/hardware/mtu-in-routeros/).
 - `running` (Boolean)
 
 ## Import

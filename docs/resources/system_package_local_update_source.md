@@ -1,20 +1,30 @@
 # routeros_system_package_local_update_source (Resource)
 
 
-A local-update client takes its `.npk` files from the sources listed in this menu instead of from MikroTik's download servers. The transfer runs over WinBox rather than HTTP or FTP, so the source router has to answer WinBox on the address given here and the account named has to exist on that router, not on this one.
+A local-update client takes its `.npk` files from the sources listed in this menu instead of from MikroTik's download servers. The transfer uses the WinBox service, so the source router has to answer WinBox on the address given here. The account has to exist on the source router, not on this one, and its group needs the policies `read`, `winbox` and `ftp`. See [Upgrade several routers from a local source](https://manual.mikrotik.com/docs/getting-started/installation-and-upgrade/upgrade/).
 
-The password is the reason the resource exists, and it is also the field most likely to churn a plan. RouterOS hides stored secrets from an account that does not carry the `sensitive` policy, so a provider account without it reads the entry back with a mask in place of the password, and the mask lands in the state. A declared `password` is then compared against the mask on every plan, and each apply writes the real password again. That is left in place on purpose: a suppression wide enough to swallow the mask would swallow a genuine rotation as well, and a rotation that silently never reaches the device is the worse failure. Give the provider account the `sensitive` policy for a quiet plan.
+`password` is a write-only argument. Terraform 1.11 or later sends the value to the router and does not store it.
 
-An entry whose configuration declares no `password`, such as an imported one, is kept out of the plan, and nothing is written for its password either: the provider never sends back an unchanged sensitive value that configuration does not declare. Changing the entry's `user` or `address` leaves the credential on the source router as it was.
+* To write a new password, also increase `password_wo_version`. A new value alone does not change the plan.
+* Terraform does not see a password that was changed on the router.
+* An entry whose configuration has neither argument, such as an imported one, keeps its password on the router, also when `user` or `address` changes.
+* If you remove both arguments later, the next apply clears the password on the router.
 
 ---
 
 ## Example Usage
 ```terraform
+variable "package_source_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
 resource "routeros_system_package_local_update_source" "hub" {
-  address  = "192.168.88.1"
-  user     = "package-source"
-  password = var.package_source_password
+  address             = "192.168.88.1"
+  user                = "package-source"
+  password            = var.package_source_password
+  password_wo_version = 1
 }
 ```
 
@@ -31,7 +41,7 @@ resource "routeros_system_package_local_update_source" "hub" {
 
 - `password` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Password of the account the client authenticates to the package source with. This is a write-only attribute (not stored in plan or state); increment `password_wo_version` to update it.
 - `password_wo_version` (Number) Increment this value to update the write-only `password` attribute on the router.
-- `user` (String) Name of the account the client authenticates to the package source with. It is an account on the source router, and reading that router's file list is all it has to be able to do.
+- `user` (String) Name of the account the client authenticates to the package source with. It is an account on the source router. Its group there needs the `read`, `winbox` and `ftp` policies.
 
 ### Read-Only
 

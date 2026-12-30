@@ -16,36 +16,35 @@ import (
 }
 */
 
-// https://wiki.mikrotik.com/wiki/Manual:IP/Cloud
-// https://help.mikrotik.com/docs/display/ROS/Cloud
+// https://manual.mikrotik.com/docs/cli-reference/ip/cloud/
+// https://manual.mikrotik.com/docs/network-management/cloud/
 func ResourceIpCloud() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/cloud"),
 		MetaId:           PropId(Id),
-		// https://help.mikrotik.com/docs/spaces/ROS/pages/197984280/Back+To+Home
+		// https://manual.mikrotik.com/docs/network-management/cloud/back-to-home/
 		MetaSkipFields: PropSkipFields("vpn_dns_name", "vpn_interface", "vpn_peer_private_key", "vpn_peer_public_key",
 			"vpn_port", "vpn_private_key", "vpn_public_key", "vpn_relay_addressess", "vpn_relay_addressess_ipv6",
 			"vpn_relay_codes", "vpn_relay_ipv4_status", "vpn_relay_ipv6_status", "vpn_relay_regions", "vpn_relay_rtts",
 			"vpn_status", "vpn_wireguard_client_config", "vpn_wireguard_client_config_qrcode"),
 
-		// https://help.mikrotik.com/docs/display/ROS/Back+To+Home
+		// https://manual.mikrotik.com/docs/network-management/cloud/back-to-home/
 		"back_to_home_vpn": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Enables or revokes and disables the Back to Home service. ddns-enabled has to be set to " +
-				"yes, for BTH to function.",
+			Description: "Whether Back To Home runs: `revoked-and-disabled` (default) or `enabled`. With `ddns_enabled = \"auto\"`, " +
+				"`enabled` turns DDNS on too. `revoked-and-disabled` removes the Back To Home interface, its peers and " +
+				"all Back To Home users.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"ddns_enabled": {
 			Type:             schema.TypeString,
 			Optional:         true,
 			DiffSuppressFunc: BoolishStringEqual,
-			Description: "If set to yes, then the device will send an encrypted message to the MikroTik's Cloud " +
-				"server. The server will then decrypt the message and verify that the sender is an " +
-				"authentic MikroTik device. If all is OK, then the MikroTik's Cloud server will create a " +
-				"DDNS record for this device and send a response to the device. Every minute the IP/Cloud " +
-				"service on the router will check if WAN IP address matches the one sent to MikroTik's " +
-				"Cloud server and will send encrypted update to cloud server if IP address changes.",
+			Description: "Whether the router registers its DNS name (`dns_name`) with the cloud server and keeps it pointing to " +
+				"the public address of the router:" +
+				"\n  * auto (default) - DDNS is on only while Back To Home is enabled;" +
+				"\n  * yes - DDNS is always on.",
 		},
 		"ddns_update_interval": {
 			Type:     schema.TypeString,
@@ -70,15 +69,14 @@ func ResourceIpCloud() *schema.Resource {
 		"dns_name": {
 			Type:     schema.TypeString,
 			Computed: true,
-			Description: "Shows DNS name assigned to the rdevice. Name consists of 12 character serial number " +
-				"appended by .sn.mynetname.net. This field is visible only after at least one " +
-				"ddns-request is successfully completed.",
+			Description: "Shows the DNS name of the device: its serial number followed by `.sn.mynetname.net`. This field is " +
+				"visible only after the name is registered.",
 		},
 		"public_address": {
 			Type:     schema.TypeString,
 			Computed: true,
-			Description: "Shows device's IPv4 address that was sent to cloud server. This field is visible only " +
-				"after at least one IP Cloud request was successfully completed.",
+			Description: "Shows the public IPv4 address of the device as the cloud server sees it. Behind NAT, this is the " +
+				"address of the NAT device. This field is visible only after the first reply from the cloud server.",
 		},
 		"public_address_ipv6": {
 			Type:     schema.TypeString,
@@ -89,18 +87,15 @@ func ResourceIpCloud() *schema.Resource {
 		"status": {
 			Type:     schema.TypeString,
 			Computed: true,
-			Description: "Contains text string that describes current dns-service state. The messages are self " +
-				"explanatory  updating... updated Error: no Internet connection Error: request timed out " +
-				"Error: REJECTED. Contact MikroTik support Error: internal error - should not happen. One " +
-				"possible cause is if router runs out of memory.",
+			Description: "State of the last request to the cloud server, for example `updating...` (no reply yet), `updated` (the " +
+				"cloud server confirmed the request) or `failed to connect` (the cloud server did not answer).",
 		},
 		"update_time": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "If set to yes then router clock will be set to time, provided by cloud server IF there " +
-				"is no NTP or SNTP client enabled. If set to no, then IP/Cloud service will never update " +
-				"the device's clock. If update-time is set to yes, Clock will be updated even when " +
-				"ddns-enabled is set to no.",
+			Description: "Whether the router sets its clock from the cloud server when it starts. It does so only while the NTP " +
+				"client is disabled, also with `ddns_enabled = \"auto\"`. If set to `no`, the cloud service never updates " +
+				"the clock.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"vpn_prefer_relay_code": {

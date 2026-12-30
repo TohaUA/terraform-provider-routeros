@@ -28,33 +28,36 @@ resource "routeros_ip_firewall_connection_tracking" "data" {
 
 ### Optional
 
-- `enabled` (String) Allows to disable or enable connection tracking. Disabling connection tracking will cause several firewall features to stop working. 
-				          See the list of affected features. Starting from v6.0rc2 default value is auto. This means that connection tracing is disabled until at least one firewall rule is added.
+- `enabled` (String) Allows to disable or enable connection tracking: `auto`, `yes` or `no`. The default is `auto`: connection tracking is off until the router has an enabled filter, mangle or NAT rule. Without connection tracking several firewall features do not work, for example rules with `connection_state` and masquerade.
 - `generic_timeout` (String) Timeout for all other connection entries
 - `icmp_timeout` (String) ICMP connection timeout
 - `liberal_tcp_tracking` (Boolean) Enables or disables liberal TCP connection tracking by toggling the kernel parameter nf_conntrack_tcp_be_liberal. When set to `yes`, the system mark only out of window RST segments as INVALID.
 
 `Enabling this setting may allow malformed packets that would otherwise be considered invalid by the firewall's connection-state matcher. This can increase exposure to certain evasion techniques. This property should be enabled only when troubleshooting or working around known issues.`
-- `loose_tcp_tracking` (String) Disable picking up already established connections
-- `tcp_close_timeout` (String) No documentation
-- `tcp_close_wait_timeout` (String) No documentation
+- `loose_tcp_tracking` (String) Whether to pick up already established connections. When it is disabled, a packet from the middle of a TCP connection that is not in the connection list is invalid.
+- `tcp_close_timeout` (String) Timeout of a TCP connection in the `close` state.
+- `tcp_close_wait_timeout` (String) Timeout of a TCP connection in the `close-wait` state.
 - `tcp_established_timeout` (String) Time when established TCP connection times out.
-- `tcp_fin_wait_timeout` (String) No documentation
-- `tcp_last_ack_timeout` (String) No documentation
-- `tcp_max_retrans_timeout` (String) No documentation
-- `tcp_syn_received_timeout` (String) TCP SYN timeout.
-- `tcp_syn_sent_timeout` (String) TCP SYN timeout.
-- `tcp_time_wait_timeout` (String) No documentation
-- `tcp_unacked_timeout` (String) No documentation
+- `tcp_fin_wait_timeout` (String) Timeout of a TCP connection after the first FIN packet.
+- `tcp_last_ack_timeout` (String) Timeout of a TCP connection in the `last-ack` state.
+- `tcp_max_retrans_timeout` (String) Timeout of a TCP connection in which packets are retransmitted and not acknowledged.
+- `tcp_syn_received_timeout` (String) Timeout of a TCP connection after the reply to the first SYN packet, until the handshake is complete.
+- `tcp_syn_sent_timeout` (String) Timeout of a TCP connection for which the router has seen the first SYN packet and no reply.
+- `tcp_time_wait_timeout` (String) Timeout of a TCP connection in the `time-wait` state, after both sides have closed it.
+- `tcp_unacked_timeout` (String) Timeout of an established TCP connection while sent data is not yet acknowledged.
 - `udp_stream_timeout` (String) Specifies the timeout of UDP connections that has seen packets in both directions
 - `udp_timeout` (String) Specifies the timeout for UDP connections that have seen packets in one direction
 
 ### Read-Only
 
-- `active_ipv4` (Boolean) documentation is missing
-- `active_ipv6` (Boolean) documentation is missing
+- `active_ipv4` (Boolean) Whether connection tracking works for IPv4 at the moment.
+- `active_ipv6` (Boolean) Whether connection tracking works for IPv6 at the moment.
 - `id` (String) The ID of this resource.
 - `max_entries` (String) Max amount of entries that the connection tracking table can hold. This value depends on the installed amount of RAM.
                           Note that the system does not create a maximum_size connection tracking table when it starts, it may increase if the situation demands it and the system still has free ram, but size will not exceed 1048576
 
-
+## Import
+Import is supported using the following syntax:
+```shell
+terraform import routeros_ip_firewall_connection_tracking.data .
+```

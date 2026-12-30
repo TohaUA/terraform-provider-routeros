@@ -28,8 +28,8 @@ resource "routeros_ip_dhcp_server_lease" "dhcp_lease" {
 - `dhcp_option` (String) Add additional DHCP options.
 - `dhcp_option_set` (String) Add additional set of DHCP options.
 - `disabled` (Boolean)
-- `insert_queue_before` (String) Specify where to place dynamic simple queue entries for static DCHP leases with rate-limit parameter set.
-- `lease_time` (String) Time that the client may use the address. If set to 0s lease will never expire.
+- `insert_queue_before` (String) Specify where to place dynamic simple queue entries for static DHCP leases with rate-limit parameter set.
+- `lease_time` (String) Lease time for this client. When it is not set or is `0s`, the `lease_time` of the DHCP server is used.
 - `rate_limit` (String) Adds a dynamic simple queue to limit IP's bandwidth to a specified rate. Requires the lease to be static.
 - `server` (String) Server name which serves this client.
 - `use_src_mac` (Boolean) When this option is set server uses source MAC address instead of received CHADDR to assign address.
@@ -65,5 +65,5 @@ Import is supported using the following syntax:
 #The command for the terminal is -> :put [/ip/dhcp-server/lease get [print show-ids]]
 terraform import routeros_ip_dhcp_server_lease.dhcp_lease "*0"
 #Or you can import a resource using one of its attributes
-terraform import routeros_ip_dhcp_server_lease.dhcp_lease "name=xxx"
+terraform import routeros_ip_dhcp_server_lease.dhcp_lease "address=10.0.0.2"
 ```

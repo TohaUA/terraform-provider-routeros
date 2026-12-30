@@ -31,12 +31,12 @@ resource "routeros_interface_bridge" "bridge" {
   * reply-only - the interface will only reply to requests originated from matching IP address/MAC address combinations which are entered as static entries in the ARP table. No dynamic entries will be automatically stored in the ARP table. Therefore for communications to be successful, a valid static entry must already exist.
 - `arp_inspection` (Boolean) RouterOS `arp-inspection` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
 - `arp_timeout` (String) ARP timeout is time how long ARP record is kept in ARP table after no packets are received from IP. Value auto equals to the value of arp-timeout in IP/Settings, default is 30s. Can use postfix `ms`, `s`, `m`, `h`, `d` for milliseconds, seconds, minutes, hours or days. If no postfix is set then seconds (s) is used.
-- `auto_mac` (Boolean) Automatically select one MAC address of bridge ports as a bridge MAC address, bridge MAC will be chosen from the first added bridge port. After a device reboot, the bridge MAC can change depending on the port-number.
+- `auto_mac` (Boolean) Automatically select the bridge MAC address. The sources are used in this order: an Ethernet interface in the bridge, a non-Ethernet interface in the bridge (for example a WiFi or tunnel interface), a randomly generated address.
 - `comment` (String)
 - `dhcp_snooping` (Boolean)
 - `dhcpv6_snooping` (Boolean) Enables or disables DHCPv6 Snooping on the bridge. Used together with the bridge port `trusted-dhcpv6` property to block rogue DHCPv6 servers. Enabling the DHCP snooping feature will turn off bridge fast-path, which in turn affects the ability to fasttrack connections going over that bridge.
 - `disabled` (Boolean)
-- `ether_type` (String) This property only has effect when vlan-filtering is set to yes.
+- `ether_type` (String) Changes the EtherType used to determine whether a packet has a VLAN tag. Packets with a matching EtherType are considered tagged packets. This property only has effect when vlan-filtering is set to yes.
 - `fast_forward` (Boolean)
 - `forward_delay` (String) Time which is spent during the initialization phase of the bridge interface (i.e., after router startup or enabling the interface) in listening/learning state before the bridge will start functioning normally.
 - `forward_reserved_addresses` (Boolean) An option whether to forward IEEE reserved multicast MAC addresses that are in the `01:80:C2:00:00:0x` range. This option is available in RouterOS starting from version 7.16.
@@ -56,7 +56,7 @@ resource "routeros_interface_bridge" "bridge" {
 - `mlag_lacp_fallback` (Boolean) RouterOS `mlag-lacp-fallback` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
 - `mlag_peer_port` (String) An interface (or bond) that will be used as an MLAG peer port. Both peer devices are using inter-chassis communication over these peer ports to establish MLAG and update the host table. The peer port should be isolated on a different untagged VLAN using a pvid setting. Starting with RouterOS version 7.22 MLAG is configured per bridge interface instead of the dedicated `/interface/bridge/mlag` submenu.
 - `mlag_priority` (Number) This setting changes the priority for selecting the primary MLAG node. A lower number means higher priority. If both MLAG nodes have the same priority, the one with the lowest bridge MAC address will become the primary device. Starting with RouterOS version 7.22 MLAG is configured per bridge interface instead of the dedicated `/interface/bridge/mlag` submenu.
-- `mld_version` (Number) Selects the MLD version. Version 2 adds support for source-specific multicast. This property only has effect when RouterOS IPv6 package is enabled and igmp-snooping is set to yes.
+- `mld_version` (Number) Selects the MLD version. Version 2 adds support for source-specific multicast. This property only has effect when the bridge has an active IPv6 address, and igmp-snooping and multicast-querier are set to yes.
 - `mtu` (String) The default bridge MTU value without any bridge ports added is 1500. The MTU value can be set manually, but it cannot exceed the bridge L2MTU or the lowest bridge port L2MTU. If a new bridge port is added with L2MTU which is smaller than the actual-mtu of the bridge (set by the mtu property), then manually set value will be ignored and the bridge will act as if mtu=auto is set.
 - `multicast_querier` (Boolean) Multicast querier generates IGMP general membership queries to which all IGMP capable devices respond with an IGMP membership report, usually a PIM (multicast) router or IGMP proxy generates these queries. This property only has an effect when igmp-snooping is set to yes. Additionally, the igmp-snooping should be disabled/enabled after changing multicast-querier property.
 - `multicast_router` (String) A multicast router port is a port where a multicast router or querier is connected. On this port, unregistered multicast streams and IGMP/MLD membership reports will be sent. This setting changes the state of the multicast router for a bridge interface itself. This property can be used to send IGMP/MLD membership reports and multicast traffic to the bridge interface for further multicast routing or proxying. This property only has an effect when igmp-snooping is set to yes.
@@ -65,7 +65,7 @@ resource "routeros_interface_bridge" "bridge" {
 - `priority` (String) Bridge priority, used by STP to determine root bridge, used by MSTP to determine CIST and IST regional root bridge. This property has no effect when protocol-mode is set to none.
 - `protocol_mode` (String) Select Spanning tree protocol (STP) or Rapid spanning tree protocol (RSTP) to ensure a loop-free topology for any bridged LAN.
 - `pvid` (Number) Port VLAN ID (pvid) specifies which VLAN the untagged ingress traffic is assigned to. It applies e.g. to frames sent from bridge IP and destined to a bridge port. This property only has effect when vlan-filtering is set to yes.
-- `querier_interval` (String) Used to change the interval how often a bridge checks if it is the active multicast querier. This property only has effect when igmp-snooping and multicast-querier is set to yes.
+- `querier_interval` (String) Changes the timeout period for detected querier and multicast-router ports. This property only has effect when igmp-snooping is set to yes.
 - `query_interval` (String) Used to change the interval how often IGMP general membership queries are sent out. This property only has effect when igmp-snooping and multicast-querier is set to yes.
 - `query_response_interval` (String) Interval in which a IGMP capable device must reply to a IGMP query with a IGMP membership report. This property only has effect when igmp-snooping and multicast-querier is set to yes.
 - `ra_guard` (Boolean) RA guard - security feature that validates incoming Router Advertisements against a list of authorized, trusted ports. IPv6 packets containing RA messages that arrive on bridge ports marked as untrusted are discarded; by default all bridge ports are RA untrusted, see the bridge port `trusted-ra` property.
@@ -81,7 +81,7 @@ resource "routeros_interface_bridge" "bridge" {
 - `actual_mtu` (Number)
 - `dynamic` (Boolean) Configuration item created by software, not by management interface. It is not exported, and cannot be directly modified.
 - `id` (String) The ID of this resource.
-- `l2mtu` (Number) Layer2 Maximum transmission unit. [See](https://wiki.mikrotik.com/wiki/Maximum_Transmission_Unit_on_RouterBoards).
+- `l2mtu` (Number) Layer2 Maximum transmission unit. [See](https://manual.mikrotik.com/docs/hardware/mtu-in-routeros/).
 - `mac_address` (String) Current mac address.
 - `managed` (Boolean) Read-only status flag reported by RouterOS 7.24 showing whether the bridge is managed by another subsystem. The property is not described in the MikroTik documentation and is exposed here only so that it stops being dropped during the schema conversion.
 - `running` (Boolean)

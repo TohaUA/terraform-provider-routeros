@@ -29,7 +29,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/User+Manager#UserManager-Limitations
+// https://manual.mikrotik.com/docs/cli-reference/user-manager/limitation/
 func ResourceUserManagerLimitation() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/user-manager/limitation"),

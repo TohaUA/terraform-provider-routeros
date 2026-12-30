@@ -18,7 +18,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/331612228/routing+bgp#id-/routing/bgp-/routing/bgp/vpn
+// https://manual.mikrotik.com/docs/cli-reference/routing/bgp/vpn/
 func ResourceRoutingBgpVpn() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/routing/bgp/vpn"),
@@ -40,7 +40,7 @@ func ResourceRoutingBgpVpn() *schema.Resource {
 					"filter_select": {
 						Type:        schema.TypeString,
 						Optional:    true,
-						Description: "The name of the select filter chain that is used to select prefixes to be exported exporting.",
+						Description: "The name of the select filter chain that is used to select prefixes to be exported.",
 					},
 					"redistribute": {
 						Type:        schema.TypeString,
@@ -94,7 +94,7 @@ func ResourceRoutingBgpVpn() *schema.Resource {
 		"label_allocation_policy": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "Label allocationpolicy.",
+			Description:      "How MPLS labels are allocated to the exported routes: `per-vrf` - one label for all routes of the VRF, `per-prefix` - a separate label for each route.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 			ValidateFunc:     validation.StringInSlice([]string{"per-prefix", "per-vrf"}, false),
 		},
@@ -103,7 +103,7 @@ func ResourceRoutingBgpVpn() *schema.Resource {
 			Type:     schema.TypeString,
 			Required: true,
 			Description: "Helps to distinguish between overlapping routes from multiple VRFs. Should be unique " +
-				"per VRF. Accepts 3 types of formats.",
+				"per VRF. Accepts 3 types of formats: `<AS>:<number>`, `<AS>L:<number>` and `<IPv4 address>:<number>`.",
 		},
 		KeyVrf: PropVrfRw,
 	}

@@ -3,11 +3,17 @@
 
 ## Example Usage
 ```terraform
+variable "router_user_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
 resource "routeros_system_user" "test" {
   name                = "test-user-1"
   address             = "0.0.0.0/0"
   group               = "read"
-  password            = "secret"
+  password            = var.router_user_password
   password_wo_version = 1
   comment             = "Test User"
 }
@@ -19,7 +25,7 @@ resource "routeros_system_user" "test" {
 ### Required
 
 - `group` (String) Name of the group the user belongs to.
-- `name` (String) User name. Although it must start with an alphanumeric character, it may contain '*', '_', '.' and '@' symbols.
+- `name` (String) User name. It may contain letters, digits and the symbols '_', '.', '#', '-' and '@'. It must end with a letter or a digit and cannot start with '.' or '-'.
 
 ### Optional
 
@@ -30,7 +36,7 @@ resource "routeros_system_user" "test" {
 - `disabled` (Boolean)
 - `inactivity_policy` (String) Inactivity policy.
 - `inactivity_timeout` (String) Inactivity timeout for non-GUI sessions.
-- `password` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) User  password. If not specified, it is left blank (hit [Enter] when logging  in). It conforms to standard Unix characteristics of passwords and may  contain letters, digits, '*' and '_' symbols. This is a write-only attribute (not stored in plan or state); increment `password_wo_version` to update it.
+- `password` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) User password. If not specified, it is left blank (hit [Enter] when logging in). Any characters are accepted, including spaces, symbols and UTF-8. This is a write-only attribute (not stored in plan or state); increment `password_wo_version` to update it.
 - `password_wo_version` (Number) Increment this value to update the write-only `password` attribute on the router.
 
 ### Read-Only
@@ -43,7 +49,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/user get [print show-ids]]
-terraform import routeros_system_user.test *1
+terraform import routeros_system_user.test "*1"
 #Or you can import a resource using one of its attributes
 terraform import routeros_system_user.test "name=xxx"
 ```

@@ -23,7 +23,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/LTE#LTE-APNprofiles
+// https://manual.mikrotik.com/docs/mobile-networking/lte-5g/#apn-profiles
 func ResourceInterfaceLteApn() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/lte/apn"),

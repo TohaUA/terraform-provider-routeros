@@ -21,7 +21,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/WiFi#WiFi-CAPconfiguration
+// https://manual.mikrotik.com/docs/cli-reference/interface/wifi/cap/
 func ResourceWifiCap() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/wifi/cap"),
@@ -88,7 +88,7 @@ func ResourceWifiCap() *schema.Resource {
 		"slaves_datapath": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "Name of the bridge interface the CAP will be added to.",
+			Description: "Name of the datapath profile for the slave interfaces that CAPsMAN creates on the CAP, usually to add them to a bridge.",
 		},
 		"slaves_static": {
 			Type:        schema.TypeBool,

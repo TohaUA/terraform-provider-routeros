@@ -12,7 +12,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/RouterBOARD#RouterBOARD-ModeandResetbuttons
+// https://manual.mikrotik.com/docs/cli-reference/system/routerboard/reset-button/
 func ResourceSystemRouterboardButtonReset() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/system/routerboard/reset-button"),

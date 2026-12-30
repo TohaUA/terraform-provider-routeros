@@ -74,8 +74,8 @@ Flags: I - invalid
 
 */
 
-// https://help.mikrotik.com/docs/display/ROS/Switch+Chip+Features#SwitchChipFeatures-CPUFlowControl
-// https://help.mikrotik.com/docs/display/ROS/L3+Hardware+Offloading
+// https://manual.mikrotik.com/docs/bridging-and-switching/switch-chip-features/#cpu-flow-control
+// https://manual.mikrotik.com/docs/bridging-and-switching/l3-hardware-offloading/
 func ResourceInterfaceEthernetSwitch() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/ethernet/switch"),

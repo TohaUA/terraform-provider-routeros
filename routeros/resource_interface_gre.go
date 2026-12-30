@@ -5,7 +5,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
-// ResourceInterfaceGre https://wiki.mikrotik.com/wiki/Manual:Interface/Gre
+// ResourceInterfaceGre https://manual.mikrotik.com/docs/virtual-private-networks/gre/
 func ResourceInterfaceGre() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/gre"),

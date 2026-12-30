@@ -1,18 +1,26 @@
 # routeros_routing_bgp_connection (Resource)
-> [!WARNING] Using this resource you may happen unexpected behavior, for example, some of the attributes may not be removable after adding them to the TF configuration. Please report this to GitHub and it may be possible to fix it. Use the resource at your own risk as it is!
+~> **Warning** This resource can behave unexpectedly, for example, some of the attributes may not be removable after adding them to the TF configuration. Please report this to GitHub and it may be possible to fix it. Use the resource at your own risk as it is!
 
 ## Example Usage
 ```terraform
+resource "routeros_routing_bgp_instance" "test" {
+  name = "bgp-instance"
+  as   = "65550"
+}
+
 resource "routeros_routing_bgp_connection" "test" {
-  name        = "neighbor-test"
-  as          = "65550/5"
-  as_override = true
+  name     = "neighbor-test"
+  instance = routeros_routing_bgp_instance.test.name
+  as       = "65550/5"
   remote {
     address = "172.17.0.1"
     as      = "12345/5"
   }
   local {
     role = "ebgp"
+  }
+  output {
+    as_override = true
   }
 }
 ```
@@ -37,13 +45,13 @@ resource "routeros_routing_bgp_connection" "test" {
 - `hold_time` (String) Specifies the BGP Hold Time value to use when negotiating with peers. According to the BGP specification, if the router does not receive successive KEEPALIVE and/or UPDATE and/or NOTIFICATION messages within the period specified in the Hold Time field of the OPEN message, then the BGP connection to the peer will be closed. The minimal hold-time value of both peers will be actually used (note that the special value 0 or 'infinity' is lower than any other value) infinity - never expire the connection and never send keepalive messages.
 - `input` (Block List, Max: 1) A group of parameters associated with BGP input. (see [below for nested schema](#nestedblock--input))
 - `instance` (String) Name of the BGP instance this connection is assigned to.
-- `keepalive_time` (String) How long to keep the BGP session open after the last received 'keepalive' message.
+- `keepalive_time` (String) Interval between the keepalive messages. This provider sends `3m` when it is not set. The usual value is 1/3 of `hold_time`.
 - `listen` (Boolean) Whether to listen for incoming connections.
-- `local` (Block List, Max: 1) A group of parameters associated with BGP input. (see [below for nested schema](#nestedblock--local))
+- `local` (Block List, Max: 1) A group of parameters associated with the local side of the connection. (see [below for nested schema](#nestedblock--local))
 - `multihop` (Boolean) Specifies whether the remote peer is more than one hop away. This option affects outgoing next-hop selection as described in RFC 4271 (for EBGP only, excluding EBGP peers local to the confederation). It also affects: whether to accept connections from peers that are not in the same network (the remote address of the connection is used for this check); whether to accept incoming routes with NEXT_HOP attribute that is not in the same network as the address used to establish the connection; the target-scope of the routes installed from this peer; routes from multi-hop or IBGP peers resolve their next-hops through IGP routes by default.
 - `nexthop_choice` (String) Affects the outgoing NEXT_HOP attribute selection. Note that next-hops set in filters always take precedence. Also note that the next-hop is not changed on route reflection, except when it's set in the filter. default - select the next-hop as described in RFC 4271 force-self - always use a local address of the interface that is used to connect to the peer as the next-hop; propagate - try to propagate further the next-hop received; i.e. if the route has BGP NEXT_HOP attribute, then use it as the next-hop, otherwise, fall back to the default case.
 - `output` (Block List, Max: 1) A group of parameters associated with BGP output. (see [below for nested schema](#nestedblock--output))
-- `remote` (Block List, Max: 1) A group of parameters associated with BGP input. (see [below for nested schema](#nestedblock--remote))
+- `remote` (Block List, Max: 1) A group of parameters associated with the remote side of the connection. (see [below for nested schema](#nestedblock--remote))
 - `routing_table` (String) Name of the routing table, to install routes in.
 - `save_to` (String) Filename to be used to save BGP protocol-specific packet content (Exported PDU) into pcap file. This method allows much simpler peer-specific packet capturing for debugging purposes. Pcap files in this format can also be loaded to create virtual BGP peers to recreate conditions that happened at the time when packet capture was running.
 - `tcp_md5_key` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The key used to authenticate the connection with TCP MD5 signature as described in RFC 2385. If not specified, authentication is not used. This is a write-only attribute (not stored in plan or state); increment `tcp_md5_key_wo_version` to update it.
@@ -93,7 +101,7 @@ Optional:
 
 Read-Only:
 
-- `default_address` (String)
+- `default_address` (String) Local address that the router chose for the connection when `address` is not set.
 
 
 <a id="nestedblock--output"></a>
@@ -124,7 +132,7 @@ Optional:
 - `address` (String) Remote IPv4/6 address used to connect and/or listen to.
 - `allowed_as` (String) List of remote AS numbers that are allowed to connect. Useful for dynamic peer configuration.
 - `as` (String) Remote AS number. If not specified BGP will determine remote AS automatically from the OPEN message.
-- `port` (Number) Local connection port.
+- `port` (Number) Remote connection port.
 - `ttl` (Number) Acceptable minimum Time To Live, the hop limit for this TCP connection. For example, if 'ttl=255' then only single-hop neighbors will be able to establish the connection. This property only affects EBGP peers.
 
 ## Import
@@ -132,5 +140,5 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/routing/bgp/connection get [print show-ids]]
-terraform import routeros_routing_bgp_connection.test *3
+terraform import routeros_routing_bgp_connection.test "*3"
 ```

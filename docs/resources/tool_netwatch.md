@@ -35,8 +35,8 @@ resource "routeros_tool_netwatch" "test" {
 - `down_script` (String) Script to execute on the event of probe state change `OK` --> `fail`.
 - `early_failure_detection` (Boolean) Netwatch will not wait to finish all the packets to be processed to change probe status if it is already known that host will be considered as `down`.
 - `early_success_detection` (Boolean) Netwatch will not wait to finish all the packets to be processed to change probe status if it is already known that host will be considered as `up`.
-- `http_code_max` (Number) Response in the range [http-code-min , http-code-max] is a probe pass/OK; outside - a probe fail. See [mozilla-http-status](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status) or [rfc7231](https://datatracker.ietf.org/doc/html/rfc7231#section-6).
-- `http_code_min` (Number) OK/fail criteria for HTTP response code.
+- `http_code_max` (Number) RouterOS has no such property, so it cannot be used. RouterOS uses `http-codes` instead, which this resource does not support.
+- `http_code_min` (Number) RouterOS has no such property, so it cannot be used. RouterOS uses `http-codes` instead, which this resource does not support.
 - `interval` (String) The time interval between probe tests.
 - `packet_count` (Number) Total count of ICMP packets to send out within a single test.
 - `packet_interval` (String) The time between ICMP-request packet send.
@@ -75,7 +75,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/tool/netwatch get [print show-ids]]
-terraform import routeros_tool_netwatch.test *3
+terraform import routeros_tool_netwatch.test "*3"
 #Or you can import a resource using one of its attributes
 terraform import routeros_tool_netwatch.test "name=xxx"
 ```

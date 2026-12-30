@@ -19,9 +19,9 @@ resource "routeros_wifi_interworking" "interworking1" {
 ### Optional
 
 - `3gpp_info` (List of String) Cellular network advertisement information - country and network codes.
-- `3gpp_raw` (String) Cellular network advertisement information - country and network codes.
-- `asra` (Boolean) An option to enable Additional Steps Required for Access.
-- `authentication_types` (List of String) A list of authentication types that is only effective when `asra` is set to yes.
+- `3gpp_raw` (String) RouterOS has no such property (it has `3gpp-info-raw`), so it cannot be used.
+- `asra` (Boolean) RouterOS has no such property, so it cannot be used.
+- `authentication_types` (List of String) A list of network authentication types, as `type:url` pairs. Types: `terms-and-conditions`, `online-enrollment`, `https-redirection` and `dns-redirection`.
 - `comment` (String)
 - `connection_capabilities` (List of String) A list to provide information about the allowed IP protocols and ports.
 - `disabled` (Boolean)

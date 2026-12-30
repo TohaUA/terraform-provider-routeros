@@ -12,7 +12,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/
+// https://manual.mikrotik.com/docs/cli-reference/ip/firewall/layer7-protocol/
 func ResourceIpFirewallLayer7Protocol() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/firewall/layer7-protocol"),
@@ -26,7 +26,7 @@ func ResourceIpFirewallLayer7Protocol() *schema.Resource {
 		"regexp": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "POSIX compliant regular expression is used to match a pattern.",
+			Description: "Regular expression that is matched against the payload of the connection. POSIX character classes, such as `[[:digit:]]`, do not work; use character ranges, such as `[0-9]`.",
 		},
 	}
 

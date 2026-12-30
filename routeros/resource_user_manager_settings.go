@@ -15,7 +15,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/User+Manager#UserManager-Settings
+// https://manual.mikrotik.com/docs/cli-reference/user-manager/
 func ResourceUserManagerSettings() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/user-manager"),
@@ -45,7 +45,7 @@ func ResourceUserManagerSettings() *schema.Resource {
 		"require_message_auth": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "An option whether to require `Message-Authenticator` in received Access-Accept/Challenge/Reject messages.",
+			Description:      "An option whether to require the `Message-Authenticator` attribute in received Access-Request messages.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 			ValidateFunc:     validation.StringInSlice([]string{"no", "yes-access-request"}, false),
 		},

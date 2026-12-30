@@ -59,8 +59,8 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/L3+Hardware+Offloading#L3HardwareOffloading-SwitchPortConfiguration
-// https://help.mikrotik.com/docs/display/ROS/Switch+Chip+Features
+// https://manual.mikrotik.com/docs/bridging-and-switching/l3-hardware-offloading/#switch-port-configuration
+// https://manual.mikrotik.com/docs/bridging-and-switching/switch-chip-features/
 func ResourceInterfaceEthernetSwitchPort() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/ethernet/switch/port"),
@@ -89,20 +89,20 @@ func ResourceInterfaceEthernetSwitchPort() *schema.Resource {
 		"l3_hw_offloading": {
 			Type:             schema.TypeBool,
 			Optional:         true,
-			Description:      "Level 3 hardware offloading",
+			Description:      "Layer 3 hardware offloading",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"mirror_egress": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "Whether to send egress packet copy to the `mirror-egress-target` port, only available on " +
-				"88E6393X, 88E6191X and 88E6190 switch chips.",
+			Description: "Whether to send a copy of the egress packets to the mirroring target: `mirror-target` of the switch, or " +
+				"`mirror-egress-target` on the 88E6393X, 88E6191X and 88E6190 switch chips.",
 		},
 		"mirror_ingress": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "Whether to send ingress packet copy to the `mirror-ingress-target` port, only available on " +
-				"88E6393X, 88E6191X and 88E6190 switch chips.",
+			Description: "Whether to send a copy of the ingress packets to the mirroring target: `mirror-target` of the switch, or " +
+				"`mirror-ingress-target` on the 88E6393X, 88E6191X and 88E6190 switch chips.",
 		},
 		"mirror_ingress_target": {
 			Type:     schema.TypeString,

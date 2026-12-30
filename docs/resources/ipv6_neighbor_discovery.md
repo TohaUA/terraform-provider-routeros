@@ -12,7 +12,7 @@ resource "routeros_ipv6_neighbor_discovery" "test" {
   managed_address_configuration = true
   mtu                           = 9000
   other_configuration           = true
-  pref64_prefixes               = []
+  pref64                        = []
   ra_delay                      = "3s"
   ra_interval                   = "3m20s-10m"
   ra_lifetime                   = "30m"
@@ -27,7 +27,7 @@ resource "routeros_ipv6_neighbor_discovery" "test" {
 
 ### Required
 
-- `interface` (String) The interface on which to run neighbor discovery.all - run ND on all running interfaces.
+- `interface` (String) The interface on which to run neighbor discovery. `all` - run ND on all running interfaces.
 
 ### Optional
 
@@ -36,17 +36,17 @@ resource "routeros_ipv6_neighbor_discovery" "test" {
 - `comment` (String)
 - `disabled` (Boolean)
 - `dns` (String) Specify a single IPv6 address or comma separated list of addresses that will be provided to hosts for DNS server configuration.
-- `dns_servers` (String) Specify a single IPv6 address or list of addresses that will be provided to hosts for DNS server configuration.
+- `dns_servers` (String) RouterOS 7 has no such property, so it cannot be used. Use `dns`.
 - `hop_limit` (Number) The default value that should be placed in the Hop Count field of the IP header for outgoing (unicast) IP packets.
-- `managed_address_configuration` (Boolean) Name of the IPv6 pool in which received IPv6 prefix will be added
-- `mtu` (Number) The flag indicates whether hosts should use stateful autoconfiguration (DHCPv6) to obtain addresses
+- `managed_address_configuration` (Boolean) The flag indicates whether hosts should use stateful autoconfiguration (DHCPv6) to obtain addresses.
+- `mtu` (Number) The MTU option in router advertisements ensures that all nodes on a link use the same MTU value. `unspecified` - do not send the MTU option.
 - `other_configuration` (Boolean) The flag indicates whether hosts should use stateful autoconfiguration to obtain additional information (excluding addresses).
 - `pref64` (List of String) Specify IPv6 prefix or list of prefixes within /32, /40. /48, /56, /64, or /96 subnet that will be provided to hosts as NAT64 prefixes.
 - `ra_delay` (String) The minimum time allowed between sending multicast router advertisements from the interface.
 - `ra_interval` (String) The min-max interval allowed between sending unsolicited multicast router advertisements from the interface.
-- `ra_lifetime` (String) Specify the router preference that is communicated to IPv6 hosts through router advertisements.The preference value in the router advertisements enables IPv6 hosts to select a default router to reach a remote destination
+- `ra_lifetime` (String) The router lifetime in router advertisements. `none` (a lifetime of 0) means that this router is not a default router.
 - `ra_preference` (String) Specify the router preference that is communicated to IPv6 hosts through router advertisements.The preference value in the router advertisements enables IPv6 hosts to select a default router to reach a remote destination
-- `reachable_time` (String) Specify the router preference that is communicated to IPv6 hosts through router advertisements.The preference value in the router advertisements enables IPv6 hosts to select a default router to reach a remote destination
+- `reachable_time` (String) Time that a neighbor is assumed to be reachable after a reachability confirmation. Used by Neighbor Unreachability Detection (see Section 7.3 of RFC 4861).
 - `retransmit_interval` (String) The time between retransmitted Neighbor Solicitation messages.Used by address resolution and the Neighbor Unreachability Detection algorithm (see Sections 7.2 and 7.3 of RFC 2461)
 
 ### Read-Only
@@ -60,7 +60,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/ipv6/nd get [print show-ids]]
-terraform import routeros_ipv6_neighbor_discovery.ndether1 "*0"
+terraform import routeros_ipv6_neighbor_discovery.test "*0"
 #Or you can import a resource using one of its attributes
-terraform import routeros_ipv6_neighbor_discovery.ndether1 "name=xxx"
+terraform import routeros_ipv6_neighbor_discovery.test "interface=ether1"
 ```

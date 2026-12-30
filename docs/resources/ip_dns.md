@@ -3,11 +3,15 @@ A MikroTik router with DNS feature enabled can be set as a DNS server for any DN
 
 ## Example Usage
 ```terraform
+# The DNS settings can not be imported.
+# Terraform overwrites the settings of the router with the settings that are defined here.
 resource "routeros_ip_dns" "dns-server" {
   allow_remote_requests = true
   servers = [
-    "2606:4700:4700::1111,1.1.1.1",
-    "2606:4700:4700::1001,1.0.0.1",
+    "2606:4700:4700::1111",
+    "1.1.1.1",
+    "2606:4700:4700::1001",
+    "1.0.0.1",
   ]
 }
 ```
@@ -17,7 +21,7 @@ resource "routeros_ip_dns" "dns-server" {
 
 ### Optional
 
-- `address_list_extra_time` (String)
+- `address_list_extra_time` (String) Time added to the TTL of an answer before the router removes a dynamic address list entry that a static DNS record with `address_list` created.
 - `allow_remote_requests` (Boolean) Specifies whether to allow network requests.
 - `cache_max_ttl` (String) Maximum time-to-live for cache records. In other words, cache records will expire unconditionally after cache-max-ttl time. Shorter TTL received from DNS servers are respected. *Default: 1w*
 - `cache_size` (Number) Specifies the size of DNS cache in KiB (64..4294967295). *Default: 2048*
@@ -36,7 +40,7 @@ resource "routeros_ip_dns" "dns-server" {
 	Use the Certificate Authority's own website.
 
 	> RouterOS prioritize DoH over DNS server if both are configured on the device.
-- `verify_doh_cert` (Boolean) DoH certificate verification. [See docs](https://wiki.mikrotik.com/wiki/Manual:IP/DNS#DNS_over_HTTPS).
+- `verify_doh_cert` (Boolean) DoH certificate verification. [See docs](https://manual.mikrotik.com/docs/network-management/dns/#dns-over-https).
 - `vrf` (String) The VRF table this resource operates on.
 
 ### Read-Only
@@ -45,9 +49,4 @@ resource "routeros_ip_dns" "dns-server" {
 - `dynamic_servers` (String) List of dynamically added DNS server from different services, for example, DHCP.
 - `id` (String) The ID of this resource.
 
-## Import
-Import is supported using the following syntax:
-```shell
-#The DNS Settings can not be imported. 
-#Terraform will ignore the current settings and will overwrite the current settings with the settings defined in Terraform.
-```
+

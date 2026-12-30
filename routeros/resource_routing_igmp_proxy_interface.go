@@ -16,7 +16,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/128221386/IGMP+Proxy
+// https://manual.mikrotik.com/docs/cli-reference/routing/igmp-proxy/interface/
 func ResourceRoutingIgmpProxyInterface() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/routing/igmp-proxy/interface"),

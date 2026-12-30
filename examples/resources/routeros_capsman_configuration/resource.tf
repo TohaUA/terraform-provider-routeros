@@ -1,3 +1,8 @@
+variable "wifi_passphrase" {
+  type      = string
+  sensitive = true
+}
+
 resource "routeros_capsman_configuration" "test_configuration" {
   comment              = "Comment"
   country              = "no_country_set"
@@ -87,7 +92,7 @@ resource "routeros_capsman_configuration" "test_configuration_2" {
     encryption            = "aes-ccm,tkip"
     group_encryption      = "aes-ccm"
     group_key_update      = "1h"
-    passphrase            = "AAAAAAAAA"
+    passphrase            = var.wifi_passphrase
     tls_certificate       = "none"
     tls_mode              = "verify-certificate"
   }

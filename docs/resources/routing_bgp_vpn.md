@@ -3,6 +3,11 @@
 
 ## Example Usage
 ```terraform
+resource "routeros_routing_bgp_instance" "test" {
+  name = "bgp-instance"
+  as   = "65000"
+}
+
 resource "routeros_routing_bgp_vpn" "test" {
   disabled = false
   export {
@@ -12,6 +17,7 @@ resource "routeros_routing_bgp_vpn" "test" {
   import {
     route_targets = ["1:2"]
   }
+  instance                = routeros_routing_bgp_instance.test.name
   label_allocation_policy = "per-vrf"
   name                    = "bgp-mpls-vpn-test"
   route_distinguisher     = "1.2.3.4:1"
@@ -25,7 +31,7 @@ resource "routeros_routing_bgp_vpn" "test" {
 ### Required
 
 - `name` (String) VPN instance name.
-- `route_distinguisher` (String) Helps to distinguish between overlapping routes from multiple VRFs. Should be unique per VRF. Accepts 3 types of formats.
+- `route_distinguisher` (String) Helps to distinguish between overlapping routes from multiple VRFs. Should be unique per VRF. Accepts 3 types of formats: `<AS>:<number>`, `<AS>L:<number>` and `<IPv4 address>:<number>`.
 
 ### Optional
 
@@ -33,7 +39,7 @@ resource "routeros_routing_bgp_vpn" "test" {
 - `export` (Block List, Max: 1) A group of parameters associated with the route export. (see [below for nested schema](#nestedblock--export))
 - `import` (Block List, Max: 1) A group of parameters associated with the route import. (see [below for nested schema](#nestedblock--import))
 - `instance` (String) Name of the instance this VPN is assigned to.
-- `label_allocation_policy` (String) Label allocationpolicy.
+- `label_allocation_policy` (String) How MPLS labels are allocated to the exported routes: `per-vrf` - one label for all routes of the VRF, `per-prefix` - a separate label for each route.
 - `vrf` (String) The VRF table this resource operates on.
 
 ### Read-Only
@@ -47,7 +53,7 @@ resource "routeros_routing_bgp_vpn" "test" {
 Optional:
 
 - `filter_chain` (String) The name of the routing filter chain that is used to filter prefixes before exporting.
-- `filter_select` (String) The name of the select filter chain that is used to select prefixes to be exported exporting.
+- `filter_select` (String) The name of the select filter chain that is used to select prefixes to be exported.
 - `redistribute` (String) Enable redistribution of specified route types from VRF to VPNv4.
 - `route_targets` (Set of String) List of route targets added when exporting VPNv4 routes. The accepted RT format is similar to the one for Route Distinguishers.
 
@@ -65,7 +71,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/routing/bgp/vpn get [print show-ids]]
-terraform import routeros_routing_bgp_vpn.test *3
+terraform import routeros_routing_bgp_vpn.test "*3"
 #Or you can import a resource using one of its attributes
 terraform import routeros_routing_bgp_vpn.test "name=xxx"
 ```

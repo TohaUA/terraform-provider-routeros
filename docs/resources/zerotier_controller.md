@@ -3,6 +3,17 @@
 
 ## Example Usage
 ```terraform
+terraform {
+  required_providers {
+    routeros = {
+      source = "TohaUA/routeros"
+    }
+    zerotier = {
+      source = "zerotier/zerotier"
+    }
+  }
+}
+
 resource "zerotier_identity" "identity" {}
 
 resource "routeros_zerotier" "zt1" {
@@ -38,7 +49,7 @@ resource "routeros_zerotier_controller" "test" {
 - `ip6_range` (String) The IPv6 range of the ZeroTier network.
 - `ip6_rfc4193` (Boolean) An option to assign every member a `/128` address within a `/88` network.
 - `ip_range` (String) The IP range of the ZeroTier network.
-- `mtu` (Number) Layer2 Maximum transmission unit. [See](https://wiki.mikrotik.com/wiki/Maximum_Transmission_Unit_on_RouterBoards).
+- `mtu` (Number) Layer2 Maximum transmission unit. [See](https://manual.mikrotik.com/docs/hardware/mtu-in-routeros/).
 - `multicast_limit` (Number) An option to limit the maximum recipients of a multicast packet.
 - `private` (Boolean) The ZeroTier network access control.
 - `routes` (Set of String) The routes list that will be pushed to the client.

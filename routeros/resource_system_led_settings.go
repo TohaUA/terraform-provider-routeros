@@ -11,7 +11,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/LEDs#LEDs-LEDSettings
+// https://manual.mikrotik.com/docs/cli-reference/system/leds/settings/
 func ResourceSystemLedSettings() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/system/leds/settings"),

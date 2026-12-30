@@ -21,7 +21,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/IPsec#IPsec-Profiles
+// https://manual.mikrotik.com/docs/cli-reference/ip/ipsec/profile/
 func ResourceIpIpsecProfile() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/ipsec/profile"),
@@ -82,7 +82,7 @@ func ResourceIpIpsecProfile() *schema.Resource {
 			Description:      "Phase 1 lifetime: specifies how long the SA will be valid.",
 			DiffSuppressFunc: TimeEqual,
 		},
-		KeyName: PropName(""),
+		KeyName: PropName("Name of the profile."),
 		"nat_traversal": {
 			Type:     schema.TypeBool,
 			Optional: true,
@@ -96,7 +96,7 @@ func ResourceIpIpsecProfile() *schema.Resource {
 		"prf_algorithm": {
 			Type:         schema.TypeString,
 			Optional:     true,
-			Description:  "",
+			Description:  "PRF algorithm (IKEv2 only): `auto`, `sha1`, `sha256`, `sha384` or `sha512`.",
 			ValidateFunc: validation.StringInSlice([]string{"auto", "sha1", "sha256", "sha384", "sha512"}, false),
 		},
 		"proposal_check": {

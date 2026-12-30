@@ -27,7 +27,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/
+// https://manual.mikrotik.com/docs/wireless/abgn/wireless-interface/#access-list
 func ResourceInterfaceWirelessAccessList() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/wireless/access-list"),
@@ -48,23 +48,23 @@ func ResourceInterfaceWirelessAccessList() *schema.Resource {
 		"authentication": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "No - Client association will always fail.yes - Use authentication procedure that is specified " +
+			Description: "Whether clients that match the rule can associate:\n  * false - Client association will always fail.\n  * true - Use authentication procedure that is specified " +
 				"in the security-profile of the interface.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"client_tx_limit": {
 			Type:     schema.TypeInt,
 			Optional: true,
-			Description: "Ask client to limit rate of data transmission. Value 0 means no limit.This is a proprietary " +
-				"extension that is supported by RouterOS clients.Value is in bits per second.",
+			Description: "Ask client to limit rate of data transmission. Value 0 means no limit. This is a proprietary " +
+				"extension that is supported by RouterOS clients. Value is in bits per second.",
 		},
 		KeyComment:  PropCommentRw,
 		KeyDisabled: PropDisabledRw,
 		"forwarding": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "\n  * false - Client cannot send frames to other station that are connected to same access point." +
-				"\n  *true - Client can send frames to other stations on the same access point.",
+			Description: "Whether clients that match the rule can send frames to each other:\n  * false - Client cannot send frames to other stations that are connected to same access point." +
+				"\n  * true - Client can send frames to other stations on the same access point.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"interface": {
@@ -104,14 +104,14 @@ func ResourceInterfaceWirelessAccessList() *schema.Resource {
 		"signal_range": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Rule matches if signal strength of the station is within the range.If signal strength of the " +
+			Description: "Rule matches if signal strength of the station is within the range. If signal strength of the " +
 				"station will go out of the range that is specified in the rule, access point will disconnect that station.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"time": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Rule will match only during specified time.Station will be disconnected after specified time " +
+			Description: "Rule will match only during specified time. Station will be disconnected after specified time " +
 				"ends. Both start and end time is expressed as time since midnight, 00:00. Rule will match only during " +
 				"specified days of the week. Ex: \"3h3m-5h,mon,tue,wed,thu,fri\"",
 		},

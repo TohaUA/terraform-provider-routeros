@@ -40,7 +40,7 @@ import (
                                       },
 */
 
-// ResourceDnsRecord https://wiki.mikrotik.com/wiki/Manual:IP/DNS https://help.mikrotik.com/docs/display/ROS/DNS
+// ResourceDnsRecord https://manual.mikrotik.com/docs/cli-reference/ip/dns/static/ https://manual.mikrotik.com/docs/network-management/dns/
 func ResourceDnsRecord() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/dns/static"),
@@ -49,7 +49,7 @@ func ResourceDnsRecord() *schema.Resource {
 		"address": {
 			Type:          schema.TypeString,
 			Optional:      true,
-			Description:   "The A record to be returend from the DNS hostname.",
+			Description:   "The IPv4 address of an A record or the IPv6 address of an AAAA record.",
 			ConflictsWith: []string{"cname", "forward_to", "mx_exchange", "ns", "srv_target", "text"},
 			ValidateFunc:  validation.IsIPAddress,
 		},
@@ -71,7 +71,7 @@ func ResourceDnsRecord() *schema.Resource {
 		"forward_to": {
 			Type:          schema.TypeString,
 			Optional:      true,
-			Description:   "The IP address of a domain name server to which a particular DNS request must be forwarded.",
+			Description:   "Where the queries of a FWD record are forwarded: the IP address or the DNS name of a DNS server, or the name of a forwarder in `/ip/dns/forwarders`.",
 			ConflictsWith: []string{"address", "cname", "mx_exchange", "ns", "srv_target", "text"},
 		},
 		"match_subdomain": {
@@ -136,7 +136,7 @@ func ResourceDnsRecord() *schema.Resource {
 			Type:         schema.TypeString,
 			Optional:     true,
 			Computed:     true,
-			Description:  "Weight of the particular SRC record.",
+			Description:  "Weight of the particular SRV record.",
 			RequiredWith: []string{"srv_target"},
 		},
 		"text": {

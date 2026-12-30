@@ -36,7 +36,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/WiFi#WiFi-Configurationproperties
+// https://manual.mikrotik.com/docs/cli-reference/interface/wifi/configuration/
 func ResourceWifiConfiguration() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/wifi/configuration"),
@@ -142,7 +142,7 @@ func ResourceWifiConfiguration() *schema.Resource {
 		"manager": {
 			Type:         schema.TypeString,
 			Optional:     true,
-			Description:  "An option to specify the remote CAP mode.",
+			Description:  "What manages the interface. With `capsman`, the interface gets its settings from CAPsMAN. Set it on the CAP itself, not in a configuration that CAPsMAN sends to the CAP.",
 			ValidateFunc: validation.StringInSlice([]string{"capsman", "capsman-or-local", "local"}, false),
 		},
 		"mode": {

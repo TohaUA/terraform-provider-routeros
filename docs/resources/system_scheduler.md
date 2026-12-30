@@ -17,7 +17,7 @@ resource "routeros_system_scheduler" "schedule1" {
 - `name` (String) Changing the name of this resource will force it to be recreated.
 	> The links of other configuration properties to this resource may be lost!
 	> Changing the name of the resource outside of a Terraform will result in a loss of control integrity for that resource!
-- `on_event` (String) Name of the script to execute. It must be presented at /system script.
+- `on_event` (String) Name of the script in `/system/script` to execute, or the RouterOS commands to run.
 
 ### Optional
 

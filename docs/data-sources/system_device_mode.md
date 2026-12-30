@@ -42,8 +42,8 @@ output "device_mode_summary" {
 - `install_any_version` (Boolean) Whether installing RouterOS packages outside `allowed_versions` is permitted. Null if unavailable on the target router, distinct from explicit `false`.
 - `ipsec` (Boolean) Whether IPsec tunnels and policies are permitted. Null if unavailable on the target router, distinct from explicit `false`.
 - `l2tp` (Boolean) Whether L2TP client and server functionality is permitted. Null if unavailable on the target router, distinct from explicit `false`.
-- `mode` (String) Active device mode profile reported by RouterOS (for example `advanced`, `home`, `basic`, or `enterprise`). Null if unavailable.
-- `partitions` (Boolean) Whether disk partition management is permitted. Null if unavailable on the target router, distinct from explicit `false`.
+- `mode` (String) Active device mode profile reported by RouterOS (`advanced`, `home`, `basic`, or `rose`). Null if unavailable.
+- `partitions` (Boolean) Whether changing the number of partitions in `/partitions` is permitted. Null if unavailable on the target router, distinct from explicit `false`.
 - `pptp` (Boolean) Whether PPTP client and server functionality is permitted. Null if unavailable on the target router, distinct from explicit `false`.
 - `proxy` (Boolean) Whether the HTTP web proxy (`/ip/proxy`) is permitted. Null if unavailable on the target router, distinct from explicit `false`.
 - `romon` (Boolean) Whether RoMON discovery and forwarding are permitted. Null if unavailable on the target router, distinct from explicit `false`.

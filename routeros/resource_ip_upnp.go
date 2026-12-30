@@ -4,7 +4,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
-// ResourceUPNPSettings https://help.mikrotik.com/docs/display/ROS/UPnP
+// ResourceUPNPSettings https://manual.mikrotik.com/docs/cli-reference/ip/upnp/
 func ResourceUPNPSettings() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/upnp"),

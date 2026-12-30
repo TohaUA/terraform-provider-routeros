@@ -2,7 +2,9 @@
 {{ .Description | trimspace }}
 
 The file stays on the router. The user needs the `ftp` policy to write it. An export contains neither user accounts nor
-certificates. For a complete copy, use [`routeros_system_backup_save`](system_backup_save.md).
+certificates. For a copy that contains them, use [`routeros_system_backup_save`](system_backup_save.md). A backup is for the
+same device: on another one, the private keys of its certificates do not work. See
+[Backup](https://manual.mikrotik.com/docs/getting-started/configuration-management/backup/).
 
 On a router with a `flash` directory, files outside it are lost at a reboot, which includes the one of an update. Start the
 name with `flash/` there. The action warns if the name does not.

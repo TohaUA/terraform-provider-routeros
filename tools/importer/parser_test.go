@@ -183,6 +183,12 @@ func TestHCLRoundTrip(t *testing.T) {
 
 	for _, blk := range body.Blocks {
 		for name, attr := range blk.Body.Attributes {
+			if blk.Type == "import" && name == "to" { // Terraform wants a reference here, not a string
+				if address, diags := hcl.AbsTraversalForExpr(attr.Expr); diags.HasErrors() || len(address) != 2 {
+					t.Errorf("import.to is no resource address: %v", diags)
+				}
+				continue
+			}
 			assertNoTemplateInterpolation(t, attr.Expr)
 			val, valDiags := attr.Expr.Value(nil)
 			if valDiags.HasErrors() {

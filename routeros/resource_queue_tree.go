@@ -32,8 +32,8 @@ import (
 
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/328088/Queues#Queues-QueueTree
-// https://wiki.mikrotik.com/Manual:Queue#Queue_Tree
+// https://manual.mikrotik.com/docs/cli-reference/queue/tree/
+// https://manual.mikrotik.com/docs/firewall-and-quality-of-service/queues/queue-tree/
 func ResourceQueueTree() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/queue/tree"),
@@ -44,7 +44,7 @@ func ResourceQueueTree() *schema.Resource {
 		"bucket_size": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "",
+			Description:      "Size of the HTB token bucket as a multiple of `max_limit`.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"burst_limit": {
@@ -88,8 +88,8 @@ func ResourceQueueTree() *schema.Resource {
 		"packet_mark": {
 			Type:     schema.TypeSet,
 			Optional: true,
-			Description: "Allows to use marked packets from `/ip firewall mangle`. Take look at this packet flow diagram. " +
-				"You need to make sure that packets are marked before the simple queues (before global-in HTB queue).",
+			Description: "Allows to use marked packets from `/ip firewall mangle`. `no-mark` takes the packets that have no " +
+				"packet mark. Leave it empty on a queue that has child queues.",
 			Elem: &schema.Schema{
 				Type: schema.TypeString,
 			},

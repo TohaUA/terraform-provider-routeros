@@ -17,7 +17,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/User+Manager#UserManager-UserGroups
+// https://manual.mikrotik.com/docs/cli-reference/user-manager/user/group/
 func ResourceUserManagerUserGroup() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/user-manager/user/group"),

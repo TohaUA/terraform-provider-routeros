@@ -1,9 +1,32 @@
+---
+page_title: "Install a package"
+---
+
 # Install package
 
-The original example package installation is available in the [Schwitzd](https://github.com/Schwitzd/IaC-HomeRouter/blob/main/container_backend.tf) repository.
+RouterOS can download and install an extra package itself, see
+[Packages](https://manual.mikrotik.com/docs/getting-started/installation-and-upgrade/packages/) in the manual. This example is
+for a router without access to the MikroTik server: it downloads the package on the computer that runs Terraform, uploads it
+and reboots the router.
+
+The original example is in the [Schwitzd](https://github.com/Schwitzd/IaC-HomeRouter/blob/main/container_backend.tf) repository.
 
 ## Example
 ```terraform
+variable "router_ip" {
+  type = string
+}
+
+locals {
+  router_user         = "admin"
+  router_ssh_key      = "~/.ssh/id_ed25519"
+  system_architecture = "arm64"  # architecture-name in /system/resource/print
+  system_version      = "7.25.3" # The package must have the version of the installed RouterOS.
+
+  # For x86 and CHR, the architecture is "x86" and the file name has none: container-7.25.3.npk
+  container_npk_name = "container-${local.system_version}-${local.system_architecture}.npk"
+}
+
 resource "null_resource" "download_container_npk" {
   provisioner "local-exec" {
     command = <<EOT
@@ -18,12 +41,12 @@ resource "null_resource" "upload_container_npk" {
     command = "scp -i ${local.router_ssh_key} \"/tmp/routeros_packages/${local.container_npk_name}\" ${local.router_user}@${var.router_ip}:/${local.container_npk_name}"
   }
 
-  depends_on = [ null_resource.download_container_npk ]
+  depends_on = [null_resource.download_container_npk]
 }
 
 resource "null_resource" "install_container_npk" {
   provisioner "local-exec" {
-      command = <<EOT
+    command = <<EOT
         ssh -i ${local.router_ssh_key} ${local.router_user}@${var.router_ip} '/system reboot'; sleep 3
         until ssh -i ${local.router_ssh_key} -o ConnectTimeout=2 ${local.router_user}@${var.router_ip} ':put True' 2> /dev/null
         do
@@ -33,9 +56,11 @@ resource "null_resource" "install_container_npk" {
       EOT
   }
 
-  depends_on = [ null_resource.upload_container_npk ]
+  depends_on = [null_resource.upload_container_npk]
 }
 ```
+
+Save this script as `helper/download_routeros_packages.sh`:
 
 ```shell
 #!/bin/bash
@@ -58,7 +83,7 @@ EXTRACT_PATH="/tmp/routeros_packages"
 
 # Download the package
 echo "Downloading package from: ${FULL_URL}"
-curl -o "${DOWNLOAD_PATH}" "${FULL_URL}"
+curl -fL -o "${DOWNLOAD_PATH}" "${FULL_URL}"
 
 # Verify download
 if [ $? -ne 0 ]; then

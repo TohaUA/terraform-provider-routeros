@@ -22,7 +22,7 @@ resource "routeros_interface_bridge_settings" "settings" {
 
 - `bridge_fast_forward_bytes` (Number) Shows byte count forwarded by Bridge Fast Forward.
 - `bridge_fast_forward_packets` (Number) Shows packet count forwarded by Bridge Fast Forward.
-- `bridge_fast_path_active` (Boolean) Shows whether a bridge FastPath is active globally, FastPatch status per bridge interface is not displayed.
+- `bridge_fast_path_active` (Boolean) Shows whether a bridge FastPath is active globally, FastPath status per bridge interface is not displayed.
 - `bridge_fast_path_bytes` (Number) Shows byte count forwarded by Bridge Fast Path.
 - `bridge_fast_path_packets` (Number) Shows packet count forwarded by Bridge FastPath.
 - `id` (String) The ID of this resource.

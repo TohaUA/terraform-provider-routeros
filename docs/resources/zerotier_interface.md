@@ -3,6 +3,17 @@
 
 ## Example Usage
 ```terraform
+terraform {
+  required_providers {
+    routeros = {
+      source = "TohaUA/routeros"
+    }
+    zerotier = {
+      source = "zerotier/zerotier"
+    }
+  }
+}
+
 resource "zerotier_identity" "identity" {}
 
 resource "zerotier_network" "network" {
@@ -48,7 +59,7 @@ resource "routeros_zerotier_interface" "zerotier1" {
 ### Optional
 
 - `allow_default` (Boolean) An option to override the default route.
-- `allow_global` (Boolean) An option to allow overlapping public IP space by the ZeroTier routes. .
+- `allow_global` (Boolean) An option to allow overlapping public IP space by the ZeroTier routes.
 - `allow_managed` (Boolean) An option to allow assignment of managed IPs.
 - `arp_timeout` (String) ARP timeout is time how long ARP record is kept in ARP table after no packets are received from IP. Value auto equals to the value of arp-timeout in IP/Settings, default is 30s. Can use postfix `ms`, `s`, `m`, `h`, `d` for milliseconds, seconds, minutes, hours or days. If no postfix is set then seconds (s) is used.
 - `comment` (String)
@@ -58,10 +69,10 @@ resource "routeros_zerotier_interface" "zerotier1" {
 ### Read-Only
 
 - `bridge` (Boolean) A flag whether the ZeroTier interface is bridged.
-- `dhcp` (Boolean) A flag whether the ZeroTier interface obtained an IP address.
+- `dhcp` (Boolean) A flag whether DHCP is enabled on the ZeroTier interface.
 - `id` (String) The ID of this resource.
 - `mac_address` (String) Current mac address.
-- `mtu` (Number) Layer2 Maximum transmission unit. [See](https://wiki.mikrotik.com/wiki/Maximum_Transmission_Unit_on_RouterBoards).
+- `mtu` (Number) Layer2 Maximum transmission unit. [See](https://manual.mikrotik.com/docs/hardware/mtu-in-routeros/).
 - `network_name` (String) The ZeroTier network name.
 - `running` (Boolean)
 - `status` (String) The status of the ZeroTier connection.

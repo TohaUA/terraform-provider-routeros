@@ -25,7 +25,7 @@ func DatasourceApps() *schema.Resource {
 		"data": {Type: schema.TypeList, Computed: true, Sensitive: true, Elem: &schema.Resource{Schema: fields}, Description: "Catalog and custom Apps, including sensitive composition and environment values."},
 	}
 	return &schema.Resource{
-		Description: "Read App definitions and deployment status on RouterOS 7.25.1 with the container package. Reading does not start or update Apps. Returned definitions may contain secrets and are stored in Terraform state.",
+		Description: "Read App definitions and deployment status on RouterOS 7.25.1 or later with the container package. Reading does not start or update Apps. Returned definitions may contain secrets and are stored in Terraform state.",
 		Schema:      s,
 		ReadContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 			if ds := requireAPI725(m); ds.HasError() {

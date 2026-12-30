@@ -20,7 +20,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/Netwatch
+// https://manual.mikrotik.com/docs/cli-reference/tool/netwatch/
 func ResourceToolNetwatch() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/tool/netwatch"),
@@ -219,15 +219,14 @@ func ResourceToolNetwatch() *schema.Resource {
 		"http_code_min": {
 			Type:             schema.TypeInt,
 			Optional:         true,
-			Description:      "OK/fail criteria for HTTP response code.",
+			Description:      "RouterOS has no such property, so it cannot be used. RouterOS uses `http-codes` instead, which this resource does not support.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"http_code_max": {
 			Type:     schema.TypeInt,
 			Optional: true,
-			Description: "Response in the range [http-code-min , http-code-max] is a probe pass/OK; outside - a " +
-				"probe fail. See [mozilla-http-status](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status) or " +
-				"[rfc7231](https://datatracker.ietf.org/doc/html/rfc7231#section-6).",
+			Description: "RouterOS has no such property, so it cannot be used. RouterOS uses `http-codes` instead, which this " +
+				"resource does not support.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 

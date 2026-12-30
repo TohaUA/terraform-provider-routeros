@@ -18,7 +18,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/CAPsMAN
+// https://manual.mikrotik.com/docs/cli-reference/caps-man/manager/
 func ResourceCapsManManager() *schema.Resource {
 
 	resSchema := map[string]*schema.Schema{
@@ -94,7 +94,7 @@ func ResourceCapsManManager() *schema.Resource {
 }
 */
 
-// https://wiki.mikrotik.com/wiki/Manual:Simple_CAPsMAN_setup
+// https://manual.mikrotik.com/docs/wireless/abgn/capsman/ap-controller-capsman/#how-a-cap-connects-to-capsman
 func ResourceCapsManManagerInterface() *schema.Resource {
 
 	resSchema := map[string]*schema.Schema{
@@ -137,7 +137,7 @@ func ResourceCapsManManagerInterface() *schema.Resource {
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/CAPsMAN
+// https://manual.mikrotik.com/docs/cli-reference/caps-man/aaa/
 func ResourceCapsManAaa() *schema.Resource {
 
 	resSchema := map[string]*schema.Schema{
@@ -149,7 +149,7 @@ func ResourceCapsManAaa() *schema.Resource {
 			Optional: true,
 			Default:  "mac:ssid",
 			Description: "Format of how the 'called-id' identifier will be passed to RADIUS. When configuring radius " +
-				"server clients, you can specify 'called-id' in order to separate multiple entires.",
+				"server clients, you can specify 'called-id' in order to separate multiple entries.",
 			ValidateFunc: validation.StringInSlice([]string{"mac", "mac:ssid", "ssid"}, false),
 		},
 		"interim_update": {

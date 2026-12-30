@@ -1,3 +1,7 @@
+---
+page_title: "One Terraform state per router"
+---
+
 # One Terraform state per router
 
 Use one Terraform root and one state key for each independently managed router.
@@ -22,11 +26,12 @@ endpoint. Both roots use the same S3 bucket with distinct keys.
 | `branch-a` | `https://branch-a.example` | `routers/branch-a/terraform.tfstate` |
 | `branch-b` | `https://branch-b.example` | `routers/branch-b/terraform.tfstate` |
 
-[Example files](../../examples/one-state-per-router)
+[Example files](https://github.com/TohaUA/terraform-provider-routeros/tree/main/examples/one-state-per-router)
 
 Replace the example bucket, region, endpoints, and monitoring addresses.
-Install the pinned fork version through the
-[filesystem mirror](https://github.com/TohaUA/terraform-provider-routeros#installing-the-fork).
+Each root pins the provider version, and `terraform init` downloads it from the Terraform Registry.
+To try a new version on one router first, change the pin in its root only.
+[Installing the provider](https://github.com/TohaUA/terraform-provider-routeros#installing-the-provider)
 The bucket must exist before initialization. Configure backend credentials
 separately from the RouterOS credentials. The example enables S3 lockfiles with
 `use_lockfile = true`. Give each run access to its own state and lock objects.
@@ -37,7 +42,7 @@ its endpoint and confirm lockfile behavior on that backend before relying on it.
 ## Roll out a shared change
 
 Load branch A's `ROS_PASSWORD` into the environment for its Terraform run.
-Set `ROS_CA_CERTIFICATE` to the CA bundle if the server uses a private issuer.
+Set `ROS_CA_CERTIFICATE` to the path of the CA bundle if the server uses a private issuer.
 Run the following commands from the repository root, reviewing the plan before applying.
 
 ```sh

@@ -3,17 +3,31 @@
 
 ## Example Usage
 ```terraform
+variable "snmp_authentication_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
+variable "snmp_encryption_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
 resource "routeros_snmp_community" "test" {
-  authentication_password = "authpasswd"
-  authentication_protocol = "SHA256" # SHA-2 requires RouterOS 7.25.1+.
-  comment                 = "Comment"
-  disabled                = true
-  encryption_password     = "encpassword"
-  encryption_protocol     = "DES"
-  name                    = "private"
-  read_access             = true
-  security                = "private"
-  write_access            = true
+  authentication_password            = var.snmp_authentication_password
+  authentication_password_wo_version = 1
+  authentication_protocol            = "SHA256" # SHA-2 requires RouterOS 7.25.1+.
+  comment                            = "Comment"
+  disabled                           = true
+  encryption_password                = var.snmp_encryption_password
+  encryption_password_wo_version     = 1
+  encryption_protocol                = "DES"
+  name                               = "private"
+  read_access                        = true
+  security                           = "private"
+  write_access                       = true
 }
 
 resource "routeros_snmp_community" "mything" {
@@ -38,7 +52,7 @@ resource "routeros_snmp_community" "mything" {
 - `disabled` (Boolean)
 - `encryption_password` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The password used for encryption (SNMPv3). This is a write-only attribute (not stored in plan or state); increment `encryption_password_wo_version` to update it.
 - `encryption_password_wo_version` (Number) Increment this value to update the write-only `encryption_password` attribute on the router.
-- `encryption_protocol` (String) encryption protocol to be used to encrypt the communication (SNMPv3). AES (see rfc3826) available since v6.16.
+- `encryption_protocol` (String) encryption protocol to be used to encrypt the communication (SNMPv3): `DES` or `AES` (see rfc3826).
 - `name` (String) Community Name. For SNMPv1/v2c the name is the shared secret. It is not marked sensitive, because it is also the identifier of the community and logs are redacted by attribute name, so it appears in plan output, state and debug logs.
 - `read_access` (Boolean) Whether read access is enabled for this community.
 - `security` (String) Security features.

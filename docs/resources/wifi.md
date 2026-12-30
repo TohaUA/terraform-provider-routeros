@@ -46,7 +46,7 @@ resource "routeros_wifi" "wifi1" {
 - `disable_running_check` (Boolean) An option to set the running property to true if it is not disabled.
 - `disabled` (Boolean)
 - `interworking` (Map of String) Interworking inline settings.
-- `l2mtu` (Number) Layer2 Maximum transmission unit. [See](https://wiki.mikrotik.com/wiki/Maximum_Transmission_Unit_on_RouterBoards).
+- `l2mtu` (Number) Layer2 Maximum transmission unit. [See](https://manual.mikrotik.com/docs/hardware/mtu-in-routeros/).
 - `mac_address` (String) MAC address (BSSID) to use for the interface.
 - `master_interface` (String) The corresponding master interface of the virtual one.
 - `mld_interface` (String) Name of the logical MLD interface to affiliate with. Members must use the same SSID and belong to the same device. An explicit empty string unsets the affiliation.

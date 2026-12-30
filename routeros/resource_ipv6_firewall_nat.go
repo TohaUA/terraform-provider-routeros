@@ -26,7 +26,7 @@ import (
   }
 */
 
-// ResourceIPv6FirewallNat https://help.mikrotik.com/docs/display/ROS/NAT
+// ResourceIPv6FirewallNat https://manual.mikrotik.com/docs/cli-reference/ipv6/firewall/nat/
 func ResourceIPv6FirewallNat() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ipv6/firewall/nat"),
@@ -275,7 +275,7 @@ func ResourceIPv6FirewallNat() *schema.Resource {
 		"randomise_ports": {
 			Type:             schema.TypeBool,
 			Optional:         true,
-			Description:      "Randomize to which public port connections will be mapped.",
+			Description:      "RouterOS has no such property for IPv6 NAT, so it cannot be used.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"routing_mark": {
@@ -337,7 +337,7 @@ func ResourceIPv6FirewallNat() *schema.Resource {
 		"ttl": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "Matches packets TTL value.",
+			Description: "RouterOS has no `ttl` matcher for IPv6 NAT, so it cannot be used.",
 		},
 	}
 	resSchema[MetaSetUnsetFields] = firewallOptionalStringUnsetFields(resSchema)

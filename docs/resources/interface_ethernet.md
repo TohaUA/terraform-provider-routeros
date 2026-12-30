@@ -5,7 +5,8 @@
 ```terraform
 resource "routeros_interface_ethernet" "test" {
   factory_name = "sfp-sfpplus8"
-  name         = "swtich-eth0"
+  name         = "switch-eth0"
+  l2mtu        = 9000 # The router lowers an MTU that is above the L2MTU.
   mtu          = 9000
 }
 ```
@@ -15,7 +16,7 @@ resource "routeros_interface_ethernet" "test" {
 
 ### Required
 
-- `factory_name` (String) The factory name of the identifier, serves as resource identifier. Determines which interface will be updated.
+- `factory_name` (String) The factory name of the interface, serves as resource identifier. Determines which interface will be updated.
 - `name` (String) Name of the ethernet interface.
 
 ### Optional
@@ -38,7 +39,7 @@ resource "routeros_interface_ethernet" "test" {
 				RX limit is supported only on Atheros8327/QCA8337 switch-chip ports.
 - `cable_settings` (String) Changes the cable length setting (only applicable to NS DP83815/6 cards)
 - `combo_mode` (String) When auto mode is selected, the port that was first connected will establish the link. In case this link fails, the other port will try to establish a new link. If both ports are connected at the same time (e.g. after reboot), 
-				the priority will be the SFP/SFP+ port. When sfp mode is selected, the interface will only work through SFP/SFP+ cage.
+				the port that establishes the link first will be running. When sfp mode is selected, the interface will only work through SFP/SFP+ cage.
 				When copper mode is selected, the interface will only work through RJ45 Ethernet port.
 - `comment` (String)
 - `disable_running_check` (Boolean) Disable running check. If this value is set to 'no', the router automatically detects whether the NIC is connected with a device in the network or not.
@@ -46,7 +47,7 @@ resource "routeros_interface_ethernet" "test" {
 - `disabled` (Boolean)
 - `fec_mode` (String) Changes Forward Error Correction (FEC) mode for SFP28, QSFP+ and QSFP28 interfaces. Same mode should be used on both link ends, otherwise FEC mismatch could result in non-working link or even false link-ups.
 - `full_duplex` (Boolean) Defines whether the transmission of data appears in two directions simultaneously, only applies when auto-negotiation is disabled.
-- `l2mtu` (Number) Layer2 Maximum transmission unit. [See](https://wiki.mikrotik.com/wiki/Maximum_Transmission_Unit_on_RouterBoards).
+- `l2mtu` (Number) Layer2 Maximum transmission unit. [See](https://manual.mikrotik.com/docs/hardware/mtu-in-routeros/).
 - `loop_protect` (String)
 - `loop_protect_disable_time` (String)
 - `loop_protect_send_interval` (String)
@@ -54,10 +55,10 @@ resource "routeros_interface_ethernet" "test" {
 - `mdix_enable` (Boolean) Whether the MDI/X auto cross over cable correction feature is enabled for the port (Hardware specific, e.g. ether1 on RB500 can be set to yes/no. Fixed to 'yes' on other hardware.)
 - `mtu` (Number) Layer3 Maximum transmission unit
 - `poe_lldp_enabled` (Boolean) An option that enables LLDP for managing devices.
-- `poe_out` (String) PoE settings: (https://wiki.mikrotik.com/wiki/Manual:PoE-Out)
-- `poe_priority` (Number) PoE settings: (https://wiki.mikrotik.com/wiki/Manual:PoE-Out)
+- `poe_out` (String) PoE-Out mode of the port: `auto-on`, `forced-on` or `off`. [See docs](https://manual.mikrotik.com/docs/hardware/poe-out/#poe-out-modes).
+- `poe_priority` (Number) Importance of the port when the total PoE-Out limit is reached: the port with the lowest priority is powered off first. `0` is the highest priority, `99` is the lowest. [See docs](https://manual.mikrotik.com/docs/hardware/poe-out/#port-priorities).
 - `poe_voltage` (String) An option that allows us to manually control the voltage outputs on the PoE port.
-- `power_cycle_interval` (String) An options that disables PoE-Out power for 5s between the specified intervals.
+- `power_cycle_interval` (String) An option that disables PoE-Out power for 5s between the specified intervals.
 - `power_cycle_ping_address` (String) An address to monitor.
 - `power_cycle_ping_enabled` (Boolean) An option that enables ping watchdog of power cycles on the port if a host does not respond to ICMP or MAC-Telnet packets.
 - `power_cycle_ping_timeout` (String) If the host does not respond over the specified period, the PoE-Out port is switched off for 5s.
@@ -65,7 +66,7 @@ resource "routeros_interface_ethernet" "test" {
 					auto is the same as on except when auto-negotiation=yes flow control status is resolved by taking into account what other end advertises.
 - `sfp_ignore_rx_los` (Boolean) An option to ignore RX LOS (Loss of Signal) status of the SFP module.
 - `sfp_rate_select` (String) Allows to control rate select pin for SFP ports. Values: high | low
-- `sfp_shutdown_temperature` (Number) The temperature in Celsius at which the interface will be temporarily turned off due to too high detected SFP module temperature (introduced v6.48).The default value for SFP/SFP+/SFP28 interfaces is 95, and for QSFP+/QSFP28 interfaces 80 (introduced v7.6).
+- `sfp_shutdown_temperature` (Number) The temperature in Celsius at which the interface will be temporarily turned off due to too high detected SFP module temperature (introduced v6.48). The default value for SFP/SFP+/SFP28 interfaces is 95, and for QSFP+/QSFP28 interfaces 80 (introduced v7.6).
 - `speed` (String) Sets interface data transmission speed which takes effect only when ```auto_negotiation``` is disabled.
 - `tx_flow_control` (String) When set to on, the port will generate pause frames to the upstream device to temporarily stop the packet transmission. 
 					Pause frames are only generated when some routers output interface is congested and packets cannot be transmitted anymore. 

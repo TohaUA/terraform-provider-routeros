@@ -15,7 +15,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/37748767/DNS#DNS-Forwarders
+// https://manual.mikrotik.com/docs/cli-reference/ip/dns/forwarders/
 func ResourceIpDnsForwarders() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/dns/forwarders"),

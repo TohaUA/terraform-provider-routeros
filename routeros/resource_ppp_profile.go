@@ -29,8 +29,8 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/PPP+AAA#PPPAAA-UserProfiles
-// https://help.mikrotik.com/docs/spaces/ROS/pages/132350049/PPP+AAA
+// https://manual.mikrotik.com/docs/cli-reference/ppp/profile/
+// https://manual.mikrotik.com/docs/authentication-authorization-accounting/ppp-aaa/
 func ResourcePPPProfile() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ppp/profile"),
@@ -103,12 +103,12 @@ func ResourcePPPProfile() *schema.Resource {
 			Type:     schema.TypeString,
 			Optional: true,
 			Description: "Name of the IPv6 pool which will be used by dynamically created DHCPv6-PD server when " +
-				"client connects. [Read more >>](https://wiki.mikrotik.com/wiki/Manual:IPv6_PD_over_PPP)",
+				"client connects. [Read more >>](https://manual.mikrotik.com/docs/virtual-private-networks/pppoe/ipv6-pd-over-ppp/)",
 		},
 		"dhcpv6_use_radius": {
 			Type:        schema.TypeBool,
 			Optional:    true,
-			Description: "pecifies value for `use-radius` option selected for dynamically generated DHCPv6 PD servers.",
+			Description: "Specifies value for `use-radius` option selected for dynamically generated DHCPv6 PD servers.",
 		},
 		"dns_server": {
 			Type:        schema.TypeSet,
@@ -133,13 +133,13 @@ func ResourcePPPProfile() *schema.Resource {
 			Description: "Firewall  chain name for incoming packets. Specified chain gets control for each  packet " +
 				"coming from the client. The ppp chain should be manually added  and rules with " +
 				"action=jump jump-target=ppp should be added to other  relevant chains in order for this " +
-				"feature to work. For more information  look at the examples section.",
+				"feature to work.",
 		},
 		"insert_queue_before": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Specify where to place dynamic simple queue entries for static DCHP leases with rate-limit " +
-				"parameter set.",
+			Description: "Specify where to place the dynamic queue of the client in the list of simple queues: `bottom`, `first` " +
+				"or the name of a queue before which it is placed.",
 		},
 		"interface_list": {
 			Type:        schema.TypeString,
@@ -179,7 +179,7 @@ func ResourcePPPProfile() *schema.Resource {
 			Description: "Firewall  chain name for outgoing packets. The specified chain gets control for  each " +
 				"packet going to the client. The PPP chain should be manually added  and rules with " +
 				"action=jump jump-target=ppp should be added to other  relevant chains in order for this " +
-				"feature to work. For more information  look at the Examples section.",
+				"feature to work.",
 		},
 		"parent_queue": {
 			Type:        schema.TypeString,
@@ -189,7 +189,7 @@ func ResourcePPPProfile() *schema.Resource {
 		"queue_type": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "Queue types.",
+			Description: "Queue types of the dynamic queue, as `upload/download`: the first is for the traffic received from the client, the second for the traffic sent to the client.",
 		},
 		"rate_limit": {
 			Type:     schema.TypeString,
@@ -245,29 +245,36 @@ func ResourcePPPProfile() *schema.Resource {
 			Type:     schema.TypeString,
 			Optional: true,
 			Default:  "default",
-			Description: "Specifies whether to use data encryption or not. yes - enable data encryption no - " +
-				"disable data encryption default - derive this value from the interface default profile; " +
-				"same as no if this is the interface default profile require - explicitly requires " +
-				"encryption This setting does not work on OVPN and SSTP tunnels.",
+			Description: "Specifies whether to use data encryption or not. This setting does not work on OVPN and SSTP tunnels." +
+				"\n  * yes - enable data encryption;" +
+				"\n  * no - disable data encryption;" +
+				"\n  * default - derive this value from the interface default profile; same as `no` if this is the " +
+				"interface default profile;" +
+				"\n  * require - explicitly requires encryption.",
 			ValidateFunc: validation.StringInSlice([]string{"yes", "no", "default", "require"}, false),
 		},
 		"use_ipv6": {
 			Type:     schema.TypeString,
 			Optional: true,
 			Default:  "default",
-			Description: "Specifies whether to allow IPv6. By default is enabled if IPv6 package is installed. yes " +
-				"- enable IPv6 support no - disable IPv6 support default - derive this value from the " +
-				"interface default profile; same as no if this is the interface default profile require - " +
-				"explicitly requires IPv6 support.",
+			Description: "Specifies whether to allow IPv6." +
+				"\n  * yes - enable IPv6 support;" +
+				"\n  * no - disable IPv6 support;" +
+				"\n  * default - derive this value from the interface default profile; same as `no` if this is the " +
+				"interface default profile;" +
+				"\n  * require - explicitly requires IPv6 support.",
 			ValidateFunc: validation.StringInSlice([]string{"yes", "no", "default", "require"}, false),
 		},
 		"use_mpls": {
 			Type:     schema.TypeString,
 			Optional: true,
 			Default:  "default",
-			Description: "Specifies whether to allow MPLS over PPP. yes - enable MPLS support no - disable MPLS " +
-				"support default - derive this value from the interface default profile; same as no if " +
-				"this is the interface default profile require - explicitly requires MPLS support",
+			Description: "Specifies whether to allow MPLS over PPP." +
+				"\n  * yes - enable MPLS support;" +
+				"\n  * no - disable MPLS support;" +
+				"\n  * default - derive this value from the interface default profile; same as `no` if this is the " +
+				"interface default profile;" +
+				"\n  * require - explicitly requires MPLS support.",
 			ValidateFunc: validation.StringInSlice([]string{"yes", "no", "default", "require"}, false),
 		},
 		"use_upnp": {

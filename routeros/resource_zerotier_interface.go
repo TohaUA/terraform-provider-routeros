@@ -26,7 +26,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/ZeroTier#ZeroTier-Parameters
+// https://manual.mikrotik.com/docs/cli-reference/zerotier/interface/
 func ResourceZerotierInterface() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/zerotier/interface"),
@@ -42,7 +42,7 @@ func ResourceZerotierInterface() *schema.Resource {
 			Type:        schema.TypeBool,
 			Optional:    true,
 			Default:     false,
-			Description: "An option to allow overlapping public IP space by the ZeroTier routes. .",
+			Description: "An option to allow overlapping public IP space by the ZeroTier routes.",
 		},
 		"allow_managed": {
 			Type:        schema.TypeBool,
@@ -67,7 +67,7 @@ func ResourceZerotierInterface() *schema.Resource {
 		"dhcp": {
 			Type:        schema.TypeBool,
 			Computed:    true,
-			Description: "A flag whether the ZeroTier interface obtained an IP address.",
+			Description: "A flag whether DHCP is enabled on the ZeroTier interface.",
 		},
 		"instance": {
 			Type:        schema.TypeString,

@@ -4,7 +4,7 @@
 ## Example Usage
 ```terraform
 resource "routeros_interface_ethernet_switch_port_isolation" "test" {
-  name                = "ether1"
+  name                = "ether2"
   forwarding_override = "ether1"
 }
 ```
@@ -31,7 +31,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/interface/ethernet/switch/port-isolation get [print show-ids]]
-terraform import routeros_interface_ethernet_switch_port_isolation.test *1
+terraform import routeros_interface_ethernet_switch_port_isolation.test "*1"
 #Or you can import a resource using one of its attributes
 terraform import routeros_interface_ethernet_switch_port_isolation.test "name=xxx"
 ```

@@ -32,7 +32,7 @@ resource "routeros_capsman_datapath" "test_datapath" {
 
 ### Optional
 
-- `arp` (String) ARP mode. See [docs](https://wiki.mikrotik.com/wiki/Manual:IP/ARP#ARP_Modes) for info.
+- `arp` (String) ARP mode. See [docs](https://manual.mikrotik.com/docs/getting-started/networking-fundamentals/#arp-modes) for info.
 - `bridge` (String) Bridge to which particular interface should be automatically added as port. Required only when local-forwarding is not used.
 - `bridge_cost` (Number) Bridge port cost to use when adding as bridge port.
 - `bridge_horizon` (Number) Bridge horizon to use when adding as bridge port.
@@ -40,7 +40,7 @@ resource "routeros_capsman_datapath" "test_datapath" {
 - `comment` (String)
 - `interface_list` (String) Interface list name.
 - `l2mtu` (Number) Layer2 MTU size.
-- `local_forwarding` (Boolean) Controls forwarding mode. If disabled, all L2 and L3 data will be forwarded to CAPsMAN, and further forwarding decisions will be made only then. See [docs](https://wiki.mikrotik.com/wiki/Manual:CAPsMAN#Local_Forwarding_Mode) for info.
+- `local_forwarding` (Boolean) Controls forwarding mode. If disabled, all L2 and L3 data will be forwarded to CAPsMAN, and further forwarding decisions will be made only then. See [docs](https://manual.mikrotik.com/docs/wireless/abgn/capsman/ap-controller-capsman/#client-traffic-local-or-manager-forwarding) for info.
 - `mtu` (Number) MTU size.
 - `openflow_switch` (String) OpenFlow switch to add interface to, as port when enabled.
 - `vlan_id` (Number) VLAN ID to assign to interface if vlan-mode enables use of VLAN tagging.

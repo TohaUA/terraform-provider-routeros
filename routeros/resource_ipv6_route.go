@@ -5,7 +5,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
 
-// ResourceIPv6Route https://help.mikrotik.com/docs/display/ROS/IP+Routing
+// ResourceIPv6Route https://manual.mikrotik.com/docs/cli-reference/ipv6/route/
 func ResourceIPv6Route() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ipv6/route"),

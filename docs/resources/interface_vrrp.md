@@ -45,7 +45,7 @@ resource "routeros_interface_vrrp" "interface_vrrp" {
 - `password_wo_version` (Number) Increment this value to update the write-only `password` attribute on the router.
 - `preemption_mode` (Boolean) Whether the master node always has the priority. When set to `no` the backup node will not be elected to be a master until the current master fails, even if the backup node has higher priority than the current master. This setting is ignored if the owner router becomes available
 - `priority` (Number) Priority of VRRP node used in Master election algorithm. A higher number means higher priority. `255` is reserved for the router that owns VR IP and `0` is reserved for the Master router to indicate that it is releasing responsibility.
-- `remote_address` (String) Specifies the remote address of the other VRRP router for syncing connection tracking. If not set, the system autodetects the remote address via VRRP. The remote address is used only if `sync_connection_tracking = true`.Sync connection tracking uses UDP port 8275.
+- `remote_address` (String) Specifies the remote address of the other VRRP router for syncing connection tracking. If not set, the system autodetects the remote address via VRRP. The remote address is used only if `sync_connection_tracking = true`. Sync connection tracking uses UDP port 8275.
 - `sync_connection_tracking` (Boolean) Synchronize connection tracking entries from Master to Backup device.
 - `v3_protocol` (String) A protocol that will be used by VRRPv3. Valid only if the version is 3.
 - `version` (Number) Which VRRP version to use.
@@ -56,7 +56,7 @@ resource "routeros_interface_vrrp" "interface_vrrp" {
 - `id` (String) The ID of this resource.
 - `invalid` (Boolean)
 - `mac_address` (String) Current mac address.
-- `mtu` (Number) Layer2 Maximum transmission unit. [See](https://wiki.mikrotik.com/wiki/Maximum_Transmission_Unit_on_RouterBoards).
+- `mtu` (Number) Layer2 Maximum transmission unit. [See](https://manual.mikrotik.com/docs/hardware/mtu-in-routeros/).
 - `running` (Boolean)
 
 ## Import

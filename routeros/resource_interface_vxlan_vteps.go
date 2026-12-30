@@ -14,7 +14,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/100007937/VXLAN#VXLAN-Forwardingtable
+// https://manual.mikrotik.com/docs/cli-reference/interface/vxlan/vteps/
 func ResourceInterfaceVxlanVteps() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/vxlan/vteps"),

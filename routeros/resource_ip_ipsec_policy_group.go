@@ -12,7 +12,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/IPsec#IPsec-Groups
+// https://manual.mikrotik.com/docs/cli-reference/ip/ipsec/policy/group/
 func ResourceIpIpsecPolicyGroup() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath:   PropResourcePath("/ip/ipsec/policy/group"),
@@ -25,7 +25,7 @@ func ResourceIpIpsecPolicyGroup() *schema.Resource {
 			Optional:    true,
 			Description: "Interface associated with the IPsec policy group. Requires RouterOS 7.25.1 or later.",
 		},
-		KeyName:    PropName(""),
+		KeyName:    PropName("Name of the policy group."),
 		KeyComment: PropCommentRw,
 	}
 

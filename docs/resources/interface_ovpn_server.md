@@ -3,6 +3,12 @@
 
 ## Example Usage
 ```terraform
+resource "routeros_ovpn_server" "server" {
+  name        = "site-ovpn"
+  certificate = "OpenVPN-Server-Certificate" # A certificate on the router, with its private key.
+}
+
+# Create the server instance before its static interfaces.
 resource "routeros_interface_ovpn_server" "user1" {
   name       = "ovpn-in1"
   user       = "user1"
@@ -28,7 +34,7 @@ resource "routeros_interface_ovpn_server" "user1" {
 - `client_address` (String) The address of the remote side.
 - `encoding` (String) Encryption characteristics.
 - `id` (String) The ID of this resource.
-- `mtu` (Number) Layer2 Maximum transmission unit. [See](https://wiki.mikrotik.com/wiki/Maximum_Transmission_Unit_on_RouterBoards).
+- `mtu` (Number) Layer2 Maximum transmission unit. [See](https://manual.mikrotik.com/docs/hardware/mtu-in-routeros/).
 - `running` (Boolean)
 - `uptime` (String) Connection uptime.
 
@@ -37,7 +43,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/interface/ovpn-server get [print show-ids]]
-terraform import routeros_interface_ovpn_server.user1 *29
+terraform import routeros_interface_ovpn_server.user1 "*29"
 #Or you can import a resource using one of its attributes
 terraform import routeros_interface_ovpn_server.user1 "name=xxx"
 ```

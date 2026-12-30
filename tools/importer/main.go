@@ -28,8 +28,8 @@ var (
 	providerTemplate = `terraform {
   required_providers {
     routeros = {
-      source  = "terraform-routeros/routeros"
-      version = "~> 1"
+      source  = "TohaUA/routeros"
+      version = "~> 2"
     }
   }
 }
@@ -37,14 +37,14 @@ var (
 provider "routeros" {
   hosturl  = %s
   username = %s
-  # password       = "" # env ROS_PASSWORD or MIKROTIK_PASSWORD
-  # ca_certificate = "/path/to/ca/certificate.pem" # env ROS_CA_CERTIFICATE or MIKROTIK_CA_CERTIFICATE
+  # password       = "" # env ROS_PASSWORD
+  # ca_certificate = "/path/to/ca/certificate.pem" # env ROS_CA_CERTIFICATE
 }
 
 `
 
 	importTemplate = `import {
-  to = "%v.%v"
+  to = %v.%v
   id = %s
 }
 `

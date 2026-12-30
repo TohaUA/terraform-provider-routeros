@@ -21,7 +21,7 @@ resource "routeros_interface_bridge_port" "bridge_port" {
 ### Optional
 
 - `auto_isolate` (Boolean) When enabled, prevents a port moving from discarding into forwarding state if no BPDUs are received from the neighboring bridge. The port will change into a forwarding state only when a BPDU is received. This property only has an effect when protocol-mode is set to rstp or mstp and edge is set to no.
-- `bpdu_guard` (Boolean) This property has no effect when protocol-mode is set to none.
+- `bpdu_guard` (Boolean) Puts the port into a disabled role when it receives a BPDU, and keeps it there until it is manually disabled and enabled again. This property has no effect when protocol-mode is set to none.
 - `broadcast_flood` (Boolean) When enabled, bridge floods broadcast traffic to all bridge egress ports. When disabled, drops broadcast traffic on egress ports.
 - `comment` (String)
 - `disabled` (Boolean)
@@ -36,12 +36,12 @@ resource "routeros_interface_bridge_port" "bridge_port" {
 - `multicast_router` (String) Changes the state of a bridge port whether IGMP membership reports are going to be forwarded to this port.
 - `mvrp_applicant_state` (String) MVRP applicant options (available since RouterOS 7.15): - non-participant - port does not send any MRP messages; - normal-participant - port participates normally in MRP exchanges.
 - `mvrp_registrar_state` (String) MVRP registrar options (available since RouterOS 7.15): - fixed - port ignores all MRP messages, and remains Registered (IN) in all configured vlans. - normal - port receives MRP messages and handles them according to the standard.
-- `path_cost` (String) Path cost to the interface, used by STP to determine the "best" path, used by MSTP todetermine "best" path between regions. This property has no effect when protocol-mode is set to none.
+- `path_cost` (String) Path cost to the interface, used by STP to determine the "best" path, used by MSTP to determine "best" path between regions. This property has no effect when protocol-mode is set to none.
 - `point_to_point` (String) Specifies if a bridge port is connected to a bridge using a point-to-point link for faster convergence in case of failure. This property has no effect when protocol-mode is set to none.
 - `priority` (String) The priority of the interface, used by STP to determine the root port, used by MSTP to determine root port between regions.
-- `pvid` (Number) ort VLAN ID (pvid) specifies which VLAN the untagged ingress traffic is assigned to. This property only has effect when vlan-filtering is set to yes.
-- `restricted_role` (Boolean) Enable the restricted role on a port, used by STP to forbid a port becoming a root port. This property only has effect when protocol-mode is set to mstp.
-- `restricted_tcn` (Boolean) Disable topology change notification (TCN) sending on a port, used by STP to forbid network topology changes to propagate. This property only has effect when protocol-mode is set to mstp.
+- `pvid` (Number) Port VLAN ID (pvid) specifies which VLAN the untagged ingress traffic is assigned to. This property only has effect when vlan-filtering is set to yes.
+- `restricted_role` (Boolean) Enable the restricted role on a port, used by STP to forbid a port becoming a root port. This property only has effect when protocol-mode is set to stp, rstp or mstp.
+- `restricted_tcn` (Boolean) Disable topology change notification (TCN) sending on a port, used by STP to forbid network topology changes to propagate. This property only has effect when protocol-mode is set to stp, rstp or mstp.
 - `tag_stacking` (Boolean) Forces all packets to be treated as untagged packets. Packets on ingress port will be tagged with another VLAN tag regardless if a VLAN tag already exists, packets will be tagged with a VLAN ID that matches the pvid value and will use EtherType that is specified in ether-type. This property only has effect when vlan-filtering is set to yes.
 - `trusted` (Boolean) When enabled, it allows to forward DHCP packets towards DHCP server through this port. Mainly used to limit unauthorized servers to provide malicious information for users. This property only has effect when dhcp-snooping is set to yes.
 - `trusted_arp` (Boolean) RouterOS `trusted-arp` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
@@ -85,5 +85,5 @@ Import is supported using the following syntax:
 #The command for the terminal is -> :put [/interface/bridge/port get [print show-ids]]
 terraform import routeros_interface_bridge_port.bridge_port "*0"
 #Or you can import a resource using one of its attributes
-terraform import routeros_interface_bridge_port.bridge_port "name=xxx"
+terraform import routeros_interface_bridge_port.bridge_port "interface=ether5"
 ```

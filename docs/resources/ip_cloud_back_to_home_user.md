@@ -7,7 +7,7 @@ Manage `/ip/cloud/back-to-home-user`. Requires RouterOS 7.25.1 or later and the 
 resource "routeros_ip_cloud_back_to_home_user" "example" {
   name                   = "mobile-user"
   client_dns             = "192.0.2.53"
-  client_allowed_address = "192.0.2.0/24"
+  client_allowed_address = ["192.0.2.0/24"]
   allow_lan              = true
 }
 ```
@@ -39,4 +39,12 @@ resource "routeros_ip_cloud_back_to_home_user" "example" {
 - `file_access_token` (String, Sensitive) RouterOS `file-access-token` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
 - `id` (String) The ID of this resource.
 
-
+## Import
+Import is supported using the following syntax:
+```shell
+#The ID can be found via API or the terminal
+#The command for the terminal is -> :put [/ip/cloud/back-to-home-user get [print show-ids]]
+terraform import routeros_ip_cloud_back_to_home_user.example "*1"
+#Or you can import a resource using one of its attributes
+terraform import routeros_ip_cloud_back_to_home_user.example "name=mobile-user"
+```

@@ -30,7 +30,7 @@ resource "routeros_ip_ssh_server" "test" {
   * yes - a password login is always accepted;
   * yes-if-no-key - a password login is accepted only for users that have no public key configured (the default).
 - `publickey_authentication_options` (String) Sets public key authentication options.
-The touch-required option causes public key authentication using a FIDO authenticator algorithm to always require the signature to attest that a physically present user explicitlyconfirmed the authentication (usually by touching the authenticator).
+The touch-required option causes public key authentication using a FIDO authenticator algorithm to always require the signature to attest that a physically present user explicitly confirmed the authentication (usually by touching the authenticator).
 The verify-required option requires a FIDO key signature attest that the user was verified, e.g. via a PIN.
 - `strong_crypto` (Boolean) Use stronger encryption.
 

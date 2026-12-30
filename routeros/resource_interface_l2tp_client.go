@@ -31,7 +31,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/2031631/L2TP#L2TP-L2TPClient
+// https://manual.mikrotik.com/docs/cli-reference/interface/l2tp-client/
 func ResourceInterfaceL2tpClient() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/l2tp-client"),
@@ -56,8 +56,8 @@ func ResourceInterfaceL2tpClient() *schema.Resource {
 		"connect_to": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Remote address of L2TP server (if the address is in VRF table, VRF should be specified)" +
-				" `/interface l2tp-client`\n`add connect-to=192.168.88.1@vrf1 name=l2tp-out1 user=l2tp-client`.",
+			Description: "Remote address of L2TP server. If the address is in a VRF table, the VRF should be specified, for example " +
+				"`192.168.88.1@vrf1`.",
 		},
 		KeyComment: PropCommentRw,
 		"default_route_distance": {
@@ -154,7 +154,7 @@ func ResourceInterfaceL2tpClient() *schema.Resource {
 		"random_source_port": {
 			Type:             schema.TypeBool,
 			Optional:         true,
-			Description:      "",
+			Description:      "Whether to randomize the source port for L2TP connections.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		KeyRunning: PropRunningRo,

@@ -10,7 +10,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/Cloud#Cloud-Advanced
+// https://manual.mikrotik.com/docs/cli-reference/ip/cloud/advanced/
 func ResourceIpCloudAdvanced() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/cloud/advanced"),

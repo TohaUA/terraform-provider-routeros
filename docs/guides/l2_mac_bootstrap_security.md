@@ -1,3 +1,7 @@
+---
+page_title: "Layer-2 MAC bootstrap security and two-stage workflow"
+---
+
 # Layer-2 MAC bootstrap security and two-stage workflow
 
 A new router may have no IP address, so the provider cannot reach it. The bootstrap uses layer 2 once to change that: it
@@ -15,8 +19,8 @@ Use it only on a **trusted, isolated segment**: one cable between the computer a
   certificate fingerprint. A host on the segment can read and change them.
 - **Nothing proves that the other side is the router.** Another host can answer for its MAC address, and MNDP answers can be
   forged. A fingerprint that came over layer 2 is only as trustworthy as the segment.
-- **An explicit opt-in is needed.** Without `allow_insecure_l2 = true` (`--allow-insecure-l2`) nothing is sent. With it, every
-  plan and every run shows a warning.
+- **An explicit opt-in is needed.** Without `allow_insecure_l2 = true` (`--allow-insecure-l2`) the bootstrap sends nothing.
+  With it, every plan and every run shows a warning. The discovery needs no opt-in.
 - **The bootstrap script contains no secrets.** It creates no users and sets no passwords or keys. The router generates the
   private key of the certificate and keeps it.
 - **The password is a write-only argument.** Terraform stores it neither in the plan nor in the state. The logs do not
@@ -83,7 +87,7 @@ terraform {
   required_version = ">= 1.11.0"
   required_providers {
     routeros = {
-      source = "terraform-routeros/routeros"
+      source = "TohaUA/routeros"
     }
   }
 }
@@ -156,7 +160,8 @@ go build ./cmd/routeros-macboot
 ```
 
 It reads the router password from `ROS_PASSWORD`. If the variable is not set, it asks for the password. An empty password is
-allowed. `./routeros-macboot shell` opens a terminal on the router to look for problems.
+allowed. `./routeros-macboot shell` opens a terminal on the router to look for problems. It also needs `--interface`, `--mac`
+and `--allow-insecure-l2`.
 
 ## Stage 2: configuration over TLS and layer-2 lockdown
 
@@ -169,7 +174,7 @@ terraform {
   required_version = ">= 1.11.0"
   required_providers {
     routeros = {
-      source = "terraform-routeros/routeros"
+      source = "TohaUA/routeros"
     }
   }
 }

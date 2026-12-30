@@ -18,7 +18,7 @@ import (
   }
 */
 
-// ResourceIPFirewallAddrList https://wiki.mikrotik.com/wiki/Manual:IP/Firewall/Address_list
+// ResourceIPFirewallAddrList https://manual.mikrotik.com/docs/cli-reference/ip/firewall/address-list/
 func ResourceIPFirewallAddrList() *schema.Resource {
 	var reIPv4Range = regexp.MustCompile(`(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\s*-\s*(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})`)
 

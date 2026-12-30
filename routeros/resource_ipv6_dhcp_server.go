@@ -25,7 +25,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/DHCP#DHCP-DHCPv6Server
+// https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-server/
 func ResourceIpv6DhcpServer() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ipv6/dhcp-server"),
@@ -102,7 +102,7 @@ func ResourceIpv6DhcpServer() *schema.Resource {
 		"insert_queue_before": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Specify where to place dynamic simple queue entries for static DCHP leases with a " +
+			Description: "Specify where to place dynamic simple queue entries for static DHCP leases with a " +
 				"rate-limit parameter set.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 			ValidateFunc:     validation.StringInSlice([]string{"bottom", "first"}, false),
@@ -129,7 +129,7 @@ func ResourceIpv6DhcpServer() *schema.Resource {
 		"preference": {
 			Type:             schema.TypeInt,
 			Optional:         true,
-			Description:      "",
+			Description:      "Preference value sent in Advertise messages. Clients prefer the server with the highest value.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"prefix_pool": {
@@ -143,7 +143,7 @@ func ResourceIpv6DhcpServer() *schema.Resource {
 		"rapid_commit": {
 			Type:             schema.TypeBool,
 			Optional:         true,
-			Description:      "",
+			Description:      "Whether to answer a Solicit message that asks for Rapid Commit directly with a Reply (two-message exchange). When it is disabled, the server always answers with an Advertise first.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"route_distance": {

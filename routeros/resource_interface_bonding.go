@@ -33,7 +33,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/Bonding#Bonding-PropertyDescription
+// https://manual.mikrotik.com/docs/cli-reference/interface/bonding/
 func ResourceInterfaceBonding() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/bonding"),
@@ -43,12 +43,11 @@ func ResourceInterfaceBonding() *schema.Resource {
 			Type:     schema.TypeString,
 			Optional: true,
 			Default:  "enabled",
-			Description: "Address Resolution Protocol for the interface. disabled - the interface will not use ARP " +
-				"enabled - the interface will use ARP proxy-arp - the interface will use the ARP proxy " +
-				"feature reply-only -the interface will only reply to requests originated from matching " +
-				"IPaddress/MAC address combinations which are entered as static entries inthe '/ip " +
-				"arp' table. No dynamic entries will be automatically stored inthe '/ip arp' table. " +
-				"Therefore for communications to be successful, avalid static entry must already exist.",
+			Description: "Address Resolution Protocol for the interface.\n  * disabled - the interface will not use ARP\n  * enabled - " +
+				"the interface will use ARP\n  * proxy-arp - the interface will use the ARP proxy feature\n  * reply-only - " +
+				"the interface will only reply to requests originated from matching IP address/MAC address combinations " +
+				"which are entered as static entries in the '/ip arp' table. No dynamic entries will be automatically stored " +
+				"in the '/ip arp' table. Therefore for communications to be successful, a valid static entry must already exist.",
 			ValidateFunc: validation.StringInSlice([]string{"disabled", "enabled", "proxy-arp", "reply-only"}, false),
 		},
 		"arp_interval": {
@@ -79,10 +78,10 @@ func ResourceInterfaceBonding() *schema.Resource {
 		"forced_mac_address": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Bydefault, the bonding interface will use the MAC address of the firstselected slave " +
-				"interface. This property allows to configure static MACaddress for the bond interface " +
-				"(all zeros, broadcast or multicastaddresses will not apply). RouterOS will " +
-				"automatically change the MACaddress for slave interfaces and it will be visible in " +
+			Description: "By default, the bonding interface will use the MAC address of the first selected slave " +
+				"interface. This property allows to configure static MAC address for the bond interface " +
+				"(all zeros, broadcast or multicast addresses will not apply). RouterOS will " +
+				"automatically change the MAC address for slave interfaces and it will be visible in " +
 				"/interface ethernet configuration export.",
 		},
 		"lacp_mode": {
@@ -100,16 +99,16 @@ func ResourceInterfaceBonding() *schema.Resource {
 			Type:     schema.TypeString,
 			Optional: true,
 			Default:  "30secs",
-			Description: "LinkAggregation Control Protocol rate specifies how often to exchange withLACPDUs " +
-				"between bonding peers. Used to determine whether a link is up orother changes have " +
-				"occurred in the network. LACP tries to adapt tothese changes providing failover.",
+			Description: "Link Aggregation Control Protocol rate specifies how often to exchange LACPDUs " +
+				"between bonding peers. Used to determine whether a link is up or other changes have " +
+				"occurred in the network. LACP tries to adapt to these changes providing failover.",
 			ValidateFunc: validation.StringInSlice([]string{"1sec", "30secs"}, false),
 		},
 		"lacp_user_key": {
 			Type:     schema.TypeInt,
 			Optional: true,
-			Description: "Specifiesthe upper 10 bits of the port key. The lower 6 bits are automatically" +
-				"assigned based on individual port link speed and duplex. The setting isavailable only " +
+			Description: "Specifies the upper 10 bits of the port key. The lower 6 bits are automatically assigned " +
+				"based on individual port link speed and duplex. The setting is available only " +
 				"since RouterOS v7.3.",
 			ValidateFunc: validation.IntBetween(0, 1023),
 		},
@@ -142,30 +141,30 @@ func ResourceInterfaceBonding() *schema.Resource {
 		"mlag_id": {
 			Type:     schema.TypeInt,
 			Optional: true,
-			Description: "ChangesMLAG ID for bonding interface. The same MLAG ID should be used on bothpeer " +
-				"devices to successfully create a single MLAG. See more details on MLAG .",
+			Description: "Changes MLAG ID for bonding interface. The same MLAG ID should be used on both peer " +
+				"devices to successfully create a single MLAG.",
 			ValidateFunc: validation.IntAtLeast(0),
 		},
 		"mode": {
 			Type:     schema.TypeString,
 			Optional: true,
 			Default:  "balance-rr",
-			Description: "Specifies one of the bonding policies:\n  * 802.3ad -IEEE 802.3ad dynamic link aggregation. " +
-				"In this mode, the interfaces areaggregated in a group where each slave shares the same " +
-				"speed. Itprovides fault tolerance and load balancing. Slave selection foroutgoing " +
-				"traffic is done according to the transmit-hash-policy\n  * active-backup - provides " +
+			Description: "Specifies one of the bonding policies:\n  * 802.3ad - IEEE 802.3ad dynamic link aggregation. " +
+				"In this mode, the interfaces are aggregated in a group where each slave shares the same " +
+				"speed. It provides fault tolerance and load balancing. Slave selection for outgoing " +
+				"traffic is done according to the transmit-hash-policy.\n  * active-backup - provides " +
 				"link backup. Only one slave can be active at a time. Another slave only becomes active, " +
 				"if the first one fails.\n  * balance-alb - adaptive load balancing. The same as " +
 				"balance-tlb but received traffic is also balanced. The device driver should have support " +
-				"for changing it's MAC address.\n  * balance-rr -round-robin load balancing. Slaves in " +
-				"a bonding interface will transmitand receive data in sequential order. It provides " +
-				"load balancing andfault tolerance.\n  * balance-tlb -Outgoing traffic is " +
-				"distributed according to the current load on eachslave. Incoming traffic is not " +
-				"balanced and is received by the currentslave. If receiving slave fails, then another " +
-				"slave takes the MACaddress of the failed slave.\n  * balance-xor - Transmit based on " +
+				"for changing its MAC address.\n  * balance-rr - round-robin load balancing. Slaves in " +
+				"a bonding interface will transmit and receive data in sequential order. It provides " +
+				"load balancing and fault tolerance.\n  * balance-tlb - Outgoing traffic is " +
+				"distributed according to the current load on each slave. Incoming traffic is not " +
+				"balanced and is received by the current slave. If receiving slave fails, then another " +
+				"slave takes the MAC address of the failed slave.\n  * balance-xor - Transmit based on " +
 				"the selected transmit-hash-policy. This mode provides load balancing and fault " +
-				"tolerance.\n  * broadcast -Broadcasts the same data on all interfaces at once. This " +
-				"provides faulttolerance but slows down traffic throughput on some slow machines.",
+				"tolerance.\n  * broadcast - Broadcasts the same data on all interfaces at once. This " +
+				"provides fault tolerance but slows down traffic throughput on some slow machines.",
 			ValidateFunc: validation.StringInSlice(
 				[]string{
 					"802.3ad",
@@ -183,8 +182,8 @@ func ResourceInterfaceBonding() *schema.Resource {
 			Type:     schema.TypeInt,
 			Optional: true,
 			Default:  1500,
-			Description: "MaximumTransmit Unit in bytes. Must be smaller or equal to the smallest L2MTUvalue " +
-				"of a bonding slave. L2MTU of a bonding interface is determined bythe lowest L2MTU " +
+			Description: "Maximum Transmit Unit in bytes. Must be smaller or equal to the smallest L2MTU value " +
+				"of a bonding slave. L2MTU of a bonding interface is determined by the lowest L2MTU " +
 				"value among its slave interfaces.",
 			ValidateFunc: validation.IntBetween(64, 65535),
 		},
@@ -193,19 +192,19 @@ func ResourceInterfaceBonding() *schema.Resource {
 			Type:     schema.TypeString,
 			Optional: true,
 			Default:  "none",
-			Description: "Controlsthe primary interface between active slave ports, works only for" +
-				"active-backup, balance-tlb and balance-alb modes. For active-backupmode, it controls " +
-				"which running interface is supposed to send andreceive the traffic. For balance-tlb " +
-				"mode, it controls which runninginterface is supposed to receive all the traffic, but " +
-				"for balance-albmode, it controls which interface is supposed to receive the unbalanced " +
-				" traffic (the non-IPv4 traffic). When none of the interfaces are selectedas primary, " +
-				"device will automatically select the interface that isconfigured as the first one.",
+			Description: "Controls the primary interface between active slave ports, works only for active-backup, " +
+				"balance-tlb and balance-alb modes. For active-backup mode, it controls " +
+				"which running interface is supposed to send and receive the traffic. For balance-tlb " +
+				"mode, it controls which running interface is supposed to receive all the traffic, but " +
+				"for balance-alb mode, it controls which interface is supposed to receive the unbalanced traffic " +
+				"(the non-IPv4 traffic). When none of the interfaces are selected as primary, " +
+				"device will automatically select the interface that is configured as the first one.",
 		},
 		KeyRunning: PropRunningRo,
 		"slaves": {
 			Type:     schema.TypeSet,
 			Required: true,
-			Description: "At least two ethernet-like interfaces separated by a comma, which will be used for " +
+			Description: "At least two ethernet-like interfaces, which will be used for " +
 				"bonding",
 			Elem: &schema.Schema{
 				Type: schema.TypeString,
@@ -226,21 +225,21 @@ func ResourceInterfaceBonding() *schema.Resource {
 			Optional: true,
 			Default:  "layer-2",
 			Description: "Selects the transmit hash policy to use for slave selection in balance-xor and 802.3ad " +
-				"modes:\n  * layer-2 -Uses XOR of hardware MAC addresses to generate the hash. This algorithm " +
-				" will place all traffic to a particular network peer on the same slave.This algorithm " +
-				"is 802.3ad compliant.\n  * layer-2-and-3 -This policy uses a combination of layer2 and " +
-				"layer3 protocolinformation to generate the hash. Uses XOR of hardware MAC addresses " +
-				"andIP addresses to generate the hash. This algorithm will place alltraffic to a " +
-				"particular network peer on the same slave. For non-IPtraffic, the formula is the same " +
-				"as for the layer2 transmit hash policy.This policy is intended to provide a more " +
-				"balanced distribution oftraffic than layer2 alone, especially in environments where a " +
-				"layer3gateway device is required to reach most destinations. This algorithm is" +
-				"802.3ad compliant.\n  * layer-3-and-4 - This policyuses upper layer protocol information, " +
-				"when available, to generate thehash. This allows for traffic to a particular network " +
-				"peer to spanmultiple slaves, although a single connection will not span multiple" +
-				"slaves. For fragmented TCP or UDP packets and all other IP protocoltraffic, the source " +
-				"and destination port information is omitted. Fornon-IP traffic, the formula is the " +
-				"same as for the layer2 transmit hashpolicy. This algorithm is not fully 802.3ad " +
+				"modes:\n  * layer-2 - Uses XOR of hardware MAC addresses to generate the hash. This algorithm will " +
+				"place all traffic to a particular network peer on the same slave. This algorithm " +
+				"is 802.3ad compliant.\n  * layer-2-and-3 - This policy uses a combination of layer2 and " +
+				"layer3 protocol information to generate the hash. Uses XOR of hardware MAC addresses " +
+				"and IP addresses to generate the hash. This algorithm will place all traffic to a " +
+				"particular network peer on the same slave. For non-IP traffic, the formula is the same " +
+				"as for the layer2 transmit hash policy. This policy is intended to provide a more " +
+				"balanced distribution of traffic than layer2 alone, especially in environments where a " +
+				"layer3 gateway device is required to reach most destinations. This algorithm is 802.3ad " +
+				"compliant.\n  * layer-3-and-4 - This policy uses upper layer protocol information, " +
+				"when available, to generate the hash. This allows for traffic to a particular network " +
+				"peer to span multiple slaves, although a single connection will not span multiple slaves. " +
+				"For fragmented TCP or UDP packets and all other IP protocol traffic, the source " +
+				"and destination port information is omitted. For non-IP traffic, the formula is the " +
+				"same as for the layer2 transmit hash policy. This algorithm is not fully 802.3ad " +
 				"compliant.",
 			ValidateFunc: validation.StringInSlice([]string{"layer-2", "layer-2-and-3", "layer-3-and-4"}, false),
 		},

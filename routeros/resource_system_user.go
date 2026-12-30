@@ -18,7 +18,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/User#User-RouterUsers
+// https://manual.mikrotik.com/docs/cli-reference/user/
 func ResourceUser() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/user"),
@@ -55,16 +55,16 @@ func ResourceUser() *schema.Resource {
 			Description:      "Inactivity timeout for non-GUI sessions.",
 			DiffSuppressFunc: TimeEqual,
 		},
-		KeyName: PropName("User name. Although it must start with an alphanumeric character, it may contain '*', " +
-			"'_', '.' and '@' symbols."),
+		KeyName: PropName("User name. It may contain letters, digits and the symbols '_', '.', '#', '-' and '@'. It must end with " +
+			"a letter or a digit and cannot start with '.' or '-'."),
 		"password": {
 			Type:      schema.TypeString,
 			Optional:  true,
 			Sensitive: true,
 			WriteOnly: true,
-			Description: "User  password. If not specified, it is left blank (hit [Enter] when logging  in). It " +
-				"conforms to standard Unix characteristics of passwords and may  contain letters, digits, " +
-				"'*' and '_' symbols. This is a write-only attribute (not stored in plan or state); increment `password_wo_version` to update it.",
+			Description: "User password. If not specified, it is left blank (hit [Enter] when logging in). Any characters are " +
+				"accepted, including spaces, symbols and UTF-8. This is a write-only attribute (not stored in plan or " +
+				"state); increment `password_wo_version` to update it.",
 		},
 		"password_wo_version": PropWriteOnlyVersion("password"),
 	}

@@ -18,7 +18,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/WiFi#WiFi-Channelproperties
+// https://manual.mikrotik.com/docs/cli-reference/interface/wifi/channel/
 func ResourceWifiChannel() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/wifi/channel"),

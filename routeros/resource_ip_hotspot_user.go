@@ -28,7 +28,7 @@ import (
 }
 */
 
-// https://wiki.mikrotik.com/wiki/Manual:IP/Hotspot/User#Users
+// https://manual.mikrotik.com/docs/cli-reference/ip/hotspot/user/
 func ResourceIpHotspotUser() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/hotspot/user"),
@@ -59,7 +59,7 @@ func ResourceIpHotspotUser() *schema.Resource {
 		"limit_bytes_out": {
 			Type:     schema.TypeInt,
 			Optional: true,
-			Description: "Maximal amount of bytes that can be transmitted from the user. User is disconnected from HotSpot " +
+			Description: "Maximal amount of bytes that can be transmitted to the user. User is disconnected from HotSpot " +
 				"after the limit is reached.",
 		},
 		"limit_bytes_total": {

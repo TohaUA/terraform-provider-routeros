@@ -19,7 +19,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/???
+// https://manual.mikrotik.com/docs/cli-reference/interface/ovpn-server/
 func ResourceInterfaceOpenVPNServer() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/ovpn-server"),

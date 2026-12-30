@@ -3,10 +3,18 @@
 
 ## Example Usage
 ```terraform
+variable "dot1x_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
 resource "routeros_interface_dot1x_client" "ether2" {
-  eap_methods = ["eap-peap", "eap-mschapv2"]
-  identity    = "router"
-  interface   = "ether2"
+  eap_methods         = ["eap-peap", "eap-mschapv2"]
+  identity            = "router"
+  password            = var.dot1x_password
+  password_wo_version = 1
+  interface           = "ether2"
 }
 ```
 
@@ -40,7 +48,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/interface/dot1x/client get [print show-ids]]
-terraform import routeros_interface_dot1x_client.ether2 *1
+terraform import routeros_interface_dot1x_client.ether2 "*1"
 #Or you can import a resource using one of its attributes
-terraform import routeros_interface_dot1x_client.ether2 "name=xxx"
+terraform import routeros_interface_dot1x_client.ether2 "interface=ether2"
 ```

@@ -5,9 +5,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
 
-// ResourceSystemScheduler https://wiki.mikrotik.com/wiki/Manual:System/Scheduler
-// https://wiki.mikrotik.com/wiki/Manual:Scripting#Variables
-// https://help.mikrotik.com/docs/display/ROS/User#User-UserGroups
+// ResourceSystemScheduler https://manual.mikrotik.com/docs/cli-reference/system/scheduler/
+// https://manual.mikrotik.com/docs/developer-guides/scripting/#variables
+// https://manual.mikrotik.com/docs/authentication-authorization-accounting/user/#user-groups
 func ResourceSystemScheduler() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/system/scheduler"),
@@ -30,7 +30,7 @@ func ResourceSystemScheduler() *schema.Resource {
 		"on_event": {
 			Type:        schema.TypeString,
 			Required:    true,
-			Description: "Name of the script to execute. It must be presented at /system script.",
+			Description: "Name of the script in `/system/script` to execute, or the RouterOS commands to run.",
 		},
 		"owner": {
 			Type:     schema.TypeString,

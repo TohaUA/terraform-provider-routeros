@@ -19,7 +19,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/User+Manager#UserManager-Attributes
+// https://manual.mikrotik.com/docs/cli-reference/user-manager/attribute/
 func ResourceUserManagerAttribute() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/user-manager/attribute"),

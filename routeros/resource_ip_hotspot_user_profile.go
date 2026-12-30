@@ -36,7 +36,7 @@ import (
   }
 */
 
-// https://wiki.mikrotik.com/wiki/Manual:IP/Hotspot/User#User_Profile
+// https://manual.mikrotik.com/docs/cli-reference/ip/hotspot/user/profile/
 func ResourceIpHotspotUserProfile() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath:   PropResourcePath("/ip/hotspot/user/profile"),
@@ -81,8 +81,8 @@ func ResourceIpHotspotUserProfile() *schema.Resource {
 		"advertise_timeout": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "How long advertisement is shown, before blocking network access for HotSpot client. Connection " +
-				"to Internet is not allowed, when advertisement is not shown.",
+			Description: "How long to wait for the advertisement to be shown before the network access of the HotSpot client is " +
+				"blocked: a time, `immediately` or `never`.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"advertise_url": {
@@ -116,7 +116,7 @@ func ResourceIpHotspotUserProfile() *schema.Resource {
 		"insert_queue_before": {
 			Type:         schema.TypeString,
 			Optional:     true,
-			Description:  "",
+			Description:  "Position of the dynamic simple queue of a user in the queue list: `first`, `bottom` or the name of a queue before which it is placed.",
 			ValidateFunc: validation.StringInSlice([]string{"first", "bottom"}, false),
 		},
 		"keepalive_timeout": {
@@ -129,30 +129,31 @@ func ResourceIpHotspotUserProfile() *schema.Resource {
 		"mac_cookie_timeout": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "Selects mac-cookie timeout from last login or logout. Read more>>.",
+			Description:      "Selects mac-cookie timeout from last login or logout.",
 			DiffSuppressFunc: TimeEqual,
 		},
 		KeyName: PropName("Descriptive name of the profile."),
 		"on_login": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Script name to be executed, when user logs in to the HotSpot from the particular profile. " +
-				"It is possible to get username from internal user and interface variable. For example, :log info ``User " +
-				"$user logged in!`` . If hotspot is set on bridge interface, then interface variable will show bridge " +
-				"as actual interface unless use-ip-firewall' is set in bridge settings. List of available variables: " +
-				"$user $username (alternative var name for $user) $address $``mac-address`` $interface.",
+			Description: "Script name to be executed, when user logs in to the HotSpot from the particular profile. The script " +
+				"can use the variables `$user`, `$username` (another name for `$user`), `$address`, `$\"mac-address\"` and " +
+				"`$interface`, for example `:log info \"User $user logged in!\"`. If the HotSpot is set on a bridge " +
+				"interface, `$interface` shows the bridge as the actual interface unless `use-ip-firewall` is set in the " +
+				"bridge settings.",
 		},
 		"on_logout": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Script name to be executed, when user logs out from the HotSpot.It is possible to get username " +
-				"from internal user and interface variable. For example, :log info ``User $user logged in!`` . If hotspot " +
-				"is set on bridge interface, then interface variable will show bridge as actual interface unless use-ip-firewall " +
-				"is set in bridge settings. List of available variables: $user $username (alternative var name for $user) " +
-				"$address $``mac-address`` $interface $cause Starting with v6.34rc11 some additional variables are available: " +
-				"$uptime-secs - final session time in seconds $bytes-in - bytes uploaded $bytes-out - bytes downloaded " +
-				"$bytes-total - bytes up + bytes down $packets-in - packets uploaded $packets-out - packets downloaded " +
-				"$packets-total - packets up + packets down.",
+			Description: "Script name to be executed, when user logs out from the HotSpot. In addition to the variables of " +
+				"`on_login`, the script can use `$cause` and:" +
+				"\n  * `$\"uptime-secs\"` - final session time in seconds;" +
+				"\n  * `$\"bytes-in\"` - bytes uploaded;" +
+				"\n  * `$\"bytes-out\"` - bytes downloaded;" +
+				"\n  * `$\"bytes-total\"` - bytes up + bytes down;" +
+				"\n  * `$\"packets-in\"` - packets uploaded;" +
+				"\n  * `$\"packets-out\"` - packets downloaded;" +
+				"\n  * `$\"packets-total\"` - packets up + packets down.",
 		},
 		"open_status_page": {
 			Type:     schema.TypeString,
@@ -177,13 +178,13 @@ func ResourceIpHotspotUserProfile() *schema.Resource {
 		"parent_queue": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "",
+			Description:      "Parent of the dynamic simple queue of a user.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"queue_type": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "",
+			Description: "Queue type of the dynamic simple queue of a user.",
 			ValidateFunc: validation.StringInSlice([]string{"default", "default-small", "ethernet-default",
 				"hotspot-default", "multi-queue-ethernet-default", "only-hardware-queue", "pcq-download-default",
 				"pcq-upload-default", "synchronous-default", "wireless-default"}, false),

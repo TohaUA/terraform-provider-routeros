@@ -20,7 +20,7 @@ has the numeric version `7.26`. Markdown displays the full build including the c
 
 1. **Mapping.** Every resource declares its RouterOS menu as the `Default` of the
    `___path___` (`MetaResourcePath`) attribute, together with `___ts___` (field renames),
-   `___skip___` (ignored fields) and the version-dependent rename table in
+   `___skip___` (ignored fields) and the rename table in
    `routeros/mikrotik_resource_drift.go`. The tool reads all of that from
    `routeros.Provider()` at run time, so the mapping cannot drift from the provider it is
    built with; `mapping_test.go` fails when a resource has no menu path. Every menu is fetched
@@ -37,7 +37,7 @@ has the numeric version `7.26`. Markdown displays the full build including the c
 3. **Device.** `GET /rest<menu>` for every menu (list menus return items, settings menus a
    single object). Keys are unioned across all items; `.id`/`.nextid`/`ret` are dropped like
    the provider's deserializer does; keys seen only on `dynamic=true` items are marked.
-   Transform sets, the drift map for the device's version and skip fields are applied before
+   Transform sets, the rename table and skip fields are applied before
    `kebab-case` is turned into `snake_case`, exactly as `MikrotikResourceDataToTerraform` does.
    Menus the device does not have (HTTP 404, or HTTP 400 "no such command" for an
    uninstalled package) are skipped with a note.
@@ -60,8 +60,10 @@ has the numeric version `7.26`. Markdown displays the full build including the c
    reported); the `inspect` pass still runs for them.
 
    A device field lands in `read-only` when it is in the status list
-   (`active builtin default dynamic inactive invalid running status`, none of which is an
-   `add`/`set` argument in any menu of RouterOS 7.24; extend with `-status-fields`) or, with
+   (`active builtin default dynamic inactive invalid running status`; extend with
+   `-status-fields`. In RouterOS 7.25.3 only three menus have one of them as an `add`/`set`
+   argument: `dynamic` in the two firewall `address-list` menus and `status` in
+   `/interface/ethernet/pon`) or, with
    `-inspect`, when the restraml console tree does not list it as an `add`/`set` argument.
    `disabled` is deliberately not in the list: it is configurable in 120+ menus.
 
@@ -72,9 +74,9 @@ has the numeric version `7.26`. Markdown displays the full build including the c
 
 ## Running
 
-Environment: the variables the provider reads (`routeros/provider.go`), with the same precedence
-(the first non-empty one in each row wins), so an environment exported for the provider works
-here unchanged:
+Environment: the same variables that the provider reads (`routeros/provider.go`). This tool uses
+REST only and needs the scheme in the URL: `ROS_HOSTURL=router.example` and `apis://` URLs, which
+the provider accepts, do not work here. It does not read `ROS_TLS_FINGERPRINT`.
 
 | variables | meaning |
 |---|---|
@@ -84,8 +86,8 @@ here unchanged:
 | `ROS_CA_CERTIFICATE` | PEM bundle to trust (optional) |
 | `ROS_INSECURE` | `true` to skip certificate verification (optional) |
 
-`ROS_CACERT`, the CA variable earlier versions of this tool used, is still read, after both
-provider names.
+`ROS_CACERT`, the CA variable earlier versions of this tool used, is still read if
+`ROS_CA_CERTIFICATE` is not set.
 
 ```bash
 # from the repository root
@@ -93,14 +95,14 @@ export ROS_HOSTURL=https://router.example ROS_USERNAME=admin ROS_PASSWORD=... RO
 go run ./tools/schema-drift -md schema-drift.md -json schema-drift.json
 
 # with the writability oracle for the device's version (recommended)
-v=7.24; curl -sSL "https://tikoci.github.io/restraml/$v/inspect.json" -o inspect-$v.json
+v=7.25.3; curl -sSL "https://tikoci.github.io/restraml/$v/inspect.json" -o inspect-$v.json
 go run ./tools/schema-drift -inspect inspect-$v.json -md schema-drift.md
 
 # only some resources / menus
 go run ./tools/schema-drift -resources routeros_ip_service,/interface/bridge
 
 # or through make (runs the unit tests first)
-make schema-drift INSPECT=inspect-7.24.json RESOURCES=/ip/settings DRIFT_FLAGS="-all"
+make schema-drift INSPECT=inspect-7.25.3.json RESOURCES=/ip/settings DRIFT_FLAGS="-all"
 ```
 
 Flags:
@@ -117,7 +119,7 @@ Flags:
 | `-fail-on-missing` | off | exit 2 when any field is `missing` |
 | `-timeout`, `-concurrency` | `60s`, `4` | HTTP settings; `-capture` sends one request at a time |
 | `-capture FILE` | none | write a [hardware fixture](#hardware-fixtures) of the device (`-` for stdout) and exit; only `-timeout` applies |
-| `-fixture FILE` | none | compare with this fixture instead of a live device; `ROS_*`, `-inspect` and `-status-fields` are not used |
+| `-fixture FILE` | none | compare with this fixture instead of a live device; `ROS_*` and `-status-fields` are not used, and `-inspect` is an error |
 
 Exit codes: `0` done, `1` usage/connection error, `2` drift found (with `-fail-on-missing`).
 
@@ -194,22 +196,22 @@ tool from the same commit as the binary; resources the tool does not know are li
 "unknown to this provider build" instead of being guessed.
 
 ```bash
+mkdir -p /tmp/tfros/ws
 go build -o /tmp/tfros/terraform-provider-routeros .          # or any release binary
 cat > /tmp/tfros/.terraformrc <<'EOF'
 provider_installation {
-  dev_overrides { "terraform-routeros/routeros" = "/tmp/tfros" }
+  dev_overrides { "TohaUA/routeros" = "/tmp/tfros" }
   direct {}
 }
 EOF
-mkdir -p /tmp/tfros/ws && cat > /tmp/tfros/ws/main.tf <<'EOF'
+cat > /tmp/tfros/ws/main.tf <<'EOF'
 terraform {
-  required_providers { routeros = { source = "terraform-routeros/routeros" } }
+  required_providers { routeros = { source = "TohaUA/routeros" } }
 }
-provider "routeros" { hosturl = "https://127.0.0.1" username = "x" password = "x" insecure = true }
 EOF
-cd /tmp/tfros/ws && TF_CLI_CONFIG_FILE=/tmp/tfros/.terraformrc terraform init -backend=false >/dev/null && \
-  TF_CLI_CONFIG_FILE=/tmp/tfros/.terraformrc terraform providers schema -json > /tmp/tfros/schema.json
-cd - && go run ./tools/schema-drift -schema /tmp/tfros/schema.json
+# With dev_overrides, "terraform init" is not needed.
+(cd /tmp/tfros/ws && TF_CLI_CONFIG_FILE=/tmp/tfros/.terraformrc terraform providers schema -json > /tmp/tfros/schema.json)
+go run ./tools/schema-drift -schema /tmp/tfros/schema.json
 ```
 
 ## Reading the report
@@ -219,7 +221,7 @@ The Markdown report starts with a summary row, then one section per menu with dr
 reason, and resources that have no menu. Each row is
 
 ```
-| RouterOS field | provider attribute | class | writable | note |
+| RouterOS field | provider attribute | class | source | writable | note |
 ```
 
 where `provider attribute` is the name the field would have (or has) in the schema and `note`

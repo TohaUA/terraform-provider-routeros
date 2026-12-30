@@ -20,28 +20,28 @@ resource "routeros_queue_simple" "test" {
 
 ### Optional
 
-- `bucket_size` (String)
+- `bucket_size` (String) Size of the HTB token bucket as a multiple of `max_limit`, as `upload/download`.
 - `burst_limit` (String) Maximal upload/download data rate which can be reached while the burst is active.
 - `burst_threshold` (String) When average data rate is below this value - burst is allowed, as soon as average data rate reach this value - burst is denied (basically this is burst on/off switch). For optimal burst behavior this value should above `limit-at` value and below `max-limit` value
 - `burst_time` (String) Period of time, in seconds, over which the average upload/download data rate is calculated. This is NOT the time of actual burst.
 - `comment` (String)
 - `disabled` (Boolean)
-- `dst` (String) Allows to select only specific stream (from target address to this destination address) for limitation explain what is target and what is dst and what is upload and what not.
+- `dst` (String) Allows to select only specific stream (from target address to this destination address) for limitation. The queue takes only the traffic between the target and this destination: an address, a network or an interface.
 - `limit_at` (String) Normal upload/download data rate that is guaranteed to a target.
-- `max_limit` (String) Maximal upload/download data rate that is allowed for a target to reach to reach what.
-- `packet_marks` (Set of String) Allows to use marked packets from `/ip firewall mangle`. Take look at this packet flow diagram. You need to make sure that packets are marked before the simple queues (before global-in HTB queue).
+- `max_limit` (String) Maximal upload/download data rate that is allowed for a target to reach.
+- `packet_marks` (Set of String) Allows to use marked packets from `/ip firewall mangle`. When it is empty, the queue does not check packet marks. You need to make sure that packets are marked before the simple queues.
 - `parent` (String) Assigns this queue as a child queue for selected target. Target queue can be HTB queue or any other previously created queue.
 - `priority` (String) Prioritize one child queue over other child queue. Does not work on parent queues (if queue has at least one child). One is the highest, eight is the lowest priority. Child queue with higher priority will have chance to reach its `max-limit` before child with lower priority. Priority have nothing to do with bursts.
 - `queue` (String) Choose the type of the queue.
 - `time` (String) Allow to specify time when particular queue will be active. Router must have correct time settings.
-- `total_bucket_size` (Number)
-- `total_burst_limit` (Number)
-- `total_burst_threshold` (Number)
-- `total_burst_time` (Number)
-- `total_limit_at` (Number)
-- `total_max_limit` (Number)
-- `total_priority` (Number)
-- `total_queue` (String)
+- `total_bucket_size` (Number) The same as `bucket_size`, for upload and download together.
+- `total_burst_limit` (Number) The same as `burst_limit`, for upload and download together.
+- `total_burst_threshold` (Number) The same as `burst_threshold`, for upload and download together.
+- `total_burst_time` (Number) The same as `burst_time`, for upload and download together.
+- `total_limit_at` (Number) The same as `limit_at`, for upload and download together.
+- `total_max_limit` (Number) The same as `max_limit`, for upload and download together.
+- `total_priority` (Number) Priority for the limit of upload and download together.
+- `total_queue` (String) Queue type for the limit of upload and download together.
 
 ### Read-Only
 
@@ -54,7 +54,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/queue/simple get [print show-ids]]
-terraform import routeros_queue_simple.test *3
+terraform import routeros_queue_simple.test "*3"
 #Or you can import a resource using one of its attributes
 terraform import routeros_queue_simple.test "name=server"
 ```

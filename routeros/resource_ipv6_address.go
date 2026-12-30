@@ -25,7 +25,7 @@ import (
 ]
 */
 
-// ResourceIPv6Address https://help.mikrotik.com/docs/display/ROS/IP+Addressing
+// ResourceIPv6Address https://manual.mikrotik.com/docs/cli-reference/ipv6/address/
 func ResourceIPv6Address() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ipv6/address"),
@@ -36,7 +36,7 @@ func ResourceIPv6Address() *schema.Resource {
 			Optional: true,
 			Computed: true,
 			Description: "IPv6 address. Using the eui_64 and from_pool options can transform the original address! " +
-				"[See docs](https://wiki.mikrotik.com/wiki/Manual:IPv6/Address#Properties)",
+				"[See docs](https://manual.mikrotik.com/docs/cli-reference/ipv6/address/)",
 			AtLeastOneOf: []string{"address", "from_pool"},
 			DiffSuppressFunc: func(k, old, new string, d *schema.ResourceData) bool {
 				// This check is very dirty, be careful!

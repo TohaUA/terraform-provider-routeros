@@ -23,7 +23,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/SSTP#SSTP-SSTPServer
+// https://manual.mikrotik.com/docs/cli-reference/interface/sstp-server/server/
 func ResourceInterfaceSSTPServer() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/sstp-server/server"),
@@ -111,8 +111,8 @@ func ResourceInterfaceSSTPServer() *schema.Resource {
 		"pfs": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "Specifies which TLS authentication to use. With pfs=yes, TLS will use ECDHE-RSA- and DHE-RSA-. " +
-				"For maximum security setting pfs=required will use only ECDHE.",
+			Description: "Specifies which TLS authentication to use. When enabled, TLS will use ECDHE-RSA- and DHE-RSA-. RouterOS can " +
+				"also use only ECDHE (`pfs=required`), but this argument is a boolean and cannot set that value.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 	}

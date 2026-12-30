@@ -44,7 +44,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/Packet+Sniffer
+// https://manual.mikrotik.com/docs/cli-reference/tool/sniffer/
 func ResourceToolSniffer() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/tool/sniffer"),
@@ -60,7 +60,7 @@ func ResourceToolSniffer() *schema.Resource {
 		"file_limit": {
 			Type:             schema.TypeInt,
 			Optional:         true,
-			Description:      "File size limit. Sniffer will stop when a limit is reached.",
+			Description:      "File size limit in KiB. When the file reaches the limit, the sniffer stops writing to it but keeps running.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"file_name": {
@@ -306,13 +306,13 @@ func ResourceToolSniffer() *schema.Resource {
 		"max_packet_size": {
 			Type:             schema.TypeInt,
 			Optional:         true,
-			Description:      "",
+			Description:      "Maximum packet size in bytes.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"memory_limit": {
 			Type:             schema.TypeInt,
 			Optional:         true,
-			Description:      "Memory amount used to store sniffed data.",
+			Description:      "Memory amount used to store sniffed data, in KiB.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"memory_scroll": {

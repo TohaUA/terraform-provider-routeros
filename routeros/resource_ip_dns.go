@@ -26,7 +26,7 @@ import (
 }
 */
 
-// ResourceDns https://wiki.mikrotik.com/wiki/Manual:IP/DNS
+// ResourceDns https://manual.mikrotik.com/docs/cli-reference/ip/dns/
 func ResourceDns() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/dns"),
@@ -35,7 +35,7 @@ func ResourceDns() *schema.Resource {
 		"address_list_extra_time": {
 			Type:         schema.TypeString,
 			Optional:     true,
-			Description:  "",
+			Description:  "Time added to the TTL of an answer before the router removes a dynamic address list entry that a static DNS record with `address_list` created.",
 			ValidateFunc: ValidationTime,
 			DiffSuppressFunc: func(k, old, new string, d *schema.ResourceData) bool {
 				return AlwaysPresentNotUserProvided(k, old, new, d) || TimeEqual(k, old, new, d)
@@ -157,7 +157,7 @@ func ResourceDns() *schema.Resource {
 		"verify_doh_cert": {
 			Type:        schema.TypeBool,
 			Optional:    true,
-			Description: "DoH certificate verification. [See docs](https://wiki.mikrotik.com/wiki/Manual:IP/DNS#DNS_over_HTTPS).",
+			Description: "DoH certificate verification. [See docs](https://manual.mikrotik.com/docs/network-management/dns/#dns-over-https).",
 		},
 	}
 

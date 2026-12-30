@@ -7,7 +7,6 @@ resource "routeros_interface_lte" "test" {
   allow_roaming = false
   apn_profiles  = "default"
   band          = []
-  default_name  = "lte1"
   disabled      = false
   mtu           = "1500"
   name          = "lte1"
@@ -36,7 +35,7 @@ resource "routeros_interface_lte" "test" {
 - `mtu` (String) Layer3 Maximum transmission unit ('auto', 0 .. 65535). Look for the exact minimum value in the MikroTik documentation
 - `network_mode` (Set of String) Select/force mode for LTE interface to operate with.
 - `nr_band` (Set of Number) 5G NR Frequency band used in communication [5G NR Bands and bandwidths](https://en.wikipedia.org/wiki/5G_NR_frequency_bands).
-- `operator` (Number) Used to lock the device to a specific operator full PLMN number is used for the lock consisting of MCC+MNC. [PLMN codes](https://en.wikipedia.org/wiki/Public_land_mobile_network).
+- `operator` (Number) Used to lock the device to a specific operator. The full PLMN number (MCC+MNC) is used for the lock. [PLMN codes](https://en.wikipedia.org/wiki/Public_land_mobile_network).
 - `pin` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) SIM Card's PIN code. This is a write-only attribute (not stored in plan or state); increment `pin_wo_version` to update it.
 - `pin_wo_version` (Number) Increment this value to update the write-only `pin` attribute on the router.
 - `sms_protocol` (String) SMS functionality. `mbim`: uses MBIM driver. `at`: uses AT-Commands. `auto`: selects the appropriate option depending on the modem.
@@ -53,6 +52,6 @@ resource "routeros_interface_lte" "test" {
 Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
-#The command for the terminal is -> :put [/ get [print show-ids]]
-terraform import routeros_interface_lte.test *3
+#The command for the terminal is -> :put [/interface/lte get [print show-ids]]
+terraform import routeros_interface_lte.test "*3"
 ```

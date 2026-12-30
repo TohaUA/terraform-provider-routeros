@@ -14,7 +14,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/
+// https://manual.mikrotik.com/docs/cli-reference/routing/bgp/instance/
 func ResourceRoutingBgpInstance() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/routing/bgp/instance"),

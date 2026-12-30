@@ -7,7 +7,7 @@ resource "routeros_ip_neighbor_discovery_settings" "test" {
   discover_interface_list  = "static"
   lldp_med_net_policy_vlan = "1"
   mode                     = "tx-and-rx"
-  protocol                 = []
+  protocol                 = ["lldp"] # The manual says to leave out CDP when lldp_med_net_policy_vlan is set.
 }
 ```
 
@@ -16,11 +16,11 @@ resource "routeros_ip_neighbor_discovery_settings" "test" {
 
 ### Optional
 
-- `add_dns_entries` (Boolean) Whether to publish discovered neighbors as DNS entries on the router. Introduced in RouterOS 7.23; the property is not yet covered by the MikroTik neighbor discovery documentation.
-- `add_dns_entries_suffix` (String) DNS suffix appended to the host name of the DNS entries created by `add-dns-entries`. Introduced in RouterOS 7.23; the property is not yet covered by the MikroTik neighbor discovery documentation.
+- `add_dns_entries` (Boolean) Whether to create dynamic DNS entries for the discovered neighbors, with the identity of the neighbor as the name. Introduced in RouterOS 7.23.
+- `add_dns_entries_suffix` (String) Suffix of the DNS entries created by `add_dns_entries`. Introduced in RouterOS 7.23.
 - `discover_interface_list` (String) Interface list on which members the discovery protocol will run on.
 - `discover_interval` (String) An option to adjust the frequency at which neighbor discovery packets are transmitted. The setting is available since RouterOS version 7.16.
-- `dying_gasp` (Boolean) Whether to send a dying gasp notification to neighbors when the device loses power. Reported by RouterOS 7.24; the property is not covered by the MikroTik neighbor discovery documentation.
+- `dying_gasp` (Boolean) Whether to send a neighbor discovery packet with TTL=0 before a graceful reboot, shutdown or upgrade. The neighbors then remove their entry of this router immediately. It is not sent in case of power loss or kernel panic.
 - `lldp_dcbx` (Boolean) Whether to send Data Center Bridging Capabilities Exchange Protocol (DCBX) TLVs, which allows to communicate switch QoS settings and capabilities with other neighboring devices using LLDP. **Only applies to CRS3xx, CRS5xx, CCR2116 and CCR2216 devices.**
 - `lldp_mac_phy_config` (Boolean) Whether to send MAC/PHY Configuration/Status TLV in LLDP, which indicates the interface capabilities, current setting of the duplex status, bit rate, and auto-negotiation. Only applies to the Ethernet interfaces. While TLV is optional in LLDP, it is mandatory when sending LLDP-MED, meaning this TLV will be included when necessary even though the property is configured as disabled.
 - `lldp_max_frame_size` (Boolean) Whether to send Maximum Frame Size TLV in LLDP, which indicates the maximum frame size capability of the interface in bytes (`l2mtu + 18`). Only applies to the Ethernet interfaces.
@@ -32,7 +32,7 @@ resource "routeros_ip_neighbor_discovery_settings" "test" {
   * DSCP Priority - 0
 When used together with the bridge interface, the (R/M)STP protocol should be enabled with protocol-mode setting.
 Additionally, other neighbor discovery protocols (e.g. CDP) should be excluded using protocol setting to avoid LLDP-MED misconfiguration.
-- `lldp_poe_power` (Boolean) Two specific TLVs facilitate Power over Ethernet (PoE) management between Power Sourcing Equipment (PSE) and Powered Devices (PD).
+- `lldp_poe_power` (Boolean) Whether to transmit the IEEE 802.3 Power Via MDI TLV in LLDP messages. Relevant only for Ethernet interfaces with PoE-Out support.
 - `lldp_vlan_info` (Boolean) An option whether to send IEEE 802.1 Organizationally Specific TLVs in LLDP related to VLANs. The setting is available since RouterOS version 7.16.
 - `mode` (String) Selects the neighbor discovery packet sending and receiving mode. The setting is available since RouterOS version 7.7.
 - `protocol` (Set of String) List of used discovery protocols.
@@ -44,5 +44,6 @@ Additionally, other neighbor discovery protocols (e.g. CDP) should be excluded u
 ## Import
 Import is supported using the following syntax:
 ```shell
-terraform import routeros_ip_neighbor_discovery_settings.test .
+#The router has only one set of these settings. The ID must start with an asterisk, its value does not matter.
+terraform import routeros_ip_neighbor_discovery_settings.test "*0"
 ```

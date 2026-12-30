@@ -15,7 +15,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/WiFi#WiFi-Steeringproperties
+// https://manual.mikrotik.com/docs/cli-reference/interface/wifi/steering/
 func ResourceWifiSteering() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/wifi/steering"),

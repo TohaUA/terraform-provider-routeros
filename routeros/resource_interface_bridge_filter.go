@@ -42,7 +42,7 @@ import (
 
 */
 
-// ResourceIPFirewallFilter https://help.mikrotik.com/docs/spaces/ROS/pages/328068/Bridging+and+Switching#BridgingandSwitching-BridgeFirewall
+// ResourceInterfaceBridgeFilter https://manual.mikrotik.com/docs/bridging-and-switching/#bridge-firewall
 func ResourceInterfaceBridgeFilter() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/bridge/filter"),
@@ -84,7 +84,7 @@ func ResourceInterfaceBridgeFilter() *schema.Resource {
 		"arp_opcode": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "Action to take if a packet is matched by the rule",
+			Description: "ARP opcode (packet type).",
 			ValidateFunc: validation.StringInSlice([]string{
 				"arp-nak", "drarp-error", "rarp-reply", "drarp-request", "inarp-reply",
 				"inarp-request", "reply", "reply-reverse", "request", "request-reverse",
@@ -130,7 +130,7 @@ func ResourceInterfaceBridgeFilter() *schema.Resource {
 		"dst_port": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "List of destination port numbers or port number ranges.",
+			Description: "Destination port number or range (only for TCP or UDP protocols).",
 		},
 		KeyDisabled: PropDisabledRw,
 		KeyDynamic:  PropDynamicRo,
@@ -180,9 +180,10 @@ func ResourceInterfaceBridgeFilter() *schema.Resource {
 		"limit": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Matches packets up to a limited rate (packet rate or bit rate). A rule using this matcher " +
-				"will match until this limit is reached. Parameters are written in the following format: " +
-				"rate[/time],burst:mode.",
+			Description: "Matches packets up to a limited packet rate. A rule using this matcher will match until this limit is " +
+				"reached. Parameters are written in the following format: `count[/time],burst`, where `count` is the maximum " +
+				"average packet rate, `time` is the interval over which it is measured and `burst` is the number of packets " +
+				"to match in a burst.",
 		},
 		"log": {
 			Type:             schema.TypeBool,
@@ -231,7 +232,7 @@ func ResourceInterfaceBridgeFilter() *schema.Resource {
 		"out_interface": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "Interface the packet has entered the router.",
+			Description: "Interface through which the packet is leaving the bridge.",
 		},
 		"out_interface_list": {
 			Type:        schema.TypeString,
@@ -246,7 +247,7 @@ func ResourceInterfaceBridgeFilter() *schema.Resource {
 		"packet_type": {
 			Type:         schema.TypeString,
 			Optional:     true,
-			Description:  "Match packets with a certain packet mark.",
+			Description:  "MAC frame type: `broadcast`, `host` (the packet is destined to the bridge itself), `multicast` or `other-host` (the packet is destined to some other unicast address).",
 			ValidateFunc: validation.StringInSlice([]string{"broadcast", "host", "multicast", "other-host"}, true),
 		},
 		"passthrough": {
@@ -260,7 +261,7 @@ func ResourceInterfaceBridgeFilter() *schema.Resource {
 		"src_address": {
 			Type:         schema.TypeString,
 			Optional:     true,
-			Description:  "Source port number or range (only for TCP or UDP protocols).",
+			Description:  "Source IP address (only if MAC protocol is set to IPv4).",
 			ValidateFunc: ValidationIpAddress,
 		},
 		"src_mac_address": {
@@ -272,12 +273,12 @@ func ResourceInterfaceBridgeFilter() *schema.Resource {
 		"src_port": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "List of source port numbers or port number ranges.",
+			Description: "Source port number or range (only for TCP or UDP protocols).",
 		},
 		"stp_flags": {
 			Type:         schema.TypeString,
 			Optional:     true,
-			Description:  "Match packets with a certain packet mark.",
+			Description:  "The BPDU (Bridge Protocol Data Unit) flags: `topology-change` or `topology-change-ack`.",
 			ValidateFunc: validation.StringInSlice([]string{"topology-change", "topology-change-ack"}, false),
 		},
 		"stp_forward_delay": {
@@ -320,7 +321,7 @@ func ResourceInterfaceBridgeFilter() *schema.Resource {
 		"stp_root_priority": {
 			Type:         schema.TypeInt,
 			Optional:     true,
-			Description:  "",
+			Description:  "Root bridge priority.",
 			ValidateFunc: Validation64k,
 		},
 		"stp_sender_address": {
@@ -356,7 +357,7 @@ func ResourceInterfaceBridgeFilter() *schema.Resource {
 		"vlan_priority": {
 			Type:         schema.TypeInt,
 			Optional:     true,
-			Description:  "Matches the VLAN identifier field.",
+			Description:  "Matches the VLAN priority (priority code point).",
 			ValidateFunc: validation.IntBetween(0, 7),
 		},
 	}

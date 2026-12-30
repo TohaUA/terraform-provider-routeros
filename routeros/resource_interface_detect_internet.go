@@ -13,7 +13,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/8323187/Detect+Internet
+// https://manual.mikrotik.com/docs/diagnostics-monitoring-and-troubleshooting/detect-internet/
 func ResourceInterfaceDetectInternet() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/detect-internet"),

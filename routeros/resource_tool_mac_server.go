@@ -14,7 +14,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/MAC+server
+// https://manual.mikrotik.com/docs/cli-reference/tool/mac-server/
 func ResourceToolMacServer() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/tool/mac-server"),
@@ -41,7 +41,7 @@ func ResourceToolMacServer() *schema.Resource {
 	}
 }
 
-// https://help.mikrotik.com/docs/display/ROS/MAC+server
+// https://manual.mikrotik.com/docs/cli-reference/tool/mac-server/mac-winbox/
 func ResourceToolMacServerWinBox() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/tool/mac-server/mac-winbox"),
@@ -121,7 +121,7 @@ func ResourceToolMacServerWinBox() *schema.Resource {
 	}
 }
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/98795539/MAC+server#MACserver-MACPingServer
+// https://manual.mikrotik.com/docs/cli-reference/tool/mac-server/ping/
 func ResourceToolMacServerPing() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/tool/mac-server/ping"),

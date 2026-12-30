@@ -3,9 +3,16 @@
 
 ## Example Usage
 ```terraform
+variable "wifi_passphrase" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
 resource "routeros_wifi_security_multi_passphrase" "test" {
-  group      = "gr-123"
-  passphrase = data.vault_kv_secret_v2.wifi_security.data["test"]
+  group                 = "gr-123"
+  passphrase            = var.wifi_passphrase
+  passphrase_wo_version = 1
 }
 ```
 
@@ -22,11 +29,11 @@ resource "routeros_wifi_security_multi_passphrase" "test" {
 
 - `comment` (String)
 - `disabled` (Boolean)
-- `expires` (String) The expiration date and time for passphrase specified in this entry, doesn't affect the whole group. Once the date is reached, existing clients using this passphrase will be disconnected, and new clients will not be able to connect using it. If not set, passphrase can be used indefinetly.
+- `expires` (String) The expiration date and time for passphrase specified in this entry, doesn't affect the whole group. Once the date is reached, existing clients using this passphrase will be disconnected, and new clients will not be able to connect using it. If not set, passphrase can be used indefinitely.
 - `isolation` (Boolean) Determines whether the client device using this passphrase is isolated from other clients on AP. Traffic from an isolated client will not be forwarded to other clients and unicast traffic from a non-isolated client will not be forwarded to an isolated one.
 - `passphrase` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The passphrase to use for PSK authentication types. Multiple users can use the same passphrase. Not compatible with WPA3-PSK. This is a write-only attribute (not stored in plan or state); increment `passphrase_wo_version` to update it.
 - `passphrase_wo_version` (Number) Increment this value to update the write-only `passphrase` attribute on the router.
-- `vlan_id` (Number) vlan-id that will be assigned to clients using this passphrase Only supported on wifi-qcom interfaces, if wifi-qcom-ac AP has a client that uses a passphrase that has vlan-id associated with it, the client will not be able to join.
+- `vlan_id` (Number) vlan-id that will be assigned to clients using this passphrase. Only supported on wifi-qcom interfaces, if wifi-qcom-ac AP has a client that uses a passphrase that has vlan-id associated with it, the client will not be able to join.
 
 ### Read-Only
 
@@ -36,8 +43,8 @@ resource "routeros_wifi_security_multi_passphrase" "test" {
 Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
-#The command for the terminal is -> :put [/wifi/security/multi/passphrase get [print show-ids]]
-terraform import routeros_wifi_security_multi_passphrase.test *3
+#The command for the terminal is -> :put [/interface/wifi/security/multi-passphrase get [print show-ids]]
+terraform import routeros_wifi_security_multi_passphrase.test "*3"
 #Or you can import a resource using one of its attributes
 terraform import routeros_wifi_security_multi_passphrase.test "comment=xxx"
 ```

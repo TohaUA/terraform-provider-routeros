@@ -49,7 +49,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/Wireless+Interface#WirelessInterface-SecurityProfiles
+// https://manual.mikrotik.com/docs/wireless/abgn/wireless-interface/#security-profiles
 func ResourceInterfaceWirelessSecurityProfiles() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/wireless/security-profiles"),
@@ -72,15 +72,15 @@ func ResourceInterfaceWirelessSecurityProfiles() *schema.Resource {
 		"disable_pmkid": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "Whether to include `PMKID` into the `EAPOL` frame sent out by the Access Point. Disabling PMKID " +
+			Description: "Whether to leave `PMKID` out of the `EAPOL` frame sent out by the Access Point. Disabling PMKID " +
 				"can cause compatibility issues with devices that use the PMKID to connect to an Access Point. `yes` - removes " +
 				"PMKID from EAPOL frames (improves security, reduces compatibility). `no` - includes PMKID into EAPOL frames " +
-				"(reduces security, improves compatibility).This property only has effect on Access Points.",
+				"(reduces security, improves compatibility). This property only has effect on Access Points.",
 		},
 		"eap_methods": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Allowed types of authentication methods, multiple values can be selected. This property only " +
+			Description: "Allowed types of authentication methods. RouterOS can select multiple values, this argument takes one. This property only " +
 				"has effect on Access Points. `eap-tls` - Use built-in EAP TLS authentication. Both client and server certificates " +
 				"are supported. See description of tls-mode and tls-certificate properties. `eap-ttls-mschapv2` - Use EAP-TTLS " +
 				"with MS-CHAPv2 authentication. `passthrough` - Access Point will relay authentication process to the RADIUS " +
@@ -91,7 +91,7 @@ func ResourceInterfaceWirelessSecurityProfiles() *schema.Resource {
 		"group_ciphers": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Access Point advertises one of these ciphers, multiple values can be selected. Access Point " +
+			Description: "Access Point advertises one of these ciphers. RouterOS can select multiple values, this argument takes one. Access Point " +
 				"uses it to encrypt all broadcast and multicast frames. Client attempts connection only to Access Points " +
 				"that use one of the specified group ciphers. `tkip` - Temporal Key Integrity Protocol - encryption protocol, " +
 				"compatible with legacy WEP equipment, but enhanced to correct some of the WEP flaws. `aes-ccm` - more secure " +
@@ -104,7 +104,7 @@ func ResourceInterfaceWirelessSecurityProfiles() *schema.Resource {
 			Type:     schema.TypeString,
 			Optional: true,
 			Description: "Controls how often Access Point updates the group key. This key is used to encrypt all broadcast " +
-				"and multicast frames. property only has effect for Access Points.",
+				"and multicast frames. This property only has effect for Access Points.",
 			DiffSuppressFunc: TimeEqual,
 		},
 		"interim_update": {
@@ -181,9 +181,9 @@ func ResourceInterfaceWirelessSecurityProfiles() *schema.Resource {
 		"radius_mac_authentication": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "This property affects the way how Access Point processes clients that are not found in the Access " +
-				"List.no - allow or reject client authentication based on the value of default-authentication property " +
-				"of the Wireless interface.yes - Query RADIUS server using MAC address of client as user name. With this " +
+			Description: "This property affects the way how Access Point processes clients that are not found in the Access List.\n  * false - allow " +
+				"or reject client authentication based on the value of default-authentication property " +
+				"of the Wireless interface.\n  * true - Query RADIUS server using MAC address of client as user name. With this " +
 				"setting the value of default-authentication has no effect.",
 		},
 		"radius_mac_caching": {
@@ -309,8 +309,8 @@ func ResourceInterfaceWirelessSecurityProfiles() *schema.Resource {
 		"tls_certificate": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Access Point always needs a certificate when configured when tls-mode is set to verify-certificate, " +
-				"or is set to dont-verify-certificate. Client needs a certificate only if Access Point is configured " +
+			Description: "Access Point always needs a certificate when tls-mode is set to verify-certificate or to dont-verify-certificate. " +
+				"Client needs a certificate only if Access Point is configured " +
 				"with tls-mode set to verify-certificate. In this case client needs a valid certificate that is signed " +
 				"by a CA known to the Access Point. This property only has effect when tls-mode is not set to " +
 				"no-certificates and eap-methods contains eap-tls.",
@@ -335,7 +335,7 @@ func ResourceInterfaceWirelessSecurityProfiles() *schema.Resource {
 		"unicast_ciphers": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "Access Point advertises that it supports specified ciphers, multiple values can be selected. " +
+			Description: "Access Point advertises that it supports specified ciphers. RouterOS can select multiple values, this argument takes one. " +
 				"Client attempts connection only to Access Points that supports at least one of the specified ciphers. " +
 				"One of the ciphers will be used to encrypt unicast frames that are sent between Access Point and Station.",
 			ValidateFunc:     validation.StringInSlice([]string{"tkip", "aes-ccm"}, false),
@@ -346,8 +346,8 @@ func ResourceInterfaceWirelessSecurityProfiles() *schema.Resource {
 			Optional:  true,
 			Sensitive: true,
 			Description: "`WPA` pre-shared key mode requires all devices in a BSS to have common secret key. Value of " +
-				"this key can be an arbitrary text. Commonly referred to as the network password for WPA mode. property " +
-				"only has effect when wpa-psk is added to authentication-types.",
+				"this key can be an arbitrary text. Commonly referred to as the network password for WPA mode. This property only " +
+				"has effect when wpa-psk is added to authentication-types.",
 			ValidateFunc: ValidationSecretLenBetween(8, 64),
 		},
 		"wpa2_pre_shared_key": {
@@ -355,8 +355,8 @@ func ResourceInterfaceWirelessSecurityProfiles() *schema.Resource {
 			Optional:  true,
 			Sensitive: true,
 			Description: "`WPA2` pre-shared key mode requires all devices in a BSS to have common secret key. Value of " +
-				"this key can be an arbitrary text. Commonly referred to as the network password for WPA2 mode. property " +
-				"only has effect when wpa2-psk is added to authentication-types.",
+				"this key can be an arbitrary text. Commonly referred to as the network password for WPA2 mode. This property only " +
+				"has effect when wpa2-psk is added to authentication-types.",
 			ValidateFunc: ValidationSecretLenBetween(8, 64),
 		},
 	}

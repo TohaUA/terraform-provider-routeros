@@ -10,6 +10,7 @@ resource "routeros_capsman_configuration" "test_configuration" {
 resource "routeros_capsman_provisioning" "test_provisioning" {
   master_configuration = "cfg1"
   action               = "create-disabled"
+  name_format          = "prefix" # name_prefix has no effect with the default format, "cap".
   name_prefix          = "cap-"
 
   depends_on = [
@@ -50,5 +51,5 @@ Import is supported using the following syntax:
 #The command for the terminal is ->  :put [/caps-man/provisioning get [print show-ids]]
 terraform import routeros_capsman_provisioning.test_provisioning "*B"
 #Or you can import a resource using one of its attributes
-terraform import routeros_capsman_provisioning.test_provisioning "name=xxx"
+terraform import routeros_capsman_provisioning.test_provisioning "master_configuration=cfg1"
 ```

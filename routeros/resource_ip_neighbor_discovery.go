@@ -14,7 +14,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/Neighbor+discovery
+// https://manual.mikrotik.com/docs/cli-reference/ip/neighbor/discovery-settings/
 func ResourceIpNeighborDiscoverySettings() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/neighbor/discovery-settings"),
@@ -23,15 +23,15 @@ func ResourceIpNeighborDiscoverySettings() *schema.Resource {
 		"add_dns_entries": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "Whether to publish discovered neighbors as DNS entries on the router. Introduced in " +
-				"RouterOS 7.23; the property is not yet covered by the MikroTik neighbor discovery documentation.",
+			Description: "Whether to create dynamic DNS entries for the discovered neighbors, with the identity of the neighbor " +
+				"as the name. Introduced in RouterOS 7.23.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"add_dns_entries_suffix": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "DNS suffix appended to the host name of the DNS entries created by `add-dns-entries`. " +
-				"Introduced in RouterOS 7.23; the property is not yet covered by the MikroTik neighbor discovery documentation.",
+			Description: "Suffix of the DNS entries created by `add_dns_entries`. " +
+				"Introduced in RouterOS 7.23.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"discover_interface_list": {
@@ -50,8 +50,9 @@ func ResourceIpNeighborDiscoverySettings() *schema.Resource {
 		"dying_gasp": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "Whether to send a dying gasp notification to neighbors when the device loses power. " +
-				"Reported by RouterOS 7.24; the property is not covered by the MikroTik neighbor discovery documentation.",
+			Description: "Whether to send a neighbor discovery packet with TTL=0 before a graceful reboot, shutdown or upgrade. " +
+				"The neighbors then remove their entry of this router immediately. It is not sent in case of power loss " +
+				"or kernel panic.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"lldp_dcbx": {
@@ -103,8 +104,8 @@ func ResourceIpNeighborDiscoverySettings() *schema.Resource {
 		"lldp_poe_power": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "Two specific TLVs facilitate Power over Ethernet (PoE) management between Power Sourcing " +
-				"Equipment (PSE) and Powered Devices (PD).",
+			Description: "Whether to transmit the IEEE 802.3 Power Via MDI TLV in LLDP messages. Relevant only for Ethernet " +
+				"interfaces with PoE-Out support.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"lldp_vlan_info": {

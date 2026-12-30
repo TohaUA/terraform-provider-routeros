@@ -15,7 +15,7 @@ resource "routeros_system_user_sshkeys" "test" {
 
 ### Required
 
-- `key` (String, Sensitive) key
+- `key` (String, Sensitive) Public key in the OpenSSH single-line format, for example `ssh-ed25519 AAAA...`. PEM blocks are not accepted.
 - `user` (String) username to which the SSH key is assigned.
 
 ### Optional
@@ -37,7 +37,7 @@ Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
 #The command for the terminal is -> :put [/user/ssh-keys get [print show-ids]]
-terraform import routeros_system_user_sshkeys.test *1
+terraform import routeros_system_user_sshkeys.test "*1"
 #Or you can import a resource using one of its attributes
-terraform import routeros_system_user_sshkeys.test "name=xxx"
+terraform import routeros_system_user_sshkeys.test "user=test-user-1"
 ```

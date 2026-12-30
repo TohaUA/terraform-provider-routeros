@@ -26,4 +26,8 @@ resource "routeros_routing_igmp_proxy" "example" {
 
 - `id` (String) The ID of this resource.
 
-
+## Import
+Import is supported using the following syntax:
+```shell
+terraform import routeros_routing_igmp_proxy.example .
+```

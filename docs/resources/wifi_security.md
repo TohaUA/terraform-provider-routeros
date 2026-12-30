@@ -3,12 +3,18 @@
 
 ## Example Usage
 ```terraform
+variable "wifi_passphrase" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
 resource "routeros_wifi_security" "security1" {
   name                  = "security1"
   authentication_types  = ["wpa2-psk", "wpa3-psk"]
   ft                    = true
   ft_preserve_vlanid    = true
-  passphrase            = "password"
+  passphrase            = var.wifi_passphrase
   passphrase_wo_version = 1
 }
 

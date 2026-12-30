@@ -21,7 +21,7 @@ import (
 }
 */
 
-// https://wiki.mikrotik.com/wiki/Manual:IP/Hotspot/Walled_Garden
+// https://manual.mikrotik.com/docs/cli-reference/ip/hotspot/walled-garden/
 func ResourceIpHotspotWalledGarden() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/hotspot/walled-garden"),

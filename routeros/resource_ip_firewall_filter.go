@@ -9,7 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
 
-// ResourceIPFirewallFilter https://wiki.mikrotik.com/wiki/Manual:IP/Firewall/Filter
+// ResourceIPFirewallFilter https://manual.mikrotik.com/docs/cli-reference/ip/firewall/filter/
 func ResourceIPFirewallFilter() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/firewall/filter"),
@@ -154,7 +154,7 @@ func ResourceIPFirewallFilter() *schema.Resource {
 			Description:      "Matches packets received from HotSpot clients against various HotSpot matchers.",
 			ValidateDiagFunc: ValidationMultiValInSlice([]string{"auth", "from-client", "http", "local-dst", "to-client"}, false, true),
 		},
-		// https://help.mikrotik.com/docs/display/ROS/L3+Hardware+Offloading#L3HardwareOffloading-RoutingFilters
+		// https://manual.mikrotik.com/docs/bridging-and-switching/l3-hardware-offloading/#offloading-fasttrack-connections
 		// Firewall filter rules have hw-offload option for Fasttrack, allowing fine-tuning connection offloading.
 		"hw_offload": {
 			Type:        schema.TypeBool,
@@ -335,7 +335,7 @@ func ResourceIPFirewallFilter() *schema.Resource {
 		"routing_table": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "Matches packets which destination address is resolved in specific a routing table.",
+			Description: "The RouterOS 7 firewall filter has no such matcher, so it cannot be used.",
 		},
 		"routing_mark": {
 			Type:        schema.TypeString,

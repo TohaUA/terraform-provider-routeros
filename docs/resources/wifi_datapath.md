@@ -26,7 +26,7 @@ resource "routeros_wifi_datapath" "datapath1" {
 - `comment` (String)
 - `disabled` (Boolean)
 - `interface_list` (String) List to which add the interface as a member.
-- `traffic_processing` (String)
+- `traffic_processing` (String) Where the traffic of a CAP interface is processed: `on-cap` - the CAP forwards it, `on-capsman` - the CAP sends it unencrypted to CAPsMAN.
 - `vlan_id` (Number) Default VLAN ID to assign to client devices connecting to this interface.
 
 ### Read-Only

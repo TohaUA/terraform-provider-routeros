@@ -3,10 +3,15 @@
 
 ## Example Usage
 ```terraform
+variable "wifi_password" {
+  type      = string
+  sensitive = true
+}
+
 data "routeros_wifi_easy_connect" "test" {
   type     = "WPA2"
   ssid     = "test"
-  password = "password12345"
+  password = var.wifi_password
 }
 
 # The QR code embeds the Wi-Fi password, so the output must be sensitive.
@@ -22,12 +27,12 @@ output "qrcode" {
 
 ### Required
 
-- `password` (String, Sensitive) Password; use an empty string when type is nopass. Enclose in double quotes if it is an ASCII name, but could be interpreted as hex (i.e. "ABCD").
-- `ssid` (String) Network SSID. Required. Enclose in double quotes if it is an ASCII name, but could be interpreted as hex (i.e. "ABCD").
+- `password` (String, Sensitive) Password, without additional quotes. Use an empty string when type is nopass. The QR code does not contain the password when type is WPA2-EAP.
+- `ssid` (String) Network SSID, without additional quotes: the provider escapes special characters, so double quotes become a part of the name.
 
 ### Optional
 
-- `eap_anonymous` (Boolean) (WPA2-EAP only) Anonymous identity
+- `eap_anonymous` (Boolean) (WPA2-EAP only) True to use the anonymous identity `anon`.
 - `eap_identity` (String) (WPA2-EAP only) Identity.
 - `eap_method` (String) (WPA2-EAP only) EAP method, like TTLS or PWD.
 - `eap_phase2` (String) (WPA2-EAP only) Phase 2 method, like `MSCHAPV2`

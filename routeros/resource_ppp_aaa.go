@@ -13,7 +13,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/PPP+AAA
+// https://manual.mikrotik.com/docs/cli-reference/ppp/aaa/
 func ResourcePppAaa() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ppp/aaa"),

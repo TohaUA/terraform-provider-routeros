@@ -19,7 +19,7 @@ resource "routeros_ipv6_dhcp_client_option" "option" {
 
 ### Optional
 
-- `value` (String) The dhcp-client option
+- `value` (String) The value of the DHCP client option.
 
 ### Read-Only
 

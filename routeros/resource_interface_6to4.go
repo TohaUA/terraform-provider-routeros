@@ -20,7 +20,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/135004174/6to4
+// https://manual.mikrotik.com/docs/virtual-private-networks/6to4/
 func ResourceInterface6to4() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/6to4"),

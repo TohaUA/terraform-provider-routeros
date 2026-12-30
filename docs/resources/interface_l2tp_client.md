@@ -3,11 +3,18 @@
 
 ## Example Usage
 ```terraform
+variable "l2tp_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
 resource "routeros_interface_l2tp_client" "test" {
-  name       = "l2tp-test-out"
-  connect_to = "127.0.0.1"
-  user       = "aaa"
-  password   = "bbb"
+  name                = "l2tp-test-out"
+  connect_to          = "127.0.0.1"
+  user                = "aaa"
+  password            = var.l2tp_password
+  password_wo_version = 1
 }
 ```
 
@@ -26,8 +33,7 @@ resource "routeros_interface_l2tp_client" "test" {
 - `allow` (Set of String) Allowed authentication methods.
 - `allow_fast_path` (Boolean) Whether to allow FastPath processing. Must be disabled if IPsec tunneling is used.
 - `comment` (String)
-- `connect_to` (String) Remote address of L2TP server (if the address is in VRF table, VRF should be specified) `/interface l2tp-client`
-`add connect-to=192.168.88.1@vrf1 name=l2tp-out1 user=l2tp-client`.
+- `connect_to` (String) Remote address of L2TP server. If the address is in a VRF table, the VRF should be specified, for example `192.168.88.1@vrf1`.
 - `default_route_distance` (Number) Since v6.2, sets distance value applied to auto created default route, if add-default-route is also selected.
 - `dial_on_demand` (Boolean) Connects only when outbound traffic is generated. If selected, then route with gateway address from `10.112.112.0/24` network will be added while connection is not established.
 - `disabled` (Boolean)
@@ -44,7 +50,7 @@ resource "routeros_interface_l2tp_client" "test" {
 - `password` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Password used for authentication. This is a write-only attribute (not stored in plan or state); increment `password_wo_version` to update it.
 - `password_wo_version` (Number) Increment this value to update the write-only `password` attribute on the router.
 - `profile` (String) Specifies which PPP profile configuration will be used when establishing the tunnel.
-- `random_source_port` (Boolean)
+- `random_source_port` (Boolean) Whether to randomize the source port for L2TP connections.
 - `src_address` (String) Specify source address.
 - `use_ipsec` (Boolean) When this option is enabled, dynamic IPSec peer configuration and policy (transport mode) is added to encapsulate L2TP connection into IPSec tunnel. Multiple L2tp/ipsec clients behind the same NAT will not work in this mode. To achieve such scenario, disable use-ipsec and set static policies for clients with enabled `tunnel=yes`, `level=unique` settings.
 - `use_peer_dns` (String) To use peer dns.
@@ -59,8 +65,8 @@ resource "routeros_interface_l2tp_client" "test" {
 Import is supported using the following syntax:
 ```shell
 #The ID can be found via API or the terminal
-#The command for the terminal is -> :put [/interface/l2tp/client get [print show-ids]]
-terraform import routeros_interface_l2tp_client.test *3
+#The command for the terminal is -> :put [/interface/l2tp-client get [print show-ids]]
+terraform import routeros_interface_l2tp_client.test "*3"
 #Or you can import a resource using one of its attributes
 terraform import routeros_interface_l2tp_client.test "name=xxx"
 ```

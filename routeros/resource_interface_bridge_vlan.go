@@ -22,7 +22,7 @@ import (
 ]
 */
 
-// ResourceInterfaceBridgeVlan https://wiki.mikrotik.com/wiki/Manual:Interface/Bridge#Bridge_VLAN_Filtering
+// ResourceInterfaceBridgeVlan https://manual.mikrotik.com/docs/bridging-and-switching/#bridge-vlan-filtering
 func ResourceInterfaceBridgeVlan() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/bridge/vlan"),
@@ -73,8 +73,8 @@ func ResourceInterfaceBridgeVlan() *schema.Resource {
 			Elem: &schema.Schema{
 				Type: schema.TypeString,
 			},
-			Description: "Interface list with a VLAN tag adding action in egress. This setting accepts comma " +
-				"separated values. E.g. tagged=ether1,ether2.",
+			Description: "Interface list with a VLAN tag adding action in egress. E.g. " +
+				"`tagged = [\"ether1\", \"ether2\"]`.",
 		},
 		"untagged": {
 			Type:     schema.TypeSet,
@@ -82,8 +82,8 @@ func ResourceInterfaceBridgeVlan() *schema.Resource {
 			Elem: &schema.Schema{
 				Type: schema.TypeString,
 			},
-			Description: "Interface list with a VLAN tag removing action in egress. This setting accepts comma " +
-				"separated values. E.g. untagged=ether3,ether4",
+			Description: "Interface list with a VLAN tag removing action in egress. E.g. " +
+				"`untagged = [\"ether3\", \"ether4\"]`.",
 		},
 		"vlan_ids": {
 			Type:     schema.TypeSet,
@@ -91,8 +91,8 @@ func ResourceInterfaceBridgeVlan() *schema.Resource {
 			Elem: &schema.Schema{
 				Type: schema.TypeString,
 			},
-			Description: "The list of VLAN IDs for certain port configuration. This setting accepts VLAN ID range " +
-				"as well as comma separated values. E.g. `vlan-ids=[\"100-115\",\"120\",\"122\",\"128-130\"]`.",
+			Description: "The list of VLAN IDs for certain port configuration. Each item is a VLAN ID or a VLAN ID range. E.g. `vlan_ids = [\"100-115\", " +
+				"\"120\", \"122\", \"128-130\"]`.",
 		},
 	}
 

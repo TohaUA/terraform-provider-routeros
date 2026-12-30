@@ -12,7 +12,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/40992863/Note
+// https://manual.mikrotik.com/docs/cli-reference/system/note/
 func ResourceSystemNote() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/system/note"),

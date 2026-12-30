@@ -32,7 +32,7 @@ resource "routeros_system_certificate" "root_ca" {
 resource "routeros_system_certificate" "server_crt" {
   name        = "Server-Certificate"
   common_name = "server.crt"
-  #  KUs: igitalSignature, keyEncipherment or keyAgreement
+  #  KUs: digitalSignature, keyEncipherment or keyAgreement
   key_usage = ["digital-signature", "key-encipherment", "tls-server"]
   sign {
     ca = routeros_system_certificate.root_ca.name
@@ -68,6 +68,18 @@ resource "routeros_system_certificate" "scep_client" {
 }
 
 #  Import certificate
+variable "external_key_pem" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
+variable "external_key_passphrase" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
 data "routeros_x509" "cert" {
   data = <<EOT
 	-----BEGIN CERTIFICATE-----
@@ -89,16 +101,8 @@ resource "routeros_system_certificate" "external" {
   import_wo_version = 1
   import {
     cert_file_content = data.routeros_x509.cert.pem
-    key_file_content  = <<EOT
------BEGIN ENCRYPTED PRIVATE KEY-----
-MIHeMEkGCSqGSIb3DQEFDTA8MBsGCSqGSIb3DQEFDDAOBAiy/wEW6/MglgICCAAw
-HQYJYIZIAWUDBAEqBBD6v8dLA2FjPn62Xz57pcu9BIGQhclivPw1eC2b14ea58Tw
-nzDdbYN6/yUiMqapW2xZaT7ZFnbEai4n9/utgtEDnfKHlZvZj2kRhvYoWrvTkt/W
-1mkd5d/runsn+B5GO+CMHFHh4t41WMpZysmg+iP8FiiehOQEsWyEZFaedxfYYtSL
-Sk+abxJ+NMQoh+S5d73niu1CO8uqQjOd8BoSOurURsOh
------END ENCRYPTED PRIVATE KEY-----
-EOT
-    passphrase        = "11111111"
+    key_file_content  = var.external_key_pem
+    passphrase        = var.external_key_passphrase
   }
 }
 ```
@@ -115,7 +119,7 @@ EOT
 
 > **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
 
-- `copy_from` (String)
+- `copy_from` (String) Existing certificate or template from which the values of the properties that are not set are taken.
 - `country` (String) Country Name (2 letter code).
 - `days_valid` (Number) Certificate lifetime.
 - `import` (Block List, Max: 1) (see [below for nested schema](#nestedblock--import))
@@ -123,7 +127,7 @@ EOT
 - `key_size` (String) RSA key length or elliptic curve name. `secp256r1` is another name for `prime256v1` that RouterOS accepts from 7.26; the router always reports `prime256v1`.
 - `key_usage` (Set of String) Detailed key usage descriptions can be found in RFC 5280.
 - `locality` (String) Locality Name (eg, city).
-- `organization` (String) Organizational Unit Name (eg, section)
+- `organization` (String) Organization Name (eg, company)
 - `sign` (Block Set) (see [below for nested schema](#nestedblock--sign))
 - `sign_via_scep` (Block Set) (see [below for nested schema](#nestedblock--sign_via_scep))
 - `state` (String) State or Province Name (full name).
@@ -205,7 +209,7 @@ Import is supported using the following syntax:
 #The command for the terminal is -> :put [/certificate get [print show-ids]]
 #If you plan to manipulate the certificate requiring signing, you need to correctly fill in the sign{} section.
 #Changes in the sign{} section will not cause changes in the certificate. It's not a bug, it's a feature!
-terraform import routeros_system_certificate.client *9D
+terraform import routeros_system_certificate.client_crt "*9D"
 #Or you can import a resource using one of its attributes
-terraform import routeros_system_certificate.client "name=xxx"
+terraform import routeros_system_certificate.client_crt "name=xxx"
 ```

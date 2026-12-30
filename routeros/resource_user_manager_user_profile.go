@@ -14,7 +14,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/User+Manager#UserManager-UserProfiles
+// https://manual.mikrotik.com/docs/cli-reference/user-manager/user-profile/
 func ResourceUserManagerUserProfile() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/user-manager/user-profile"),

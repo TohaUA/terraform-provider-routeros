@@ -30,7 +30,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/103841817/IP+Settings#IPSettings-IPv6Settings
+// https://manual.mikrotik.com/docs/cli-reference/ipv6/settings/
 func ResourceIpv6Settings() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ipv6/settings"),
@@ -128,7 +128,7 @@ func ResourceIpv6Settings() *schema.Resource {
 		"stale_neighbor_detect_interval": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "",
+			Description:      "Interval at which the router checks stale IPv6 neighbor entries and probes them to verify that they are reachable.",
 			DiffSuppressFunc: TimeEqual,
 		},
 		"stale_neighbor_timeout": {

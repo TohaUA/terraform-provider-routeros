@@ -31,7 +31,7 @@ import (
   }
 */
 
-// ResourceRoutingOspfInterfaceTemplate https://help.mikrotik.com/docs/display/ROS/OSPF
+// ResourceRoutingOspfInterfaceTemplate https://manual.mikrotik.com/docs/cli-reference/routing/ospf/interface-template/
 func ResourceRoutingOspfInterfaceTemplate() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath:   PropResourcePath("/routing/ospf/interface-template"),
@@ -61,7 +61,7 @@ func ResourceRoutingOspfInterfaceTemplate() *schema.Resource {
 			Sensitive: true,
 			WriteOnly: true,
 			Description: "The authentication key to be used, should match on all the neighbors of the network segment " +
-				"(for versions before RouterOS 7.x). This is a write-only attribute (not stored in plan or state); increment `authentication_key_wo_version` to update it.",
+				"(for versions before RouterOS 7.x). RouterOS 7 has no such property, use `auth_key`. This is a write-only attribute (not stored in plan or state); increment `authentication_key_wo_version` to update it.",
 		},
 		"authentication_key_wo_version": PropWriteOnlyVersion("authentication_key"),
 		"auth_key": {
@@ -110,7 +110,7 @@ func ResourceRoutingOspfInterfaceTemplate() *schema.Resource {
 		"instance_id": {
 			Type:         schema.TypeInt,
 			Optional:     true,
-			Description:  "Interface cost expressed as link state metric.",
+			Description:  "OSPF instance ID of the interface.",
 			Default:      0,
 			ValidateFunc: validation.IntBetween(0, 255),
 		},
@@ -171,13 +171,13 @@ func ResourceRoutingOspfInterfaceTemplate() *schema.Resource {
 		"vlink_neighbor_id": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "Specifies the router-id of the neighbor which should be connected over the virtual link.",
+			Description: "RouterOS 7.25 has no such property in the interface template, so it cannot be used: virtual links are configured in `/routing/ospf/interface`.",
 		},
 		"vlink_transit_area": {
 			Type:     schema.TypeString,
 			Optional: true,
-			Description: "A non-backbone area the two routers have in common over which the virtual link will " +
-				"be established.",
+			Description: "RouterOS 7.25 has no such property in the interface template, so it cannot be used: virtual links are " +
+				"configured in `/routing/ospf/interface`.",
 		},
 		"use_bfd": {
 			Type:             schema.TypeBool,

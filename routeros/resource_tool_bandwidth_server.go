@@ -14,7 +14,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/Bandwidth+Test
+// https://manual.mikrotik.com/docs/cli-reference/tool/bandwidth-server/
 func ResourceToolBandwidthServer() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/tool/bandwidth-server"),

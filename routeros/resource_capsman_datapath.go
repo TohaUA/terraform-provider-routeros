@@ -23,7 +23,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/CAPsMAN
+// https://manual.mikrotik.com/docs/cli-reference/caps-man/datapath/
 func ResourceCapsManDatapath() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/caps-man/datapath"),
@@ -32,7 +32,7 @@ func ResourceCapsManDatapath() *schema.Resource {
 		"arp": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "ARP mode. See [docs](https://wiki.mikrotik.com/wiki/Manual:IP/ARP#ARP_Modes) for info.",
+			Description: "ARP mode. See [docs](https://manual.mikrotik.com/docs/getting-started/networking-fundamentals/#arp-modes) for info.",
 			ValidateFunc: validation.StringInSlice([]string{"disabled", "enabled", "local-proxy-arp", "proxy-arp",
 				"reply-only"}, false),
 		},
@@ -74,7 +74,7 @@ func ResourceCapsManDatapath() *schema.Resource {
 			Type:     schema.TypeBool,
 			Optional: true,
 			Description: "Controls forwarding mode. If disabled, all L2 and L3 data will be forwarded to CAPsMAN, " +
-				"and further forwarding decisions will be made only then. See [docs](https://wiki.mikrotik.com/wiki/Manual:CAPsMAN#Local_Forwarding_Mode) for info.",
+				"and further forwarding decisions will be made only then. See [docs](https://manual.mikrotik.com/docs/wireless/abgn/capsman/ap-controller-capsman/#client-traffic-local-or-manager-forwarding) for info.",
 		},
 		KeyName: PropNameForceNewRw,
 		"mtu": {

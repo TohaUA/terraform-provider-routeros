@@ -19,7 +19,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/WiFi#WiFi-Datapathproperties
+// https://manual.mikrotik.com/docs/cli-reference/interface/wifi/datapath/
 func ResourceWifiDatapath() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/wifi/datapath"),
@@ -56,7 +56,7 @@ func ResourceWifiDatapath() *schema.Resource {
 		"traffic_processing": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "",
+			Description:      "Where the traffic of a CAP interface is processed: `on-cap` - the CAP forwards it, `on-capsman` - the CAP sends it unencrypted to CAPsMAN.",
 			ValidateFunc:     validation.StringInSlice([]string{"on-cap", "on-capsman"}, false),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},

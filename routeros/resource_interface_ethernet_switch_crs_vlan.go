@@ -8,7 +8,7 @@ import (
 REST JSON
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/103841835/CRS1xx+and+2xx+series+switches#CRS1xxand2xxseriesswitches-VLAN
+// https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/vlan/
 func ResourceInterfaceEthernetSwitchCrsVlan() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/ethernet/switch/vlan"),
@@ -21,7 +21,7 @@ func ResourceInterfaceEthernetSwitchCrsVlan() *schema.Resource {
 			Type:     schema.TypeBool,
 			Optional: true,
 			Description: "Enables or disables forced VLAN flooding per VLAN. If the feature is enabled, the result of " +
-				"the destination MAC lookup in the UFDB or MFDB is ignored,and the packet is forced to flood in the VLAN.",
+				"the destination MAC lookup in the UFDB or MFDB is ignored, and the packet is forced to flood in the VLAN.",
 		},
 		"ingress_mirror": {
 			Type:        schema.TypeBool,

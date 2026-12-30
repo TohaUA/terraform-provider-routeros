@@ -18,7 +18,7 @@ resource "routeros_system_led" "sfp1" {
 - `disabled` (Boolean)
 - `interface` (String) An option to set the interface to which the LED is connected.
 - `leds` (List of String) An option to set the LED name.
-- `modem_signal_treshold` (Number) An option to set the signal strength threshold for the modem LED.
+- `modem_signal_treshold` (Number) The name of this attribute is misspelled: the RouterOS property is `modem-signal-threshold`, so this attribute cannot be used.
 - `type` (String) An option to set the LED type.
 
 ### Read-Only
@@ -33,5 +33,5 @@ Import is supported using the following syntax:
 #The command for the terminal is -> :put [/system/leds get [print show-ids]]
 terraform import routeros_system_led.sfp1 '*1'
 #Or you can import a resource using one of its attributes
-terraform import routeros_system_led.sfp1 "name=xxx"
+terraform import routeros_system_led.sfp1 "interface=sfp1"
 ```

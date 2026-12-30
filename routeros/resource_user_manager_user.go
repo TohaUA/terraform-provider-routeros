@@ -19,7 +19,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/User+Manager#UserManager-Users
+// https://manual.mikrotik.com/docs/cli-reference/user-manager/user/
 func ResourceUserManagerUser() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/user-manager/user"),
@@ -50,7 +50,7 @@ func ResourceUserManagerUser() *schema.Resource {
 			Sensitive:   true,
 			WriteOnly:   true,
 			Optional:    true,
-			Description: "A token of a one-time code that will be attached to the password. This is a write-only attribute (not stored in plan or state); increment `otp_secret_wo_version` to update it.",
+			Description: "Key for time-based one-time passwords, in Base32 format. When it is set, the user must add the current six-digit code to the password. This is a write-only attribute (not stored in plan or state); increment `otp_secret_wo_version` to update it.",
 		},
 		"otp_secret_wo_version": PropWriteOnlyVersion("otp_secret"),
 		"password": {

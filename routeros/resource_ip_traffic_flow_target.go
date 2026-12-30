@@ -18,7 +18,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/spaces/ROS/pages/21102653/Traffic+Flow#TrafficFlow-Targets
+// https://manual.mikrotik.com/docs/cli-reference/ip/traffic-flow/target/
 func ResourceIpTrafficFlowTarget() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/traffic-flow/target"),

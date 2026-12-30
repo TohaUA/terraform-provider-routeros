@@ -1,4 +1,4 @@
-resource "routeros_capsman_datapath" "test_rule" {
+resource "routeros_capsman_access_list" "test_rule" {
   comment                   = "Catch-all"
   interface                 = "cap1"
   signal_range              = "-120..-85"

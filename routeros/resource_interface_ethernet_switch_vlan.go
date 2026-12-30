@@ -15,7 +15,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/Switch+Chip+Features#SwitchChipFeatures-VLANTable
+// https://manual.mikrotik.com/docs/bridging-and-switching/switch-chip-features/#vlan-table
 func ResourceInterfaceEthernetSwitchVlan() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/ethernet/switch/vlan"),

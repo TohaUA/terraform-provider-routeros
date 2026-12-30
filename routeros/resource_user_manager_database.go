@@ -12,7 +12,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/User+Manager#UserManager-Database
+// https://manual.mikrotik.com/docs/cli-reference/user-manager/database/
 func ResourceUserManagerDatabase() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/user-manager/database"),

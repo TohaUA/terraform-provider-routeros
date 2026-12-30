@@ -20,7 +20,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/E-mail
+// https://manual.mikrotik.com/docs/cli-reference/tool/e-mail/
 func ResourceToolEmail() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/tool/e-mail"),
@@ -29,7 +29,7 @@ func ResourceToolEmail() *schema.Resource {
 		"from": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "Name or email address that will be shown as a receiver.",
+			Description:      "Name or email address that will be shown as the sender.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"last_status": {
@@ -57,16 +57,17 @@ func ResourceToolEmail() *schema.Resource {
 		"server": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "SMTP server's IP address.",
+			Description:      "SMTP server's IP address, IPv6 address or DNS name.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"tls": {
 			Type:     schema.TypeString,
 			Optional: true,
 			Description: "Whether to use TLS encryption:" +
-				"\n  * yes - sends STARTTLS and drops the session if TLS is not available on the server" +
-				"\n  * no - do not send STARTTLS" +
-				"\n  * starttls - sends STARTTLS and continue without TLS if a server responds that TLS is not available",
+				"\n  * yes - TLS from the start of the connection (implicit TLS, usually port 465)" +
+				"\n  * no - no TLS, the router does not send STARTTLS" +
+				"\n  * starttls - upgrades the connection with STARTTLS (usually port 587); the send fails if the server " +
+				"does not support it",
 			ValidateFunc:     validation.StringInSlice([]string{"yes", "no", "starttls"}, false),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},

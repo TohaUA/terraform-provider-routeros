@@ -27,15 +27,15 @@ func DatasourceWiFiEasyConnect() *schema.Resource {
 			"ssid": {
 				Type:     schema.TypeString,
 				Required: true,
-				Description: "Network SSID. Required. Enclose in double quotes if it is an ASCII name, but could " +
-					"be interpreted as hex (i.e. \"ABCD\").",
+				Description: "Network SSID, without additional quotes: the provider escapes special characters, so " +
+					"double quotes become a part of the name.",
 			},
 			"password": {
 				Type:      schema.TypeString,
 				Required:  true,
 				Sensitive: true,
-				Description: "Password; use an empty string when type is nopass. Enclose in double " +
-					"quotes if it is an ASCII name, but could be interpreted as hex (i.e. \"ABCD\").",
+				Description: "Password, without additional quotes. Use an empty string when type is nopass. The " +
+					"QR code does not contain the password when type is WPA2-EAP.",
 			},
 			"hidden": {
 				Type:        schema.TypeBool,
@@ -51,7 +51,7 @@ func DatasourceWiFiEasyConnect() *schema.Resource {
 			"eap_anonymous": {
 				Type:        schema.TypeBool,
 				Optional:    true,
-				Description: "(WPA2-EAP only) Anonymous identity",
+				Description: "(WPA2-EAP only) True to use the anonymous identity `anon`.",
 			},
 			"eap_identity": {
 				Type:        schema.TypeString,

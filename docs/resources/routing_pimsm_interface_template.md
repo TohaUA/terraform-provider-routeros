@@ -42,4 +42,12 @@ resource "routeros_routing_pimsm_instance" "example" {
 - `id` (String) The ID of this resource.
 - `inactive` (Boolean) RouterOS `inactive` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
 
-
+## Import
+Import is supported using the following syntax:
+```shell
+#The ID can be found via API or the terminal
+#The command for the terminal is -> :put [/routing/pimsm/interface-template get [print show-ids]]
+terraform import routeros_routing_pimsm_interface_template.example "*1"
+#Or you can import a resource using one of its attributes
+terraform import routeros_routing_pimsm_interface_template.example "instance=multicast-v6"
+```

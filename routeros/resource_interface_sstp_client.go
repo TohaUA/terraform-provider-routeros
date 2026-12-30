@@ -36,7 +36,7 @@ import (
 }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/SSTP#SSTP-SSTPClient
+// https://manual.mikrotik.com/docs/cli-reference/interface/sstp-client/
 func ResourceInterfaceSSTPClient() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/sstp-client"),
@@ -57,7 +57,7 @@ func ResourceInterfaceSSTPClient() *schema.Resource {
 		"add_default_route": {
 			Type:             schema.TypeBool,
 			Optional:         true,
-			Description:      "Whether to add L2TP remote address as a default route.",
+			Description:      "Whether to add SSTP remote address as a default route.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"default_route_distance": {
@@ -84,7 +84,7 @@ func ResourceInterfaceSSTPClient() *schema.Resource {
 		"add_sni": {
 			Type:             schema.TypeBool,
 			Optional:         true,
-			Description:      "Enables/disables service.",
+			Description:      "Adds the TLS SNI extension to client hello packets.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"dial_on_demand": {
@@ -162,8 +162,8 @@ func ResourceInterfaceSSTPClient() *schema.Resource {
 		"pfs": {
 			Type:     schema.TypeBool,
 			Optional: true,
-			Description: "Specifies which TLS authentication to use. With pfs=yes, TLS will use ECDHE-RSA- and DHE-RSA-. " +
-				"For maximum security setting pfs=required will use only ECDHE.",
+			Description: "Specifies which TLS authentication to use. When enabled, TLS will use ECDHE-RSA- and DHE-RSA-. RouterOS can " +
+				"also use only ECDHE (`pfs=required`), but this argument is a boolean and cannot set that value.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		KeyComment: PropCommentRw,

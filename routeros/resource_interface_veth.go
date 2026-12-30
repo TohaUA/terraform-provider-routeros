@@ -19,7 +19,7 @@ import (
   }
 */
 
-// https://help.mikrotik.com/docs/display/ROS/Container
+// https://manual.mikrotik.com/docs/containers/veth/
 func ResourceInterfaceVeth() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/veth"),
@@ -39,7 +39,7 @@ func ResourceInterfaceVeth() *schema.Resource {
 		"dhcp": {
 			Type:             schema.TypeBool,
 			Optional:         true,
-			Description:      "",
+			Description:      "Whether RouterOS runs a DHCP client for the container on this interface and applies the lease inside the container.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"gateway": {
