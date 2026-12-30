@@ -38,6 +38,7 @@ var frameworkLaneRouting = servedNames{
 		"routeros_routing_table",
 		"routeros_tool_bandwidth_server",
 		"routeros_tool_email",
+		"routeros_tool_fetch",
 		"routeros_tool_graphing_interface",
 		"routeros_tool_graphing_queue",
 		"routeros_tool_graphing_resource",

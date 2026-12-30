@@ -767,6 +767,20 @@ resource "routeros_tool_email" "test" {
 		importUpdates: []string{"password_wo_version"},
 	},
 	{
+		// The router asks its own REST API. The new code has to run the command again only for the change.
+		name: "routeros_tool_fetch",
+		config: `
+resource "routeros_tool_fetch" "test" {
+  url               = "https://127.0.0.1/rest/system/identity"
+  user              = "admin"
+  password          = ""
+  check_certificate = "no"
+  output            = "user"
+}
+`,
+		change: [2]string{"/system/identity", "/system/resource"},
+	},
+	{
 		name: "routeros_tool_graphing_interface",
 		config: `
 resource "routeros_tool_graphing_interface" "test" {
@@ -938,6 +952,7 @@ func TestAccUpgradeRouting(t *testing.T) { testUpgrades(t, routingUpgrades) }
 
 func TestLaneRoutingIsCovered(t *testing.T) {
 	testLaneIsCovered(t, frameworkLaneRouting, routingUpgrades, map[string]string{
+		"routeros_tool_fetch import":             "a command has no import",
 		"routeros_tool_graphing_queue import":    "it takes only the ID, which this test cannot know: TestAccToolGraphingQueueTest_basic has it",
 		"routeros_tool_graphing_resource import": "it takes only the ID, which this test cannot know: TestAccToolGraphingResourceTest_basic has it",
 	})
