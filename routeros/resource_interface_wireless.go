@@ -221,7 +221,7 @@ func ResourceInterfaceWireless() *schema.Resource {
 				"rate-set is configured.",
 			Elem: &schema.Schema{
 				Type:             schema.TypeString,
-				ValidateDiagFunc: ValidationMultiValInSlice([]string{"1Mbps", "2Mbps", "5Mbps", "11Mbps"}, false, false),
+				ValidateDiagFunc: ValidationMultiValInSlice([]string{"1Mbps", "2Mbps", "5.5Mbps", "11Mbps"}, false, false),
 			},
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
@@ -454,8 +454,7 @@ func ResourceInterfaceWireless() *schema.Resource {
 		"interworking_profile": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "",
-			ValidateFunc:     validation.StringInSlice([]string{"enabled", "disabled"}, false),
+			Description:      "Name of the interworking profile, or `disabled`.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"keepalive_frames": {
@@ -530,10 +529,11 @@ func ResourceInterfaceWireless() *schema.Resource {
 				"should be configured in station-bridge mode. Available starting from v5.15.\n  * disabled - disables the helper " +
 				"and sends multicast packets with multicast destination MAC addresses.\n  * full - " +
 				"all multicast packet mac address " +
-				"are changed to unicast mac addresses prior to sending them out.\n  * default - default choice that currently is set to dhcp " +
+				"are changed to unicast mac addresses prior to sending them out.\n  * dhcp - dhcp packet mac addresses are changed to " +
+				"unicast mac addresses prior to sending them out.\n  * default - default choice that currently is set to dhcp " +
 				"in RouterOS: dhcp packet mac addresses are changed to unicast mac addresses prior to sending them out. " +
 				"Value can be changed in future releases.",
-			ValidateFunc:     validation.StringInSlice([]string{"default", "disabled", "full"}, false),
+			ValidateFunc:     validation.StringInSlice([]string{"default", "dhcp", "disabled", "full"}, false),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		KeyName: PropName("Name of the interface."),
@@ -726,8 +726,9 @@ func ResourceInterfaceWireless() *schema.Resource {
 			Type:     schema.TypeString,
 			Optional: true,
 			Description: "Specifies secondary channel, required to enable 80+80MHz transmission. To disable 80+80MHz " +
-				"functionality, set secondary-frequency to an empty string or unset the value via CLI/GUI.",
-			ValidateFunc: validation.StringInSlice([]string{"integer"}, false),
+				"functionality, set secondary-frequency to an empty string or unset the value via CLI/GUI. A frequency in MHz or `auto`.",
+			ValidateFunc: validation.StringMatch(regexp.MustCompile(`^((auto|\d+)(,(auto|\d+))*)?$`),
+				"must be a frequency in MHz, `auto` or empty"),
 		},
 		"ssid": {
 			Type:             schema.TypeString,
@@ -740,7 +741,7 @@ func ResourceInterfaceWireless() *schema.Resource {
 			Optional: true,
 			Description: "These values are used to skip all DFS channels or specifically skip DFS CAC channels in range " +
 				"5600-5650MHz which detection could go up to 10min.",
-			ValidateFunc:     validation.StringInSlice([]string{"string", "10min-cac", "all", "disabled"}, false),
+			ValidateFunc:     validation.StringInSlice([]string{"10min-cac", "all", "disabled"}, false),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"station_bridge_clone_mac": {
@@ -843,7 +844,7 @@ func ResourceInterfaceWireless() *schema.Resource {
 				"for MCS specification. You can set MCS interval for each of Spatial Stream\n  * none - will not use selected Spatial Stream;" +
 				"\n  * mcs0-7 - client must support MCS-0 to MCS-7;\n  * mcs0-8 - client must support MCS-0 to MCS-8;" +
 				"\n  * mcs0-9 - client must support MCS-0 to MCS-9.",
-			ValidateDiagFunc: ValidationMultiValInSlice([]string{"none", "mcs0-7", "`mcs0-8`", "mcs0-9"}, false, false),
+			ValidateDiagFunc: ValidationMultiValInSlice([]string{"none", "mcs0-7", "mcs0-8", "mcs0-9"}, false, false),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"vht_supported_mcs": {
@@ -853,7 +854,7 @@ func ResourceInterfaceWireless() *schema.Resource {
 				"for MCS specification. You can set MCS interval for each of Spatial Stream\n  * none - will not use selected Spatial Stream; " +
 				"\n  * mcs0-7 - devices will advertise as supported MCS-0 to MCS-7;\n  * mcs0-8 - devices will advertise " +
 				"as supported MCS-0 to MCS-8;\n  * mcs0-9 - devices will advertise as supported MCS-0 to MCS-9.",
-			ValidateDiagFunc: ValidationMultiValInSlice([]string{"none", "mcs0-7", "`mcs0-8`", "mcs0-9"}, false, false),
+			ValidateDiagFunc: ValidationMultiValInSlice([]string{"none", "mcs0-7", "mcs0-8", "mcs0-9"}, false, false),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"wds_cost_range": {
