@@ -3,6 +3,7 @@ package schema
 import (
 	"context"
 	"reflect"
+	"sort"
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
@@ -213,6 +214,42 @@ func TestApplyResult(t *testing.T) {
 				t.Errorf("diagnostics %v", result.Diagnostics)
 			}
 		})
+	}
+}
+
+// The hook for the tests has to see each value that the plan promised without a configuration.
+func TestStaleSeesWhatIsNotConfigured(t *testing.T) {
+	defer func(former func(*Resource, string)) { Stale = former }(Stale)
+	r := &Resource{
+		Schema: map[string]*Schema{
+			"read_only": {Type: TypeString, Computed: true},
+			"filled":    {Type: TypeString, Optional: true, Computed: true},
+			"set":       {Type: TypeString, Optional: true, Computed: true},
+			"reset":     {Type: TypeString, Optional: true, Computed: true},
+			"setting":   {Type: TypeString, Optional: true},
+		},
+		UpdateContext: func(_ context.Context, d *ResourceData, _ any) diag.Diagnostics {
+			for _, name := range []string{"read_only", "filled", "set", "reset"} {
+				if err := d.Set(name, "new"); err != nil {
+					return diag.FromErr(err)
+				}
+			}
+			return nil
+		},
+	}
+	text := cty.StringVal
+	prior := object(r, map[string]cty.Value{"id": text("1"), "read_only": text("old"), "filled": text("old"), "set": text("old"), "reset": text("old"), "setting": text("a")})
+	config := object(r, map[string]cty.Value{"set": text("old"), "setting": text("b")})
+	plan, err := r.Plan(context.Background(), prior, config, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stale []string
+	Stale = func(_ *Resource, attribute string) { stale = append(stale, attribute) }
+	// A reset plans another value itself.
+	r.Apply(context.Background(), Values{State: prior, Plan: withAttr(plan.Planned, "reset", text("default")), Config: config}, nil)
+	if sort.Strings(stale); !reflect.DeepEqual(stale, []string{"filled", "read_only"}) {
+		t.Errorf("stale %v", stale)
 	}
 }
 
