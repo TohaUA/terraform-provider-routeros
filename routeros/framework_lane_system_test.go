@@ -414,7 +414,6 @@ resource "routeros_system_user_sshkeys" "test" {
   comment = "upgrade"
 }
 `,
-		change: [2]string{`comment = "upgrade"`, `comment = "changed"`},
 	},
 	{
 		name: "routeros_system_user_aaa",
@@ -493,6 +492,7 @@ func TestLaneSystemIsCovered(t *testing.T) {
 		"routeros_system_routerboard_button_wps":          "a virtual router does not have this menu",
 		"routeros_system_routerboard_settings":            "a virtual router does not have this menu",
 		"routeros_system_routerboard_usb":                 "a virtual router does not have this menu",
+		"routeros_system_user_sshkeys change":             "the menu has no set command, so an update fails in v2.24.0 too",
 		"routeros_system_user_sshkeys import":             "the router does not show the key, so v2.24.0 replaces the object after its import",
 	})
 }
