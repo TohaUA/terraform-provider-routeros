@@ -484,6 +484,15 @@ resource "routeros_system_user_aaa" "test" {
 		change: [2]string{"[]", `["full"]`},
 	},
 	{
+		// The change above stays on the router after the destroy, and a filtered run has the other tests on the same router.
+		name: "routeros_system_user_aaa",
+		config: `
+resource "routeros_system_user_aaa" "test" {
+  exclude_groups = []
+}
+`,
+	},
+	{
 		name: "routeros_system_user_group",
 		config: `
 resource "routeros_system_user_group" "test" {
