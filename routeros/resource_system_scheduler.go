@@ -24,8 +24,9 @@ func ResourceSystemScheduler() *schema.Resource {
 		},
 		KeyName: PropNameForceNewRw,
 		"next_run": {
-			Type:     schema.TypeString,
-			Computed: true,
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{KeyDisabled, "interval", "start_date", "start_time"},
 		},
 		"on_event": {
 			Type:        schema.TypeString,

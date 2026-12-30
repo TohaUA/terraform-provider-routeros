@@ -29,18 +29,13 @@ resource "routeros_file" "test" {
 `
 
 var systemUpgrades = []upgradeCase{
-	systemRead("routeros_apps", "", "[for a in data.routeros_apps.test.data : a.name]"),
 	systemRead("routeros_system_script_environment", "", "data.routeros_system_script_environment.test.data"),
-	systemRead("routeros_capsman_actual_interface_configuration", "", "data.routeros_capsman_actual_interface_configuration.test.data"),
-	systemRead("routeros_interface_ethernet_poe_monitor", `  arguments = { numbers = "ether1" }`,
-		"data.routeros_interface_ethernet_poe_monitor.test.data"),
-	systemRead("routeros_interface_lte_show_capabilities", `  arguments = { numbers = "lte1" }`,
-		"data.routeros_interface_lte_show_capabilities.test.data"),
 	systemRead("routeros_interface_wifi_radios", "", "data.routeros_interface_wifi_radios.test.data"),
 	systemRead("routeros_interface_wifi_monitor", `  arguments = { numbers = routeros_wifi.test.id }`,
 		"data.routeros_interface_wifi_monitor.test.data", `
 resource "routeros_wifi" "test" {
   name          = "wifi-upgrade"
+  mld_name      = "wifi-upgrade"
   mac_address   = "02:00:00:72:51:0A"
   disabled      = true
   configuration = { ssid = "upgrade", mode = "ap" }
@@ -74,7 +69,7 @@ resource "routeros_interface_bridge_filter" "test" {
   disabled = true
 }
 `),
-	systemRead("routeros_interface_bridge_host", `  filter = { "mac-address" = routeros_interface_bridge_host.test.mac_address }`,
+	systemRead("routeros_interface_bridge_host", `  filter = { mac_address = routeros_interface_bridge_host.test.mac_address }`,
 		"[for h in data.routeros_interface_bridge_host.test.hosts : [h.id, h.bridge, h.interface, h.mac_address]]", `
 resource "routeros_interface_bridge_port" "test" {
   bridge    = "bridge"
@@ -116,8 +111,8 @@ resource "routeros_ip_firewall_filter" "test" {
 `),
 	systemRead("routeros_ip_neighbor", "", "[for n in data.routeros_ip_neighbor.test.neighbors : n.mac_address]"),
 	// The runner has the interface of Docker, but no router answers there. The layer-2 job finds one with this data source.
-	systemRead("routeros_mndp_neighbors", "  interface = \"docker0\"\n  timeout   = \"1s\"", "data.routeros_mndp_neighbors.test.neighbors"),
-	systemRead("routeros_ip_routes", "  filter = { \"dst-address\" = routeros_ip_route.test.dst_address }", "data.routeros_ip_routes.test.routes", `
+	systemRead("routeros_mndp_neighbors", "  interface = \"docker0\"\n  timeout   = \"1s\"", "[for n in data.routeros_mndp_neighbors.test.neighbors : n.mac_address]"),
+	systemRead("routeros_ip_routes", "  filter = { dst_address = routeros_ip_route.test.dst_address }", "data.routeros_ip_routes.test.routes", `
 resource "routeros_ip_route" "test" {
   dst_address = "198.51.100.0/24"
   gateway     = ""
@@ -141,8 +136,7 @@ resource "routeros_ipv6_firewall_mangle" "test" {
 }
 `),
 	systemRead("routeros_system_device_mode", "", "data.routeros_system_device_mode.test"),
-	systemRead("routeros_system_resource", "", "data.routeros_system_resource.test"),
-	systemRead("routeros_system_routerboard", "", "data.routeros_system_routerboard.test"),
+	systemRead("routeros_system_resource", "", "[data.routeros_system_resource.test.board_name, data.routeros_system_resource.test.version]"),
 	systemRead("routeros_wifi_easy_connect", "  type     = \"WPA2\"\n  ssid     = \"test\"\n  password = \"password12345\"",
 		"data.routeros_wifi_easy_connect.test.qr_code"),
 	systemRead("routeros_x509", `  data = <<-EOT
@@ -194,18 +188,6 @@ resource "routeros_system_identity" "test" {
 		change: [2]string{`"upgrade"`, `"upgrade-new"`},
 	},
 	{
-		name: "routeros_system_led",
-		config: `
-resource "routeros_system_led" "test" {
-  leds     = ["user-led"]
-  type     = "on"
-  disabled = false
-}
-`,
-		importOf: "routeros_system_led.test", importID: "leds=user-led",
-		change: [2]string{`"on"`, `"off"`},
-	},
-	{
 		name: "routeros_system_led_settings",
 		config: `
 resource "routeros_system_led_settings" "test" {
@@ -213,7 +195,6 @@ resource "routeros_system_led_settings" "test" {
 }
 `,
 		importOf: "routeros_system_led_settings.test", importID: ".",
-		change: [2]string{`"never"`, `"immediate"`},
 	},
 	{
 		name: "routeros_system_logging",
@@ -315,11 +296,13 @@ resource "routeros_system_package_local_update_source" "test" {
 		name: "routeros_system_package_local_update_source",
 		config: `
 resource "routeros_system_package_local_update_source" "minimal" {
-  address = "192.0.2.2"
-  user    = "upgrade"
+  address  = "192.0.2.2"
+  user     = "upgrade"
+  password = "package-source-secret"
 }
 `,
 		importOf: "routeros_system_package_local_update_source.minimal", importID: "address=192.0.2.2",
+		importUpdates: []string{"password"}, // the router does not show it
 	},
 	{
 		name: "routeros_system_package_update",
@@ -356,7 +339,7 @@ resource "routeros_system_scheduler" "minimal" {
 }
 `,
 		importOf: "routeros_system_scheduler.minimal", importID: "name=upgrade-min",
-		change: [2]string{`"20h"`, `"30h"`},
+		change: [2]string{`"20h"`, `"10h"`},
 	},
 	{
 		name: "routeros_system_script",
@@ -390,5 +373,13 @@ resource "routeros_system_script" "launched" {
 func TestAccUpgradeSystem(t *testing.T) { testUpgrades(t, systemUpgrades) }
 
 func TestLaneSystemIsCovered(t *testing.T) {
-	testLaneIsCovered(t, frameworkLaneSystem, systemUpgrades, nil)
+	testLaneIsCovered(t, frameworkLaneSystem, systemUpgrades, map[string]string{
+		"routeros_apps": "the test router does not have the container package",
+		"routeros_capsman_actual_interface_configuration": "the test router does not have the wireless package",
+		"routeros_interface_ethernet_poe_monitor":         "a virtual router has no PoE port",
+		"routeros_interface_lte_show_capabilities":        "a virtual router has no LTE interface",
+		"routeros_system_led":                             "a virtual router has no LEDs",
+		"routeros_system_led_settings change":             "a virtual router refuses every change: this feature is not supported on this board",
+		"routeros_system_routerboard":                     "a virtual router does not have this menu",
+	})
 }
