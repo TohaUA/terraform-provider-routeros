@@ -7,7 +7,10 @@ The `id` of a mount is the RouterOS ID, such as `*A`. Up to version 2.21.0 of th
 mountlists = [routeros_container_mounts.caddyfile.list]
 ```
 
-If the list already has a mount with the same `dst`, the provider does not create a second one. Import the existing mount, as shown below.
+If the list already has a mount with the same `dst`, the provider does not create a second one. If no resource manages the existing mount, import it, as shown below. Two cases need something else, because Terraform would create the new mount before it deletes the old one:
+
+* A replacement with `create_before_destroy`: remove that setting from the mount. It can also come from a resource that depends on the mount.
+* A renamed resource: add a `moved` block.
 
 ---
 

@@ -117,7 +117,7 @@ func (c *ApiClient) SendRequest(method crudMethod, url *URL, item MikrotikItem, 
 				text: fmt.Sprintf("RouterOS command %s failed", url.Path), state: state, cause: err, replied: interrupted,
 			}
 		}
-		return err
+		return redactError(err, item)
 	}
 
 	if !privateBody {

@@ -108,7 +108,8 @@ func envWoVersionProperty() *schema.Schema {
 	version := PropWriteOnlyVersion("env_wo")
 	version.RequiredWith = []string{"env_wo"}
 	version.ValidateFunc = validation.IntAtLeast(1)
-	version.Description += " The first version is 1 or higher."
+	version.Description += " The first version is 1 or higher. After a failed update of the variables, the state has -1, and " +
+		"the next apply sends or removes them again."
 	return version
 }
 
@@ -132,15 +133,31 @@ func checkEnvWo(d *schema.ResourceData) diag.Diagnostics {
 	return nil
 }
 
-// keepEnvPlanned makes the next plan send the variables again after a failed update. It is not known if the router has
-// the new ones, so the state must not lead a read to save those of env_wo.
-func keepEnvPlanned(d *schema.ResourceData) {
-	oldVersion, _ := d.GetChange("env_wo_version")
-	oldEnv, _ := d.GetChange("env")
-	_ = d.Set("env_wo_version", oldVersion)
-	if !isConfigured(d, "env_wo") {
-		_ = d.Set("env", oldEnv)
+// envVersionUnknown is the env_wo_version in the state after a failed update. It differs from every version and from none.
+const envVersionUnknown = -1
+
+// keepEnvPlanned makes the next plan send or remove the variables after a failed update. If they were sent, it is not
+// known which ones the router has. The state must not lead a read to save those of env_wo.
+func keepEnvPlanned(d *schema.ResourceData, sent bool) {
+	version, _ := d.GetChange("env_wo_version")
+	env, _ := d.GetChange("env")
+	if sent && (isConfigured(d, "env_wo") || len(env.(map[string]interface{})) == 0) {
+		version, env = envVersionUnknown, nil
 	}
+	_ = d.Set("env_wo_version", version)
+	_ = d.Set("env", env)
+}
+
+// configuredLimits returns limits as the configuration has them. While containerBytesEqual hides a difference, the
+// planned value is the text that the router printed.
+func configuredLimits(d *schema.ResourceData, names ...string) MikrotikItem {
+	item := MikrotikItem{}
+	for _, name := range names {
+		if isConfigured(d, name) {
+			item[SnakeToKebab(name)] = rawConfigAttr(d.GetRawConfig(), name).AsString()
+		}
+	}
+	return item
 }
 
 var reBinaryBytes = regexp.MustCompile(`^([0-9]+(?:\.[0-9]+)?)([KMG])iB$`)
@@ -196,9 +213,9 @@ func containerArgumentsCustomizeDiff(_ context.Context, d *schema.ResourceDiff, 
 	return nil
 }
 
-// containerInputs returns the properties that the serializer cannot write: those with two attributes, and the maps.
+// containerInputs returns the properties that the serializer cannot write: those with two attributes, the maps, and limits.
 func containerInputs(d *schema.ResourceData) MikrotikItem {
-	item := MikrotikItem{}
+	item := configuredLimits(d, "memory_max", "swap_max", "shm_size")
 	set := func(name string) string { return ListToString(d.Get(name).(*schema.Set).List()) }
 
 	switch {
@@ -282,46 +299,43 @@ func splitPairs(text string) map[string]string {
 	return pairs
 }
 
-// containerClient adds the result of containerInputs to a create or update.
-type containerClient struct {
+// inputsClient adds properties to a create or update.
+type inputsClient struct {
 	Client
 	inputs MikrotikItem
 }
 
-func (c containerClient) SendRequest(method crudMethod, url *URL, item MikrotikItem, result interface{}) error {
-	if method == crudCreate || method == crudUpdate {
+func (c inputsClient) SendRequest(method crudMethod, url *URL, item MikrotikItem, result interface{}) error {
+	if method == crudCreate || method == crudUpdate || method == crudPost {
 		item = maps.Clone(item)
 		maps.Copy(item, c.inputs)
 	}
-	err := c.Client.SendRequest(method, url, item, result)
+	return c.Client.SendRequest(method, url, item, result)
+}
+
+// containerClient adds the result of containerInputs, and remembers if the environment variables were sent in an update.
+type containerClient struct {
+	inputsClient
+	envSent bool
+}
+
+func newContainerClient(d *schema.ResourceData, m interface{}) *containerClient {
+	return &containerClient{inputsClient: inputsClient{m.(Client), containerInputs(d)}}
+}
+
+func (c *containerClient) SendRequest(method crudMethod, url *URL, item MikrotikItem, result interface{}) error {
+	err := c.inputsClient.SendRequest(method, url, item, result)
+	if _, ok := c.inputs["env"]; ok && method == crudUpdate {
+		c.envSent = err == nil || commandStateOf(err) != commandNotSent
+	}
 	if err != nil {
-		return hideEnv(err, c.inputs["env"])
+		return err
 	}
 	if row, ok := result.(*MikrotikItem); ok {
 		// REST answers with the whole container, and an empty number is an error for the reader. A full read follows.
 		maps.DeleteFunc(*row, func(_, value string) bool { return value == "" })
 	}
 	return nil
-}
-
-// hideEnv removes the environment variables from an error, because the router can repeat an argument.
-func hideEnv(err error, env string) error {
-	text := err.Error()
-	hide := func(secret string) {
-		// A shorter value would only make the message unreadable.
-		if len(secret) > 3 {
-			text = strings.ReplaceAll(text, secret, "(sensitive value)")
-		}
-	}
-	hide(env)
-	for _, pair := range strings.Split(env, ",") {
-		_, value, _ := strings.Cut(pair, "=")
-		hide(value)
-	}
-	if text == err.Error() {
-		return err
-	}
-	return errors.New(text)
 }
 
 // containerRepullGrace is how long the download may take to show up in the flags of the container. Until then they can
@@ -332,7 +346,7 @@ var containerRepullGrace = 10 * time.Second
 const containerRepullFailedReads = 5
 
 // repullContainer sends /container/repull once and waits for the download. The container must be stopped. It returns the
-// state of the container, and for an error whether the container is still stopped without any sign of a download.
+// state of the container, and for an error whether it is safe to start the container: the command did not run, or no download showed up in time.
 func repullContainer(ctx context.Context, s map[string]*schema.Schema, d *schema.ResourceData, m interface{}) (state string, untouched bool, err error) {
 	command := s[MetaResourcePath].Default.(string) + "/repull"
 	refresh := containerStateRefresh(s, d, m)
@@ -354,8 +368,7 @@ func repullContainer(ctx context.Context, s map[string]*schema.Schema, d *schema
 		case commandRejected:
 			return before, true, fmt.Errorf("RouterOS rejected %s, so it did not run: %s", command, commandCause(cmdErr))
 		case commandFailed:
-			_, state, err := refresh()
-			return state, err == nil && state == "stopped", fmt.Errorf("%s ran and failed: %s", command, commandCause(cmdErr))
+			return "", false, fmt.Errorf("%s ran and failed: %s", command, commandCause(cmdErr))
 		}
 	}
 
@@ -381,6 +394,7 @@ func repullContainer(ctx context.Context, s map[string]*schema.Schema, d *schema
 					return res, "requested", nil
 				}
 				if cmdErr != nil {
+					untouched = current == "stopped"
 					return nil, "", errors.New("the container shows no download")
 				}
 			}
@@ -388,7 +402,6 @@ func repullContainer(ctx context.Context, s map[string]*schema.Schema, d *schema
 		},
 	}
 	if _, err := wait.WaitForStateContext(ctx); err != nil {
-		untouched = !seen && state == "stopped"
 		switch {
 		case state == "download/extract failed" && (seen || cmdErr == nil):
 			return state, false, fmt.Errorf("%s ran, but RouterOS failed to download or extract the image of container %s. "+
@@ -397,7 +410,7 @@ func repullContainer(ctx context.Context, s map[string]*schema.Schema, d *schema
 			return state, untouched, fmt.Errorf("%s was sent and may have run, but its result is not known: %s; %w. The provider "+
 				"does not send it again in this apply", command, commandCause(cmdErr), err)
 		default:
-			return state, untouched, fmt.Errorf("%s ran, but its end was not seen: %w", command, err)
+			return state, false, fmt.Errorf("%s ran, but its end was not seen: %w", command, err)
 		}
 	}
 

@@ -1,6 +1,9 @@
 package routeros
 
 import (
+	"context"
+
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -59,10 +62,14 @@ func ResourceContainerConfig() *schema.Resource {
 		},
 	}
 
+	write := func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+		return SystemResourceCreateUpdate(ctx, resSchema, d, inputsClient{m.(Client), configuredLimits(d, "memory_max", "swap_max")})
+	}
+
 	return protectWifi7Inputs(&schema.Resource{
-		CreateContext: DefaultSystemCreate(resSchema),
+		CreateContext: write,
 		ReadContext:   DefaultSystemRead(resSchema),
-		UpdateContext: DefaultSystemUpdate(resSchema),
+		UpdateContext: write,
 		DeleteContext: DefaultSystemDelete(resSchema),
 
 		Importer: &schema.ResourceImporter{

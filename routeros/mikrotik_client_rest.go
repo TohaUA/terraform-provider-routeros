@@ -157,13 +157,14 @@ func (c *RestClient) SendRequest(method crudMethod, url *URL, item MikrotikItem,
 			return cmdErr
 		}
 
-		ColorizedDebug(c.ctx, fmt.Sprintf("error response body:\n%s", redactJSON(body)))
+		ColorizedDebug(c.ctx, fmt.Sprintf("error response body:\n%s", redactErrorBody(body, item)))
 
 		if err = json.Unmarshal(body, &errRes); err != nil {
 			return fmt.Errorf("json.Unmarshal - %v", err)
 		} else {
 			return fmt.Errorf("%v '%v' returned response code: %v, message: '%v', details: '%v'",
-				restMethodName[method], redactURL(requestUrl), res.StatusCode, errRes.Message, errRes.Detail)
+				restMethodName[method], redactURL(requestUrl), res.StatusCode,
+				hideSensitiveValues(errRes.Message, item), hideSensitiveValues(errRes.Detail, item))
 		}
 	}
 

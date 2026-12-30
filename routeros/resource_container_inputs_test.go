@@ -456,18 +456,92 @@ func TestContainerEnvWo(t *testing.T) {
 	})
 }
 
+// The first request with variables fails after the router has made the change. Then the configuration changes, or not.
+func TestContainerEnvAfterFailure(t *testing.T) {
+	secret := func(version int64) unsetConfig {
+		return containerConfig(unsetConfig{"env_wo": cty.StringVal("A=hidden"), "env_wo_version": cty.NumberIntVal(version)})
+	}
+	plain := containerConfig(unsetConfig{"env": stringMap(map[string]string{"A": "hidden"})})
+	none := containerConfig(nil)
+
+	for name, tc := range map[string]struct {
+		before, failed, next unsetConfig
+		want                 string
+	}{
+		"env_wo, retry":         {none, secret(1), secret(1), "A=hidden"},
+		"env_wo, removal":       {none, secret(1), none, ""},
+		"env, retry":            {none, plain, plain, "A=hidden"},
+		"env, removal":          {none, plain, none, ""},
+		"env to env_wo, back":   {containerConfig(unsetConfig{"env": stringMap(map[string]string{"A": "old"})}), secret(1), plain, "A=hidden"},
+		"env_wo, older version": {secret(1), secret(2), secret(1), "A=hidden"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
+				core.apply(tc.before)
+				core.router.lost = true
+				if _, err := core.tryApply(tc.failed); err == nil {
+					t.Fatal("no error for a lost reply")
+				}
+				core.router.lost = false
+				core.router.hand(MikrotikItem{"env": "A=from the failed request"})
+				core.read()
+				if text := fmt.Sprintf("%#v", core.state); strings.Contains(text, "from the failed request") {
+					t.Errorf("a read saved the variables: %s", text)
+				}
+				core.apply(tc.next)
+				if got := core.router.row()["env"]; got != tc.want {
+					t.Errorf("env = %q, want %q", got, tc.want)
+				}
+				core.wantNoChange(tc.next)
+			})
+		})
+	}
+
+	t.Run("not sent", func(t *testing.T) {
+		forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
+			core.apply(none)
+			core.router.hand(MikrotikItem{"env": "OWN=1"})
+			basic := core.router.hook
+			core.router.hook = func(command string, args map[string]string) (string, bool) {
+				if command == "stop" {
+					return "failure: cannot stop", true
+				}
+				return basic(command, args)
+			}
+			for _, config := range []unsetConfig{secret(1), plain} {
+				if _, err := core.tryApply(config); err == nil {
+					t.Fatal("no error for a failed stop")
+				}
+				core.wantNoChange(none)
+			}
+			if got := core.router.row()["env"]; got != "OWN=1" {
+				t.Errorf("env = %q, want the value that was set by hand", got)
+			}
+		})
+	})
+}
+
 func TestContainerErrorHidesEnv(t *testing.T) {
 	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
 		basic := core.router.hook
 		core.router.hook = func(command string, args map[string]string) (string, bool) {
 			if command == "add" {
-				return "failure: bad value hidden2 in " + args["env"], true
+				return "failure: bad value x1 or hidden-tail in " + args["env"], true
 			}
 			return basic(command, args)
 		}
-		_, err := core.tryApply(containerConfig(unsetConfig{"env_wo": cty.StringVal("A=hidden1,B=hidden2"), "env_wo_version": cty.NumberIntVal(1)}))
-		if err == nil || strings.Contains(err.Error(), "hidden") || !strings.Contains(err.Error(), "bad value") {
-			t.Errorf("error = %v", err)
+		logs := logRequests(t, core.server.provider.Meta().(Client))
+		_, err := core.tryApply(containerConfig(unsetConfig{"env_wo": cty.StringVal("A=hidden,B=hidden-tail,C=x1"), "env_wo_version": cty.NumberIntVal(1)}))
+		if err == nil || !strings.Contains(err.Error(), "bad value") {
+			t.Fatalf("error = %v", err)
+		}
+		for _, secret := range []string{"hidden", "-tail", "x1"} {
+			if strings.Contains(err.Error(), secret) {
+				t.Errorf("the error has %q: %v", secret, err)
+			}
+			if strings.Contains(logs.String(), secret) {
+				t.Errorf("the log has %q: %s", secret, logs)
+			}
 		}
 	})
 }
@@ -512,6 +586,15 @@ func TestContainerLimitIsNoChange(t *testing.T) {
 		core.apply(config)
 		core.router.hand(MikrotikItem{"memory-max": "512.0MiB", "swap-max": "1.0GiB", "shm-size": "64.0MiB"})
 		core.wantNoChange(config)
+
+		config["comment"] = cty.StringVal("new")
+		core.apply(config)
+		args, _ := core.router.lastSet(t)
+		for name, want := range map[string]string{"memory-max": "512M", "swap-max": "1G", "shm-size": "64M"} {
+			if args[name] != want {
+				t.Errorf("an unrelated update sent %s=%q, want %q", name, args[name], want)
+			}
+		}
 	})
 }
 
@@ -657,9 +740,14 @@ func TestContainerRepull(t *testing.T) {
 			states: []string{readFails, readFails, "downloading/extracting", readFails, readFails, readFails, readFails, "stopped"},
 			want:   []string{"stop", "repull", "start"}, running: true,
 		},
+		// A download can run. The stopped state is from before it.
 		"too many reads fail": {
-			states: slices.Repeat([]string{readFails}, containerRepullFailedReads+1), want: []string{"stop", "repull", "start"},
-			failure: "its end was not seen", running: true,
+			states: append([]string{"stopped"}, slices.Repeat([]string{readFails}, containerRepullFailedReads+1)...),
+			want:   []string{"stop", "repull"}, failure: "its end was not seen",
+		},
+		"reply lost, too many reads fail": {
+			answer: connectionLost, states: append([]string{"stopped"}, slices.Repeat([]string{readFails}, containerRepullFailedReads+1)...),
+			want: []string{"stop", "repull"}, failure: "may have run",
 		},
 		"reply lost, download seen": {
 			answer: connectionLost, states: []string{"downloading/extracting", "stopped"}, want: []string{"stop", "repull", "start"}, running: true,
@@ -803,8 +891,11 @@ func TestContainerCreateDoesNotRepull(t *testing.T) {
 func TestContainerConfigLimits(t *testing.T) {
 	r := ResourceContainerConfig()
 	d := resourceDataWithRawConfig(r, "container.config", map[string]cty.Value{"memory_max": cty.StringVal("512M")})
-	if err := d.Set("swap_max", "unlimited"); err != nil { // the router's own value
-		t.Fatal(err)
+	// What the router printed: a value of its own, and another form of the configured one.
+	for name, value := range map[string]string{"swap_max": "unlimited", "memory_max": "512.0MiB"} {
+		if err := d.Set(name, value); err != nil {
+			t.Fatal(err)
+		}
 	}
 	client := &containerConfigClient{}
 	if diags := r.UpdateContext(context.Background(), d, client); diags.HasError() {

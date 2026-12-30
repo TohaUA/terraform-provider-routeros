@@ -1,6 +1,7 @@
 package routeros
 
 import (
+	"encoding/json"
 	neturl "net/url"
 	"regexp"
 	"sort"
@@ -221,4 +222,80 @@ func redactReply(r *routeros.Reply) string {
 func redactJSON(body []byte) string {
 	loadSensitiveNames()
 	return sensitiveJSONField.ReplaceAllString(string(body), `$1"`+redactedValue+`"`)
+}
+
+// hideSensitiveValues replaces the values of the sensitive fields of a request in a text of the router, which can repeat
+// an argument. In a list of the form key=value,key=value it also replaces each value.
+func hideSensitiveValues(text string, item MikrotikItem) string {
+	var values []string
+	for name, value := range item {
+		if value == "" || !isSensitiveName(name) {
+			continue
+		}
+		values = append(values, value)
+		for _, pair := range strings.Split(value, ",") {
+			if _, part, _ := strings.Cut(pair, "="); strings.ContainsFunc(part, isWordRune) {
+				values = append(values, part)
+			}
+		}
+	}
+	// A value can be a part of a longer one.
+	sort.Slice(values, func(i, j int) bool { return len(values[i]) > len(values[j]) })
+
+	for _, value := range values {
+		if len(value) > 3 {
+			text = strings.ReplaceAll(text, value, redactedValue)
+			continue
+		}
+		// Inside of other words, a short value would make the text unreadable.
+		pattern := regexp.QuoteMeta(value)
+		if isWordRune(rune(value[0])) {
+			pattern = `\b` + pattern
+		}
+		if isWordRune(rune(value[len(value)-1])) {
+			pattern += `\b`
+		}
+		text = regexp.MustCompile(pattern).ReplaceAllLiteralString(text, redactedValue)
+	}
+	return text
+}
+
+func isWordRune(r rune) bool {
+	return r == '_' || '0' <= r && r <= '9' || 'a' <= r && r <= 'z' || 'A' <= r && r <= 'Z'
+}
+
+// redactErrorBody returns the REST reply to a failed request for logging.
+func redactErrorBody(body []byte, item MikrotikItem) string {
+	var fields map[string]any
+	if json.Unmarshal(body, &fields) != nil {
+		return redactJSON([]byte(hideSensitiveValues(string(body), item)))
+	}
+	// The values are compared after decoding, because JSON escapes quotes.
+	for name, field := range fields {
+		if text, ok := field.(string); ok {
+			fields[name] = hideSensitiveValues(text, item)
+		}
+	}
+	redacted, err := json.Marshal(fields)
+	if err != nil {
+		return redactedValue
+	}
+	return redactJSON(redacted)
+}
+
+// redactedError is an error of the router without the sensitive values of the request. Callers log it and return it.
+type redactedError struct {
+	text  string
+	cause error
+}
+
+func (e *redactedError) Error() string { return e.text }
+func (e *redactedError) Unwrap() error { return e.cause }
+
+func redactError(err error, item MikrotikItem) error {
+	text := hideSensitiveValues(err.Error(), item)
+	if text == err.Error() {
+		return err
+	}
+	return &redactedError{text: text, cause: err}
 }

@@ -489,7 +489,7 @@ func ResourceContainer() *schema.Resource {
 		}
 
 		// Run DefaultCreate.
-		diags := ResourceCreate(ctx, resSchema, d, containerClient{m.(Client), containerInputs(d)})
+		diags := ResourceCreate(ctx, resSchema, d, newContainerClient(d, m))
 		if diags.HasError() {
 			return diags
 		}
@@ -525,15 +525,16 @@ func ResourceContainer() *schema.Resource {
 		}
 
 		if diags := stopContainer(ctx, resSchema, d, m); diags.HasError() {
-			keepEnvPlanned(d)
+			keepEnvPlanned(d, false)
 			return diags
 		}
 
 		if !onlyTriggers {
 			// Run DefaultUpdate.
-			diags := ResourceUpdate(ctx, resSchema, d, containerClient{m.(Client), containerInputs(d)})
+			client := newContainerClient(d, m)
+			diags := ResourceUpdate(ctx, resSchema, d, client)
 			if diags.HasError() {
-				keepEnvPlanned(d)
+				keepEnvPlanned(d, client.envSent)
 				return diags
 			}
 		}

@@ -145,8 +145,10 @@ func refuseMountTwice(d *schema.ResourceData, m interface{}) diag.Diagnostics {
 	}
 	for _, mount := range *res {
 		if mount["dst"] == dst {
-			return diag.Errorf("the list %q already has a mount for %q. To manage it, use the name of this resource in: "+
-				"terraform import routeros_container_mounts.<name> %q", list, dst, mount.GetID(Id))
+			return diag.Errorf("the list %q already has a mount for %q. If no resource manages it, use the name of this "+
+				"resource in: terraform import routeros_container_mounts.<name> %q. Do not import it if this apply is about to "+
+				"delete it: for a replacement, remove create_before_destroy, and for a renamed resource, add a moved block",
+				list, dst, mount.GetID(Id))
 		}
 	}
 	return nil
