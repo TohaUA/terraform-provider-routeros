@@ -22,7 +22,7 @@ import (
 
 // staleIsFine are read-only attributes that change on their own, so a value from before the update is not wrong: "menu attribute".
 var staleIsFine = []string{
-	"/interface/vlan running", "/interface/wireguard running", "/routing/bgp/vpn inactive", "/system/ntp/client status",
+	"/interface/vlan running", "/interface/wireguard running", "/radius status", "/routing/bgp/vpn inactive", "/system/ntp/client status",
 	"/system/ntp/client freq_drift", "/system/ntp/client synced_server", "/system/ntp/client synced_stratum", "/system/ntp/client system_offset",
 }
 
