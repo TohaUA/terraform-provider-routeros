@@ -1,0 +1,26 @@
+# {{.Name}} ({{.Type}})
+{{ .Description | trimspace }}
+
+The authority has to validate every name. RouterOS proves the [IP Cloud](https://manual.mikrotik.com/docs/authentication-authorization-accounting/certificates/) name of the router through DNS, and no port has to be open. For any other name, the name has to resolve to the public address of the router, the `www` service has to be enabled on TCP port 80, and this port has to be reachable from the internet.
+
+* **Create** waits until the router has a valid certificate, for 10 minutes by default. If the request fails, the error has the reason from the router. The resource is then tainted: the next apply removes what is left of the request from the router and requests the certificate again. A certificate that already has this name is an error, and the provider does not change it.
+* **Renewal:** RouterOS renews the certificate itself when 80 % of its validity time has passed, without the provider. Use RouterOS 7.25.2 or later: before that, a service could [continue to use the previous certificate](https://download.mikrotik.com/routeros/7.25.2/CHANGELOG) after a renewal. The next refresh saves the new `fingerprint` and `invalid_after`, and the plan stays empty unless another resource uses these values. To renew at once, change `renewal_trigger`. If this renewal fails, the next apply tries it again. If only the time ran out, the renewal can still finish: check the `fingerprint` after a refresh, and set `renewal_trigger` back to its old value to avoid a second request. If the router still shows the error of an earlier renewal, the provider cannot tell a new failure with the same text apart and waits until the time is over.
+* **Replacement:** RouterOS cannot change the domain names, the authority or the EAB key of a certificate, so a change of these arguments removes the certificate and requests another one. The limits of the authority apply to every request. A setting that uses the certificate, for example `routeros_ip_service`, may have to select it again: run a second plan after a replacement.
+* **Changes on the router:** a certificate that was removed is requested again, and a revoked one is replaced. An expired certificate stays, with `expired` set to true. Change `renewal_trigger` to renew it.
+* **Destroy** removes the certificate from the router.
+* **Import:** RouterOS does not report the EAB arguments. If you add them to an imported certificate, it is replaced, unless you list them in `ignore_changes`. A `renewal_trigger` that you add renews the certificate.
+
+---
+
+{{ if .HasExample -}}
+## Example Usage
+{{ tffile .ExampleFile }}
+{{- end }}
+
+{{ .SchemaMarkdown | trimspace }}
+
+{{ if .HasImport -}}
+## Import
+Import is supported using the following syntax:
+{{ codefile "shell" .ImportFile }}
+{{- end }}

@@ -36,6 +36,7 @@ This provider offers:
   [`normalize_mac`](functions/normalize_mac.md) functions
 - [`routeros_wireguard_keys`](ephemeral-resources/wireguard_keys.md) ephemeral resource
 - [`routeros_export`](actions/export.md),
+  [`routeros_interface_wifi_radio_provision`](actions/interface_wifi_radio_provision.md),
   [`routeros_interface_wifi_registration_table_remove`](actions/interface_wifi_registration_table_remove.md),
   [`routeros_system_backup_save`](actions/system_backup_save.md),
   [`routeros_system_certificate_sign`](actions/system_certificate_sign.md),

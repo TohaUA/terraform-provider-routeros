@@ -53,14 +53,27 @@ the distinction between API acceptance and physical radio validation.
 
 ## Apps
 
-`routeros_app` manages custom YAML definitions; `routeros_app_settings` manages
-global storage/network/registry settings. `routeros_apps` reads custom and catalog
-Apps without starting them. Custom resources accept the complete service YAML,
-including per-service `privileged` and `[networkRouterIP]` placeholders. They
-require the container package and enabled container device mode.
+`routeros_app` manages custom YAML definitions and adopts catalog Apps by `name`;
+`routeros_app_settings` manages global storage/network/registry settings.
+`routeros_apps` reads custom and catalog Apps without starting them. Custom
+resources accept the complete service YAML, including per-service `privileged` and
+`[networkRouterIP]` placeholders. They require the container package and enabled
+container device mode.
 
-Definitions default to `disabled = true`. Set it to false to start asynchronous
-deployment; `status` and `running` report progress on refresh. Configure a formatted,
+Definitions default to `disabled = true`. Set it to false to deploy the App. Create
+and update then wait until `running` is true and `status` is empty, and fail with the
+`status` text at the timeout (20 minutes, see the `timeouts` block). Set
+`wait_for_running = false` to skip the wait. A disabled App never waits. After an
+update, the router can still report the state from before the change, so a finished
+wait does not prove that the new configuration runs.
+
+**Upgrade note:** earlier versions did not wait for the App. An upgrade alone plans no
+change. But the next create or update of an App with `disabled = false` that never
+reaches the running state now blocks until the timeout and fails. Examples are a
+one-shot container, or an App that waits for a router address. Set
+`wait_for_running = false` for such an App.
+
+Configure a formatted,
 mounted storage disk beforehand. Terraform does not run the interactive setup
 wizard, format storage, or enable device mode. Set `router_ip` in App settings;
 without it, deployment can remain at `waiting for router ip to be configured`.
@@ -71,8 +84,30 @@ Use `routeros_app_restart`, `routeros_app_update`, and `routeros_app_cleanup` fo
 explicit operations. Each requires `numbers` (an App ID/name or selector list),
 executes on creation or input/trigger changes, and does nothing on refresh or
 destroy. Cleanup **permanently removes App images and data**. Custom-resource
-destroy calls `/app/remove`, without implicitly calling cleanup. Catalog entries
-cannot be adopted by `routeros_app`; inspect them through the data source.
+destroy calls `/app/remove`. It calls cleanup first only with
+`cleanup_on_destroy = true`, which defaults to false.
+
+Set `name` instead of `yaml` to adopt a catalog App. Terraform enables, disables and
+configures it, but never creates or removes the entry. For an App that is already
+enabled, set `disabled` explicitly, because its default would stop the App. Destroy
+leaves the App as it is, also when it runs, unless `cleanup_on_destroy = true` stops
+it and deletes its data. If an adoption fails, nothing is saved in state, and the
+next apply adopts the App again.
+
+If a new custom App does not run before the timeout, the resource is
+tainted and the next apply replaces it; run `terraform untaint` to keep it. A failed
+create or update does not turn on `cleanup_on_destroy` in state, so the replacement
+does not run cleanup. The next successful apply turns it on.
+
+With `cleanup_on_destroy = true`, Terraform removes a custom App only after the
+router reports it as disabled with an empty `app_size` and `data_size`, which is how
+the RouterOS 7.25 manual describes a finished cleanup. If that does not happen within
+the delete timeout (5 minutes), the destroy fails and the entry stays.
+
+An enabled App creates firewall and NAT objects on its own: one destination NAT rule
+for each mapped port, a source NAT masquerade rule for the internal network, and a
+mangle drop rule with `network_outgoing_access = false`. They appear next to the
+rules that Terraform manages and are not in its state.
 
 YAML, environment, command lines, registry URLs, and secrets can contain
 credentials. Sensitive attributes remain in Terraform state; App transport bodies

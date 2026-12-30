@@ -118,6 +118,7 @@ func (p *frameworkProvider) Configure(_ context.Context, req provider.ConfigureR
 func (p *frameworkProvider) Actions(context.Context) []func() action.Action {
 	return []func() action.Action{
 		newExportAction,
+		newInterfaceWifiRadioProvisionAction,
 		newInterfaceWifiRegistrationTableRemoveAction,
 		newSystemBackupSaveAction,
 		newSystemCertificateSignAction,

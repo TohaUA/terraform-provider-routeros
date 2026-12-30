@@ -31,9 +31,15 @@ type unsetRouter struct {
 	sets   []MikrotikItem
 	reject bool // the next changes fail
 	lost   bool // the next changes are made, but the answer is an error
+	// hook runs before every command and can change the rows. If it returns true, it has executed the command, with an
+	// error if trap is not empty. The trap connectionLost ends the connection without a reply, and so does serverError, which
+	// is a status 502 with REST.
+	hook func(command string, args map[string]string) (trap string, done bool)
 
 	entered, release chan struct{} // if set, a `set` announces itself and waits
 }
+
+const connectionLost, serverError = "connection lost", "server error"
 
 func (r *unsetRouter) execute(command string, args, query map[string]string) (rows []MikrotikItem, trap string) {
 	if command == "set" && r.entered != nil {
@@ -61,7 +67,16 @@ func (r *unsetRouter) execute(command string, args, query map[string]string) (ro
 		}
 	}
 
+	if r.hook != nil {
+		if trap, done := r.hook(command, args); done {
+			return nil, trap
+		}
+	}
+
 	switch command {
+	case "remove":
+		delete(r.rows, args[".id"])
+		return nil, ""
 	case "print":
 		for _, row := range r.rows {
 			printed := maps.Clone(r.always)
@@ -115,13 +130,24 @@ func (r *unsetRouter) serveREST(w http.ResponseWriter, req *http.Request) {
 	if req.Method != http.MethodGet {
 		_ = json.NewDecoder(req.Body).Decode(&args)
 	}
-	command := map[string]string{http.MethodGet: "print", http.MethodPut: "add", http.MethodPatch: "set", http.MethodPost: "set", http.MethodDelete: "remove"}[req.Method]
-	if req.Method == http.MethodPatch || req.Method == http.MethodDelete {
-		args[".id"], _ = url.PathUnescape(req.URL.Path[strings.LastIndex(req.URL.Path, "/")+1:])
+	command := map[string]string{http.MethodGet: "print", http.MethodPut: "add", http.MethodPatch: "set", http.MethodDelete: "remove"}[req.Method]
+	last, _ := url.PathUnescape(req.URL.Path[strings.LastIndex(req.URL.Path, "/")+1:])
+	switch {
+	case command == "set" || command == "remove":
+		args[".id"] = last
+	case req.Method == http.MethodPost:
+		command = last
 	}
 
 	rows, trap := r.execute(command, args, query)
-	if command == "add" || command == "set" && trap == "" {
+	if trap == connectionLost {
+		panic(http.ErrAbortHandler)
+	}
+	if trap == serverError {
+		w.WriteHeader(http.StatusBadGateway)
+		return
+	}
+	if (command == "add" || command == "set") && trap == "" {
 		// REST answers a change with the whole row.
 		if command == "add" {
 			args[".id"] = rows[0][".id"]
@@ -174,6 +200,8 @@ func (r *unsetRouter) serveAPI(conn net.Conn) {
 		command := words[0][strings.LastIndex(words[0], "/")+1:]
 		rows, trap := r.execute(command, args, query)
 		switch {
+		case trap == connectionLost, trap == serverError:
+			return
 		case trap != "":
 			send("!trap", MikrotikItem{"message": trap})
 			send("!done", nil)

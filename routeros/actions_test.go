@@ -213,12 +213,19 @@ func TestActionsSendTheDocumentedCommand(t *testing.T) {
 			wifiRegistrationTableRemove, func(r *fakeRouter) func(map[string]string) fakeReply { return removeClient(r, fakeReply{}) },
 			map[string]string{".id": "*1"},
 		},
+		{
+			"Wi-Fi radio", wifiRadioProvisionAction, map[string]any{"radio_macs": testStringSet("02:00:00:00:01:0a")},
+			wifiRadioProvision, func(*fakeRouter) func(map[string]string) fakeReply {
+				return func(map[string]string) fakeReply { return fakeReply{} }
+			},
+			map[string]string{"numbers": "*1"},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			testActionTransports(t, func(t *testing.T, transport string) {
 				r := newFakeRouter(t)
 				r.certs = []MikrotikItem{{".id": "*1", "name": "ca", "fingerprint": "ff"}, {".id": "*2", "name": "root"}}
-				r.clients = testWifiClients()
+				r.clients, r.radios = testWifiClients(), testWifiRadios()
 				r.handle(tc.path, tc.handler(r))
 				s := newTestActionServer(t, transport, r)
 
@@ -264,7 +271,8 @@ func TestActionsPlanDoesNotContactRouter(t *testing.T) {
 
 // testActionConfigs holds a minimal valid configuration of every action.
 var testActionConfigs = map[string]map[string]any{
-	"routeros_export": {"file": "config"},
+	"routeros_export":                                   {"file": "config"},
+	"routeros_interface_wifi_radio_provision":           {"radio_macs": testStringSet("02:00:00:00:01:0A")},
 	"routeros_interface_wifi_registration_table_remove": {"mac_address": "02:00:00:00:00:0A"},
 	"routeros_system_backup_save":                       {"name": "nightly", "password": "s3cret"},
 	"routeros_system_certificate_sign":                  {"certificate": "root"},
@@ -786,11 +794,11 @@ func TestActionsReportMissingPermissions(t *testing.T) {
 			testActionTransports(t, func(t *testing.T, transport string) {
 				r := newFakeRouter(t)
 				r.certs = []MikrotikItem{{".id": "*1", "name": "web"}}
-				r.clients = testWifiClients()
+				r.clients, r.radios = testWifiClients(), testWifiRadios()
 				refuse := func(map[string]string) fakeReply {
 					return fakeReply{trap: reason, status: http.StatusInternalServerError}
 				}
-				for _, path := range []string{"/system/reboot", "/certificate/sign", "/system/backup/save", wifiRegistrationTableRemove} {
+				for _, path := range []string{"/system/reboot", "/certificate/sign", "/system/backup/save", wifiRegistrationTableRemove, wifiRadioProvision} {
 					r.handle(path, refuse)
 				}
 				s := newTestActionServer(t, transport, r)
@@ -800,6 +808,7 @@ func TestActionsReportMissingPermissions(t *testing.T) {
 					"routeros_system_certificate_sign":                  {"certificate": "web", "timeout": "10s"},
 					"routeros_system_backup_save":                       {"name": "b", "dont_encrypt": true},
 					"routeros_interface_wifi_registration_table_remove": {"id": "*1"},
+					"routeros_interface_wifi_radio_provision":           {"ids": testStringSet("*1")},
 				} {
 					got, _ := s.invoke(context.Background(), name, values)
 					wantDiagnostic(t, got, "ERROR", "answered with an error", reason)

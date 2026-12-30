@@ -1,0 +1,28 @@
+# {{.Name}} ({{.Type}})
+{{ .Description | trimspace }}
+
+The `id` of a mount is the RouterOS ID, such as `*A`. Up to version 2.21.0 of the provider it was the name of the mount, and the first refresh with a newer version changes it. If another resource uses `routeros_container_mounts.<name>.id` as the name, use `routeros_container_mounts.<name>.list` instead:
+
+```terraform
+mountlists = [routeros_container_mounts.caddyfile.list]
+```
+
+If the list already has a mount with the same `dst`, the provider does not create a second one. If no resource manages the existing mount, import it, as shown below. Two cases need something else, because Terraform would create the new mount before it deletes the old one:
+
+* A replacement with `create_before_destroy`: remove that setting from the mount. It can also come from a resource that depends on the mount.
+* A renamed resource: add a `moved` block.
+
+---
+
+{{ if .HasExample -}}
+## Example Usage
+{{ tffile .ExampleFile }}
+{{- end }}
+
+{{ .SchemaMarkdown | trimspace }}
+
+{{ if .HasImport -}}
+## Import
+Import is supported using the following syntax:
+{{ codefile "shell" .ImportFile }}
+{{- end }}
