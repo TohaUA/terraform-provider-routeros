@@ -11,7 +11,7 @@ import (
 )
 
 // Some arguments have a name that RouterOS 7 does not have in the menu. They are deprecated, and one rule holds for all of
-// them. As long as the configuration sets one, it goes to the router as it is, and RouterOS refuses the command, also if the
+// them. As long as the configuration sets one, an update sends it as it is, and RouterOS refuses the command, also if the
 // argument that replaces it is set. To leave it out would be worse: a firewall rule without its matcher matches everything.
 // Without it in the configuration nothing is sent, not even the value that an older RouterOS version left in the state.
 // After a refused update the state stays as it was, see setsRefused.
@@ -32,18 +32,20 @@ var refusedArguments = map[string][]string{
 	"/tool/netwatch":                   {"http_code_max", "http_code_min"},
 }
 
-// setsRefused says that an update with config cannot have changed the router: RouterOS refuses the whole command. If the
-// planned values stayed in the state after that, the next plan would be empty, because RouterOS never prints an argument that
-// it does not have. A write-only argument is not in the state, and updateFailed already restores its version.
-func setsRefused(r *schema.Resource, config cty.Value) bool {
+// setsRefused says that an update has sent one of them, so that it cannot have changed the router: RouterOS refuses the whole
+// command. If the planned values stayed in the state after that, the next plan could be empty, because a read keeps the value of
+// what RouterOS does not print. A write-only argument is only sent with a new version.
+func setsRefused(r *schema.Resource, prior, planned, config cty.Value) bool {
 	return slices.ContainsFunc(refusedArguments[resourceMenu(r)], func(name string) bool {
-		return !r.Schema[name].WriteOnly && !config.GetAttr(name).IsNull()
+		version := name + writeOnlyVersionSuffix
+		return !config.GetAttr(name).IsNull() &&
+			(!r.Schema[name].WriteOnly || !prior.GetAttr(version).RawEquals(planned.GetAttr(version)))
 	})
 }
 
 // refusedArgument is the deprecation message. instead names what to use, and is empty if there is nothing.
 func refusedArgument(instead string) string {
-	const refused = "RouterOS 7.25 does not have this property and refuses the command while it is set. "
+	const refused = "RouterOS 7.25 does not have this property and refuses every create or update that sends it. "
 	if instead == "" {
 		return refused + "Remove it, there is no replacement."
 	}

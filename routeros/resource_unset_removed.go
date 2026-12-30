@@ -557,7 +557,7 @@ func recordApply(r *schema.Resource, names, resets []string, prior, planned, con
 		recorded = nil // the planned private data can still have the record of the old object
 	}
 	if slices.ContainsFunc(resp.Diagnostics, func(d *tfprotov5.Diagnostic) bool { return d.Severity == tfprotov5.DiagnosticSeverityError }) {
-		if !prior.IsNull() && setsRefused(r, config) {
+		if !prior.IsNull() && setsRefused(r, prior, planned, config) {
 			resp.NewState = req.PriorState
 			resp.Private, err = recordKeys(resp.Private, recorded)
 			return err

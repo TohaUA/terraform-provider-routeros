@@ -33,7 +33,7 @@ resource "routeros_ip_dhcp_client" "client" {
     -  `never` - broadcast bit is not set
 - `use_peer_dns` (Boolean) Whether to use the DNS servers received from the DHCP server. They are added to the dynamic servers of `/ip/dns`.
 - `use_peer_ntp` (Boolean) Whether to accept the NTP settings advertised by DHCP Server (will override the settings put in the /system ntp client submenu).
-- `use_reconfigure` (Boolean, Deprecated) The RouterOS DHCP client has no such property, so it cannot be used: the apply fails while it is set. Use `allow_reconfigure` to accept Reconfigure messages from the DHCP server.
+- `use_reconfigure` (Boolean, Deprecated) The RouterOS DHCP client has no such property, so it cannot be used: RouterOS refuses every create or update that sends it. Use `allow_reconfigure` to accept Reconfigure messages from the DHCP server.
 - `vlan_priority` (Number) If the DHCP client is running on a VLAN interface (`/interface/vlan`), you can specify the Priority Code Point (PCP) value. PCP is a 3-bit field in the VLAN header used to mark the priority of packets within a VLAN, allowing traffic to be prioritized accordingly. This setting applies only to VLAN interfaces and affects the priority of outgoing DHCP client packets.
 
 ### Read-Only

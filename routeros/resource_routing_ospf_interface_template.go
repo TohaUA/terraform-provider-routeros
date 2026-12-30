@@ -32,7 +32,7 @@ import (
 */
 
 const ospfVirtualLink = "RouterOS 7.25 has this property only in /routing/ospf/interface, which this provider does not support, " +
-	"and refuses the command while it is set. Remove it."
+	"and refuses every create or update that sends it. Remove it."
 
 // ResourceRoutingOspfInterfaceTemplate https://manual.mikrotik.com/docs/cli-reference/routing/ospf/interface-template/
 func ResourceRoutingOspfInterfaceTemplate() *schema.Resource {
@@ -68,7 +68,7 @@ func ResourceRoutingOspfInterfaceTemplate() *schema.Resource {
 			WriteOnly:  true,
 			Deprecated: refusedArgument("auth_key with auth_key_wo_version"),
 			Description: "The authentication key to be used, should match on all the neighbors of the network segment " +
-				"(for versions before RouterOS 7.x). RouterOS 7 has no such property, so it cannot be used: the apply fails while it is set. Use `auth_key` with `auth_key_wo_version`. This is a write-only attribute (not stored in plan or state); increment `authentication_key_wo_version` to update it.",
+				"(for versions before RouterOS 7.x). RouterOS 7 has no such property, so it cannot be used: RouterOS refuses every create or update that sends it. Use `auth_key` with `auth_key_wo_version`. This is a write-only attribute (not stored in plan or state); increment `authentication_key_wo_version` to update it.",
 		},
 		"authentication_key_wo_version": authenticationKeyVersion,
 		"auth_key": {
@@ -179,13 +179,13 @@ func ResourceRoutingOspfInterfaceTemplate() *schema.Resource {
 			Type:        schema.TypeString,
 			Optional:    true,
 			Deprecated:  ospfVirtualLink,
-			Description: "RouterOS 7.25 has no such property in the interface template, so it cannot be used: the apply fails while it is set. Virtual links are configured in `/routing/ospf/interface`, which this provider does not support.",
+			Description: "RouterOS 7.25 has no such property in the interface template, so it cannot be used: RouterOS refuses every create or update that sends it. Virtual links are configured in `/routing/ospf/interface`, which this provider does not support.",
 		},
 		"vlink_transit_area": {
 			Type:       schema.TypeString,
 			Optional:   true,
 			Deprecated: ospfVirtualLink,
-			Description: "RouterOS 7.25 has no such property in the interface template, so it cannot be used: the apply fails while it is set. " +
+			Description: "RouterOS 7.25 has no such property in the interface template, so it cannot be used: RouterOS refuses every create or update that sends it. " +
 				"Virtual links are configured in `/routing/ospf/interface`, which this provider does not support.",
 		},
 		"use_bfd": {

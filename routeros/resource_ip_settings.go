@@ -146,7 +146,7 @@ func ResourceIpSettings() *schema.Resource {
 			Type:             schema.TypeBool,
 			Optional:         true,
 			Deprecated:       refusedArgument(""),
-			Description:      "RouterOS has no such property since version 7.13, so it cannot be used: the apply fails while it is set.",
+			Description:      "RouterOS has no such property since version 7.13, so it cannot be used: RouterOS refuses every create or update that sends it.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"rp_filter": {

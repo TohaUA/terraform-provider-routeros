@@ -228,14 +228,14 @@ func ResourceToolNetwatch() *schema.Resource {
 			Type:             schema.TypeInt,
 			Optional:         true,
 			Deprecated:       refusedArgument("http_codes"),
-			Description:      "RouterOS has no such property, so it cannot be used: the apply fails while it is set. Use `http_codes`.",
+			Description:      "RouterOS has no such property, so it cannot be used: RouterOS refuses every create or update that sends it. Use `http_codes`.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"http_code_max": {
 			Type:             schema.TypeInt,
 			Optional:         true,
 			Deprecated:       refusedArgument("http_codes"),
-			Description:      "RouterOS has no such property, so it cannot be used: the apply fails while it is set. Use `http_codes`.",
+			Description:      "RouterOS has no such property, so it cannot be used: RouterOS refuses every create or update that sends it. Use `http_codes`.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 

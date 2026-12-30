@@ -80,7 +80,7 @@ func ResourceRoutingBgpTemplate() *schema.Resource {
 			Deprecated: refusedArgument("as_override in the output block"),
 			Description: "If set, then all instances of the remote peer's AS number in the BGP AS-PATH attribute are replaced " +
 				"with the local AS number before sending a route update to that peer. RouterOS 7.25 has this property " +
-				"only as `output.as-override`, so it cannot be used: the apply fails while it is set. Use `as_override` in the " +
+				"only as `output.as-override`, so it cannot be used: RouterOS refuses every create or update that sends it. Use `as_override` in the " +
 				"`output` block.",
 		},
 		"cisco_vpls_nlri_len_fmt": {
@@ -404,7 +404,7 @@ func ResourceRoutingBgpTemplate() *schema.Resource {
 			Deprecated: refusedArgument("remove_private_as in the output block"),
 			Description: "If set, then the BGP AS-PATH attribute is removed before sending out route updates if the attribute " +
 				"contains only private AS numbers. RouterOS 7.25 has this property only as `output.remove-private-as`, " +
-				"so it cannot be used: the apply fails while it is set. Use `remove_private_as` in the `output` block.",
+				"so it cannot be used: RouterOS refuses every create or update that sends it. Use `remove_private_as` in the `output` block.",
 		},
 		"routing_table": {
 			Type:        schema.TypeString,

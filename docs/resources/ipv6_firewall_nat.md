@@ -62,7 +62,7 @@ resource "routeros_ipv6_firewall_nat" "rule" {
 - `priority` (Number) Matches the packet's priority after a new priority has been set. Priority may be derived from VLAN, WMM, DSCP, MPLS EXP bit, or from the priority that has been set using the set-priority action.
 - `protocol` (String) Matches particular IP protocol specified by protocol name or number.
 - `random` (Number) Matches packets randomly with a given probability.
-- `randomise_ports` (Boolean, Deprecated) RouterOS has no such property for IPv6 NAT, so it cannot be used: the apply fails while it is set.
+- `randomise_ports` (Boolean, Deprecated) RouterOS has no such property for IPv6 NAT, so it cannot be used: RouterOS refuses every create or update that sends it.
 - `routing_mark` (String) Matches packets marked by mangle facility with particular routing mark.
 - `src_address` (String) Matches packets which source is equal to specified IP or falls into a specified IP range.
 - `src_address_list` (String) Matches source address of a packet against user-defined address list.
@@ -73,7 +73,7 @@ resource "routeros_ipv6_firewall_nat" "rule" {
 - `time` (String) Allows to create a filter based on the packets' arrival time and date or, for locally generated packets, departure time and date.
 - `to_address` (String) Replace original address with specified one. Applicable if action is dst-nat, netmap, same, src-nat.
 - `to_ports` (String) Replace the original port with the specified one. Applicable if action is dst-nat, redirect, masquerade, netmap, same, src-nat.
-- `ttl` (String, Deprecated) RouterOS has no `ttl` matcher for IPv6 NAT, so it cannot be used: the apply fails while it is set. Use `hop_limit`.
+- `ttl` (String, Deprecated) RouterOS has no `ttl` matcher for IPv6 NAT, so it cannot be used: RouterOS refuses every create or update that sends it. Use `hop_limit`.
 
 ### Read-Only
 

@@ -291,31 +291,45 @@ func TestAccReplacementArgumentsRemoved(t *testing.T) {
 	}
 }
 
-// RouterOS refuses the update. The same configuration must fail again, and the new argument alone must then get through.
+// RouterOS refuses the update. The same configuration must fail again, and the other arguments alone must then get through.
 func TestAccReplacedArgumentRefusedTwice(t *testing.T) {
-	config := func(arguments string) string {
-		return providerConfig + fmt.Sprintf(`
-resource "routeros_ipv6_firewall_mangle" "test" {
-  chain   = "tf-acc"
-  action  = "accept"
-  comment = "tf-acc-replacement"
-  %s
+	for _, tt := range []struct {
+		typeName, menu, others, base string
+		old, rest                    string
+		wire                         string
+		want                         MikrotikItem
+	}{
+		{"ipv6_firewall_mangle", "/ipv6/firewall/mangle", "", "chain = \"tf-acc\"\n  action = \"accept\"",
+			`ttl = "equal:64"`, `hop_limit = "equal:64"`, "ttl", MikrotikItem{"hop-limit": "equal:64"}},
+		{"routing_ospf_interface_template", "/routing/ospf/interface-template", `
+resource "routeros_routing_ospf_instance" "test" {
+  name = "tf-acc-replaced"
 }
-`, arguments)
-	}
-	refused := resource.TestStep{
-		Config:      config("ttl = \"equal:64\"\n  hop_limit = \"equal:64\""),
-		ExpectError: regexp.MustCompile(`unknown\s+parameter\s+ttl`),
-	}
-	testAccResetCase(t, func(string) []resource.TestStep {
-		return []resource.TestStep{
-			{Config: config("")},
-			refused,
-			refused,
-			{
-				Config: config(`hop_limit = "equal:64"`),
-				Check:  testAccMenuHas("/ipv6/firewall/mangle", []string{"comment=tf-acc-replacement"}, MikrotikItem{"hop-limit": "equal:64"}),
-			},
+resource "routeros_routing_ospf_area" "test" {
+  name     = "tf-acc-replaced"
+  instance = routeros_routing_ospf_instance.test.name
+}
+`, `area = routeros_routing_ospf_area.test.name`,
+			"authentication_key = \"example\"\n  authentication_key_wo_version = 1", "auth = \"md5\"\n  auth_id = 5",
+			"authentication-key", MikrotikItem{"auth": "md5", "auth-id": "5"}},
+	} {
+		config := func(arguments ...string) string {
+			return providerConfig + tt.others + fmt.Sprintf("resource \"routeros_%s\" \"test\" {\n  comment = \"tf-acc-replacement\"\n  %s\n  %s\n}\n",
+				tt.typeName, tt.base, strings.Join(arguments, "\n  "))
 		}
-	}, nil)
+		refused := resource.TestStep{
+			Config:      config(tt.old, tt.rest),
+			ExpectError: regexp.MustCompile(`unknown\s+parameter\s+` + tt.wire),
+		}
+		t.Run(tt.typeName, func(t *testing.T) {
+			testAccResetCase(t, func(string) []resource.TestStep {
+				return []resource.TestStep{
+					{Config: config()},
+					refused,
+					refused,
+					{Config: config(tt.rest), Check: testAccMenuHas(tt.menu, []string{"comment=tf-acc-replacement"}, tt.want)},
+				}
+			}, nil)
+		})
+	}
 }

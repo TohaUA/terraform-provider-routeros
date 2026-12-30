@@ -69,7 +69,7 @@ resource "routeros_ipv6_firewall_mangle" "hop_limit" {
 - `new_packet_mark` (String) Sets a new packet-mark value.
 - `new_priority` (String) Sets a new priority for a packet. This can be the VLAN, WMM, DSCP or MPLS EXP priority. This property can also be used to set an internal priority.
 - `new_routing_mark` (String) Sets a new routing-mark value.
-- `new_ttl` (String, Deprecated) RouterOS has no `new-ttl` property for IPv6, so it cannot be used: the apply fails while it is set. Use `new_hop_limit` with `action = "change-hop-limit"`.
+- `new_ttl` (String, Deprecated) RouterOS has no `new-ttl` property for IPv6, so it cannot be used: RouterOS refuses every create or update that sends it. Use `new_hop_limit` with `action = "change-hop-limit"`.
 - `nth` (String) Matches every nth packet: nth=2,1 rule will match every first packet of 2, hence, 50% of all the traffic that is matched by the rule
 - `out_bridge_port` (String) Actual interface the packet is leaving the router if the outgoing interface is a bridge. Works only if use-ip-firewall is enabled in bridge settings.
 - `out_bridge_port_list` (String) Set of interfaces defined in interface list. Works the same as out-bridge-port.
@@ -96,7 +96,7 @@ resource "routeros_ipv6_firewall_mangle" "hop_limit" {
 - `tcp_mss` (String) Matches TCP MSS value of an IP packet.
 - `time` (String) Allows to create a filter based on the packets' arrival time and date or, for locally generated packets, departure time and date.
 - `tls_host` (String) Allows matching HTTPS traffic based on TLS SNI hostname.
-- `ttl` (String, Deprecated) RouterOS has no `ttl` matcher for IPv6, so it cannot be used: the apply fails while it is set. Use `hop_limit`.
+- `ttl` (String, Deprecated) RouterOS has no `ttl` matcher for IPv6, so it cannot be used: RouterOS refuses every create or update that sends it. Use `hop_limit`.
 
 ### Read-Only
 

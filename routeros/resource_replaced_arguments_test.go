@@ -2,6 +2,7 @@ package routeros
 
 import (
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -224,6 +225,54 @@ func TestReplacedOspfKeyIsRefused(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestReplacedOspfKeyRefusedWithOthers(t *testing.T) {
+	a := replacedArgument{wire: "authentication-key", base: unsetConfig{"area": cty.StringVal("example")}}
+	auth := unsetConfig{"auth": cty.StringVal("md5"), "auth_id": cty.NumberIntVal(5)}
+	key := unsetConfig{"authentication_key": cty.StringVal("old"), "authentication_key_wo_version": cty.NumberIntVal(1)}
+
+	t.Run("sent", func(t *testing.T) {
+		forEachUnsetTransport(t, "routeros_routing_ospf_interface_template", func(t *testing.T, core *unsetCore) {
+			core.apply(a.base)
+			a.refuse(core.router)
+			config := a.with(auth)
+			maps.Copy(config, key)
+			a.wantRefusedTwice(core, config)
+			core.apply(a.with(auth))
+			if row := core.router.row(); row["auth"] != "md5" || row["auth-id"] != "5" {
+				t.Errorf("the router has %v", row)
+			}
+		})
+	})
+
+	// Without a new version the key is not sent, so the command can have reached the router: only the reply got lost.
+	t.Run("not sent", func(t *testing.T) {
+		forEachUnsetTransport(t, "routeros_routing_ospf_interface_template", func(t *testing.T, core *unsetCore) {
+			core.apply(a.base)
+			attrs := core.state.AsValueMap()
+			attrs["authentication_key_wo_version"] = key["authentication_key_wo_version"]
+			core.state = cty.ObjectVal(attrs)
+
+			config := a.with(auth)
+			maps.Copy(config, key)
+			core.router.lost = true
+			if _, err := core.tryApply(config); err == nil {
+				t.Fatal("no error")
+			}
+			core.router.lost = false
+			if args, _ := core.router.lastSet(t); args[a.wire] != "" {
+				t.Error("the key was sent")
+			}
+			if got := core.state.GetAttr("auth_id"); !got.RawEquals(cty.NumberIntVal(5)) {
+				t.Errorf("auth_id = %#v in the state", got)
+			}
+			if got := recordedKeys(core.private); !slices.Contains(got, sentMark+"auth_id") {
+				t.Errorf("recorded %v", got)
+			}
+			core.wantNoChange(config)
+		})
+	})
 }
 
 // replacements are the configurations that take the place of an argument.

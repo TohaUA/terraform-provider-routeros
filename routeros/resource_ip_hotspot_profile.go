@@ -77,7 +77,7 @@ func ResourceIpHotspotProfile() *schema.Resource {
 			Type:        schema.TypeBool,
 			Optional:    true,
 			Deprecated:  refusedArgument(""),
-			Description: "The RouterOS 7 HotSpot profile has no such property, so it cannot be used: the apply fails while it is set.",
+			Description: "The RouterOS 7 HotSpot profile has no such property, so it cannot be used: RouterOS refuses every create or update that sends it.",
 		},
 		"login_by": {
 			Type:     schema.TypeSet,

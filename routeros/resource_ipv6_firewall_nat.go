@@ -284,7 +284,7 @@ func ResourceIPv6FirewallNat() *schema.Resource {
 			Type:             schema.TypeBool,
 			Optional:         true,
 			Deprecated:       refusedArgument(""),
-			Description:      "RouterOS has no such property for IPv6 NAT, so it cannot be used: the apply fails while it is set.",
+			Description:      "RouterOS has no such property for IPv6 NAT, so it cannot be used: RouterOS refuses every create or update that sends it.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"routing_mark": {
@@ -347,7 +347,7 @@ func ResourceIPv6FirewallNat() *schema.Resource {
 			Type:        schema.TypeString,
 			Optional:    true,
 			Deprecated:  refusedArgument("hop_limit"),
-			Description: "RouterOS has no `ttl` matcher for IPv6 NAT, so it cannot be used: the apply fails while it is set. Use `hop_limit`.",
+			Description: "RouterOS has no `ttl` matcher for IPv6 NAT, so it cannot be used: RouterOS refuses every create or update that sends it. Use `hop_limit`.",
 		},
 	}
 	resSchema[MetaSetUnsetFields] = firewallOptionalStringUnsetFields(resSchema)

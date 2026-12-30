@@ -55,7 +55,7 @@ func ResourceIPv6NeighborDiscovery() *schema.Resource {
 			Type:        schema.TypeString,
 			Optional:    true,
 			Deprecated:  refusedArgument("dns"),
-			Description: "RouterOS 7 has no such property, so it cannot be used: the apply fails while it is set. Use `dns`.",
+			Description: "RouterOS 7 has no such property, so it cannot be used: RouterOS refuses every create or update that sends it. Use `dns`.",
 		},
 		"dns": {
 			Type:        schema.TypeString,

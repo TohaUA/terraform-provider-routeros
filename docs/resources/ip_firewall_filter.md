@@ -74,7 +74,7 @@ resource "routeros_ip_firewall_filter" "rule" {
 - `random` (Number) Matches packets randomly with a given probability.
 - `reject_with` (String) Specifies ICMP error to be sent back if the packet is rejected. Applicable if action=reject.
 - `routing_mark` (String) Matches packets marked by mangle facility with particular routing mark.
-- `routing_table` (String, Deprecated) The RouterOS 7 firewall filter has no such matcher, so it cannot be used: the apply fails while it is set.
+- `routing_table` (String, Deprecated) The RouterOS 7 firewall filter has no such matcher, so it cannot be used: RouterOS refuses every create or update that sends it.
 - `src_address` (String) Matches packets which source is equal to specified IP or falls into a specified IP range.
 - `src_address_list` (String) Matches source address of a packet against user-defined address list.
 - `src_address_type` (String) Matches source address type.

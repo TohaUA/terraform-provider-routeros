@@ -60,7 +60,7 @@ func ResourceWifiInterworking() *schema.Resource {
 			Type:        schema.TypeBool,
 			Optional:    true,
 			Deprecated:  refusedArgument(""),
-			Description: "RouterOS has no such property, so it cannot be used: the apply fails while it is set.",
+			Description: "RouterOS has no such property, so it cannot be used: RouterOS refuses every create or update that sends it.",
 		},
 		"authentication_types": {
 			Type:        schema.TypeList,

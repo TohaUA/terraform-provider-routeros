@@ -156,7 +156,7 @@ func ResourceDhcpClient() *schema.Resource {
 			Type:       schema.TypeBool,
 			Optional:   true,
 			Deprecated: refusedArgument("allow_reconfigure"),
-			Description: "The RouterOS DHCP client has no such property, so it cannot be used: the apply fails while it is set. Use `allow_reconfigure` to accept Reconfigure messages " +
+			Description: "The RouterOS DHCP client has no such property, so it cannot be used: RouterOS refuses every create or update that sends it. Use `allow_reconfigure` to accept Reconfigure messages " +
 				"from the DHCP server.",
 		},
 		"vlan_priority": {

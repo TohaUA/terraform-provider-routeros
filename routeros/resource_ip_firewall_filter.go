@@ -338,7 +338,7 @@ func ResourceIPFirewallFilter() *schema.Resource {
 			Type:        schema.TypeString,
 			Optional:    true,
 			Deprecated:  refusedArgument(""),
-			Description: "The RouterOS 7 firewall filter has no such matcher, so it cannot be used: the apply fails while it is set.",
+			Description: "The RouterOS 7 firewall filter has no such matcher, so it cannot be used: RouterOS refuses every create or update that sends it.",
 		},
 		"routing_mark": {
 			Type:        schema.TypeString,

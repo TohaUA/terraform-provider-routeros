@@ -282,7 +282,7 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 			Type:        schema.TypeString,
 			Optional:    true,
 			Deprecated:  refusedArgument(`new_hop_limit with action = "change-hop-limit"`),
-			Description: "RouterOS has no `new-ttl` property for IPv6, so it cannot be used: the apply fails while it is set. Use `new_hop_limit` with `action = \"change-hop-limit\"`.",
+			Description: "RouterOS has no `new-ttl` property for IPv6, so it cannot be used: RouterOS refuses every create or update that sends it. Use `new_hop_limit` with `action = \"change-hop-limit\"`.",
 		},
 		"nth": {
 			Type:     schema.TypeString,
@@ -418,7 +418,7 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 			Type:        schema.TypeString,
 			Optional:    true,
 			Deprecated:  refusedArgument("hop_limit"),
-			Description: "RouterOS has no `ttl` matcher for IPv6, so it cannot be used: the apply fails while it is set. Use `hop_limit`.",
+			Description: "RouterOS has no `ttl` matcher for IPv6, so it cannot be used: RouterOS refuses every create or update that sends it. Use `hop_limit`.",
 		},
 	}
 	resSchema[MetaSetUnsetFields] = firewallOptionalStringUnsetFields(resSchema)
