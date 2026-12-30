@@ -47,8 +47,9 @@ func ResourceInterfaceBonding() *schema.Resource {
 				"the interface will use ARP\n  * proxy-arp - the interface will use the ARP proxy feature\n  * reply-only - " +
 				"the interface will only reply to requests originated from matching IP address/MAC address combinations " +
 				"which are entered as static entries in the '/ip arp' table. No dynamic entries will be automatically stored " +
-				"in the '/ip arp' table. Therefore for communications to be successful, a valid static entry must already exist.",
-			ValidateFunc: validation.StringInSlice([]string{"disabled", "enabled", "proxy-arp", "reply-only"}, false),
+				"in the '/ip arp' table. Therefore for communications to be successful, a valid static entry must already exist." +
+				"\n  * local-proxy-arp - the router performs proxy ARP on the interface and sends replies to the same interface",
+			ValidateFunc: validation.StringInSlice([]string{"disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"}, false),
 		},
 		"arp_interval": {
 			Type:             schema.TypeString,

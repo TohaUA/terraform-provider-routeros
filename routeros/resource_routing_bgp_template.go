@@ -54,8 +54,9 @@ import (
 // https://manual.mikrotik.com/docs/cli-reference/routing/bgp/template/
 func ResourceRoutingBgpTemplate() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
-		MetaResourcePath: PropResourcePath("/routing/bgp/template"),
-		MetaId:           PropId(Id),
+		MetaResourcePath:   PropResourcePath("/routing/bgp/template"),
+		MetaId:             PropId(Id),
+		MetaSetUnsetFields: PropSetUnsetFields("keepalive_time"),
 
 		"address_families": {
 			Type:     schema.TypeString,
@@ -75,12 +76,13 @@ func ResourceRoutingBgpTemplate() *schema.Resource {
 				"43, then as configuration should be as =43/34.",
 		},
 		"as_override": {
-			Type:     schema.TypeBool,
-			Optional: true,
+			Type:       schema.TypeBool,
+			Optional:   true,
+			Deprecated: refusedArgument("as_override in the output block"),
 			Description: "If set, then all instances of the remote peer's AS number in the BGP AS-PATH attribute are replaced " +
 				"with the local AS number before sending a route update to that peer. RouterOS 7.25 has this property " +
-				"only as `output.as-override`, so it cannot be used here. Use `output.as_override` of " +
-				"`routeros_routing_bgp_connection`.",
+				"only as `output.as-override`, so it cannot be used: RouterOS refuses every create or update that sends it. Use `as_override` in the " +
+				"`output` block.",
 		},
 		"cisco_vpls_nlri_len_fmt": {
 			Type:         schema.TypeString,
@@ -254,8 +256,7 @@ func ResourceRoutingBgpTemplate() *schema.Resource {
 		"keepalive_time": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Default:          "3m",
-			Description:      "Interval between the keepalive messages. This provider sends `3m` when it is not set. The usual value is 1/3 of `hold_time`.",
+			Description:      "Interval between the keepalive messages. If it is not set, RouterOS uses 1/3 of `hold_time`. Provider versions up to 2.23.0 sent `3m` in that case, and an update of the provider keeps this value on the router. Set an empty string to remove it.",
 			DiffSuppressFunc: TimeEqual,
 		},
 		"multihop": {
@@ -318,6 +319,14 @@ func ResourceRoutingBgpTemplate() *schema.Resource {
 							"cores) input - run output in the same process as input (can be set only for output " +
 							"affinity).",
 					},
+					"as_override": {
+						Type:     schema.TypeBool,
+						Optional: true,
+						Description: "If set, then all instances of the remote peer's AS number in the BGP AS-PATH attribute " +
+							"are replaced with the local AS number before sending a route update to that peer. " +
+							"Happens before routing filters and prepending. Removing it from the block keeps the value on the router: set `false` to turn it off.",
+						DiffSuppressFunc: notInOutputBlock,
+					},
 					"default_originate": {
 						Type:         schema.TypeString,
 						Optional:     true,
@@ -378,15 +387,24 @@ func ResourceRoutingBgpTemplate() *schema.Resource {
 							"bgp", "connected", "bgp-mpls-vpn", "dhcp", "fantasy", "modem", "ospf", "rip", "static", "vpn",
 						}, false, false),
 					},
+					"remove_private_as": {
+						Type:     schema.TypeBool,
+						Optional: true,
+						Description: "If set, then the BGP AS-PATH attribute is removed before sending out route updates if " +
+							"the attribute contains only private AS numbers. The removal process happens before " +
+							"routing filters are applied and before the local AS number is prepended to the AS path. Removing it from the block keeps the value on the router: set `false` to turn it off.",
+						DiffSuppressFunc: notInOutputBlock,
+					},
 				},
 			},
 		},
 		"remove_private_as": {
-			Type:     schema.TypeBool,
-			Optional: true,
+			Type:       schema.TypeBool,
+			Optional:   true,
+			Deprecated: refusedArgument("remove_private_as in the output block"),
 			Description: "If set, then the BGP AS-PATH attribute is removed before sending out route updates if the attribute " +
 				"contains only private AS numbers. RouterOS 7.25 has this property only as `output.remove-private-as`, " +
-				"so it cannot be used here. Use `output.remove_private_as` of `routeros_routing_bgp_connection`.",
+				"so it cannot be used: RouterOS refuses every create or update that sends it. Use `remove_private_as` in the `output` block.",
 		},
 		"routing_table": {
 			Type:        schema.TypeString,
@@ -426,7 +444,7 @@ func ResourceRoutingBgpTemplate() *schema.Resource {
 			"may be possible to fix it. Use the resource at your own risk as it is!",
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: DefaultUpdate(resSchema),
+		UpdateContext: updateWithoutRemoved(resSchema),
 		DeleteContext: DefaultDelete(resSchema),
 
 		Importer: &schema.ResourceImporter{

@@ -51,6 +51,7 @@ func ResourceIpTrafficFlowIpfix() *schema.Resource {
 		MetaResourcePath:   PropResourcePath("/ip/traffic-flow/ipfix"),
 		MetaId:             PropId(Id),
 		MetaSetUnsetFields: PropSetUnsetFields("nat_events"),
+		MetaTransformSet:   PropTransformSet("ip_total_lenght: ip-total-length"),
 
 		"bytes": {
 			Type:             schema.TypeString,
@@ -127,7 +128,7 @@ func ResourceIpTrafficFlowIpfix() *schema.Resource {
 		"ip_total_lenght": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "The name of this attribute is misspelled: the RouterOS property is `ip-total-length`, so this attribute cannot be used.",
+			Description:      "Whether to include this field in the flow records: total length of the IP packet (RouterOS `ip-total-length`).",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"ipv6_flow_label": {

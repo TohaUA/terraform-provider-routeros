@@ -42,7 +42,7 @@ func ResourceIpIpsecPeer() *schema.Resource {
 				"section 5.4, to allow pre-shared-key authentication in the main mode. ike2 mode enables Ikev2 RFC 7296. " +
 				"Parameters that are ignored by IKEv2 proposal-check, compatibility-options, lifebytes, dpd-maximum-failures, " +
 				"nat-traversal.",
-			ValidateFunc:     validation.StringInSlice([]string{"aggressive", "base", "main", "ike2"}, false),
+			ValidateFunc:     validation.StringInSlice([]string{"aggressive", "main", "ike2"}, false),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"local_address": {

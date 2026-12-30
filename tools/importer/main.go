@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/sirupsen/logrus"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 	"github.com/terraform-routeros/terraform-provider-routeros/routeros"
@@ -307,7 +308,11 @@ func filterPair(attr ParsedAttr) string {
 	if attr.SchemaType == schema.TypeBool {
 		val = routeros.BoolToMikrotikJSONStr(unescapeRouterOSValue(val))
 	}
-	return routeros.SnakeToKebab(attr.SnakeName) + "=" + val
+	name := attr.RouterOSName
+	if name == "" {
+		name = routeros.SnakeToKebab(attr.SnakeName)
+	}
+	return name + "=" + val
 }
 
 func buildSetFilter(parsedAttrs []ParsedAttr) []string {
@@ -373,6 +378,7 @@ var TransformMap = map[string][]string{
 
 type ParsedAttr struct {
 	SnakeName        string
+	RouterOSName     string // set if the Terraform name differs from it
 	HCLValue         string
 	RawRouterOSValue string
 	SchemaType       schema.ValueType
@@ -438,9 +444,18 @@ func GetAttributes(provider *schema.Provider, resourceName string, cmd ExportCom
 	}
 	inputAttrs = append(inputAttrs, transformed...)
 
+	// The Terraform names that differ from the names in RouterOS.
+	terraformNames := map[string]string{}
+	if ts := resource.Schema[routeros.MetaTransformSet]; ts != nil {
+		terraformNames = routeros.MetaTransformSetMap(ts.Default.(string), true)
+	}
+
 	emitted := make(map[string]bool, len(inputAttrs))
 	for _, p := range inputAttrs {
-		attrName := routeros.KebabToSnake(p.Key)
+		attrName, routerOSName := routeros.KebabToSnake(p.Key), ""
+		if name := routeros.KebabToSnake(terraformNames[p.Key]); resource.Schema[name] != nil {
+			attrName, routerOSName = name, p.Key
+		}
 		if emitted[attrName] {
 			continue
 		}
@@ -461,9 +476,14 @@ func GetAttributes(provider *schema.Provider, resourceName string, cmd ExportCom
 		}
 
 		emitted[attrName] = true
-		hclAttributes = append(hclAttributes, fmt.Sprintf("%v = %v", attrName, hclVal))
+		if hclsyntax.ValidIdentifier(attrName) {
+			hclAttributes = append(hclAttributes, fmt.Sprintf("%v = %v", attrName, hclVal))
+		} else {
+			log.Warnf("Attribute '%v' of resource '%v' can only be set in the JSON syntax, it is not in the output", attrName, resourceName)
+		}
 		parsedAttrs = append(parsedAttrs, ParsedAttr{
 			SnakeName:        attrName,
+			RouterOSName:     routerOSName,
 			HCLValue:         hclVal,
 			RawRouterOSValue: p.RawValue,
 			SchemaType:       schemaAttr.Type,

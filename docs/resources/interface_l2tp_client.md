@@ -42,7 +42,7 @@ resource "routeros_interface_l2tp_client" "test" {
 - `keepalive_timeout` (Number) Since v6.0rc13, tunnel keepalive timeout in seconds.
 - `l2tp_proto_version` (String) Specify protocol version.
 - `l2tpv3_circuit_id` (String) Set the virtual circuit identifier to bind the one end of the L2TPv3 control channel.
-- `l2tpv3_cookie_length` (Number) Configures an L2TPv3 pseudowire static session cookie.
+- `l2tpv3_cookie_length` (String) Configures an L2TPv3 pseudowire static session cookie.
 - `l2tpv3_digest_hash` (String) Specifies which hash function to be used.
 - `max_mru` (Number) Maximum Receive Unit. Max packet size that L2TP interface will be able to receive without packet fragmentation.
 - `max_mtu` (Number) Maximum Transmission Unit. Max packet size that L2TP interface will be able to send without packet fragmentation.

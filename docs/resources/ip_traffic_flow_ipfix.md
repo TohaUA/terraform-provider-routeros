@@ -26,7 +26,7 @@ resource "routeros_ip_traffic_flow_ipfix" "test" {
 - `igmp_type` (String) Whether to include this field in the flow records: type of Internet Group Management Protocol operation.
 - `in_interface` (String) Whether to include this field in the flow records: interface through which packets of the flow are received.
 - `ip_header_length` (String) Whether to include this field in the flow records: length of the IP header.
-- `ip_total_lenght` (String) The name of this attribute is misspelled: the RouterOS property is `ip-total-length`, so this attribute cannot be used.
+- `ip_total_lenght` (String) Whether to include this field in the flow records: total length of the IP packet (RouterOS `ip-total-length`).
 - `ipv6_flow_label` (String) Whether to include this field in the flow records: label field from an IPv6 header, used to classify flows.
 - `is_multicast` (String) Whether to include this field in the flow records: the flag that indicates whether the flow is a multicast flow.
 - `last_forwarded` (String) Whether to include this field in the flow records: timestamp of the last packet forwarded in a flow.

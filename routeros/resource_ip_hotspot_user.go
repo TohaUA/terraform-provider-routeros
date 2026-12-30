@@ -1,6 +1,8 @@
 package routeros
 
 import (
+	"strings"
+
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
@@ -36,10 +38,11 @@ func ResourceIpHotspotUser() *schema.Resource {
 		MetaSkipFields:   PropSkipFields("bytes_in", "bytes_out", "packets_in", "packets_out", "uptime"),
 
 		"address": {
-			Type:     schema.TypeInt,
+			Type:     schema.TypeString,
 			Optional: true,
 			Description: "IP address, when specified client will get the address from the HotSpot one-to-one NAT translations. " +
-				"Address does not restrict HotSpot login only from this address.",
+				"Address does not restrict HotSpot login only from this address. `0.0.0.0` clears it.",
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		KeyComment:  PropCommentRw,
 		KeyDefault:  PropDefaultRo,
@@ -68,16 +71,18 @@ func ResourceIpHotspotUser() *schema.Resource {
 			Description: "(limit-bytes-in+limit-bytes-out). User is disconnected from HotSpot after the limit is reached.",
 		},
 		"limit_uptime": {
-			Type:     schema.TypeInt,
+			Type:     schema.TypeString,
 			Optional: true,
 			Description: "Uptime limit for the HotSpot client, user is disconnected from HotSpot as soon as uptime is " +
-				"reached.",
+				"reached. A time such as `1h30m` or a number of seconds; `0s` is no limit.",
+			DiffSuppressFunc: TimeEqual,
 		},
 		"mac_address": {
-			Type:     schema.TypeInt,
+			Type:     schema.TypeString,
 			Optional: true,
 			Description: "Client is allowed to login only from the specified MAC-address. If value is 00:00:00:00:00:00, " +
 				"any mac address is allowed.",
+			DiffSuppressFunc: hotspotUserMacEqual,
 		},
 		KeyName: PropName("HotSpot login page username, when MAC-address authentication is used name is configured as " +
 			"client's MAC-address."),
@@ -121,4 +126,13 @@ func ResourceIpHotspotUser() *schema.Resource {
 
 		Schema: resSchema,
 	}
+}
+
+var macSeparators = strings.NewReplacer(":", "", "-", "", ".", "")
+
+// hotspotUserMacEqual compares the digits only. RouterOS also takes 11-22-33-44-55-aa, 1122.3344.55aa and 1122334455aa,
+// and prints all of them as 11:22:33:44:55:AA.
+func hotspotUserMacEqual(k, old, new string, d *schema.ResourceData) bool {
+	return AlwaysPresentNotUserProvided(k, old, new, d) ||
+		strings.EqualFold(macSeparators.Replace(old), macSeparators.Replace(new))
 }

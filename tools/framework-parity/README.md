@@ -9,7 +9,7 @@ Refs #113 and #114. The first part is the recipe for a lane, the second explains
 2. Add the name to the list. The declaration of the resource stays as it is.
 3. Add an upgrade case to `routeros/framework_lane_<lane>_test.go`, next to `TestAccUpgrade<Lane>` and
    `TestLane<Lane>IsCovered`. Copy `framework_lane_pilot_test.go`. Take the configuration of the acceptance test and add
-   some empty values (`comment = ""`, `disabled = false`, `limit = 0`). Add `importID` where an import works, and `importUpdates` if v2.23.0
+   some empty values (`comment = ""`, `disabled = false`, `limit = 0`). Add `importID` where an import works, and `importUpdates` if v2.24.0
    itself updates attributes after its own import. `change` replaces a text of the configuration and checks an update by the
    new code. If the test
    router cannot have the object, give the reason in the map of `testLaneIsCovered`.
@@ -79,13 +79,13 @@ A test that calls `Diff`, `Apply`, `Data` or `InternalValidate` of the SDK wraps
 
 | check | where | what it proves |
 |---|---|---|
-| schema | `TestSchemaIsTheReleasedOne` | names, types, blocks, flags, limits, versions and identities are those of v2.23.0, for **every** name and with both libraries |
+| schema | `TestSchemaIsTheReleasedOne` | names, types, blocks, flags, limits, versions and identities are those of v2.24.0, for **every** name and with both libraries |
 | plans | `TestPlansAreTheSame` | both libraries plan the same action and value for every attribute: new, changed, removed, empty, null |
 | lives | `TestLivesAreTheSame` | create, change, change and plan with random configurations: both libraries plan the same action, send the same values and leave the same entry on the router of the tests |
 | Terraform's rules | `refusedPlan`, `refusedResult` | no plan or result that Terraform refuses |
-| upgrade, live | `TestAccUpgrade<Lane>` | an object of v2.23.0 from the registry has an empty plan with the new code, also after an import by v2.23.0 |
+| upgrade, live | `TestAccUpgrade<Lane>` | an object of v2.24.0 from the registry has an empty plan with the new code, also after an import by v2.24.0 |
 
-`routeros/testdata/schema_v2.23.0.json.gz` is a record of the release. Do not generate it anew.
+`routeros/testdata/schema_v2.24.0.json.gz` is a record of the release. Do not generate it anew.
 
 ## How it works
 
@@ -115,7 +115,7 @@ A known planned value must come back unchanged from the apply.
 The functions of a resource do not see all of this. Where the plan had to have a value that SDKv2 would have hidden, such as
 a configured map without the elements of the router, `effective` gives them the view of SDKv2.
 
-**A plan that changes nothing but null to empty.** After an import by v2.23.0 the state has no comment, and the
+**A plan that changes nothing but null to empty.** After an import by v2.24.0 the state has no comment, and the
 configuration has `comment = ""`. SDKv2 plans nothing. The rules above need an update. `routerServer` then answers with the
 prior state and `UnsafeToUseLegacyTypeSystem`, which SDKv2 always sets. It does so only if the whole plan means the same as
 the prior state, so nothing is ever applied under this flag.
@@ -129,7 +129,7 @@ resets, the warning before a destroy, the check for `hosturl`, the generated con
 the Framework does not announce. It alone uses the private data. The Framework cannot decode what SDKv2 or `routerServer`
 stored there, so `privateFilter` hides it.
 
-**State.** Same types, names and schema version, so the state of v2.23.0 loads as it is. There were never state upgraders: a
+**State.** Same types, names and schema version, so the state of v2.24.0 loads as it is. There were never state upgraders: a
 lower version is read with the current schema.
 
 **A new object** can show "(known after apply)" for an argument that is not configured, where SDKv2 showed nothing. A

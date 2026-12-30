@@ -227,7 +227,7 @@ func TestPlansAreTheSame(t *testing.T) {
 					}
 				}
 				prior["id"] = cty.StringVal("*1")
-				for other, o := range r.Schema { // a state of v2.23.0 has the defaults
+				for other, o := range r.Schema { // a state of v2.24.0 has the defaults
 					if o.Default != nil && !strings.HasPrefix(other, "___") {
 						prior[other] = defaultOf(o, types[other])
 					}

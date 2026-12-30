@@ -145,7 +145,7 @@ resource "routeros_system_certificate" "external" {
 - `ca_fingerprint` (String)
 - `challenge_password` (String, Sensitive) A challenge password for scep client.
 - `crl` (String)
-- `digest_algorithm` (Boolean)
+- `digest_algorithm` (String) Digest algorithm of the signature, for example `sha256`.
 - `dsa` (Boolean)
 - `expired` (Boolean) Set to true if certificate is expired.
 - `expires_after` (String)

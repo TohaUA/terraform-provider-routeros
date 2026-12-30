@@ -93,7 +93,7 @@ resource "routeros_routing_bgp_vpn" "test" {
 		importUpdates: []string{"export", "import"}, // an import does not read the blocks
 	},
 	{
-		// v2.23.0 sends nothing for a block with only an empty list, and the new code sends the empty list.
+		// v2.24.0 sends nothing for a block with only an empty list, and the new code sends the empty list.
 		name: "routeros_routing_bgp_vpn",
 		config: `
 resource "routeros_routing_bgp_instance" "empty" {
@@ -147,6 +147,9 @@ output "addresses" {
 }
 
 func TestAccUpgradePilot(t *testing.T) { testUpgrades(t, pilotUpgrades) }
+
+// The same from the release before.
+func TestAccUpgradePilotFrom2230(t *testing.T) { testUpgradesFrom(t, "2.23.0", pilotUpgrades) }
 
 func TestLanePilotIsCovered(t *testing.T) {
 	testLaneIsCovered(t, frameworkLanePilot, pilotUpgrades, nil)

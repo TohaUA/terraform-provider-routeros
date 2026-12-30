@@ -337,7 +337,8 @@ func ResourceIPFirewallFilter() *schema.Resource {
 		"routing_table": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "The RouterOS 7 firewall filter has no such matcher, so it cannot be used.",
+			Deprecated:  refusedArgument(""),
+			Description: "The RouterOS 7 firewall filter has no such matcher, so it cannot be used: RouterOS refuses every create or update that sends it.",
 		},
 		"routing_mark": {
 			Type:        schema.TypeString,
@@ -408,7 +409,7 @@ func ResourceIPFirewallFilter() *schema.Resource {
 			return orderedRuleRead(ctx, resSchema, d, m)
 		},
 		UpdateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
-			return orderedRuleUpdate(ctx, resSchema, d, m)
+			return orderedRuleUpdate(ctx, withoutRemoved(resSchema, d), d, m)
 		},
 		DeleteContext: DefaultDelete(resSchema),
 		Importer: &schema.ResourceImporter{

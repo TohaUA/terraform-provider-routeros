@@ -604,7 +604,14 @@ func TestUnsetRemovedEveryAttribute(t *testing.T) {
 		for _, boolean := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/%v", typeName, boolean), func(t *testing.T) {
 				forEachUnsetTransport(t, typeName, func(t *testing.T, core *unsetCore) {
-					config := unsetConfig{"name": cty.StringVal("example")}
+					base := unsetConfig{"name": cty.StringVal("example")}
+					switch path {
+					case "/ipv6/firewall/mangle", "/ipv6/firewall/nat":
+						base = unsetConfig{"chain": cty.StringVal("example"), "action": cty.StringVal("accept")}
+					case "/tool/netwatch":
+						base["host"] = cty.StringVal("192.0.2.1")
+					}
+					config := maps.Clone(base)
 					var wires []string
 					for _, name := range unsetOnRemoval[path] {
 						wire := SnakeToKebab(name)
@@ -630,7 +637,7 @@ func TestUnsetRemovedEveryAttribute(t *testing.T) {
 					core.apply(config)
 					core.wantNoChange(config)
 
-					without := unsetConfig{"name": cty.StringVal("example")}
+					without := maps.Clone(base)
 					core.apply(without)
 					core.wantUnset(wires...)
 					core.wantNoChange(without)
@@ -1114,6 +1121,15 @@ func TestUnsetOnRemovalCoversSchema(t *testing.T) {
 		"/interface/wifi/configuration": {"comment", "deprioritize_unii_3_4", "disabled", "manager"},
 		"/interface/wifi/datapath":      {"comment", "disabled"},
 	}
+	// The plan hides the removal of these. All other attributes of the menu show it without unsetOnRemoval.
+	hidden := map[string][]string{
+		"/ipv6/firewall/mangle": {"disabled"},
+		"/ipv6/firewall/nat":    {"address_list_timeout", "disabled", "randomise_ports"},
+		"/tool/netwatch": {"accept_icmp_time_exceeded", "disabled", "dns_server", "http_code_max", "http_code_min", "interval",
+			"packet_count", "packet_interval", "packet_size", "port", "record_type", "start_delay", "startup_delay", "thr_avg",
+			"thr_http_time", "thr_jitter", "thr_loss_count", "thr_loss_percent", "thr_max", "thr_stdev", "thr_tcp_conn_time",
+			"timeout", "type"},
+	}
 	menus := 0
 	for typeName, r := range Provider().ResourcesMap {
 		path := r.Schema[MetaResourcePath].Default.(string)
@@ -1130,8 +1146,21 @@ func TestUnsetOnRemovalCoversSchema(t *testing.T) {
 			}
 		}
 		slices.Sort(rest)
-		if !slices.Equal(rest, notUnset[path]) {
-			t.Errorf("%s: %v are not in unsetOnRemoval, want %v", typeName, rest, notUnset[path])
+		want := notUnset[path]
+		if names, ok := hidden[path]; ok {
+			want = names
+			nothing := map[string]cty.Value{}
+			for name, attrType := range r.ImpliedType().AttributeTypes() {
+				nothing[name] = cty.NullVal(attrType)
+			}
+			nobodySetIt := resourceDataOf(r, cty.ObjectVal(nothing))
+			rest = slices.DeleteFunc(rest, func(name string) bool {
+				suppress := r.Schema[name].DiffSuppressFunc
+				return suppress == nil || !suppress(name, "7m", "", nobodySetIt)
+			})
+		}
+		if !slices.Equal(rest, want) {
+			t.Errorf("%s: %v are not in unsetOnRemoval, want %v", typeName, rest, want)
 		}
 		for _, name := range names {
 			if f := r.Schema[name]; f == nil || !f.Optional || f.Computed || f.Default != nil || f.ForceNew {

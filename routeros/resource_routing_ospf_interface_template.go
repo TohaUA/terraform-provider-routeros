@@ -31,8 +31,14 @@ import (
   }
 */
 
+const ospfVirtualLink = "RouterOS 7.25 has this property only in /routing/ospf/interface, which this provider does not support, " +
+	"and refuses every create or update that sends it. Remove it."
+
 // ResourceRoutingOspfInterfaceTemplate https://manual.mikrotik.com/docs/cli-reference/routing/ospf/interface-template/
 func ResourceRoutingOspfInterfaceTemplate() *schema.Resource {
+	authenticationKeyVersion := PropWriteOnlyVersion("authentication_key")
+	authenticationKeyVersion.Deprecated = "It belongs to authentication_key, which RouterOS 7.25 does not have. Use auth_key_wo_version instead."
+
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath:   PropResourcePath("/routing/ospf/interface-template"),
 		MetaId:             PropId(Id),
@@ -56,14 +62,15 @@ func ResourceRoutingOspfInterfaceTemplate() *schema.Resource {
 			ValidateFunc: validation.IntBetween(0, 255),
 		},
 		"authentication_key": {
-			Type:      schema.TypeString,
-			Optional:  true,
-			Sensitive: true,
-			WriteOnly: true,
+			Type:       schema.TypeString,
+			Optional:   true,
+			Sensitive:  true,
+			WriteOnly:  true,
+			Deprecated: refusedArgument("auth_key with auth_key_wo_version"),
 			Description: "The authentication key to be used, should match on all the neighbors of the network segment " +
-				"(for versions before RouterOS 7.x). RouterOS 7 has no such property, use `auth_key`. This is a write-only attribute (not stored in plan or state); increment `authentication_key_wo_version` to update it.",
+				"(for versions before RouterOS 7.x). RouterOS 7 has no such property, so it cannot be used: RouterOS refuses every create or update that sends it. Use `auth_key` with `auth_key_wo_version`. This is a write-only attribute (not stored in plan or state); increment `authentication_key_wo_version` to update it.",
 		},
-		"authentication_key_wo_version": PropWriteOnlyVersion("authentication_key"),
+		"authentication_key_wo_version": authenticationKeyVersion,
 		"auth_key": {
 			Type:      schema.TypeString,
 			Optional:  true,
@@ -166,18 +173,20 @@ func ResourceRoutingOspfInterfaceTemplate() *schema.Resource {
 			Optional:    true,
 			Default:     "broadcast",
 			ValidateFunc: validation.StringInSlice(
-				[]string{"broadcast", "nbma", "ptp", "ptmp", "ptp-unnumbered", "virtual-link"}, true),
+				[]string{"broadcast", "nbma", "ptp", "ptmp", "ptmp-broadcast", "ptp-unnumbered"}, true),
 		},
 		"vlink_neighbor_id": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "RouterOS 7.25 has no such property in the interface template, so it cannot be used: virtual links are configured in `/routing/ospf/interface`.",
+			Deprecated:  ospfVirtualLink,
+			Description: "RouterOS 7.25 has no such property in the interface template, so it cannot be used: RouterOS refuses every create or update that sends it. Virtual links are configured in `/routing/ospf/interface`, which this provider does not support.",
 		},
 		"vlink_transit_area": {
-			Type:     schema.TypeString,
-			Optional: true,
-			Description: "RouterOS 7.25 has no such property in the interface template, so it cannot be used: virtual links are " +
-				"configured in `/routing/ospf/interface`.",
+			Type:       schema.TypeString,
+			Optional:   true,
+			Deprecated: ospfVirtualLink,
+			Description: "RouterOS 7.25 has no such property in the interface template, so it cannot be used: RouterOS refuses every create or update that sends it. " +
+				"Virtual links are configured in `/routing/ospf/interface`, which this provider does not support.",
 		},
 		"use_bfd": {
 			Type:             schema.TypeBool,
@@ -190,7 +199,7 @@ func ResourceRoutingOspfInterfaceTemplate() *schema.Resource {
 	return &schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: DefaultUpdate(resSchema),
+		UpdateContext: updateWithoutRemoved(resSchema),
 		DeleteContext: DefaultDelete(resSchema),
 		Importer: &schema.ResourceImporter{
 			StateContext: ImportStateCustomContext(resSchema),

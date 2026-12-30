@@ -19,8 +19,8 @@ import (
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
-// releasedSchemaFile is the schema that v2.23.0 announces to Terraform. It is a record of a release: do not generate it anew.
-const releasedSchemaFile = "testdata/schema_v2.23.0.json.gz"
+// releasedSchemaFile is the schema that v2.24.0 announces to Terraform. It is a record of a release: do not generate it anew.
+const releasedSchemaFile = "testdata/schema_v2.24.0.json.gz"
 
 type snapshotAttribute struct {
 	Type        string `json:"type"`
@@ -144,7 +144,7 @@ func announcedSchema(t *testing.T, served func(*schema.Provider) servedNames) sc
 	return snapshot
 }
 
-// newSinceRelease are the paths that v2.23.0 did not have, or had with another value. An entry needs a reason: each is
+// newSinceRelease are the paths that v2.24.0 did not have, or had with another value. An entry needs a reason: each is
 // something that an existing configuration or state can notice.
 var newSinceRelease = map[string]string{}
 
@@ -184,7 +184,7 @@ func compareBlocks(t *testing.T, path string, got, want snapshotBlock) {
 	t.Helper()
 	report := func(path string, got, want any) {
 		if _, ok := newSinceRelease[path]; !ok {
-			t.Errorf("%s: got %+v, v2.23.0 has %+v", path, got, want)
+			t.Errorf("%s: got %+v, v2.24.0 has %+v", path, got, want)
 		}
 	}
 	gotSelf, wantSelf := got, want
@@ -231,7 +231,7 @@ func TestSchemaIsTheReleasedOne(t *testing.T) {
 		t.Run(library, func(t *testing.T) {
 			got := announcedSchema(t, served)
 			if !reflect.DeepEqual(got.Identities, released.Identities) {
-				t.Errorf("identities: got %v, v2.23.0 has %v", got.Identities, released.Identities)
+				t.Errorf("identities: got %v, v2.24.0 has %v", got.Identities, released.Identities)
 			}
 			for kind, maps := range map[string][2]map[string]snapshotBlock{
 				"resource":    {got.Resources, released.Resources},

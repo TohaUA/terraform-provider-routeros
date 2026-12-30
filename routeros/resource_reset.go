@@ -132,7 +132,8 @@ func isSettings(menu string, state cty.Value) bool {
 // isCommand says that a resource holds no settings of a menu. A command must not run again because an argument is gone.
 func isCommand(r *schema.Resource) bool {
 	menu := resourceMenu(r)
-	return r.Schema["result_json"] != nil || menu == localResourcePath || menu == "/path" // routeros_move_items
+	return r.Schema["result_json"] != nil || menu == localResourcePath || menu == "/interface/wifi/sniffer" ||
+		menu == "/path" // routeros_move_items
 }
 
 // keyReset is how a `set` resets one key: {"!name": ""} or {"name": default}. The planned value is null for an unset.

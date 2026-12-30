@@ -1,6 +1,8 @@
 package routeros
 
 import (
+	"net"
+
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
@@ -36,6 +38,8 @@ func ResourceInterfaceVxlan() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/interface/vxlan"),
 		MetaId:           PropId(Id),
+		// RouterOS refuses an empty value for both, and accepts the removal only of both together.
+		MetaSetUnsetFields: PropSetUnsetFields("group", "interface"),
 
 		"allow_fast_path": {
 			Type:     schema.TypeBool,
@@ -65,20 +69,24 @@ func ResourceInterfaceVxlan() *schema.Resource {
 			Description: "The Don't Fragment (DF) flag controls whether a packet can be broken into smaller packets, " +
 				"called fragments, before being sent over a network. When configuring VXLAN, this setting determines " +
 				"the presence of the DF flag on the outer IPv4 header and can control packet fragmentation if the encapsulated " +
-				"packet exceeds the outgoing interface MTU. This setting has three options:\n  * disabled - the DF flag is " +
+				"packet exceeds the outgoing interface MTU. This setting has four options:\n  * disabled - the DF flag is " +
 				"not set on the outer IPv4 header, which means that packets can be fragmented if they are too large to " +
 				"be sent over the outgoing interface. This also allows packet fragmentation when VXLAN uses IPv6 underlay. " +
 				"\n  * enabled - the DF flag is always set on the outer IPv4 header, which means that packets will not be fragmented " +
 				"and will be dropped if they exceed the outgoing interface's MTU. This also avoids packet fragmentation " +
-				"when VXLAN uses IPv6 underlay.\n  * inherit - The DF flag on the outer IPv4 header is based on the inner " +
+				"when VXLAN uses IPv6 underlay.\n  * auto - the same as enabled for a hardware-offloaded VXLAN on supported devices, and the " +
+				"same as inherit without hardware offload. RouterOS returns `auto` for both `auto` and `inherit`, so the provider " +
+				"plans no change between the two.\n  * inherit - The DF flag on the outer IPv4 header is based on the inner " +
 				"IPv4 DF flag. If the inner IPv4 header has the DF flag set, the outer IPv4 header will also have it " +
 				"set. If the packet exceeds the outgoing interface's MTU and DF is set, it will be dropped. If the inner " +
 				"packet is non-IP, the outer IPv4 header will not have the DF flag set and packets can be fragmented. " +
 				"If the inner packet is IPv6, the outer IPv4 header will always set the DF flag and packets cannot be " +
 				"fragmented. Note that when VXLAN uses IPv6 underlay, this setting does not have any effect and is treated " +
 				"the same as disabled. The setting is available since RouterOS version 7.8.",
-			ValidateFunc:     validation.StringInSlice([]string{"disabled", "enabled", "inherit"}, false),
-			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+			ValidateFunc: validation.StringInSlice([]string{"disabled", "enabled", "auto", "inherit"}, false),
+			DiffSuppressFunc: func(k, old, new string, d *schema.ResourceData) bool {
+				return AlwaysPresentNotUserProvided(k, old, new, d) || AliasEqual("inherit", "auto")(k, old, new, d)
+			},
 		},
 		"group": {
 			Type:     schema.TypeString,
@@ -87,8 +95,14 @@ func ResourceInterfaceVxlan() *schema.Resource {
 				"and multicast traffic between VTEPs. This property requires specifying the interface setting. The interface " +
 				"will use IGMP or MLD to join the specified multicast group, make sure to add the necessary PIM and IGMP/MLD " +
 				"configuration. When this property is set, the vteps-ip-version automatically gets updated to the used " +
-				"multicast IP version.",
-			ValidateFunc: validation.StringInSlice([]string{"IPv4", "IPv6"}, false),
+				"multicast IP version. An IPv4 or IPv6 multicast address. To change the IP version of an existing group, also set " +
+				"`vteps_ip_version`.",
+			ValidateFunc: validation.IsIPAddress,
+			// RouterOS returns the short form of an IPv6 address.
+			DiffSuppressFunc: func(k, old, new string, d *schema.ResourceData) bool {
+				ip := net.ParseIP(old)
+				return ip != nil && ip.Equal(net.ParseIP(new))
+			},
 		},
 		"hw": {
 			Type:             schema.TypeBool,

@@ -48,7 +48,7 @@ func ResourceCapsManChannel() *schema.Resource {
 				"eC = extension channel is below Control channel)",
 			ValidateFunc: validation.StringInSlice([]string{"Ce", "Ceee", "Ceeeeeee", "eC", "eCee", "eCeeeeee",
 				"eeCe", "eeCeeeee", "eeeC", "eeeCeeee", "eeeeCeee", "eeeeeCee", "eeeeeeCe", "eeeeeeeC",
-				"xx", "xxxx", "xxxxxxxx", "disabled"}, false),
+				"XX", "XXXX", "XXXXXXXX", "disabled"}, false),
 		},
 		"frequency": {
 			Type:     schema.TypeList,
@@ -99,14 +99,15 @@ func ResourceCapsManChannel() *schema.Resource {
 		"width": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "Channel Width in MHz.",
+			Deprecated:  "The RouterOS 7.25 reference does not have this property. Use control_channel_width instead.",
+			Description: "RouterOS 7.25 documents no such property for a CAPsMAN channel. Use `control_channel_width`.",
 		},
 	}
 
 	return &schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: DefaultUpdate(resSchema),
+		UpdateContext: updateWithoutRemoved(resSchema),
 		DeleteContext: DefaultDelete(resSchema),
 
 		Importer: &schema.ResourceImporter{

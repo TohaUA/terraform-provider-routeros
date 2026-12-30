@@ -7,7 +7,8 @@
 # https://manual.mikrotik.com/docs/7.25/cli-reference/interface/ (ethernet, wifi, wireless) and
 # the menu list of the current reference. comment, configuration.manager, manager and
 # place-before come from the public CHR 7.25.3 console tree
-# (https://tikoci.github.io/restraml/7.25.3/deep-inspect.json). The boards are those whose
+# (https://tikoci.github.io/restraml/7.25.3/deep-inspect.json). The names that are new in RouterOS 7.26
+# come from the capture of a CHR 7.26rc4 in CI on 2026-12-30. The boards are those whose
 # board-name the manual shows; a capture of another one stops and prints the line to add.
 #
 # To add a name that a capture withheld: check that it is a RouterOS name and not something
@@ -212,6 +213,7 @@ afc-deployment
 afc-sp-rules
 afc-status
 age
+agent-state
 allow-fdb-based-vlan-translate
 allow-mac-based-customer-vlan-assignment-for
 allow-mac-based-service-vlan-assignment-for
@@ -219,6 +221,7 @@ allow-multicast-loopback
 allow-sharedkey
 allow-signal-out-of-range
 allow-unicast-loopback
+almac
 ampdu-priorities
 amsdu-limit
 amsdu-threshold
@@ -256,6 +259,7 @@ automap
 autorestart
 avg-rxq
 background
+backhaul
 band
 bands
 bandwidth
@@ -264,6 +268,7 @@ basic-rates
 basic-rates-a/g
 basic-rates-b
 basic-rates-mbps
+batman-adv
 beacon-hides-ssid
 beacon-interval
 beacon-protection
@@ -271,9 +276,15 @@ beacon-rate
 beacon-seen
 beacon-size
 beacon-strength
+bhaul-authentication-types
+bhaul-configuration
+bhaul-encryption
+bhaul-passphrase
+bhaul-ssid
 bitrate
 board-name
 bound
+branch-utilization
 bridge
 bridge-cost
 bridge-horizon
@@ -400,6 +411,7 @@ customer-vid
 customer-vlan-format
 data
 datapath
+datapath.batman-adv
 datapath.bridge
 datapath.bridge-cost
 datapath.bridge-horizon
@@ -410,11 +422,14 @@ datapath.traffic-processing
 datapath.vlan-id
 days
 dbm
+decrypt-failure-counter
+decrypt-failure-counter-threshold
 default
 default-ap-tx-limit
 default-authentication
 default-cable-setting
 default-client-tx-limit
+default-country
 default-customer-pcp
 default-forwarding
 default-name
@@ -438,6 +453,12 @@ disconnect-timeout
 discovery-interfaces
 distance
 domain-names
+dpp-connector
+dpp-csign
+dpp-onboarding
+dpp-pmkid
+dpp-ppkey
+dpp-priv-proto-key
 dpp-uri
 driver-rx-byte
 driver-rx-packet
@@ -503,6 +524,7 @@ enable-nstreme
 enable-polling
 enabled
 encryption
+equipment-id
 erp-info
 error-code
 esr
@@ -531,6 +553,7 @@ fc-fec-rx-block
 fdb-uses
 fec
 fec-mode
+fhaul-configurations
 file-limit
 file-name
 file-over-limit-packets
@@ -571,6 +594,7 @@ frequency-mode
 frequency-network-count
 frequency-offset
 frequency-station-count
+fronthaul
 ft
 ft-mobility-domain
 ft-nas-identifier
@@ -612,9 +636,11 @@ hw-protection-threshold
 hw-retries
 hw-supports-fasttrack
 hw-type
+hw-version
 icmp-reply-on-error
 identity
 identity-regexp
+ieee-chan
 inactive
 independent-learning
 ingress-customer-tpid
@@ -742,6 +768,8 @@ locally-administered-address
 lock-to-caps-man
 locked-caps-man-common-name
 locked-countries
+loid
+loid-password
 lookup-vid
 loop-protect
 loop-protect-disable-time
@@ -926,8 +954,10 @@ nv2-sync-period-size
 nv2-sync-secret
 nv2-sync-state
 olt-max-mtu
+omcc-version
 on-fail-retry-time
 only-headers
+opclass
 openflow-switch
 operational-classes
 operator-names
@@ -1005,6 +1035,7 @@ pfc7-resume-threshold
 pfc7-use
 phy-regs
 place-before
+ploam-password
 pmkids
 poe-in-max-power
 poe-in-poe-out-max-power
@@ -1034,6 +1065,7 @@ power-cycle-ping-timeout
 preamble-mode
 preamble-puncturing
 primary
+primary-chan
 priority
 priority-to-queue
 prism-cardtype
@@ -1147,6 +1179,7 @@ red-rate
 redirect-to-cpu
 registered-clients
 registered-peers
+registration-id
 registration-status
 remote-mac
 requested-certificate
@@ -1156,6 +1189,7 @@ reselect-time
 resolution
 resume-threshold
 roaming-ois
+role
 rounds
 route-index-delay-max
 route-index-delay-min
@@ -1279,6 +1313,7 @@ security.wps
 seen-frame-count
 seen-wep
 serial
+serial-number
 service-dei
 service-pcp
 service-tag
@@ -1415,6 +1450,7 @@ supported-rates-a/g
 supported-rates-b
 supported-rates-mbps
 svl
+sw-version
 swap-vids
 switch
 switch-all-ports
@@ -1581,6 +1617,8 @@ use-of-traffic
 use-shared-buffers
 use-svid-in-one2one-vlan-lookup
 username-format
+utilization
+vendor-id
 venue
 venue-names
 version
@@ -1613,6 +1651,8 @@ wds-mode
 weight
 width
 wifi-band
+wifi-log-bytes
+wifi-log-time
 wireless-protocol
 wlan.addr1
 wlan.addr2

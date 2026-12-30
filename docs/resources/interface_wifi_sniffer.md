@@ -1,9 +1,9 @@
 # routeros_interface_wifi_sniffer (Resource)
-Manage `/interface/wifi/sniffer`. Requires RouterOS 7.25.1 or later and the corresponding hardware/package. [CLI reference](https://manual.mikrotik.com/docs/7.25/cli-reference/interface/wifi/sniffer/). Deleting the Terraform resource leaves the settings on the router. Import using any non-empty ID.
+**Deprecated.** `/interface/wifi/sniffer` is a RouterOS command that captures Wi-Fi frames, not a menu with settings. There are no settings to change, read or import, so this resource cannot work. Remove it from the configuration: Terraform then only takes it out of the state and sends nothing to the router. [CLI reference](https://manual.mikrotik.com/docs/7.25/cli-reference/interface/wifi/sniffer/).
 
 ## Example Usage
 ```terraform
-# RouterOS 7.25.1+. Check the menu's package and hardware requirements.
+# Deprecated: creating or changing this resource always fails. Remove the block if you have one.
 resource "routeros_interface_wifi_sniffer" "example" {
   stream_address = "192.0.2.10"
   stream_port    = 37008

@@ -14,7 +14,17 @@ var unsetOnRemoval = map[string][]string{
 		"steering", "tx_chains", "tx_power"},
 	"/interface/wifi/datapath": {"bridge", "bridge_cost", "bridge_horizon", "client_isolation", "interface_list",
 		"traffic_processing", "vlan_id"},
+
+	// These are not marked there. They came later than their resources, so a router can have a value that no configuration
+	// knows, and the plan has to hide it. Most other attributes of these menus plan their removal themselves.
+	"/ipv6/firewall/mangle": {"hop_limit", "jump_target", "new_hop_limit"},
+	"/ipv6/firewall/nat":    {"hop_limit"},
+	"/tool/netwatch":        {"http_codes"},
 }
+
+// removedWithRecord is unsetOnRemoval in the description of a single attribute.
+const removedWithRecord = " Removing it from the configuration unsets it on the router, and the plan shows it. An imported " +
+	"value, or one that the router already had when you added it, can stay on the router: set `\"\"` to unset it."
 
 // wifiDescription explains to the user what unsetOnRemoval does. notUnset names the attributes it leaves out.
 func wifiDescription(removed, notUnset string) string {

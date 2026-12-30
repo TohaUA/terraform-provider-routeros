@@ -99,6 +99,9 @@ type (
 	ValidateRawResourceConfigFunc func(context.Context, ValidateResourceConfigFuncRequest, *ValidateResourceConfigFuncResponse)
 )
 
+// NoopContext does nothing.
+func NoopContext(context.Context, *ResourceData, any) diag.Diagnostics { return nil }
+
 type ValidateResourceConfigFuncRequest struct{ RawConfig cty.Value }
 
 type ValidateResourceConfigFuncResponse struct{ Diagnostics diag.Diagnostics }

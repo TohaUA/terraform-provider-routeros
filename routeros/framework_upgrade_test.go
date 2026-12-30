@@ -14,7 +14,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 )
 
-const releasedVersion = "2.23.0"
+// releasedVersion is the last release before the move, whose state users have.
+const releasedVersion = "2.24.0"
 
 // upgradeCase is an existing configuration of a moved resource or data source. Set arguments to empty values too, such as
 // `comment = ""`: they are where the libraries differ.
@@ -22,14 +23,14 @@ type upgradeCase struct {
 	name   string // the resource or data source, which a lane has to serve with the Framework
 	config string // without a provider block
 
-	// importID also checks a state that v2.23.0 has imported, for the resource address in importOf.
+	// importID also checks a state that v2.24.0 has imported, for the resource address in importOf.
 	importOf, importID string
 
-	// change replaces a text of the configuration after the upgrade. The new code has to update the object of v2.23.0 then.
+	// change replaces a text of the configuration after the upgrade. The new code has to update the object of v2.24.0 then.
 	// Every test ends with a destroy by the new code.
 	change [2]string
 
-	// importUpdates are the attributes that v2.23.0 itself updates in the first apply after its import. The new code still has
+	// importUpdates are the attributes that v2.24.0 itself updates in the first apply after its import. The new code still has
 	// to plan nothing after that.
 	importUpdates []string
 }
@@ -37,8 +38,13 @@ type upgradeCase struct {
 // testUpgrades creates each object with the released provider from the Terraform Registry. Then the new code has to read this
 // state and plan nothing, over the API and over REST.
 func testUpgrades(t *testing.T, cases []upgradeCase) {
+	t.Helper()
+	testUpgradesFrom(t, releasedVersion, cases)
+}
+
+func testUpgradesFrom(t *testing.T, version string, cases []upgradeCase) {
 	served := frameworkNames()
-	released := map[string]resource.ExternalProvider{"routeros": {Source: "TohaUA/routeros", VersionConstraint: releasedVersion}}
+	released := map[string]resource.ExternalProvider{"routeros": {Source: "TohaUA/routeros", VersionConstraint: version}}
 	for _, tc := range cases {
 		if !slices.Contains(served.resources, tc.name) && !slices.Contains(served.dataSources, tc.name) {
 			t.Errorf("%s is not in a lane, so this test would prove nothing", tc.name)

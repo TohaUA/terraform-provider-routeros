@@ -36,7 +36,7 @@ resource "routeros_ipv6_neighbor_discovery" "test" {
 - `comment` (String)
 - `disabled` (Boolean)
 - `dns` (String) Specify a single IPv6 address or comma separated list of addresses that will be provided to hosts for DNS server configuration.
-- `dns_servers` (String) RouterOS 7 has no such property, so it cannot be used. Use `dns`.
+- `dns_servers` (String, Deprecated) RouterOS 7 has no such property, so it cannot be used: RouterOS refuses every create or update that sends it. Use `dns`.
 - `hop_limit` (Number) The default value that should be placed in the Hop Count field of the IP header for outgoing (unicast) IP packets.
 - `managed_address_configuration` (Boolean) The flag indicates whether hosts should use stateful autoconfiguration (DHCPv6) to obtain addresses.
 - `mtu` (Number) The MTU option in router advertisements ensures that all nodes on a link use the same MTU value. `unspecified` - do not send the MTU option.

@@ -139,6 +139,14 @@ func ResourceIPv6FirewallNat() *schema.Resource {
 		},
 		KeyDynamic: PropDynamicRo,
 		// fragment, hotspot.
+		"hop_limit": {
+			Type:     schema.TypeString,
+			Optional: true,
+			Description: "Matches the hop limit of the IPv6 header, for example `equal:64`. The mode is `equal`, `not-equal`, " +
+				"`less-than` or `greater-than`." + removedWithRecord,
+			// The provider did not read this property before, so a rule can have a value that no configuration knows.
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+		},
 		"icmp_options": {
 			Type:        schema.TypeString,
 			Optional:    true,
@@ -275,7 +283,8 @@ func ResourceIPv6FirewallNat() *schema.Resource {
 		"randomise_ports": {
 			Type:             schema.TypeBool,
 			Optional:         true,
-			Description:      "RouterOS has no such property for IPv6 NAT, so it cannot be used.",
+			Deprecated:       refusedArgument(""),
+			Description:      "RouterOS has no such property for IPv6 NAT, so it cannot be used: RouterOS refuses every create or update that sends it.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"routing_mark": {
@@ -337,11 +346,12 @@ func ResourceIPv6FirewallNat() *schema.Resource {
 		"ttl": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "RouterOS has no `ttl` matcher for IPv6 NAT, so it cannot be used.",
+			Deprecated:  refusedArgument("hop_limit"),
+			Description: "RouterOS has no `ttl` matcher for IPv6 NAT, so it cannot be used: RouterOS refuses every create or update that sends it. Use `hop_limit`.",
 		},
 	}
 	resSchema[MetaSetUnsetFields] = firewallOptionalStringUnsetFields(resSchema)
-	return &schema.Resource{
+	return unsetRemoved(&schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
 		UpdateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
@@ -350,7 +360,7 @@ func ResourceIPv6FirewallNat() *schema.Resource {
 			// resSchema is shared by every invocation, and writing its Default
 			// here raced with concurrent creates, and two overlapping updates
 			// could leave place_before in the shared list for the rest of the run.
-			return ResourceUpdate(ctx, schemaWithSkipFields(resSchema, KeyPlaceBefore), d, m)
+			return ResourceUpdate(ctx, schemaWithSkipFields(withoutRemoved(resSchema, d), KeyPlaceBefore), d, m)
 		},
 		DeleteContext: DefaultDelete(resSchema),
 		Importer: &schema.ResourceImporter{
@@ -358,5 +368,5 @@ func ResourceIPv6FirewallNat() *schema.Resource {
 		},
 
 		Schema: resSchema,
-	}
+	})
 }

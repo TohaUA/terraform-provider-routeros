@@ -39,7 +39,7 @@ resource "routeros_capsman_channel" "test_channel" {
 - `secondary_frequency` (List of String) Specifies the second frequency that will be used for 80+80MHz configuration. Set it to `disabled` in order to disable 80+80MHz capability.
 - `skip_dfs_channels` (Boolean) If channel.frequency is left blank, the selection will skip DFS channels.
 - `tx_power` (Number) TX  Power for CAP interface (for the whole interface not for individual  chains) in dBm. It is not possible to set higher than allowed by country  regulations or interface. By default max allowed by country or  interface is used.
-- `width` (String) Channel Width in MHz.
+- `width` (String, Deprecated) RouterOS 7.25 documents no such property for a CAPsMAN channel. Use `control_channel_width`.
 
 ### Read-Only
 

@@ -31,11 +31,10 @@ func DatasourceWiFiEasyConnect() *schema.Resource {
 					"double quotes become a part of the name.",
 			},
 			"password": {
-				Type:      schema.TypeString,
-				Required:  true,
-				Sensitive: true,
-				Description: "Password, without additional quotes. Use an empty string when type is nopass. The " +
-					"QR code does not contain the password when type is WPA2-EAP.",
+				Type:        schema.TypeString,
+				Required:    true,
+				Sensitive:   true,
+				Description: "Password, without additional quotes. Use an empty string when type is nopass.",
 			},
 			"hidden": {
 				Type:        schema.TypeBool,
@@ -75,38 +74,39 @@ func DatasourceWiFiEasyConnect() *schema.Resource {
 
 var mecardEscape = regexp.MustCompile(`([;,":\\])`)
 
-func datasourceQRGenerate(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
-
+// wifiURI returns the text of the QR code in the format of ZXing:
+// https://github.com/zxing/zxing/wiki/Barcode-Contents#wi-fi-network-config-android-ios-11
+func wifiURI(d *schema.ResourceData) string {
 	text := "WIFI:"
-
-	switch d.Get("type").(string) {
-	case "", "nopass":
-	case "WPA2-EAP":
-		text += fmt.Sprintf("E:%v;I:%v;PH2:%v;",
-			d.Get("eap_method").(string),
-			d.Get("eap_identity").(string),
-			d.Get("eap_phase2").(string),
-		)
-		if d.Get("eap_anonymous").(bool) {
-			text += "A:anon;"
+	add := func(field, value string) {
+		if value != "" {
+			text += field + ":" + mecardEscape.ReplaceAllString(value, "\\$1") + ";"
 		}
-	default:
-		text += fmt.Sprintf("T:%v;P:%v;",
-			d.Get("type").(string),
-			mecardEscape.ReplaceAllString(d.Get("password").(string), "\\$1"),
-		)
-	}
-	// SSID
-	text += fmt.Sprintf("S:%v;", mecardEscape.ReplaceAllString(d.Get("ssid").(string), "\\$1"))
-	// Hidden
-	if val := d.Get("hidden").(bool); val {
-		text += fmt.Sprintf("H:%v;", val)
 	}
 
-	text += ";"
+	if authType := d.Get("type").(string); authType != "nopass" {
+		add("T", authType)
+		if authType == "WPA2-EAP" {
+			add("E", d.Get("eap_method").(string))
+			add("I", d.Get("eap_identity").(string))
+			add("PH2", d.Get("eap_phase2").(string))
+			if d.Get("eap_anonymous").(bool) {
+				add("A", "anon")
+			}
+		}
+		add("P", d.Get("password").(string))
+	}
+	add("S", d.Get("ssid").(string))
+	if d.Get("hidden").(bool) {
+		add("H", "true")
+	}
 
+	return text + ";"
+}
+
+func datasourceQRGenerate(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 	// The ID is shown unredacted in the plan and the state, so it is derived from the
-	// network identity only. A hash of text would carry the password (P:) and could be
+	// network identity only. A hash of the text in the QR code would carry the password (P:) and could be
 	// brute-forced offline.
 	id := fmt.Sprintf("T:%v;S:%v;",
 		d.Get("type").(string),
@@ -115,7 +115,7 @@ func datasourceQRGenerate(ctx context.Context, d *schema.ResourceData, m interfa
 	d.SetId(fmt.Sprintf("%x", sha1.Sum([]byte(id))))
 
 	buf := bytes.NewBuffer(nil)
-	qrterminal.GenerateWithConfig(text, qrterminal.Config{
+	qrterminal.GenerateWithConfig(wifiURI(d), qrterminal.Config{
 		Writer:    buf,
 		Level:     qrterminal.L,
 		QuietZone: 1,

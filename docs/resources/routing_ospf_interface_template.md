@@ -32,8 +32,8 @@ resource "routeros_routing_ospf_interface_template" "test_routing_ospf_interface
 - `auth_id` (Number) The key id is used to calculate message digest (used when MD5 or SHA authentication is enabled).
 - `auth_key` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The authentication key to be used, should match on all the neighbors of the network segment (available since RouterOS 7.x). This is a write-only attribute (not stored in plan or state); increment `auth_key_wo_version` to update it.
 - `auth_key_wo_version` (Number) Increment this value to update the write-only `auth_key` attribute on the router.
-- `authentication_key` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The authentication key to be used, should match on all the neighbors of the network segment (for versions before RouterOS 7.x). RouterOS 7 has no such property, use `auth_key`. This is a write-only attribute (not stored in plan or state); increment `authentication_key_wo_version` to update it.
-- `authentication_key_wo_version` (Number) Increment this value to update the write-only `authentication_key` attribute on the router.
+- `authentication_key` (String, Sensitive, Deprecated, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The authentication key to be used, should match on all the neighbors of the network segment (for versions before RouterOS 7.x). RouterOS 7 has no such property, so it cannot be used: RouterOS refuses every create or update that sends it. Use `auth_key` with `auth_key_wo_version`. This is a write-only attribute (not stored in plan or state); increment `authentication_key_wo_version` to update it.
+- `authentication_key_wo_version` (Number, Deprecated) Increment this value to update the write-only `authentication_key` attribute on the router.
 - `comment` (String)
 - `cost` (Number) Interface cost expressed as link state metric.
 - `dead_interval` (String) Specifies the interval after which a neighbor is declared dead.
@@ -49,8 +49,8 @@ resource "routeros_routing_ospf_interface_template" "test_routing_ospf_interface
 - `transmit_delay` (String) Link-state transmit delay is the estimated time it takes to transmit a link-state update packet on the interface.
 - `type` (String) The OSPF network type on this interface.
 - `use_bfd` (Boolean) Whether to use the BFD protocol for faster connection state detection.
-- `vlink_neighbor_id` (String) RouterOS 7.25 has no such property in the interface template, so it cannot be used: virtual links are configured in `/routing/ospf/interface`.
-- `vlink_transit_area` (String) RouterOS 7.25 has no such property in the interface template, so it cannot be used: virtual links are configured in `/routing/ospf/interface`.
+- `vlink_neighbor_id` (String, Deprecated) RouterOS 7.25 has no such property in the interface template, so it cannot be used: RouterOS refuses every create or update that sends it. Virtual links are configured in `/routing/ospf/interface`, which this provider does not support.
+- `vlink_transit_area` (String, Deprecated) RouterOS 7.25 has no such property in the interface template, so it cannot be used: RouterOS refuses every create or update that sends it. Virtual links are configured in `/routing/ospf/interface`, which this provider does not support.
 
 ### Read-Only
 
