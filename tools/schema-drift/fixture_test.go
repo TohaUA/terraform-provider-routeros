@@ -321,6 +321,19 @@ func TestCommittedFixtures(t *testing.T) {
 		t.Error(p)
 	}
 	t.Logf("%d fixtures compared", n)
+	files, err := filepath.Glob(filepath.Join("fixtures", "*.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(raw), `"board": "CHR"`) {
+			t.Errorf("%s: CHR is a virtual machine, not hardware; CI captures it on every full run", file)
+		}
+	}
 }
 
 // The check above passes with an empty directory, so prove here that it can fail.
