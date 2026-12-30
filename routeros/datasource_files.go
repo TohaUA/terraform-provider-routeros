@@ -99,6 +99,12 @@ func datasourceFilesRead(ctx context.Context, d *schema.ResourceData, m interfac
 	if err != nil {
 		return diag.FromErr(err)
 	}
+	if proplist != nil {
+		// MikroTik's API documentation says that a reply can have more properties than requested.
+		for _, item := range *res {
+			delete(item, keyFileContents)
+		}
+	}
 
 	return MikrotikResourceDataToTerraformDatasource(res, "files", s, d)
 }

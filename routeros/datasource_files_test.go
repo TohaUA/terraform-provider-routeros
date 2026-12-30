@@ -131,7 +131,7 @@ func TestDatasourceFilesIncludeContents(t *testing.T) {
 	}
 }
 
-// fakeFilesClient returns one file. Like the router, it adds the contents unless the request names the properties.
+// fakeFilesClient returns one file, always with its contents: a reply can have more properties than requested.
 type fakeFilesClient struct {
 	transport TransportType
 	query     []string
@@ -145,10 +145,7 @@ func (c *fakeFilesClient) SendRequest(method crudMethod, u *URL, _ MikrotikItem,
 	}
 	c.query = slices.Clone(u.Query)
 
-	file := MikrotikItem{".id": "*1", "name": "a.txt", "type": ".txt file", "size": "6"}
-	if !slices.ContainsFunc(u.Query, func(q string) bool { return strings.Contains(q, ".proplist=") }) {
-		file["contents"] = "secret"
-	}
+	file := MikrotikItem{".id": "*1", "name": "a.txt", "type": ".txt file", "size": "6", "contents": "secret"}
 	*result.(*[]MikrotikItem) = []MikrotikItem{file}
 	return nil
 }
