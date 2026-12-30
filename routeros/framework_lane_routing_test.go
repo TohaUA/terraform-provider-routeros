@@ -443,6 +443,16 @@ resource "routeros_ipv6_dhcp_client" "test" {
 `,
 		importOf: "routeros_ipv6_dhcp_client.test", importID: "interface=ether4",
 		change: [2]string{`"::/60"`, `"::/56"`},
+	}, {
+		name: "routeros_ipv6_dhcp_client",
+		config: `
+resource "routeros_ipv6_dhcp_client" "disabled" {
+  interface = "ether2"
+  request   = ["address"]
+  disabled  = false
+}
+`,
+		change: [2]string{"disabled  = false", "disabled  = true"},
 	},
 	{
 		name: "routeros_ipv6_dhcp_client",
@@ -473,6 +483,16 @@ resource "routeros_ipv6_firewall_filter" "test" {
 `,
 		importOf: "routeros_ipv6_firewall_filter.test", importID: "chain=upgrade-v6-filter",
 		change: [2]string{"equal:1", "equal:2"},
+	}, {
+		name: "routeros_ipv6_firewall_filter",
+		config: `
+resource "routeros_ipv6_firewall_filter" "disabled" {
+  chain    = "upgrade-v6-filter-disabled"
+  action   = "accept"
+  disabled = false
+}
+`,
+		change: [2]string{"disabled = false", "disabled = true"},
 	},
 	{
 		name: "routeros_ipv6_firewall_filter",
@@ -504,6 +524,16 @@ resource "routeros_ipv6_firewall_nat" "test" {
 `,
 		importOf: "routeros_ipv6_firewall_nat.test", importID: "chain=upgrade-v6-nat",
 		change: [2]string{`comment  = ""`, `comment  = "changed"`},
+	}, {
+		name: "routeros_ipv6_firewall_nat",
+		config: `
+resource "routeros_ipv6_firewall_nat" "disabled" {
+  chain    = "upgrade-v6-nat-disabled"
+  action   = "accept"
+  disabled = false
+}
+`,
+		change: [2]string{"disabled = false", "disabled = true"},
 	},
 	{
 		name: "routeros_ipv6_firewall_mangle",
@@ -519,6 +549,16 @@ resource "routeros_ipv6_firewall_mangle" "test" {
 `,
 		importOf: "routeros_ipv6_firewall_mangle.test", importID: "chain=upgrade-v6-mangle",
 		change: [2]string{`"upgrade-mark"`, `"upgrade-other"`},
+	}, {
+		name: "routeros_ipv6_firewall_mangle",
+		config: `
+resource "routeros_ipv6_firewall_mangle" "disabled" {
+  chain    = "upgrade-v6-mangle-disabled"
+  action   = "accept"
+  disabled = false
+}
+`,
+		change: [2]string{"disabled = false", "disabled = true"},
 	},
 	{
 		name: "routeros_ipv6_firewall_mangle",
@@ -576,6 +616,28 @@ resource "routeros_routing_bgp_connection" "test" {
 		importOf: "routeros_routing_bgp_connection.test", importID: "name=upgrade-bgp-connection",
 		change:        [2]string{`"rip,bgp"`, `"rip"`},
 		importUpdates: []string{"comment", "input", "local", "remote"}, // an import does not read the blocks
+	}, {
+		name: "routeros_routing_bgp_connection",
+		config: `
+resource "routeros_routing_bgp_instance" "for_disabled" {
+  name = "upgrade-bgp-for-disabled"
+  as   = "65000"
+}
+
+resource "routeros_routing_bgp_connection" "disabled" {
+  name     = "upgrade-bgp-connection-disabled"
+  instance = routeros_routing_bgp_instance.for_disabled.name
+  as       = "65000"
+  disabled = false
+  local {
+    role = "ebgp"
+  }
+  remote {
+    address = "172.17.0.4"
+  }
+}
+`,
+		change: [2]string{"disabled = false", "disabled = true"},
 	},
 	{
 		// Without an output block, although the router always reports a property of it.
@@ -689,6 +751,25 @@ resource "routeros_routing_ospf_interface_template" "test" {
 		importOf: "routeros_routing_ospf_interface_template.test", importID: "area=upgrade-ospf-area-for-interface",
 		change:        [2]string{`"ether3", `, ""},
 		importUpdates: []string{"auth_key_wo_version", "comment"},
+	}, {
+		name: "routeros_routing_ospf_interface_template",
+		config: `
+resource "routeros_routing_ospf_instance" "for_disabled" {
+  name = "upgrade-ospf-for-disabled-template"
+}
+
+resource "routeros_routing_ospf_area" "for_disabled" {
+  name     = "upgrade-ospf-area-for-disabled-template"
+  instance = routeros_routing_ospf_instance.for_disabled.name
+}
+
+resource "routeros_routing_ospf_interface_template" "disabled" {
+  area       = routeros_routing_ospf_area.for_disabled.name
+  interfaces = ["ether4"]
+  disabled   = false
+}
+`,
+		change: [2]string{"disabled   = false", "disabled   = true"},
 	},
 	{
 		name: "routeros_routing_rule",
@@ -704,6 +785,16 @@ resource "routeros_routing_rule" "test" {
 `,
 		importOf: "routeros_routing_rule.test", importID: "dst-address=198.51.100.0/24",
 		change: [2]string{`"lookup-only-in-table"`, `"lookup"`},
+	}, {
+		name: "routeros_routing_rule",
+		config: `
+resource "routeros_routing_rule" "disabled" {
+  dst_address = "198.51.103.0/24"
+  action      = "drop"
+  disabled    = false
+}
+`,
+		change: [2]string{"disabled    = false", "disabled    = true"},
 	},
 	{
 		name: "routeros_routing_rule",
@@ -734,6 +825,16 @@ resource "routeros_routing_table" "test" {
 `,
 		importOf: "routeros_routing_table.test", importID: "name=upgrade-table",
 		change: [2]string{`comment  = ""`, `comment  = "changed"`},
+	}, {
+		name: "routeros_routing_table",
+		config: `
+resource "routeros_routing_table" "disabled" {
+  name     = "upgrade-table-disabled"
+  fib      = false
+  disabled = false
+}
+`,
+		change: [2]string{"disabled = false", "disabled = true"},
 	},
 	{
 		name: "routeros_tool_bandwidth_server",
