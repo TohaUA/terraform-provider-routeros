@@ -4,6 +4,7 @@ import (
 	"errors"
 	"maps"
 	"math/rand"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -36,9 +37,9 @@ func reportedValues(r *schema.Resource, round int) MikrotikItem {
 		case name == "dynamic" || name == "dhcp": // the provider does not manage such an entry
 			row[name] = "false"
 		case s.Type == schema.TypeBool:
-			row[SnakeToKebab(name)] = []string{"false", "true"}[round]
+			row[wireName(r.Schema, name)] = []string{"false", "true"}[round]
 		default:
-			row[SnakeToKebab(name)] = []string{"11", "22"}[round]
+			row[wireName(r.Schema, name)] = []string{"11", "22"}[round]
 		}
 	}
 	return row
@@ -113,7 +114,7 @@ func TestCommandsSaveTheResultOfEachRun(t *testing.T) {
 					for attribute, s := range declared.Schema {
 						// SDKv2 keeps the first set for ever, because it saves the planned one. The Framework saves the reply.
 						if s.ReadOnly() && s.Type == schema.TypeSet {
-							lives[0].state = withAttribute(lives[0].state, attribute, textSet(last[SnakeToKebab(attribute)]))
+							lives[0].state = withAttribute(lives[0].state, attribute, textSet(last[wireName(declared.Schema, attribute)]))
 						}
 					}
 					sameReadOnly(t, at, lives[0], lives[1])
@@ -188,13 +189,22 @@ func TestReadOnlyAttributesSettle(t *testing.T) {
 			changes := 0
 			for seed := 0; seed < 40 && (seed < 4 || changes == 0); seed++ {
 				lives := []*life{newLife(t, name, testNames[seed%2], false), newLife(t, name, testNames[seed%2], true)}
+				if seed/2%2 == 1 {
+					lives[0].resetRemoved()
+					lives[1].resetRemoved()
+				}
 				random := rand.New(rand.NewSource(int64(seed)))
 				config := randomConfig(random, lives[0].r, cty.NilVal)
 				changed := randomConfig(random, lives[0].r, config)
 				done, before := 0, cty.NilVal
 				for _, l := range lives {
 					for round, c := range []cty.Value{config, changed} {
-						l.router.always = reportedValues(l.r, round)
+						l.router.always, l.router.sets = reportedValues(l.r, round), nil
+						for attribute, s := range l.r.Schema { // a default of the router
+							if s.Optional && s.Computed && s.Type == schema.TypeString {
+								l.router.always[wireName(l.r.Schema, attribute)] = "11"
+							}
+						}
 						if err := l.read(); err != nil {
 							break
 						}
@@ -202,18 +212,28 @@ func TestReadOnlyAttributesSettle(t *testing.T) {
 						if err != nil || action != []string{"create", "update"}[round] || l.apply(planned, private, c) != nil {
 							break
 						}
+						applied := l.state
 						if round == 0 && before == cty.NilVal {
 							before = l.state
 						}
-						if round == 1 && l.read() == nil {
-							done++
+						if l.read() == nil && !l.state.IsNull() {
+							done += round
+							for attribute, s := range l.r.Schema {
+								a, b := applied.GetAttr(attribute), l.state.GetAttr(attribute)
+								if s.ReadOnly() && !planned.GetAttr(attribute).IsKnown() && !a.RawEquals(b) {
+									t.Errorf("%s: %s is %#v after the %s, %#v after a read", name, attribute, a, action, b)
+								}
+							}
 						}
 					}
 				}
 				if done == 2 {
 					sameReadOnly(t, name, lives[0], lives[1])
+					if a, b := lives[1].router.sets, lives[0].router.sets; !reflect.DeepEqual(a, b) {
+						t.Errorf("%s: sent %v, SDK %v", name, a, b)
+					}
 					for attribute := range lives[0].r.Schema {
-						if row := reportedValues(lives[0].r, 1); row[SnakeToKebab(attribute)] != "" && !before.GetAttr(attribute).RawEquals(lives[0].state.GetAttr(attribute)) {
+						if row := reportedValues(lives[0].r, 1); row[wireName(lives[0].r.Schema, attribute)] != "" && !before.GetAttr(attribute).RawEquals(lives[0].state.GetAttr(attribute)) {
 							changes++
 						}
 					}
