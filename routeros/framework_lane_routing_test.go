@@ -31,7 +31,55 @@ resource "routeros_ipv6_address" "plain" {
 `,
 		importOf: "routeros_ipv6_address.plain", importID: "address=fc00:5::1/64",
 		change: [2]string{`::1/64`, `::2/64`},
+	}, {
+		// The router takes the prefix from the pool.
+		name: "routeros_ipv6_address",
+		config: `
+resource "routeros_ipv6_address" "pool" {
+  interface = "bridge"
+  from_pool = routeros_ipv6_pool.first.name
+  advertise = true
+}
+
+resource "routeros_ipv6_pool" "first" {
+  name          = "upgrade-v6-first"
+  prefix        = "2001:db8:21::/48"
+  prefix_length = 64
+}
+
+resource "routeros_ipv6_pool" "second" {
+  name          = "upgrade-v6-second"
+  prefix        = "2001:db8:22::/48"
+  prefix_length = 64
+}
+`,
+		change: [2]string{"routeros_ipv6_pool.first.name", "routeros_ipv6_pool.second.name"},
 	},
+	{
+		name: "routeros_ipv6_address",
+		config: `
+resource "routeros_ipv6_address" "moved" {
+  interface = "bridge"
+  address   = "fe80::5:1/64"
+  advertise = false
+}
+`,
+		change: [2]string{`"bridge"
+  address   = "fe80::5:1/64"`, `"ether4"
+  address   = "2001:db8:23::1/64"`},
+	}, {
+		name: "routeros_ipv6_address",
+		config: `
+resource "routeros_ipv6_address" "disabled" {
+  interface = "bridge"
+  address   = "2001:db8:24::1/64"
+  advertise = false
+  disabled  = false
+}
+`,
+		change: [2]string{"disabled  = false", "disabled  = true"},
+	},
+
 	{
 		name: "routeros_ipv6_dhcp_client_option",
 		config: `
@@ -66,6 +114,17 @@ resource "routeros_ipv6_pool" "addresses" {
 `,
 		importOf: "routeros_ipv6_dhcp_server.test", importID: "name=upgrade-v6-server",
 		change: [2]string{`"upgrade-0", `, ``},
+	}, {
+		name: "routeros_ipv6_dhcp_server",
+		config: `
+resource "routeros_ipv6_dhcp_server" "disabled" {
+  name          = "upgrade-v6-server-disabled"
+  interface     = "ether4"
+  address_pool  = "static-only"
+  disabled      = false
+}
+`,
+		change: [2]string{"disabled      = false", "disabled      = true"},
 	},
 	{
 		name: "routeros_ipv6_dhcp_server_binding",
@@ -81,6 +140,18 @@ resource "routeros_ipv6_dhcp_server_binding" "test" {
 `,
 		importOf: "routeros_ipv6_dhcp_server_binding.test", importID: "address=2001:db8::726/128",
 		change: [2]string{`comment  = ""`, `comment  = "changed"`},
+	}, {
+		name: "routeros_ipv6_dhcp_server_binding",
+		config: `
+resource "routeros_ipv6_dhcp_server_binding" "disabled" {
+  address  = "2001:db8::727/128"
+  duid     = "0x00030001aabbccddee03"
+  iaid     = 727
+  server   = "all"
+  disabled = false
+}
+`,
+		change: [2]string{"disabled = false", "disabled = true"},
 	},
 	{
 		name: "routeros_ipv6_dhcp_server_option",
@@ -142,6 +213,17 @@ resource "routeros_ipv6_firewall_addr_list" "timeout" {
 }
 `,
 		change: [2]string{`6::/64`, `7::/64`},
+	}, {
+		// An entry with a timeout is dynamic.
+		name: "routeros_ipv6_firewall_addr_list",
+		config: `
+resource "routeros_ipv6_firewall_addr_list" "expires" {
+  list    = "upgrade-v6-expires"
+  address = "2001:db8:8::/64"
+  comment = "static"
+}
+`,
+		change: [2]string{`comment = "static"`, `timeout = "1h"`},
 	},
 	{
 		name: "routeros_ipv6_neighbor_discovery",
@@ -160,6 +242,15 @@ resource "routeros_ipv6_neighbor_discovery" "test" {
 `,
 		importOf: "routeros_ipv6_neighbor_discovery.test", importID: "interface=ether2",
 		change: [2]string{`= 33`, `= 34`},
+	}, {
+		name: "routeros_ipv6_neighbor_discovery",
+		config: `
+resource "routeros_ipv6_neighbor_discovery" "disabled" {
+  interface = "ether3"
+  disabled  = false
+}
+`,
+		change: [2]string{"disabled  = false", "disabled  = true"},
 	},
 	{
 		name: "routeros_ipv6_pool",
@@ -186,17 +277,31 @@ resource "routeros_ipv6_route" "test" {
 `,
 		importOf: "routeros_ipv6_route.test", importID: "dst-address=2001:db8:99::/48",
 		change: [2]string{`disabled    = false`, `distance    = 2`},
+	}, {
+		// An active route, which the change turns off.
+		name: "routeros_ipv6_route",
+		config: `
+resource "routeros_ipv6_route" "active" {
+  dst_address = "2001:db8:98::/48"
+  gateway     = "bridge"
+  disabled    = false
+}
+`,
+		change: [2]string{"disabled    = false", "disabled    = true"},
 	},
+
 	{
 		name: "routeros_ipv6_settings",
 		config: `
 resource "routeros_ipv6_settings" "test" {
-  accept_redirects = "no"
-  disable_ipv6     = false
+  accept_redirects       = "no"
+  allow_fast_path        = true
+  disable_ipv6           = false
+  stale_neighbor_timeout = "60"
 }
 `,
 		importOf: "routeros_ipv6_settings.test", importID: ".",
-		change: [2]string{`"no"`, `"yes-if-forwarding-disabled"`},
+		change: [2]string{"allow_fast_path        = true", "allow_fast_path        = false"},
 	},
 	{
 		name: "routeros_routing_bfd_configuration",
@@ -212,6 +317,15 @@ resource "routeros_routing_bfd_configuration" "test" {
 `,
 		importOf: "routeros_routing_bfd_configuration.test", importID: "vrf=main",
 		change: [2]string{`"ether2", `, ``},
+	}, {
+		name: "routeros_routing_bfd_configuration",
+		config: `
+resource "routeros_routing_bfd_configuration" "disabled" {
+  interfaces = ["ether4"]
+  disabled   = false
+}
+`,
+		change: [2]string{"disabled   = false", "disabled   = true"},
 	},
 	{
 		name: "routeros_routing_bgp_instance",
@@ -227,7 +341,18 @@ resource "routeros_routing_bgp_instance" "test" {
 `,
 		importOf: "routeros_routing_bgp_instance.test", importID: "name=upgrade-bgp-instance",
 		change: [2]string{`"65000"`, `"65001"`},
+	}, {
+		name: "routeros_routing_bgp_instance",
+		config: `
+resource "routeros_routing_bgp_instance" "disabled" {
+  name     = "upgrade-bgp-instance-disabled"
+  as       = "65000"
+  disabled = false
+}
+`,
+		change: [2]string{"disabled = false", "disabled = true"},
 	},
+
 	{
 		name: "routeros_routing_filter_rule",
 		config: `
@@ -240,7 +365,18 @@ resource "routeros_routing_filter_rule" "test" {
 `,
 		importOf: "routeros_routing_filter_rule.test", importID: "chain=upgrade-chain",
 		change: [2]string{`distance +1`, `distance +2`},
+	}, {
+		name: "routeros_routing_filter_rule",
+		config: `
+resource "routeros_routing_filter_rule" "disabled" {
+  chain    = "upgrade-chain-disabled"
+  rule     = "accept"
+  disabled = false
+}
+`,
+		change: [2]string{"disabled = false", "disabled = true"},
 	},
+
 	{
 		name: "routeros_routing_id",
 		config: `
@@ -254,7 +390,30 @@ resource "routeros_routing_id" "test" {
 `,
 		importOf: "routeros_routing_id.test", importID: "name=upgrade-router-id",
 		change: [2]string{`2.10"`, `2.11"`},
+	}, {
+		// The router chooses the ID until the change sets one. The way back is no case: the router refuses an empty ID,
+		// which v2.24.0 sends too.
+		name: "routeros_routing_id",
+		config: `
+resource "routeros_routing_id" "dynamic" {
+  name              = "upgrade-router-id-dynamic"
+  select_dynamic_id = "lowest"
+}
+`,
+		change: [2]string{`= "lowest"`, "= \"lowest\"\n  router_id         = \"192.0.2.12\""},
 	},
+	{
+		name: "routeros_routing_id",
+		config: `
+resource "routeros_routing_id" "disabled" {
+  name              = "upgrade-router-id-disabled"
+  select_dynamic_id = "any"
+  disabled          = false
+}
+`,
+		change: [2]string{"disabled          = false", "disabled          = true"},
+	},
+
 	{
 		name: "routeros_routing_igmp_proxy",
 		config: `
@@ -281,7 +440,17 @@ resource "routeros_routing_igmp_proxy_interface" "test" {
 `,
 		importOf: "routeros_routing_igmp_proxy_interface.test", importID: "interface=ether3",
 		change: [2]string{`"192.0.2.1/32", `, ``},
+	}, {
+		name: "routeros_routing_igmp_proxy_interface",
+		config: `
+resource "routeros_routing_igmp_proxy_interface" "disabled" {
+  interface = "ether4"
+  disabled  = false
+}
+`,
+		change: [2]string{"disabled  = false", "disabled  = true"},
 	},
+
 	{
 		name: "routeros_routing_ospf_area",
 		config: `
@@ -304,6 +473,20 @@ resource "routeros_routing_ospf_area" "test" {
 		change: [2]string{`= 10
 `, `= 11
 `},
+	}, {
+		name: "routeros_routing_ospf_area",
+		config: `
+resource "routeros_routing_ospf_instance" "for_disabled" {
+  name = "upgrade-ospf-for-disabled"
+}
+
+resource "routeros_routing_ospf_area" "disabled" {
+  name     = "upgrade-ospf-area-disabled"
+  instance = routeros_routing_ospf_instance.for_disabled.name
+  disabled = false
+}
+`,
+		change: [2]string{"disabled = false", "disabled = true"},
 	},
 	{
 		name: "routeros_routing_ospf_area",
@@ -355,7 +538,17 @@ resource "routeros_routing_ospf_instance" "test" {
 `,
 		importOf: "routeros_routing_ospf_instance.test", importID: "name=upgrade-ospf",
 		change: [2]string{`, "static"`, ``},
+	}, {
+		name: "routeros_routing_ospf_instance",
+		config: `
+resource "routeros_routing_ospf_instance" "disabled" {
+  name     = "upgrade-ospf-disabled"
+  disabled = false
+}
+`,
+		change: [2]string{"disabled = false", "disabled = true"},
 	},
+
 	{
 		name: "routeros_routing_pimsm_igmp_interface_template",
 		config: `
@@ -375,6 +568,21 @@ resource "routeros_routing_pimsm_igmp_interface_template" "test" {
 `,
 		importOf: "routeros_routing_pimsm_igmp_interface_template.test", importID: "instance=upgrade-pim-for-igmp",
 		change: [2]string{`"ether3", `, ``},
+	}, {
+		name: "routeros_routing_pimsm_igmp_interface_template",
+		config: `
+resource "routeros_routing_pimsm_instance" "for_disabled" {
+  name = "upgrade-pim-for-igmp-interface-template"
+  afi  = "ipv6"
+}
+
+resource "routeros_routing_pimsm_igmp_interface_template" "disabled" {
+  instance   = routeros_routing_pimsm_instance.for_disabled.name
+  interfaces = ["ether4"]
+  disabled   = false
+}
+`,
+		change: [2]string{"disabled   = false", "disabled   = true"},
 	},
 	{
 		name: "routeros_routing_pimsm_instance",
@@ -389,7 +597,18 @@ resource "routeros_routing_pimsm_instance" "test" {
 `,
 		importOf: "routeros_routing_pimsm_instance.test", importID: "name=upgrade-pim",
 		change: [2]string{`spt = true`, `spt = false`},
+	}, {
+		name: "routeros_routing_pimsm_instance",
+		config: `
+resource "routeros_routing_pimsm_instance" "disabled" {
+  name     = "upgrade-pim-disabled"
+  afi      = "ip"
+  disabled = false
+}
+`,
+		change: [2]string{"disabled = false", "disabled = true"},
 	},
+
 	{
 		name: "routeros_routing_pimsm_interface_template",
 		config: `
@@ -407,6 +626,21 @@ resource "routeros_routing_pimsm_interface_template" "test" {
 `,
 		importOf: "routeros_routing_pimsm_interface_template.test", importID: "instance=upgrade-pim-for-template",
 		change: [2]string{`"ether3", `, ``},
+	}, {
+		name: "routeros_routing_pimsm_interface_template",
+		config: `
+resource "routeros_routing_pimsm_instance" "for_disabled" {
+  name = "upgrade-pim-for-interface-template"
+  afi  = "ipv6"
+}
+
+resource "routeros_routing_pimsm_interface_template" "disabled" {
+  instance   = routeros_routing_pimsm_instance.for_disabled.name
+  interfaces = ["ether4"]
+  disabled   = false
+}
+`,
+		change: [2]string{"disabled   = false", "disabled   = true"},
 	},
 	{
 		name: "routeros_routing_pimsm_static_rp",
@@ -426,6 +660,22 @@ resource "routeros_routing_pimsm_static_rp" "test" {
 `,
 		importOf: "routeros_routing_pimsm_static_rp.test", importID: "instance=upgrade-pim-for-rp",
 		change: [2]string{`8::1"`, `8::2"`},
+	}, {
+		name: "routeros_routing_pimsm_static_rp",
+		config: `
+resource "routeros_routing_pimsm_instance" "for_disabled" {
+  name = "upgrade-pim-for-static-rp"
+  afi  = "ipv6"
+}
+
+resource "routeros_routing_pimsm_static_rp" "disabled" {
+  instance   = routeros_routing_pimsm_instance.for_disabled.name
+  group      = "ff3e::/16"
+  address    = "2001:db8::3"
+  disabled   = false
+}
+`,
+		change: [2]string{"disabled   = false", "disabled   = true"},
 	},
 	{
 		name: "routeros_ipv6_dhcp_client",

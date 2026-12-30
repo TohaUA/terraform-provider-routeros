@@ -49,7 +49,7 @@ func ResourceRoutingBgpInstance() *schema.Resource {
 			Optional:    true,
 			Description: "Whether to ignore the `AS_PATH` attribute in the BGP route selection algorithm. Works on input.",
 		},
-		KeyInactive: PropInactiveRo,
+		KeyInactive: computedWhen(PropInactiveRo, KeyDisabled),
 		KeyName:     PropName("Instance name."),
 		"router_id": {
 			Type:     schema.TypeString,
