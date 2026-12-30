@@ -60,7 +60,7 @@ func (c *unsetCore) wantEmptyPlan(config unsetConfig) {
 	}
 }
 
-func (c *unsetCore) destroy() {
+func (c *unsetCore) mustDestroy() {
 	c.t.Helper()
 	null := c.pack(cty.NullVal(c.block))
 	resp, err := c.server.ApplyResourceChange(context.Background(), &tfprotov5.ApplyResourceChangeRequest{
@@ -103,7 +103,7 @@ func TestContainerMountsShareList(t *testing.T) {
 		second.wantText("name", "app")
 		second.wantText("mode", "ro,noexec")
 
-		second.destroy()
+		second.mustDestroy()
 		if len(first.router.rows) != 1 || first.router.rows["*1"]["dst"] != "/a" {
 			t.Errorf("the wrong mount was removed: %v", first.router.rows)
 		}
@@ -155,14 +155,14 @@ func TestContainerMountsFormerState(t *testing.T) {
 
 		// Without a refresh before it.
 		start(own, other)
-		core.destroy()
+		core.mustDestroy()
 		if len(core.router.rows) != 1 || core.router.rows["*B"] == nil {
 			t.Errorf("the wrong mount was removed: %v", core.router.rows)
 		}
 
 		// Another mount that somebody has added after the own one was gone.
 		start(other)
-		core.destroy()
+		core.mustDestroy()
 		if len(core.router.rows) != 1 {
 			t.Error("a mount with another src and dst was removed")
 		}
