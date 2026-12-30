@@ -310,7 +310,8 @@ resource "routeros_routing_ospf_area" "test" {
   instance = routeros_routing_ospf_instance.test.name
 }
 `, `area = routeros_routing_ospf_area.test.name`,
-			"authentication_key = \"example\"\n  authentication_key_wo_version = 1", "auth = \"md5\"\n  auth_id = 5",
+			"authentication_key = \"example\"\n  authentication_key_wo_version = 1",
+			"auth = \"md5\"\n  auth_id = 5\n  auth_key = \"example\"\n  auth_key_wo_version = 1", // md5 needs a key
 			"authentication-key", MikrotikItem{"auth": "md5", "auth-id": "5"}},
 	} {
 		config := func(arguments ...string) string {
