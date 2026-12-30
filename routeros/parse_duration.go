@@ -39,6 +39,8 @@ func ParseDuration(s string, baseUnits time.Duration) (time.Duration, error) {
 	// hh:mm:ss format
 	if ss := strings.Split(s, ":"); len(ss) == 3 {
 		s = ss[0] + "h" + ss[1] + "m" + ss[2]
+		// The last number is in seconds, whatever the base unit is.
+		baseUnits = time.Second
 	}
 	for s != "" {
 		var (

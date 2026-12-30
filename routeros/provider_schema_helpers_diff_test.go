@@ -84,6 +84,8 @@ func TestDiffSuppressorsPreserveValidComparisons(t *testing.T) {
 		{"duration_milliseconds/equal", TimeEqualU(time.Millisecond), "1000", "1s", true},
 		{"duration_milliseconds/microseconds_equal", TimeEqualU(time.Millisecond), "5ms", "5000us", true},
 		{"duration_milliseconds/microseconds_without_unit", TimeEqualU(time.Millisecond), "100us", "0.1", true},
+		{"duration_milliseconds/clock_equal", TimeEqualU(time.Millisecond), "10s", "00:00:10", true},
+		{"duration_milliseconds/clock_different", TimeEqualU(time.Millisecond), "10ms", "00:00:10", false},
 		{"hex/equal", HexEqual, "0x10", "16", true},
 		{"hex/different", HexEqual, "0x10", "17", false},
 		{"keepalive/equal", PropKeepaliveRw.DiffSuppressFunc, "60s,3", "1m,3", true},
