@@ -351,6 +351,38 @@ resource "routeros_ip_service" "telnet" {
 `
 }
 
+// A change of numbers leads to another service. That must not enable it.
+func TestAccIpServiceOtherRow(t *testing.T) {
+	config := func(service, port, disabled string) string {
+		return providerConfig + fmt.Sprintf(`
+resource "routeros_ip_service" "test" {
+  numbers = %q
+  port    = %s
+%s
+}
+`, service, port, disabled)
+	}
+	for _, name := range testNames {
+		t.Run(name, func(t *testing.T) {
+			resource.Test(t, resource.TestCase{
+				PreCheck:                 func() { testAccPreCheck(t); testSetTransportEnv(t, name) },
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				Steps: []resource.TestStep{
+					{Config: config("telnet", "23", "  disabled = true")},
+					{Config: config("ftp", "21", "  disabled = true")},
+					{
+						Config: config("telnet", "23", ""),
+						Check:  testAccMenuHas("/ip/service", []string{"name=telnet", "dynamic=false"}, MikrotikItem{"disabled": "true", "port": "23"}),
+					},
+					{Config: config("telnet", "23", ""), PlanOnly: true},
+					{Config: config("telnet", "23", "  disabled = false")},
+					{Config: config("ftp", "21", "  disabled = false")},
+				},
+			})
+		})
+	}
+}
+
 func TestAccIpService_lockoutGuard(t *testing.T) {
 	for _, name := range testNames {
 		t.Run(name, func(t *testing.T) {
