@@ -197,7 +197,7 @@ func ResourceApp() *schema.Resource {
 	}
 
 	return &schema.Resource{
-		Description: "Manage an App on RouterOS 7.25.1 with the container package and container device mode enabled: a custom App from `yaml`, or a catalog App adopted by `name`. Disabled by default. With `disabled = false`, create and update wait until the App runs, unless `wait_for_running` is false. " +
+		Description: "Manage an App on RouterOS 7.25.1 or later with the container package and container device mode enabled: a custom App from `yaml`, or a catalog App adopted by `name`. Disabled by default. With `disabled = false`, create and update wait until the App runs, unless `wait_for_running` is false. " +
 			"Destroy removes a custom definition using /app/remove, and leaves a catalog App as it is. Neither removes the App data unless `cleanup_on_destroy` is true. YAML, environment, and secrets remain in Terraform state. [Apps documentation](https://manual.mikrotik.com/docs/7.25/containers/apps/).\n\n" +
 			"~> An enabled App creates firewall and NAT objects on its own: one destination NAT rule for each mapped port, a source NAT masquerade rule for the internal network, and a mangle drop rule with `network_outgoing_access = false`. It also creates a VETH interface, a bridge port and, with `use_https = true`, a reverse proxy rule. These objects appear next to the rules that Terraform manages and are not in its state.\n\n" +
 			"~> **Upgrade note:** earlier versions did not wait for the App. The next create or update of an App with `disabled = false` that never reaches the running state now blocks until the timeout (20 minutes) and fails. Examples are a one-shot container, or an App that waits for a router address. Set `wait_for_running = false` for such an App.",
@@ -458,7 +458,7 @@ func ResourceAppSettings() *schema.Resource {
 		s[name] = api725Property(api725Field{Wire: SnakeToKebab(name), Kind: "string", ReadOnly: true})
 	}
 	return &schema.Resource{
-		Description: "Manage global App storage, networking, and registry settings on RouterOS 7.25.1 with the container package. Does not run the interactive setup wizard or format disks. Destroy leaves settings on the router. Import with any non-empty ID.",
+		Description: "Manage global App storage, networking, and registry settings on RouterOS 7.25.1 or later with the container package. Does not run the interactive setup wizard or format disks. Destroy leaves settings on the router. Import with any non-empty ID.",
 		Schema:      s, CreateContext: api725Guard(DefaultSystemCreate(s)), ReadContext: DefaultSystemRead(s), UpdateContext: schema.UpdateContextFunc(api725Guard(schema.CreateContextFunc(DefaultSystemUpdate(s)))), DeleteContext: DefaultSystemDelete(s),
 		Importer: &schema.ResourceImporter{StateContext: schema.ImportStatePassthroughContext},
 	}

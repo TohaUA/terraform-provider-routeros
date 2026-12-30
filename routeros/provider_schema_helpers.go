@@ -137,7 +137,7 @@ func PropSkipFields(s ...string) *schema.Schema {
 		Type:        schema.TypeString,
 		Optional:    true,
 		Default:     toQuotedCommaSeparatedString(s...),
-		Description: "<em>A set of transformations for field names. This is an internal service field, setting a value is not required.</em>",
+		Description: "<em>A set of fields that the provider does not send or read. This is an internal service field, setting a value is not required.</em>",
 		DiffSuppressFunc: func(k, old, new string, d *schema.ResourceData) bool {
 			return true
 		},

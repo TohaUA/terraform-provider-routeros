@@ -3,6 +3,30 @@
 
 ## Example Usage
 ```terraform
+resource "routeros_interface_veth" "busybox" {
+  name    = "veth-busybox"
+  address = ["172.17.0.2/24"]
+  gateway = "172.17.0.1"
+}
+
+resource "routeros_interface_veth" "caddy" {
+  name    = "veth-caddy"
+  address = ["172.17.0.3/24"]
+  gateway = "172.17.0.1"
+}
+
+resource "routeros_container_mounts" "caddyfile" {
+  list = "caddy"
+  src  = "/usb1-part1/containers/caddy/Caddyfile"
+  dst  = "/etc/caddy/Caddyfile"
+}
+
+resource "routeros_container_envs" "caddy" {
+  name  = "caddy"
+  key   = "TZ"
+  value = "UTC"
+}
+
 resource "routeros_container" "busybox" {
   remote_image  = "library/busybox:1.35.0"
   cmd           = "/bin/httpd -f -p 8080"

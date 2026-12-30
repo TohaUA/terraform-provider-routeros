@@ -1,5 +1,5 @@
 # routeros_app_settings (Resource)
-Manage global App storage, networking, and registry settings on RouterOS 7.25.1 with the container package. Does not run the interactive setup wizard or format disks. Destroy leaves settings on the router. Import with any non-empty ID.
+Manage global App storage, networking, and registry settings on RouterOS 7.25.1 or later with the container package. Does not run the interactive setup wizard or format disks. Destroy leaves settings on the router. Import with any non-empty ID.
 
 ## Example Usage
 ```terraform
