@@ -36,7 +36,7 @@ func ResourceRoutingId() *schema.Resource {
 			ComputedWhen: []string{"router_id", "select_dynamic_id", "select_from_vrf"},
 			Description:  "Currently selected ID.",
 		},
-		KeyInactive: computedWhen(PropInactiveRo, KeyDisabled),
+		KeyInactive: computedWhen(PropInactiveRo, KeyDisabled, "router_id", "select_dynamic_id", "select_from_vrf"),
 		KeyName:     PropName("Reference name."),
 		"router_id": {
 			Type:         schema.TypeString,

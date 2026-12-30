@@ -2,6 +2,7 @@ package routeros
 
 import (
 	"fmt"
+	"regexp"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -60,4 +61,49 @@ resource "routeros_ip_route" "d2_rmark_isp22" {
 	target_scope  = 12
 }
 `
+}
+
+// The router takes the prefix from the pool, so the address follows another pool.
+func TestAccInterfaceIPv6AddressTest_otherPool(t *testing.T) {
+	for _, name := range testNames {
+		t.Run(name, func(t *testing.T) {
+			config := func(pool string) string {
+				return providerConfig + `
+resource "routeros_ipv6_pool" "first" {
+  name          = "address-first"
+  prefix        = "2001:db8:31::/48"
+  prefix_length = 64
+}
+
+resource "routeros_ipv6_pool" "second" {
+  name          = "address-second"
+  prefix        = "2001:db8:32::/48"
+  prefix_length = 64
+}
+
+resource "routeros_ipv6_address" "pool" {
+  interface = "bridge"
+  from_pool = routeros_ipv6_pool.` + pool + `.name
+  advertise = true
+}
+`
+			}
+			prefix := func(want string) resource.TestCheckFunc {
+				return resource.TestMatchResourceAttr("routeros_ipv6_address.pool", "address", regexp.MustCompile("^"+want))
+			}
+			resource.Test(t, resource.TestCase{
+				PreCheck: func() {
+					testAccPreCheck(t)
+					testSetTransportEnv(t, name)
+				},
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				Steps: []resource.TestStep{
+					{Config: config("first")},
+					{RefreshState: true, Check: prefix("2001:db8:31:")},
+					{Config: config("second"), Check: prefix("2001:db8:32:")},
+					{RefreshState: true, Check: prefix("2001:db8:32:")},
+				},
+			})
+		})
+	}
 }
