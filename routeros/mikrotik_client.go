@@ -53,11 +53,13 @@ const (
 )
 
 type ExtraParams struct {
-	SuppressSysODelWarn bool
-	ActiveService       string
-	ActivePort          int
-	ActiveHost          string
-	ClientSourceIP      string
+	SuppressSysODelWarn    bool
+	ResetRemovedAttributes bool
+	ResetSettingsOnDestroy bool
+	ActiveService          string
+	ActivePort             int
+	ActiveHost             string
+	ClientSourceIP         string
 }
 
 // Provider configuration happens many times in one process: the acceptance
@@ -419,9 +421,11 @@ func restClient(key string, timeout time.Duration, tlsConf *tls.Config) *http.Cl
 }
 
 // connectionSettings are the provider settings a connection depends on. To d.Get an unknown value looks like a missing
-// one: the router's certificate would not be checked against the pin, for example.
+// one: the router's certificate would not be checked against the pin, for example. The two reset settings are here because
+// a plan would otherwise promise that nothing is reset.
 var connectionSettings = []string{
-	"ca_certificate", "hosturl", "insecure", "password", "rest_timeout", "tls_fingerprint", "username",
+	"ca_certificate", "hosturl", "insecure", "password", "reset_removed_attributes", "reset_settings_on_destroy", "rest_timeout",
+	"tls_fingerprint", "username",
 }
 
 // unknownConnectionSettings returns the connection settings whose value Terraform does not know yet. The configuration is
@@ -445,14 +449,9 @@ func NewClient(ctx context.Context, d *schema.ResourceData) (interface{}, diag.D
 		return client, diags
 	}
 	if unknown := unknownConnectionSettings(d.GetRawConfig()); len(unknown) > 0 {
-		return nil, diag.Diagnostics{{
-			Severity: diag.Error,
-			Summary:  "Provider settings are not known yet: " + strings.Join(unknown, ", "),
-			Detail: "The provider connects to the router only when all its connection settings are known. " +
-				"These values come from something that Terraform has not created or changed yet. " +
-				"Apply that part first, for example with terraform apply -target=ADDRESS, and then run Terraform again. " +
-				"You can also move it to a separate root module and apply that one first.",
-		}}
+		// Not an error yet: Terraform configures the provider for the plan of a destroy too, and in no fixed order with the
+		// plan for the source of the value. The value is unknown if that one comes first.
+		return &unconfiguredClient{extra: extraParamsWithoutConnection(d), unknown: unknown}, nil
 	}
 
 	tlsConf := tls.Config{
@@ -572,10 +571,12 @@ func NewClient(ctx context.Context, d *schema.ResourceData) (interface{}, diag.D
 	}
 
 	extraParams := &ExtraParams{
-		SuppressSysODelWarn: d.Get("suppress_syso_del_warn").(bool),
-		ActiveService:       activeService,
-		ActivePort:          activePort,
-		ActiveHost:          activeHost,
+		SuppressSysODelWarn:    d.Get("suppress_syso_del_warn").(bool),
+		ResetRemovedAttributes: d.Get("reset_removed_attributes").(bool),
+		ResetSettingsOnDestroy: d.Get("reset_settings_on_destroy").(bool),
+		ActiveService:          activeService,
+		ActivePort:             activePort,
+		ActiveHost:             activeHost,
 	}
 
 	requestTimeout := time.Duration(d.Get("rest_timeout").(int)) * time.Second

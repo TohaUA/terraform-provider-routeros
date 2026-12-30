@@ -16,7 +16,7 @@ var (
 //
 //go:generate go run ../tools/drift/main.go
 func Provider() *schema.Provider {
-	return withResourceIdentity(&schema.Provider{
+	return withResets(withResourceIdentity(&schema.Provider{
 		Schema: map[string]*schema.Schema{
 			"hosturl": {
 				Type:     schema.TypeString,
@@ -99,6 +99,24 @@ func Provider() *schema.Provider {
 					false,
 				),
 				Description: "Suppress the system object deletion warning (env: ROS_SUPPRESS_SYSO_DEL_WARN).",
+			},
+			"reset_removed_attributes": {
+				Type:     schema.TypeBool,
+				Optional: true,
+				DefaultFunc: schema.MultiEnvDefaultFunc(
+					[]string{"ROS_RESET_REMOVED_ATTRIBUTES"},
+					false,
+				),
+				Description: "Reset an attribute on the router when it is removed from the configuration: unset it, or set the default that MikroTik documents. The plan shows the change, and a warning names the attributes that cannot be reset. Off by default: such an attribute then keeps its value on the router (env: ROS_RESET_REMOVED_ATTRIBUTES).",
+			},
+			"reset_settings_on_destroy": {
+				Type:     schema.TypeBool,
+				Optional: true,
+				DefaultFunc: schema.MultiEnvDefaultFunc(
+					[]string{"ROS_RESET_SETTINGS_ON_DESTROY"},
+					false,
+				),
+				Description: "When a resource for a settings menu or for a built-in entry is destroyed, reset the attributes that the configuration had set: unset them, or set the default that MikroTik documents. A warning in the plan names them, and those that cannot be reset. Off by default: the router then keeps the settings (env: ROS_RESET_SETTINGS_ON_DESTROY).",
 			},
 			"rest_timeout": {
 				Type:         schema.TypeInt,
@@ -260,6 +278,7 @@ func Provider() *schema.Provider {
 			"routeros_ip_cloud":                           ResourceIpCloud(),
 			"routeros_ip_cloud_advanced":                  ResourceIpCloudAdvanced(),
 			"routeros_system_certificate":                 ResourceSystemCertificate(),
+			"routeros_system_certificate_acme":            ResourceSystemCertificateACME(),
 			"routeros_system_certificate_scep_server":     ResourceCertificateScepServer(),
 			"routeros_system_clock":                       ResourceSystemClock(),
 			"routeros_system_identity":                    ResourceSystemIdentity(),
@@ -454,7 +473,7 @@ func Provider() *schema.Provider {
 			"routeros_x509":                                   DatasourceX509(),
 		},
 		ConfigureContextFunc: NewClient,
-	})
+	}))
 }
 
 func NewProvider() *schema.Provider {

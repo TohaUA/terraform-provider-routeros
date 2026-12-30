@@ -1,3 +1,13 @@
+## [2.22.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.21.0...v2.22.0) (2026-12-30)
+
+### Features
+
+* **actions:** add an action that provisions Wi-Fi radios ([#167](https://github.com/TohaUA/terraform-provider-routeros/issues/167)) ([b0edcc2](https://github.com/TohaUA/terraform-provider-routeros/commit/b0edcc23743637355401cedb321284efb84a25a4)), closes [#148](https://github.com/TohaUA/terraform-provider-routeros/issues/148)
+* **app:** manage catalog apps, wait for them and clean up on destroy ([#169](https://github.com/TohaUA/terraform-provider-routeros/issues/169)) ([913b44b](https://github.com/TohaUA/terraform-provider-routeros/commit/913b44bf2d0b99c082ae89c2f790692687212c00)), closes [#153](https://github.com/TohaUA/terraform-provider-routeros/issues/153)
+* **certificate:** add a resource for ACME certificates ([#168](https://github.com/TohaUA/terraform-provider-routeros/issues/168)) ([2601737](https://github.com/TohaUA/terraform-provider-routeros/commit/2601737b6386f36a67197b98f00f587863cea3f5)), closes [#146](https://github.com/TohaUA/terraform-provider-routeros/issues/146)
+* **container:** add mount lists, the missing properties and a re-pull ([#170](https://github.com/TohaUA/terraform-provider-routeros/issues/170)) ([23c2277](https://github.com/TohaUA/terraform-provider-routeros/commit/23c2277635e03a71c4ed88eee817449758589aff)), closes [#150](https://github.com/TohaUA/terraform-provider-routeros/issues/150) [#151](https://github.com/TohaUA/terraform-provider-routeros/issues/151) [#152](https://github.com/TohaUA/terraform-provider-routeros/issues/152)
+* **provider:** reset removed attributes and restore defaults on destroy ([#171](https://github.com/TohaUA/terraform-provider-routeros/issues/171)) ([d63f658](https://github.com/TohaUA/terraform-provider-routeros/commit/d63f658e6879a0dffe8ab945c481317aea7a0f24)), closes [#147](https://github.com/TohaUA/terraform-provider-routeros/issues/147) [#149](https://github.com/TohaUA/terraform-provider-routeros/issues/149)
+
 ## [2.21.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.20.2...v2.21.0) (2026-12-29)
 
 ### Features

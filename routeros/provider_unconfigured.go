@@ -3,6 +3,7 @@ package routeros
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
@@ -15,9 +16,31 @@ const localResourcePath = "local"
 var errNoHostURL = errors.New("hosturl is not set. Set it in the provider block or in ROS_HOSTURL. " +
 	"Only routeros_mac_bootstrap, routeros_mndp_neighbors and resources that never contact a router work without it")
 
-// unconfiguredClient takes the place of a client when the provider has no hosturl.
+// unconfiguredClient takes the place of a client when the provider has no hosturl, or while a setting is unknown. It never
+// connects.
 type unconfiguredClient struct {
-	extra *ExtraParams
+	extra   *ExtraParams
+	unknown []string // the settings that Terraform does not know yet
+}
+
+const unknownSettingsDetail = "The provider connects to the router only when all its connection settings are known. " +
+	"These values come from something that Terraform has not created or changed yet. " +
+	"Apply that part first, for example with terraform apply -target=ADDRESS, and then run Terraform again. " +
+	"You can also move it to a separate root module and apply that one first."
+
+// refusal says why there is no connection.
+func (c *unconfiguredClient) refusal() (summary, detail string) {
+	if len(c.unknown) != 0 {
+		return "Provider settings are not known yet: " + strings.Join(c.unknown, ", "), unknownSettingsDetail
+	}
+	return "Provider not configured", errNoHostURL.Error()
+}
+
+func (c *unconfiguredClient) err() error {
+	if summary, detail := c.refusal(); len(c.unknown) != 0 {
+		return errors.New(summary + ". " + detail)
+	}
+	return errNoHostURL
 }
 
 func (c *unconfiguredClient) GetExtraParams() *ExtraParams { return c.extra }
@@ -25,7 +48,7 @@ func (c *unconfiguredClient) GetExtraParams() *ExtraParams { return c.extra }
 func (c *unconfiguredClient) GetTransport() TransportType { return TransportREST }
 
 func (c *unconfiguredClient) SendRequest(crudMethod, *URL, MikrotikItem, interface{}) error {
-	return errNoHostURL
+	return c.err()
 }
 
 // clientWithoutConnection returns nil, nil when NewClient has to connect. An unknown value reads as an empty string too,
@@ -37,7 +60,7 @@ func clientWithoutConnection(d *schema.ResourceData) (interface{}, diag.Diagnost
 	}
 
 	if missing("hosturl") {
-		return &unconfiguredClient{extra: &ExtraParams{SuppressSysODelWarn: d.Get("suppress_syso_del_warn").(bool)}}, nil
+		return &unconfiguredClient{extra: extraParamsWithoutConnection(d)}, nil
 	}
 	if d.Get("hosturl").(string) != "" && missing("username") {
 		return nil, diag.Errorf("username is not set. Set it in the provider block or in ROS_USERNAME")
@@ -46,14 +69,27 @@ func clientWithoutConnection(d *schema.ResourceData) (interface{}, diag.Diagnost
 	return nil, nil
 }
 
-// planWithHostURL rejects a resource that needs a router when the provider has no hosturl. Without this check the plan
-// of a new resource shows no error, and only the apply fails.
+func extraParamsWithoutConnection(d *schema.ResourceData) *ExtraParams {
+	return &ExtraParams{
+		SuppressSysODelWarn:    d.Get("suppress_syso_del_warn").(bool),
+		ResetRemovedAttributes: d.Get("reset_removed_attributes").(bool),
+		ResetSettingsOnDestroy: d.Get("reset_settings_on_destroy").(bool),
+	}
+}
+
+// planWithHostURL rejects a resource that needs a router when the provider has no connection. Without this check the plan
+// of a new resource shows no error, and only the apply fails. A destroy keeps its plan: it needs no router.
 func (s *sdkServer) planWithHostURL(ctx context.Context, req *tfprotov5.PlanResourceChangeRequest) (*tfprotov5.PlanResourceChangeResponse, error) {
-	if _, ok := s.provider.Meta().(*unconfiguredClient); ok && !isLocalResource(s.provider.ResourcesMap[req.TypeName]) {
+	isDestroy, err := req.ProposedNewState.IsNull()
+	if err != nil {
+		return nil, err
+	}
+	if client, ok := s.provider.Meta().(*unconfiguredClient); ok && !isDestroy && !isLocalResource(s.provider.ResourcesMap[req.TypeName]) {
+		summary, detail := client.refusal()
 		return &tfprotov5.PlanResourceChangeResponse{Diagnostics: []*tfprotov5.Diagnostic{{
 			Severity: tfprotov5.DiagnosticSeverityError,
-			Summary:  "Provider not configured",
-			Detail:   errNoHostURL.Error(),
+			Summary:  summary,
+			Detail:   detail,
 		}}}, nil
 	}
 

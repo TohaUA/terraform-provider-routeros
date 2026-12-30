@@ -38,6 +38,7 @@ This provider offers:
   [`normalize_mac`](functions/normalize_mac.md) functions
 - [`routeros_wireguard_keys`](ephemeral-resources/wireguard_keys.md) ephemeral resource
 - [`routeros_export`](actions/export.md),
+  [`routeros_interface_wifi_radio_provision`](actions/interface_wifi_radio_provision.md),
   [`routeros_interface_wifi_registration_table_remove`](actions/interface_wifi_registration_table_remove.md),
   [`routeros_system_backup_save`](actions/system_backup_save.md),
   [`routeros_system_certificate_sign`](actions/system_certificate_sign.md),
@@ -82,7 +83,9 @@ a trusted channel and coordinate the certificate and Terraform configuration cha
 ### Settings that are not known yet
 
 A provider setting can come from a resource or a data source that Terraform has not applied yet.
-The provider then stops with an error that names the setting and does not connect to the router.
+The provider then does not connect to the router, and everything that needs the router stops with an
+error that names the setting. For resources that need the router, only the plan of a destroy works
+without the value.
 Without this, a plan with an unknown `tls_fingerprint` would connect without checking the pin. The
 rule covers every provider setting except `suppress_syso_del_warn`.
 
@@ -97,6 +100,52 @@ terraform apply
 You can also manage the source in a separate root module. The same error can stop
 `terraform destroy` while a change of the source is pending. `terraform destroy -refresh=false`
 uses the value from the state in that case.
+
+### Removed attributes and destroyed settings
+
+The state holds every value that the router prints. An attribute that you remove from the
+configuration therefore keeps its value on the router, and the plan is empty. A destroy of a
+settings resource, such as `routeros_ip_settings`, or of a built-in entry, such as
+`routeros_ip_service`, only takes it out of the state. Two provider settings change this. Both are
+off by default:
+
+- `reset_removed_attributes` plans an update that resets an attribute when you remove it.
+- `reset_settings_on_destroy` resets the attributes that the configuration had set when you destroy
+  such a resource. The warning in the plan says whether the settings stay or are reset, and names
+  the attributes.
+
+A reset sets the default in the schema of the resource. If there is none, it is `unset` or the default
+value that MikroTik's [CLI reference](https://manual.mikrotik.com/docs/cli-reference/) documents. Without
+any of these the router keeps the value, and a warning in the plan names the attribute. That is always the
+case for `disabled`, for example.
+
+The router also keeps a value if its default destroys data, or takes away a login, a protection or a limit
+on who gets access. The warning names these attributes too. Examples are `back_to_home_vpn` of
+`routeros_ip_cloud`, `use_radius` of `routeros_system_user_aaa`, `certificate`, `tls_version` and `vrf` of
+`routeros_ip_service`, Wi-Fi security profiles and access lists, and routing filters. To change such a
+value, set the attribute.
+
+The provider knows only the attributes that it recorded. At every successful apply that changes a
+resource, it records the names of the attributes that the configuration sets, never a value, also
+while both settings are off. There is no record after an import, after an upgrade from a version
+without this feature, or if the router already had the value when you added the attribute. To get one,
+apply another change of the resource while the attribute is still in the configuration. If you removed
+an attribute while `reset_removed_attributes` was off, the first plan after you turn it on resets it.
+
+Not covered by `reset_removed_attributes`: write-only attributes, and single attributes inside a nested
+block. A removal that the plan already shows stays as it is. Four Wi-Fi resources unset removed
+attributes in any case, see [Wi-Fi 7](guides/wifi7.md).
+
+A catalog App that `routeros_app` adopted by `name` is not reset either. A destroy leaves it as it is, without a warning.
+
+If you rename a settings resource, use a [moved block](https://developer.hashicorp.com/terraform/language/moved).
+Without it, Terraform destroys the old resource and creates the new one, in any order. The provider does not
+reset settings that another resource wrote in the same run, also with `create_before_destroy`, and a warning
+says so. It cannot know about a second resource for the same settings that does not change in this run, or that
+belongs to another provider configuration.
+
+A default can be less strict than what you had. A destroy of `routeros_ip_service` resets `address`, which
+opens the service to every address. Read the plan before you apply it.
 
 ## Operator guides
 

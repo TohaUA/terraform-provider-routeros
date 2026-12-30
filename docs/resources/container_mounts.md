@@ -1,12 +1,33 @@
 # routeros_container_mounts (Resource)
 
 
+The `id` of a mount is the RouterOS ID, such as `*A`. Up to version 2.21.0 of the provider it was the name of the mount, and the first refresh with a newer version changes it. If another resource uses `routeros_container_mounts.<name>.id` as the name, use `routeros_container_mounts.<name>.list` instead:
+
+```terraform
+mountlists = [routeros_container_mounts.caddyfile.list]
+```
+
+If the list already has a mount with the same `dst`, the provider does not create a second one. If no resource manages the existing mount, import it, as shown below. Two cases need something else, because Terraform would create the new mount before it deletes the old one:
+
+* A replacement with `create_before_destroy`: remove that setting from the mount. It can also come from a resource that depends on the mount.
+* A renamed resource: add a `moved` block.
+
+---
+
 ## Example Usage
 ```terraform
+# A container can use several mounts through one list.
 resource "routeros_container_mounts" "caddyfile" {
-  name = "Caddyfile"
+  list = "caddy"
   src  = "/usb1-part1/containers/caddy/Caddyfile"
   dst  = "/etc/caddy/Caddyfile"
+  mode = "ro"
+}
+
+resource "routeros_container_mounts" "caddy_data" {
+  list = "caddy"
+  src  = "/usb1-part1/containers/caddy/data"
+  dst  = "/data"
 }
 ```
 
@@ -16,11 +37,14 @@ resource "routeros_container_mounts" "caddyfile" {
 ### Required
 
 - `dst` (String) Specifies destination path of the mount, which points to defined location in container
-- `name` (String) Name of the mount.
 - `src` (String) Specifies source path of the mount, which points to a RouterOS location
 
 ### Optional
 
+- `disabled` (Boolean)
+- `list` (String) Name of the mount list. Several mounts can have the same list, and a container uses all of them through its `mountlists`.
+- `mode` (String) Access to the mount: `rw`, `ro`, `rw,noexec` or `ro,noexec`.
+- `name` (String, Deprecated) Former name of `list`, with the same value.
 
 ### Read-Only
 
@@ -29,8 +53,9 @@ resource "routeros_container_mounts" "caddyfile" {
 ## Import
 Import is supported using the following syntax:
 ```shell
-# Import with the name of the container mount in case of the example use Caddyfile
-terraform import routeros_container_mounts.caddyfile Caddyfile
-#Or you can import a resource using one of its attributes
-terraform import routeros_container_mounts.caddyfile "name=xxx"
+#The ID can be found via API or the terminal
+#The command for the terminal is -> :put [/container/mounts get [print show-ids]]
+terraform import routeros_container_mounts.caddyfile "*1"
+#Or you can import a resource using one of its attributes, if only one mount has that value
+terraform import routeros_container_mounts.caddyfile "list=caddy"
 ```

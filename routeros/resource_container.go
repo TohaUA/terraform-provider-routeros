@@ -8,8 +8,10 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/customdiff"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/retry"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
 
 /*
@@ -32,7 +34,15 @@ func ResourceContainer() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/container"),
 		MetaId:           PropId(Id),
-		MetaSkipFields:   PropSkipFields("running", "starting", "stopped", "passed_devs", "stopping", "extracting", "config_json", "starting_with_healthcheck", "deleting", "downloading/extracting"),
+		MetaSkipFields: PropSkipFields("running", "starting", "stopped", "passed_devs", "stopping", "extracting", "config_json", "starting_with_healthcheck", "deleting", "downloading/extracting",
+			"dynamic", "healthy", "unhealthy",
+			// Read-only values that are not exposed. env_current can hold secrets.
+			"env_current", "image_labels", "default_dns", "default_entrypoint", "default_cmd", "default_shell", "default_stop_signal",
+			"default_workdir", "default_user", "swap_current", "cpu_usage", "container_size", "data_size", "layers",
+			"default_healthcheck_cmd", "default_healthcheck_interval", "default_healthcheck_timeout", "default_healthcheck_start_period",
+			"default_healthcheck_start_interval", "default_healthcheck_retries",
+			// See containerInputs and setContainerInputs.
+			"mounts", "mountlists", "envlist", "envlists", "cmd_args", "entrypoint_args", "env", "env_wo", "env_wo_version", "hosts", "labels", "repull_triggers"),
 
 		"arch": {
 			Type:        schema.TypeString,
@@ -43,6 +53,7 @@ func ResourceContainer() *schema.Resource {
 			Type:             schema.TypeString,
 			Optional:         true,
 			Description:      "Specify an interval at which Container will be restarted on Container failure.",
+			Deprecated:       "The RouterOS 7.25 reference does not have this property any more. Use restart_policy, restart_max_count and restart_interval instead.",
 			DiffSuppressFunc: TimeEqual,
 		},
 		"check_certificate": {
@@ -51,12 +62,27 @@ func ResourceContainer() *schema.Resource {
 			Description:      "Enables trust chain validation from local certificate store.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
-		"cmd": {
+		"check_update_result": {
 			Type:        schema.TypeString,
-			Optional:    true,
-			Description: "The main purpose of a CMD is to provide defaults for an executing container. These defaults can include an executable, or they can omit the executable, in which case you must specify an ENTRYPOINT instruction as well.",
+			Computed:    true,
+			Description: "Result of the last `/container/check-update`: `none`, `checking`, `up-to-date` or `update-available`. RouterOS reports it from version 7.26. The provider does not start the check.",
 		},
+		"cmd": {
+			Type:             schema.TypeString,
+			Optional:         true,
+			ConflictsWith:    []string{"cmd_args"},
+			DiffSuppressFunc: replacedBy("cmd_args"),
+			Description:      "The main purpose of a CMD is to provide defaults for an executing container. These defaults can include an executable, or they can omit the executable, in which case you must specify an ENTRYPOINT instruction as well. RouterOS splits the text at spaces. For arguments with spaces, use `cmd_args`.",
+		},
+		"cmd_args": argumentsProperty("cmd", "Arguments for the entrypoint, or the command to run."),
 		KeyComment: PropCommentRw,
+		"cpu_list": {
+			Type:             schema.TypeSet,
+			Optional:         true,
+			Elem:             &schema.Schema{Type: schema.TypeString},
+			DiffSuppressFunc: notConfigured,
+			Description:      "CPU cores the container may run on.",
+		},
 		"devices": {
 			Type:        schema.TypeSet,
 			Optional:    true,
@@ -77,14 +103,43 @@ func ResourceContainer() *schema.Resource {
 			Description: "Container NIS domain name",
 		},
 		"entrypoint": {
-			Type:        schema.TypeString,
-			Optional:    true,
-			Description: "An ENTRYPOINT allows to specify executable to run when starting container. Example: /bin/sh",
+			Type:             schema.TypeString,
+			Optional:         true,
+			ConflictsWith:    []string{"entrypoint_args"},
+			DiffSuppressFunc: replacedBy("entrypoint_args"),
+			Description:      "An ENTRYPOINT allows to specify executable to run when starting container. Example: /bin/sh. RouterOS splits the text at spaces. For arguments with spaces, use `entrypoint_args`.",
+		},
+		"entrypoint_args": argumentsProperty("entrypoint", "Executable that runs when the container starts, and its arguments."),
+		"env":             envProperty(),
+		"env_wo": {
+			Type:          schema.TypeString,
+			Optional:      true,
+			Sensitive:     true,
+			WriteOnly:     true,
+			ConflictsWith: []string{"env"},
+			RequiredWith:  []string{"env_wo_version"},
+			ValidateFunc:  validateEnvWo,
+			Description: "Environment variables set directly on the container that hold secrets, in the form " +
+				"`KEY=value,KEY2=value2`. A value cannot contain a comma. The attribute replaces all variables of the container, " +
+				"and removing it removes them. This is a write-only attribute (not stored in plan or state); increment " +
+				"`env_wo_version` to update it.",
+		},
+		"env_wo_version": envWoVersionProperty(),
+		"envlists": {
+			Type:             schema.TypeSet,
+			Optional:         true,
+			Elem:             &schema.Schema{Type: schema.TypeString, ValidateFunc: validateListItem},
+			ConflictsWith:    []string{"envlist"},
+			DiffSuppressFunc: notConfigured,
+			Description:      "Lists of environment variables (`routeros_container_envs`) to use in the container. To remove all of them, set `[]`.",
 		},
 		"envlist": {
-			Type:        schema.TypeString,
-			Optional:    true,
-			Description: "list of environmental variables (configured under /container envs ) to be used with container",
+			Type:             schema.TypeString,
+			Optional:         true,
+			ConflictsWith:    []string{"envlists"},
+			DiffSuppressFunc: formerName("envlists"),
+			Deprecated:       "A container can use several lists since RouterOS 7.20. Use envlists instead.",
+			Description:      "Former name of `envlists`. " + formerNameImport,
 		},
 		"file": {
 			Type:         schema.TypeString,
@@ -92,15 +147,56 @@ func ResourceContainer() *schema.Resource {
 			Description:  "container *tar.gz tarball if the container is imported from a file",
 			ExactlyOneOf: []string{"file", "remote_image"},
 		},
+		"healthcheck_cmd": {
+			Type:             schema.TypeString,
+			Optional:         true,
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+			Description:      "Command that checks the application in the container. Exit code 0 means healthy. Without it, RouterOS uses the health check of the image.",
+		},
+		"healthcheck_interval": healthcheckTime("Time between health checks."),
+		"healthcheck_retries": {
+			Type:             schema.TypeInt,
+			Optional:         true,
+			ValidateFunc:     validation.IntAtLeast(0),
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+			Description:      "Failed checks in a row before the container is unhealthy.",
+		},
+		"healthcheck_start_interval": healthcheckTime("Time between checks during the start period."),
+		"healthcheck_start_period":   healthcheckTime("Time after the start during which failed checks do not count."),
+		"healthcheck_status": {
+			Type:        schema.TypeString,
+			Computed:    true,
+			Description: "Result of the last health check and the output of its command.",
+		},
+		"healthcheck_timeout": healthcheckTime("A check that takes longer counts as failed."),
 		"hostname": {
 			Type:        schema.TypeString,
 			Optional:    true,
 			Description: "Container host name",
 		},
+		"hosts": pairsProperty("Addresses by host name for the hosts file of the container. To remove all of them, set `{}`.", false),
+		"ignore_remote_image_change": {
+			Type:             schema.TypeBool,
+			Optional:         true,
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+			Description:      "The RouterOS setting `ignore-remote-image-change`, which the RouterOS manual does not explain.",
+		},
+		"image_id": {
+			Type:        schema.TypeString,
+			Computed:    true,
+			Description: "Identifier of the image.",
+		},
 		"interface": {
 			Type:        schema.TypeString,
 			Required:    true,
 			Description: "veth interface to be used with the container",
+		},
+		"labels": pairsProperty("Labels of the container. Requires RouterOS 7.26 or later. To remove all of them, set `{}`.", false),
+		"layer_dir": {
+			Type:             schema.TypeString,
+			Optional:         true,
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+			Description:      "Directory for image layers that containers can share.",
 		},
 		"logging": {
 			Type:        schema.TypeBool,
@@ -113,11 +209,39 @@ func ResourceContainer() *schema.Resource {
 			Description:      "RAM usage limit in bytes for a specific container (string value).",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
+		"memory_current": {
+			Type:        schema.TypeString,
+			Computed:    true,
+			Description: "Memory the container uses now.",
+		},
+		"memory_max": {
+			Type:             schema.TypeString,
+			Optional:         true,
+			DiffSuppressFunc: containerBytesEqual,
+			Description:      "Hard memory limit, for example `512M`. A container that exceeds it is killed. If `routeros_container_config` also has a limit, the lower one applies.",
+		},
+		"mount": {
+			Type:             schema.TypeString,
+			Optional:         true,
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+			Description:      "Mounts set directly on the container, passed on as they are, so write them in the form RouterOS prints. `routeros_container_mounts` with `mountlists` has an attribute for each part.",
+		},
+		"mountlists": {
+			Type:             schema.TypeSet,
+			Optional:         true,
+			Elem:             &schema.Schema{Type: schema.TypeString, ValidateFunc: validateListItem},
+			ConflictsWith:    []string{"mounts"},
+			DiffSuppressFunc: notConfigured,
+			Description:      "Lists of mounts (`list` of `routeros_container_mounts`) to use in the container. To remove all of them, set `[]`.",
+		},
 		"mounts": {
-			Type:        schema.TypeSet,
-			Optional:    true,
-			Elem:        &schema.Schema{Type: schema.TypeString},
-			Description: "Mounts from /container/mounts/ sub-menu to be used with this container",
+			Type:             schema.TypeSet,
+			Optional:         true,
+			Elem:             &schema.Schema{Type: schema.TypeString},
+			ConflictsWith:    []string{"mountlists"},
+			DiffSuppressFunc: formerName("mountlists"),
+			Deprecated:       "RouterOS 7.21 replaced the names of mounts with lists. Use mountlists instead.",
+			Description:      "Former name of `mountlists`. " + formerNameImport,
 		},
 		"name": {
 			Type:        schema.TypeString,
@@ -128,6 +252,12 @@ func ResourceContainer() *schema.Resource {
 			Type:        schema.TypeString,
 			Computed:    true,
 			Description: "The OS of the container image",
+		},
+		"privileged": {
+			Type:             schema.TypeBool,
+			Optional:         true,
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+			Description:      "Run the container in privileged mode.",
 		},
 		"remote_image": {
 			Type:         schema.TypeString,
@@ -149,6 +279,42 @@ func ResourceContainer() *schema.Resource {
 				return old == new || old == new+":latest"
 			},
 		},
+		"repull_triggers": {
+			Type:         schema.TypeMap,
+			Optional:     true,
+			Elem:         &schema.Schema{Type: schema.TypeString},
+			RequiredWith: []string{"remote_image"},
+			Description: "Any values. When one of them changes or is added to an existing container, the provider stops the " +
+				"container, downloads and extracts `remote_image` again (`/container/repull`), and starts the container if " +
+				"`running` is true. If that fails, the apply fails and the next one tries again. The download counts towards " +
+				"the `update` timeout. Removing the map does nothing.",
+		},
+		"restart_count": {
+			Type:        schema.TypeInt,
+			Computed:    true,
+			Description: "Number of restarts done by `restart_policy`.",
+		},
+		"restart_interval": {
+			Type:             schema.TypeString,
+			Optional:         true,
+			ValidateFunc:     ValidationTime,
+			DiffSuppressFunc: TimeEqual,
+			Description:      "Time frame for `restart_max_count`.",
+		},
+		"restart_max_count": {
+			Type:             schema.TypeInt,
+			Optional:         true,
+			ValidateFunc:     validation.IntAtLeast(0),
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+			Description:      "Maximum number of restart attempts within `restart_interval`.",
+		},
+		"restart_policy": {
+			Type:             schema.TypeString,
+			Optional:         true,
+			ValidateFunc:     validation.StringInSlice([]string{"no", "on-failure", "always"}, false),
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+			Description:      "When the router restarts the container: `no`, `on-failure` (it exits with a code other than zero) or `always`.",
+		},
 		"root_dir": {
 			Type:             schema.TypeString,
 			Optional:         true,
@@ -161,6 +327,18 @@ func ResourceContainer() *schema.Resource {
 			Description: "Container state.",
 			Default:     true,
 		},
+		"shell": {
+			Type:             schema.TypeString,
+			Optional:         true,
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+			Description:      "Shell used to run commands in the container, instead of the one of the image.",
+		},
+		"shm_size": {
+			Type:             schema.TypeString,
+			Optional:         true,
+			DiffSuppressFunc: containerBytesEqual,
+			Description:      "Size of the shared memory file system `/dev/shm`, for example `128M`.",
+		},
 		"start_on_boot": {
 			Type:        schema.TypeBool,
 			Optional:    true,
@@ -171,16 +349,42 @@ func ResourceContainer() *schema.Resource {
 			Computed:    true,
 			Description: "The status of the container",
 		},
+		"stop_on_unhealthy": {
+			Type:             schema.TypeBool,
+			Optional:         true,
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+			Description:      "Stop the container when the health check fails.",
+		},
 		"stop_signal": {
 			Type:        schema.TypeString,
 			Optional:    true,
 			Default:     "15-SIGTERM",
 			Description: "Signal to stop the container.",
 		},
+		"stop_time": {
+			Type:             schema.TypeString,
+			Optional:         true,
+			ValidateFunc:     ValidationTime,
+			DiffSuppressFunc: TimeEqual,
+			Description:      "Time limit for the container to stop gracefully.",
+		},
+		"swap_max": {
+			Type:             schema.TypeString,
+			Optional:         true,
+			DiffSuppressFunc: containerBytesEqual,
+			Description:      "Swap limit. If `routeros_container_config` also has a limit, the lower one applies. The router needs swap space.",
+		},
 		"tag": {
 			Type:        schema.TypeString,
 			Computed:    true,
 			Description: "The tag of the container image",
+		},
+		"tmpfs": {
+			Type:             schema.TypeSet,
+			Optional:         true,
+			Elem:             &schema.Schema{Type: schema.TypeString},
+			DiffSuppressFunc: notConfigured,
+			Description:      "Temporary file systems in the container, as `size@directory`, for example `64M@/tmp`.",
 		},
 		"user": {
 			Type:        schema.TypeString,
@@ -217,6 +421,8 @@ func ResourceContainer() *schema.Resource {
 		if diags.HasError() {
 			return diags
 		}
+
+		setContainerInputs(item, d)
 
 		// The `running` field is excluded from the default read (MetaSkipFields), so the state is
 		// synchronized here. RouterOS returns the container state in the `running` field ("true"/"false"),
@@ -278,14 +484,18 @@ func ResourceContainer() *schema.Resource {
 	}
 
 	resCreate := func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+		if diags := checkEnvWo(d); diags.HasError() {
+			return diags
+		}
+
 		// Run DefaultCreate.
-		diags := ResourceCreate(ctx, resSchema, d, m)
+		diags := ResourceCreate(ctx, resSchema, d, newContainerClient(d, m))
 		if diags.HasError() {
 			return diags
 		}
 
 		if d.Get("running").(bool) {
-			if diags := startContainer(ctx, resSchema, d, m); diags.HasError() {
+			if diags := startContainer(ctx, resSchema, d, m, d.Timeout(schema.TimeoutCreate)); diags.HasError() {
 				return diags
 			}
 		}
@@ -294,17 +504,72 @@ func ResourceContainer() *schema.Resource {
 	}
 
 	resUpdate := func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
-		if diags := stopContainer(ctx, resSchema, d, m); diags.HasError() {
+		if diags := checkEnvWo(d); diags.HasError() {
+			d.Partial(true)
 			return diags
 		}
 
-		// Run DefaultUpdate.
-		diags := ResourceUpdate(ctx, resSchema, d, m)
-		if diags.HasError() {
+		startTimeout := max(d.Timeout(schema.TimeoutCreate), d.Timeout(schema.TimeoutUpdate))
+		const triggers = "repull_triggers"
+		previous, wanted := d.GetChange(triggers)
+		repull := d.HasChange(triggers) && len(wanted.(map[string]interface{})) != 0
+		// A reset of removed attributes can have the values that the state already has, so it is no change of d.
+		resets, _ := ctx.Value(updateResetKey{}).(MikrotikItem)
+		onlyTriggers := d.HasChange(triggers) && !d.HasChangesExcept(triggers) && len(resets) == 0
+		if onlyTriggers && !repull {
+			keepFormerNames(d)
+			return resRead(ctx, d, m)
+		}
+		if repull {
+			// The state gets the new triggers after the download, so that a failed one is planned again.
+			if err := d.Set(triggers, previous); err != nil {
+				return diag.FromErr(err)
+			}
+		}
+
+		if diags := stopContainer(ctx, resSchema, d, m); diags.HasError() {
+			keepEnvPlanned(d, false)
 			return diags
 		}
-		if d.Get("running").(bool) {
-			if diags := startContainer(ctx, resSchema, d, m); diags.HasError() {
+
+		if !onlyTriggers {
+			// Run DefaultUpdate.
+			client := newContainerClient(d, m)
+			diags := ResourceUpdate(ctx, resSchema, d, client)
+			if diags.HasError() {
+				keepEnvPlanned(d, client.envSent)
+				return diags
+			}
+		}
+		keepFormerNames(d)
+
+		start := d.Get("running").(bool)
+		if repull {
+			state, untouched, err := repullContainer(ctx, resSchema, d, m)
+			if err != nil {
+				diags := diag.FromErr(err)
+				if untouched && start {
+					// The container still has its image, and it was only stopped for the download.
+					diags = append(diags, startContainer(ctx, resSchema, d, m, startTimeout)...)
+				}
+				return diags
+			}
+			if err := d.Set(triggers, wanted); err != nil {
+				return diag.FromErr(err)
+			}
+			// RouterOS can start the container by itself after a repull.
+			if state == "running" {
+				if !start {
+					if diags := stopContainer(ctx, resSchema, d, m); diags.HasError() {
+						return diags
+					}
+				}
+				start = false
+			}
+		}
+
+		if start {
+			if diags := startContainer(ctx, resSchema, d, m, startTimeout); diags.HasError() {
 				return diags
 			}
 		}
@@ -322,11 +587,13 @@ func ResourceContainer() *schema.Resource {
 		return ResourceDelete(ctx, resSchema, d, m)
 	}
 
-	return &schema.Resource{
+	return protectWifi7Inputs(&schema.Resource{
 		CreateContext: resCreate,
 		ReadContext:   resRead,
 		UpdateContext: resUpdate,
 		DeleteContext: resDelete,
+
+		CustomizeDiff: customdiff.All(require726CustomizeDiff("labels"), containerArgumentsCustomizeDiff),
 
 		Importer: &schema.ResourceImporter{
 			StateContext: ImportStateCustomContext(resSchema),
@@ -336,9 +603,10 @@ func ResourceContainer() *schema.Resource {
 
 		Timeouts: &schema.ResourceTimeout{
 			Create: schema.DefaultTimeout(10 * time.Minute),
+			Update: schema.DefaultTimeout(20 * time.Minute),
 			Delete: schema.DefaultTimeout(1 * time.Minute),
 		},
-	}
+	}, containerAddedFields)
 }
 
 func containerState(item MikrotikItem) string {
@@ -384,12 +652,12 @@ func containerStateRefresh(s map[string]*schema.Schema, d *schema.ResourceData, 
 	}
 }
 
-func startContainer(ctx context.Context, s map[string]*schema.Schema, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+func startContainer(ctx context.Context, s map[string]*schema.Schema, d *schema.ResourceData, m interface{}, timeout time.Duration) diag.Diagnostics {
 	pullStateConf := &retry.StateChangeConf{
 		Pending: []string{"pulling", "extracting", "downloading/extracting"},
 		Target:  []string{"stopped"},
 		Refresh: containerStateRefresh(s, d, m),
-		Timeout: d.Timeout(schema.TimeoutCreate),
+		Timeout: timeout,
 	}
 	_, err := pullStateConf.WaitForStateContext(ctx)
 	if err != nil {
@@ -416,7 +684,7 @@ func startContainer(ctx context.Context, s map[string]*schema.Schema, d *schema.
 		Pending: []string{"stopped", "starting", "starting-with-healthcheck"},
 		Target:  []string{"running"},
 		Refresh: containerStateRefresh(s, d, m),
-		Timeout: d.Timeout(schema.TimeoutCreate),
+		Timeout: timeout,
 	}
 	_, err = startStateConf.WaitForStateContext(ctx)
 	if err != nil {
@@ -437,7 +705,9 @@ func stopContainer(ctx context.Context, s map[string]*schema.Schema, d *schema.R
 	if res == nil || len(*res) == 0 {
 		return nil
 	}
-	if containerState((*res)[0]) == "stopped" {
+	switch containerState((*res)[0]) {
+	// After a failed download nothing runs, and the container never gets the stopped state.
+	case "stopped", "download/extract failed":
 		return nil
 	}
 

@@ -32,6 +32,8 @@ func newClientTestResourceData(t *testing.T, overrides map[string]interface{}) *
 		"ROS_INSECURE",
 		"ROS_TLS_FINGERPRINT",
 		"ROS_SUPPRESS_SYSO_DEL_WARN",
+		"ROS_RESET_REMOVED_ATTRIBUTES",
+		"ROS_RESET_SETTINGS_ON_DESTROY",
 	} {
 		t.Setenv(env, "")
 	}

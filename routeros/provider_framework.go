@@ -79,8 +79,7 @@ func (p *frameworkProvider) Schema(_ context.Context, _ provider.SchemaRequest, 
 	resp.Schema = fwschema.Schema{Attributes: attributes}
 }
 
-// Configure never connects to the router and never fails on an unknown value: both are left to frameworkClientFunc. In the
-// muxed provider NewClient has already refused an unknown value.
+// Configure never connects to the router and never fails on an unknown value: both are left to frameworkClientFunc.
 func (p *frameworkProvider) Configure(_ context.Context, req provider.ConfigureRequest, resp *provider.ConfigureResponse) {
 	var settings map[string]tftypes.Value
 	if err := req.Config.Raw.As(&settings); err != nil {
@@ -103,8 +102,8 @@ func (p *frameworkProvider) Configure(_ context.Context, req provider.ConfigureR
 		if !ok {
 			return nil, errors.New("the provider is not configured")
 		}
-		if _, ok := client.(*unconfiguredClient); ok {
-			return nil, errNoHostURL
+		if refusing, ok := client.(*unconfiguredClient); ok {
+			return nil, refusing.err()
 		}
 
 		return client, nil
@@ -119,6 +118,7 @@ func (p *frameworkProvider) Configure(_ context.Context, req provider.ConfigureR
 func (p *frameworkProvider) Actions(context.Context) []func() action.Action {
 	return []func() action.Action{
 		newExportAction,
+		newInterfaceWifiRadioProvisionAction,
 		newInterfaceWifiRegistrationTableRemoveAction,
 		newSystemBackupSaveAction,
 		newSystemCertificateSignAction,

@@ -385,3 +385,47 @@ func TestRedactFileContentsOnBothTransports(t *testing.T) {
 		t.Errorf("the API log carries the file contents: %s", logged)
 	}
 }
+
+// logRequests makes a client write its debug log to the buffer.
+func logRequests(t *testing.T, client Client) *bytes.Buffer {
+	t.Helper()
+	logs := &bytes.Buffer{}
+	ctx := tflogtest.RootLogger(context.Background(), logs)
+	switch c := client.(type) {
+	case *RestClient:
+		c.ctx = ctx
+	case *ApiClient:
+		c.ctx = ctx
+	default:
+		t.Fatalf("unknown client %T", client)
+	}
+	return logs
+}
+
+// The router can repeat an argument in an error.
+func TestFailedRequestKeepsSensitiveValuesOutOfLogsAndErrors(t *testing.T) {
+	for _, transport := range testNames {
+		for _, password := range []string{"hunter2", `hun"ter<2`, "pq", "abc=="} {
+			t.Run(transport+"/"+password, func(t *testing.T) {
+				router := &unsetRouter{hook: func(_ string, args map[string]string) (string, bool) {
+					return "failure: user alice has a bad password (" + args["password"] + ")", true
+				}}
+				client := router.client(t, transport)
+				logs := logRequests(t, client)
+
+				err := client.SendRequest(crudCreate, &URL{Path: "/ppp/secret"}, MikrotikItem{"name": "alice", "password": password}, &MikrotikItem{})
+				if err == nil || !strings.Contains(err.Error(), "user alice has a bad password (***)") {
+					t.Errorf("error = %v", err)
+				}
+				if logs.Len() == 0 {
+					t.Fatal("nothing was logged")
+				}
+				for _, secret := range []string{password, "hun"} {
+					if strings.Contains(logs.String(), secret) {
+						t.Errorf("the log has %q: %s", secret, logs)
+					}
+				}
+			})
+		}
+	}
+}

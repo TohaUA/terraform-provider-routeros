@@ -30,6 +30,8 @@ func testClearProviderEnv(t *testing.T) {
 		"ROS_INSECURE",
 		"ROS_TLS_FINGERPRINT",
 		"ROS_SUPPRESS_SYSO_DEL_WARN",
+		"ROS_RESET_REMOVED_ATTRIBUTES",
+		"ROS_RESET_SETTINGS_ON_DESTROY",
 	} {
 		t.Setenv(env, "")
 	}
@@ -196,6 +198,7 @@ func TestMuxServerServesFrameworkTypes(t *testing.T) {
 	}
 	if got, want := slices.Sorted(maps.Keys(resp.ActionSchemas)), []string{
 		"routeros_export",
+		"routeros_interface_wifi_radio_provision",
 		"routeros_interface_wifi_registration_table_remove",
 		"routeros_system_backup_save",
 		"routeros_system_certificate_sign",
@@ -367,7 +370,7 @@ func TestMuxServerConfigureOpensOneConnection(t *testing.T) {
 	}
 }
 
-// The SDKv2 NewClient refuses unknown values. The mux has to report exactly what the SDKv2 provider reports on its own.
+// With unknown values the SDKv2 provider refuses every use of the router. The mux has to report exactly what the SDKv2 provider reports on its own.
 func TestMuxServerConfigureUnknownValuesMatchesSDK(t *testing.T) {
 	for _, name := range connectionSettings {
 		t.Run(name, func(t *testing.T) {
@@ -381,9 +384,14 @@ func TestMuxServerConfigureUnknownValuesMatchesSDK(t *testing.T) {
 			if err != nil {
 				t.Fatalf("UpgradeServer() failed: %v", err)
 			}
+			muxServer := testMuxServer(t, NewProvider())
 			want := testConfigureServer(t, sdkServer, values)
-			got := testConfigureServer(t, testMuxServer(t, NewProvider()), values)
+			got := testConfigureServer(t, muxServer, values)
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("mux diagnostics = %+v, want %+v", got, want)
+			}
 
+			want, got = testUnknownSettingsUse(t, sdkServer)["read"], testUnknownSettingsUse(t, muxServer)["read"]
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("mux diagnostics = %+v, want %+v", got, want)
 			}
