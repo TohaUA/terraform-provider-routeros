@@ -1,6 +1,10 @@
 package routeros
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/hashicorp/go-cty/cty"
+)
 
 var tunnelsUpgrades = []upgradeCase{
 	{
@@ -107,10 +111,11 @@ resource "routeros_interface_eoip" "test" {
 resource "routeros_interface_eoip" "minimal" {
   name           = "eoip-upgrade-min"
   remote_address = "192.0.2.3"
+  loop_protect   = "off"
 }
 `,
 		importOf: "routeros_interface_eoip.minimal", importID: "name=eoip-upgrade-min",
-		change: [2]string{"192.0.2.3", "192.0.2.4"},
+		change: [2]string{`"off"`, `"on"`},
 	},
 	{
 		name: "routeros_interface_eoipv6",
@@ -546,4 +551,54 @@ func TestLaneTunnelsIsCovered(t *testing.T) {
 		"routeros_wireguard_keys change":  "a change of its only argument makes new keys",
 		"routeros_interface_veth":         "a CHR has no menu /interface/veth",
 	})
+}
+
+// Read-only values that follow an argument. The plan must not promise the old one.
+var tunnelsFollowers = []struct {
+	name, argument string
+	before, after  cty.Value
+	follows        []string
+}{
+	{"routeros_interface_6to4", "mtu", cty.StringVal("1400"), cty.StringVal("1412"), []string{"actual_mtu"}},
+	{"routeros_interface_bonding", "forced_mac_address", cty.StringVal("02:00:00:00:09:01"), cty.StringVal("02:00:00:00:09:02"), []string{"mac_address"}},
+	{"routeros_interface_eoip", "mtu", cty.StringVal("1400"), cty.StringVal("1412"), []string{"actual_mtu"}},
+	{"routeros_interface_eoip", "loop_protect", cty.StringVal("off"), cty.StringVal("on"), []string{"loop_protect_status"}},
+	{"routeros_interface_eoipv6", "mtu", cty.StringVal("1400"), cty.StringVal("1412"), []string{"actual_mtu"}},
+	{"routeros_interface_eoipv6", "loop_protect", cty.StringVal("off"), cty.StringVal("on"), []string{"loop_protect_status"}},
+	{"routeros_interface_gre", "mtu", cty.StringVal("1400"), cty.StringVal("1412"), []string{"actual_mtu"}},
+	{"routeros_interface_gre6", "mtu", cty.StringVal("1400"), cty.StringVal("1412"), []string{"actual_mtu"}},
+	{"routeros_interface_ipip", "mtu", cty.StringVal("1400"), cty.StringVal("1412"), []string{"actual_mtu"}},
+	{"routeros_interface_macvlan", "interface", cty.StringVal("ether1"), cty.StringVal("ether2"), []string{"l2mtu"}},
+	{"routeros_interface_vrrp", "vrid", cty.NumberIntVal(91), cty.NumberIntVal(92), []string{"mac_address"}},
+	{"routeros_interface_vxlan", "loop_protect", cty.StringVal("off"), cty.StringVal("on"), []string{"loop_protect_status"}},
+}
+
+func TestTunnelsFollowers(t *testing.T) {
+	for _, tc := range tunnelsFollowers {
+		l := newLife(t, tc.name, "REST", true)
+		arguments := map[string]cty.Value{}
+		for name, s := range l.r.Schema {
+			if s.Required {
+				arguments[name], _, _ = samples(s, s.AttributeType())
+			}
+		}
+		arguments[tc.argument] = tc.before
+		config := l.config(arguments)
+		_, planned, private, err := l.plan(config)
+		if err == nil {
+			err = l.apply(planned, private, config)
+		}
+		if err == nil {
+			arguments[tc.argument] = tc.after
+			_, planned, _, err = l.plan(l.config(arguments))
+		}
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		for _, name := range tc.follows {
+			if planned.GetAttr(name).IsKnown() {
+				t.Errorf("%s: a change of %s plans the old %s", tc.name, tc.argument, name)
+			}
+		}
+	}
 }
