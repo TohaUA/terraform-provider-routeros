@@ -2,7 +2,9 @@ package routeros
 
 import (
 	"fmt"
+	"maps"
 	"os"
+	"reflect"
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
@@ -407,11 +409,17 @@ func testUpgradeOfImportByID(t *testing.T, name, menu, config string, row Mikrot
 }
 
 // testMoveOffline replaces an upgrade case for an object that the test router cannot have: the SDK creates it, and the Framework
-// takes over the state. Then it plans nothing, and the change is an update. printed is what the router adds to each object.
+// takes over the state. Then it plans nothing, and the change is an update. A create by the Framework has to
+// do the same. printed is what the router adds to each object.
 func testMoveOffline(t *testing.T, typeName, transport string, rows map[string]MikrotikItem, printed MikrotikItem, before, after map[string]cty.Value) {
 	t.Helper()
 	sdk, framework := newLife(t, typeName, transport, false), newLife(t, typeName, transport, true)
 	sdk.router.rows, sdk.router.always = rows, printed
+	created := newLife(t, typeName, transport, true)
+	created.router.rows, created.router.always = map[string]MikrotikItem{}, printed
+	for id, row := range rows {
+		created.router.rows[id] = maps.Clone(row)
+	}
 	apply := func(l *life, arguments map[string]cty.Value, want string) {
 		t.Helper()
 		config := l.config(arguments)
@@ -428,6 +436,11 @@ func testMoveOffline(t *testing.T, typeName, transport string, rows map[string]M
 	}
 	apply(sdk, before, "create")
 	apply(sdk, before, "nothing")
+	apply(created, before, "create")
+	apply(created, before, "nothing")
+	if !reflect.DeepEqual(created.router.rows, sdk.router.rows) || !reflect.DeepEqual(created.router.sets, sdk.router.sets) {
+		t.Errorf("a create by the Framework leaves %v, by the SDK %v", created.router.rows, sdk.router.rows)
+	}
 
 	framework.router.rows, framework.router.always = sdk.router.rows, sdk.router.always
 	framework.state, framework.private = sdk.state, sdk.private
