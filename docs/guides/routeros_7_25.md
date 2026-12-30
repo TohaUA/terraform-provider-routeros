@@ -135,7 +135,7 @@ These resources require **RouterOS 7.25.1+** and the corresponding package/hardw
 - [`routeros_interface_lte_settings`](../resources/interface_lte_settings.md)
 - [`routeros_interface_pwr_line`](../resources/interface_pwr_line.md)
 - [`routeros_interface_wifi_network`](../resources/interface_wifi_network.md)
-- [`routeros_interface_wifi_sniffer`](../resources/interface_wifi_sniffer.md)
+- [`routeros_interface_wifi_sniffer`](../resources/interface_wifi_sniffer.md) (deprecated: it cannot work)
 - [`routeros_interface_xfrm`](../resources/interface_xfrm.md)
 - [`routeros_ip_cloud_back_to_home_user`](../resources/ip_cloud_back_to_home_user.md)
 - [`routeros_ip_ssh_known_hosts`](../resources/ip_ssh_known_hosts.md)
@@ -150,9 +150,9 @@ These resources require **RouterOS 7.25.1+** and the corresponding package/hardw
 - [`routeros_system_ptp_port`](../resources/system_ptp_port.md)
 
 PoE, PON, power-line interfaces, and serial ports manage existing hardware entries
-by name. Destroy only removes their Terraform state. LTE settings, WiFi sniffer
-settings, and IGMP proxy settings are singletons; destroy leaves their settings
-on the router. Import singletons using any non-empty ID. Import list entries by
+by name. Destroy only removes their Terraform state. LTE settings and
+IGMP proxy settings are singletons; destroy leaves their settings on the router.
+Import singletons using any non-empty ID. Import list entries by
 RouterOS `.id`, or a supported `name=value` lookup.
 
 ## Operational data sources
