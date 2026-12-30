@@ -429,4 +429,36 @@ func TestAccCapture(t *testing.T) {
 	if got := classOf(cmps, "routeros_interface_ethernet", "poe_out"); got != ClassUnsupported {
 		t.Errorf("poe_out = %q, want %s", got, ClassUnsupported)
 	}
+	// A menu that CHR does not have says nothing about its attributes.
+	absent := 0
+	for _, c := range cmps {
+		if f.Menus[c.Path].Status != StatusAbsent {
+			continue
+		}
+		absent++
+		if !strings.HasPrefix(c.Skipped, "menu absent: ") || c.Failed || len(c.Fields) != 0 {
+			t.Errorf("%s (%s) = %q, failed %v, %d fields; want an absent menu without fields", c.Path, c.Resources, c.Skipped, c.Failed, len(c.Fields))
+		}
+	}
+	if absent == 0 {
+		t.Error("no menu of the provider is absent")
+	}
+
+	// The check that TestCommittedFixtures makes for a committed file.
+	known, err := os.ReadFile(filepath.Join("fixtures", "known-missing.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filepath.Dir(dest), "known-missing.txt"), known, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	n, problems := fixtureProblems(t, filepath.Dir(dest))
+	if n != 1 {
+		t.Errorf("%d fixtures compared, want 1", n)
+	}
+	for _, p := range problems {
+		if !strings.HasPrefix(p, "known-missing.txt: ") { // such a line is about another board
+			t.Error(p)
+		}
+	}
 }

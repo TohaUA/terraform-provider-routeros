@@ -448,7 +448,7 @@ jobs:
       # tools/schema-drift -capture reads the console's command tree. This
       # checks on a real RouterOS the answers it relies on.
       - name: Capture the hardware schema
-        if: github.event.inputs.run == '' && matrix.only == ''
+        if: github.event.inputs.run == ''
         run: go test -count=1 -v -run '^TestAcc' ./tools/schema-drift
         env:
           ROS_HOSTURL: https://127.0.0.1
