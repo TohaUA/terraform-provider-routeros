@@ -1,7 +1,11 @@
 package routeros
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -38,7 +42,7 @@ func testUpgrades(t *testing.T, cases []upgradeCase) {
 				t.Setenv("TF_ACC_PROVIDER_NAMESPACE", "tohaua")
 				config := providerConfig + tc.config
 				nothing := resource.ConfigPlanChecks{
-					PreApply:             []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+					PreApply:             []plancheck.PlanCheck{noChange{}, plancheck.ExpectEmptyPlan()},
 					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				}
 				created := resource.TestStep{ExternalProviders: released, Config: config}
@@ -55,9 +59,7 @@ func testUpgrades(t *testing.T, cases []upgradeCase) {
 							ExternalProviders: released,
 							Config:            config + fmt.Sprintf("\nimport {\n  to = %s\n  id = %q\n}\n", tc.importOf, tc.importID),
 							// If v2.23.0 plans a change itself, the case says nothing about the upgrade.
-							ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
-								plancheck.ExpectResourceAction(tc.importOf, plancheck.ResourceActionNoop),
-							}},
+							ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{noChange{}}},
 						},
 						upgraded,
 					}
@@ -76,6 +78,34 @@ func testUpgrades(t *testing.T, cases []upgradeCase) {
 			})
 		}
 	}
+}
+
+// noChange refuses every change of a resource and names the attributes, never their values: one can be a secret.
+type noChange struct{}
+
+func (noChange) CheckPlan(_ context.Context, req plancheck.CheckPlanRequest, resp *plancheck.CheckPlanResponse) {
+	var errs []error
+	for _, r := range req.Plan.ResourceChanges {
+		if r.Change.Actions.NoOp() || r.Change.Actions.Read() {
+			continue
+		}
+		before, _ := r.Change.Before.(map[string]any)
+		after, _ := r.Change.After.(map[string]any)
+		unknown, _ := r.Change.AfterUnknown.(map[string]any)
+		names := map[string]bool{}
+		for name := range before {
+			names[name] = !reflect.DeepEqual(before[name], after[name])
+		}
+		for name := range after {
+			names[name] = !reflect.DeepEqual(before[name], after[name])
+		}
+		for name, value := range unknown {
+			names[name] = names[name] || value == true
+		}
+		maps.DeleteFunc(names, func(_ string, changed bool) bool { return !changed })
+		errs = append(errs, fmt.Errorf("%s: the plan is %v, for %v", r.Address, r.Change.Actions, slices.Sorted(maps.Keys(names))))
+	}
+	resp.Error = errors.Join(errs...)
 }
 
 // forget returns the configuration that takes the object out of the state and leaves it on the router.
