@@ -47,22 +47,24 @@ Never loosen a check to get a name through. `planDifferences` and `newSinceRelea
 
 ### Known results of a move
 
-CI ran the whole suite once with every resource and data source on the Framework. 217 live tests passed on 7.25.3. These
-tests failed and still do, so whoever moves the resource has to deal with them:
+CI ran the whole suite with every resource and data source on the Framework, on top of v2.24.0. 242 live tests passed on 7.25.3.
+These tests failed and still do, so whoever moves the resource has to deal with them:
 
-| resource | test | what to do |
+| cause | resource and test | what to do |
 |---|---|---|
-| `routeros_file` | `TestFileContents`, `TestFileContentsWoAddedToEmptyFile`, `TestFilePlanWithUnknownValue`, `TestAccFileContentsWo` | an update can make a new file with a new `.id`; the code tells null from `""` in the state. Real work |
-| `routeros_container` | `TestContainerFormerNamesRemovedAfterImport` | the plan keeps the configured order of `envlist` |
-| `routeros_ip_service` | `TestResetRemovedIPService` | after a change of `numbers` the plan has unknown values, not those of the other service |
-| `routeros_interface_6to4`, `routeros_interface_bridge_host`, `routeros_interface_wireguard_peer`, `routeros_ip_arp`, `routeros_ip_cloud`, `routeros_ip_firewall_addr_list`, `routeros_queue_simple`, `routeros_queue_tree`, `routeros_interface_wifi_network_radio`, `routeros_wifi_configuration`, `routeros_system_certificate` | their acceptance test | the test expects the form of the router right after an apply |
+| the test expects the form of the router right after an apply | `routeros_interface_6to4`, `routeros_interface_bridge_host`, `routeros_interface_pppoe_server_service`, `routeros_interface_wifi_network_radio`, `routeros_interface_wireguard_peer`, `routeros_ip_arp`, `routeros_ip_cloud`, `routeros_ip_firewall_addr_list`, `routeros_ip_hotspot_user`, `routeros_ipv6_nd_prefix`, `routeros_queue_simple`, `routeros_queue_tree`, `routeros_system_certificate`, `routeros_wifi_configuration`: their acceptance test. `routeros_container`: `TestContainerFormerNamesRemovedAfterImport` | only the test: check the value in a second step |
+| the plan has unknown values for another object | `routeros_ip_service`: `TestResetRemovedIPService` | only the test: after a change of `numbers` it expects the values of the other service |
+| the code tells null from `""` in the state | `routeros_file`: `TestFileContents`, `TestFileContentsWoAddedToEmptyFile`, `TestFilePlanWithUnknownValue` | real work in the resource. It protects a secret, so do not change the tests |
+| an update makes another object | `routeros_file`: `TestAccFileContentsWo` | `OtherObjectWhen` |
+| a read-only attribute is one read behind (`STALE`) | `/snmp engine_id`, `/system/clock gmt_offset`, `/system/package/update status` | `ComputedWhen` |
+| the same, but it changes on its own | `/interface/pppoe-server running`, `/ipv6/dhcp-client status`, `/ipv6/firewall/mangle invalid` | `staleIsFine`, if the resource shows no better reason |
 
-The same run found `engine_id`, `gmt_offset` and `status` one read behind, see `STALE` above. `routeros_mac_bootstrap`,
-`routeros_app`, `routeros_container`, `routeros_container_mounts`, `routeros_ip_ipsec_key` and `routeros_wireguard_keys` are
-not in `TestLivesAreTheSame`, so look at them by hand.
+`routeros_mac_bootstrap`, `routeros_app`, `routeros_container`, `routeros_container_mounts`, `routeros_ip_ipsec_key` and
+`routeros_wireguard_keys` are not in `TestLivesAreTheSame`, so look at them by hand.
 
-Two resources cannot move: `routeros_ipv6_nd_prefix` and `routeros_wifi_interworking` have attributes that begin with a
-digit. That needs a decision before #114.
+Two resources cannot move yet: `routeros_ipv6_nd_prefix` and `routeros_wifi_interworking` have attributes that begin with a
+digit, which the Framework refuses. The branch `feat/framework-digit-names` has a wrapper that serves them without a change for users. #114
+needs a decision about it.
 
 ### Code that comes from an older branch
 
@@ -83,7 +85,7 @@ A test that calls `Diff`, `Apply`, `Data` or `InternalValidate` of the SDK wraps
 | plans | `TestPlansAreTheSame` | both libraries plan the same action and value for every attribute: new, changed, removed, empty, null |
 | lives | `TestLivesAreTheSame` | create, change, change and plan with random configurations: both libraries plan the same action, send the same values and leave the same entry on the router of the tests |
 | Terraform's rules | `refusedPlan`, `refusedResult` | no plan or result that Terraform refuses |
-| upgrade, live | `TestAccUpgrade<Lane>` | an object of v2.24.0 from the registry has an empty plan with the new code, also after an import by v2.24.0 |
+| upgrade, live | `TestAccUpgrade<Lane>` | an object of v2.24.0 from the registry has an empty plan with the new code, also after an import by v2.24.0. The pilots also start from v2.23.0 |
 
 `routeros/testdata/schema_v2.24.0.json.gz` is a record of the release. Do not generate it anew.
 
