@@ -61,7 +61,7 @@ func ResourceMoveItems() *schema.Resource {
 			d.SetId("")
 			return nil
 		}
-		// A move to another path that failed leaves the ID of the old one.
+		// v2.24.0 left the ID of the old path after a failed move to another one.
 		d.SetId(moveItemsID(path))
 
 		pos := moveItemsPositionMap(*res)
@@ -104,6 +104,9 @@ func ResourceMoveItems() *schema.Resource {
 	}
 
 	resCreateUpdate := func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+		if d.Id() != "" { // an update that fails saves the new path too
+			d.SetId(moveItemsID(moveItemsResourcePath(d)))
+		}
 		var list []string
 		for _, v := range d.Get("sequence").([]any) {
 			list = append(list, v.(string))

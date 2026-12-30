@@ -69,18 +69,18 @@ func ResourceApp() *schema.Resource {
 	for _, name := range []string{"running", "custom", "from_app_store"} {
 		s[name] = api725Property(api725Field{Wire: SnakeToKebab(name), Kind: "bool", ReadOnly: true})
 	}
-	// Most settings can change what the router reports, and a deployed App has other values than a disabled one.
+	// Any setting can change what the router reports, and an update waits until a deployed App runs.
 	var settings []string
 	for name, field := range s {
-		if field.Optional && !slices.Contains([]string{MetaResourcePath, MetaId, "name", "auto_update", "cleanup_on_destroy", "wait_for_running"}, name) {
+		if field.Optional && !slices.Contains([]string{MetaResourcePath, MetaId, "name", "cleanup_on_destroy", "wait_for_running"}, name) {
 			settings = append(settings, name)
 		}
 	}
 	for name, field := range s {
-		if field.Computed && !field.Optional && !slices.Contains([]string{"adopted", "custom", "from_app_store"}, name) {
+		if field.Computed && !field.Optional && !slices.Contains([]string{"adopted", "app_store_url", "custom", "from_app_store"}, name) {
 			field.ComputedWhen = settings
-			if slices.Contains([]string{"app_store_url", "category", "default_network", "description", "project_page"}, name) {
-				field.ComputedWhen = []string{"yaml"} // deploying does not change these
+			if slices.Contains([]string{"category", "default_network", "description", "project_page"}, name) {
+				field.ComputedWhen = []string{"yaml"} // they come from the composition
 			}
 		}
 	}

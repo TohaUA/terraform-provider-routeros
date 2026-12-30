@@ -877,30 +877,37 @@ func TestMoveItemsToAnotherPath(t *testing.T) {
 		"resource_path": {"/ip/firewall/filter", "/ip/firewall/nat"},
 		"resource_name": {"routeros_ip_firewall_filter", "routeros_ip_firewall_nat"},
 	} {
-		for name, failure := range map[string]string{"moved": "", "failed before": "*9"} {
+		for name, failure := range map[string][]string{
+			"moved": nil, "missing entry before": {"*9", "*2"}, "anchor in sequence before": {"*1", "*2", "anchor"}, "one entry before": {"*1"},
+		} {
 			t.Run(attribute+"/"+name, func(t *testing.T) {
 				client := &mockMoveTableClient{transport: TransportAPI, items: map[string][]MikrotikItem{
 					"/ip/firewall/filter": {{".id": "*2"}, {".id": "*1"}}, "/ip/firewall/nat": {{".id": "*2"}, {".id": "*1"}},
 				}}
 				l := systemLife(t, "routeros_move_items", client)
-				move := func(path, first string) error {
+				move := func(path string, sequence ...string) error {
 					t.Helper()
-					config := l.config(map[string]cty.Value{attribute: cty.StringVal(path), "sequence": textList(first, "*2")})
+					values := map[string]cty.Value{attribute: cty.StringVal(path)}
+					if len(sequence) == 3 {
+						values["anchor_rule"], sequence = cty.StringVal(sequence[0]), sequence[:2]
+					}
+					values["sequence"] = textList(sequence...)
+					config := l.config(values)
 					_, planned, private, err := l.plan(config)
 					if err != nil {
 						t.Fatal(err)
 					}
 					return l.apply(planned, private, config)
 				}
-				if err := move(paths[0], "*1"); err != nil {
+				if err := move(paths[0], "*1", "*2"); err != nil {
 					t.Fatal(err)
 				}
-				if failure != "" {
-					if err := move(paths[1], failure); err == nil {
-						t.Fatal("the move of an entry that does not exist worked")
+				if failure != nil {
+					if err := move(paths[1], failure...); err == nil {
+						t.Fatal("the wrong move worked")
 					}
 				}
-				if err := move(paths[1], "*1"); err != nil {
+				if err := move(paths[1], "*1", "*2"); err != nil {
 					t.Fatal(err)
 				}
 				if id := l.state.GetAttr("id").AsString(); id != "ip.firewall.nat" {
@@ -939,6 +946,10 @@ func TestPlanDoesNotPromiseOldValues(t *testing.T) {
 		"deployed App": {
 			"routeros_app", map[string]cty.Value{"yaml": text("name: a\nservices: {a: {image: a}}"), "disabled": cty.True},
 			map[string]cty.Value{"disabled": cty.False}, []string{"running", "status", "ui_url", "ip_address"}, []string{"adopted", "name", "description", "default_network"},
+		},
+		"App that updates itself": { // the update waits until the App runs
+			"routeros_app", map[string]cty.Value{"yaml": text("name: a\nservices: {a: {image: a}}"), "disabled": cty.False},
+			map[string]cty.Value{"auto_update": cty.True}, []string{"running", "status", "ui_url"}, []string{"description", "app_store_url"},
 		},
 		"App with another switch": {
 			"routeros_app", map[string]cty.Value{"yaml": text("name: a\nservices: {a: {image: a}}"), "disabled": cty.True},
@@ -1056,7 +1067,7 @@ func TestResetReadsWhatItChanges(t *testing.T) {
 	}
 }
 
-// A removed argument of a certificate leads to the same plan and the same commands as with SDKv2.
+// A removed argument of a certificate leads to the same action and the same commands as with SDKv2.
 func TestCertificateRemovalsAreTheSame(t *testing.T) {
 	testClearProviderEnv(t)
 	text := cty.StringVal
