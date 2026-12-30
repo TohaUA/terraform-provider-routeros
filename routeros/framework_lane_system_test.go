@@ -657,6 +657,66 @@ resource "routeros_ovpn_server" "test" {
 		importOf: "routeros_ovpn_server.test", importID: "name=upgrade",
 		change: [2]string{"= 1195", "= 1196"},
 	},
+	{
+		name: "routeros_file",
+		config: `
+resource "routeros_file" "test" {
+  name     = "upgrade.txt"
+  contents = "upgrade"
+}
+`,
+		importOf: "routeros_file.test", importID: "name=upgrade.txt",
+		change:        [2]string{`"upgrade.txt"`, `"upgrade-renamed.txt"`},
+		importUpdates: []string{"contents", "last_modified", "size"}, // an import does not read the contents
+	},
+	{
+		name: "routeros_file",
+		config: `
+resource "routeros_file" "empty" {
+  name = "upgrade-empty.txt"
+}
+`,
+		importOf: "routeros_file.empty", importID: "name=upgrade-empty.txt",
+		change: [2]string{`"upgrade-empty.txt"`, `"upgrade-empty-renamed.txt"`},
+	},
+	{
+		name: "routeros_file",
+		config: `
+resource "routeros_file" "secret" {
+  name                = "upgrade-secret.txt"
+  contents_wo         = "upgrade-file-secret"
+  contents_wo_version = 1
+}
+`,
+		change: [2]string{"contents_wo_version = 1", "contents_wo_version = 2"},
+	},
+	{
+		name: "routeros_move_items",
+		config: `
+resource "routeros_ip_firewall_filter" "one" {
+  chain    = "forward"
+  action   = "accept"
+  comment  = "upgrade-one"
+  disabled = true
+}
+
+resource "routeros_ip_firewall_filter" "two" {
+  chain    = "forward"
+  action   = "accept"
+  comment  = "upgrade-two"
+  disabled = true
+}
+
+resource "routeros_move_items" "test" {
+  resource_name = "routeros_ip_firewall_filter"
+  sequence      = [routeros_ip_firewall_filter.two.id, routeros_ip_firewall_filter.one.id]
+}
+`,
+		change: [2]string{
+			"[routeros_ip_firewall_filter.two.id, routeros_ip_firewall_filter.one.id]",
+			"[routeros_ip_firewall_filter.one.id, routeros_ip_firewall_filter.two.id]",
+		},
+	},
 }
 
 func allSystemUpgrades() []upgradeCase {
@@ -686,6 +746,7 @@ func TestLaneSystemIsCovered(t *testing.T) {
 		"routeros_container": noContainers, "routeros_container_config": noContainers,
 		"routeros_container_envs": noContainers, "routeros_container_mounts": noContainers,
 		"routeros_mac_bootstrap":              "it needs a layer-2 segment, which only the layer-2 job has: see TestAccMacBootstrap, and TestResourceMacBootstrapChanges for the plans",
+		"routeros_move_items import":          "it has no import",
 		"routeros_system_certificate_acme":    "it needs an ACME server that can reach the router",
 		"routeros_system_user_sshkeys change": "the menu has no set command, so an update fails in v2.24.0 too",
 		"routeros_system_user_sshkeys import": "the router does not show the key, so v2.24.0 replaces the object after its import",
