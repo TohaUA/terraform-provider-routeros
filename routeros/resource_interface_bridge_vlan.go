@@ -36,15 +36,17 @@ func ResourceInterfaceBridgeVlan() *schema.Resource {
 		},
 		KeyComment: PropCommentRw,
 		"current_tagged": {
-			Type:     schema.TypeList,
-			Computed: true,
+			Type:         schema.TypeList,
+			Computed:     true,
+			ComputedWhen: []string{"bridge", KeyDisabled, "tagged", "untagged", "vlan_ids"},
 			Elem: &schema.Schema{
 				Type: schema.TypeString,
 			},
 		},
 		"current_untagged": {
-			Type:     schema.TypeList,
-			Computed: true,
+			Type:         schema.TypeList,
+			Computed:     true,
+			ComputedWhen: []string{"bridge", KeyDisabled, "tagged", "untagged", "vlan_ids"},
 			Elem: &schema.Schema{
 				Type: schema.TypeString,
 			},
