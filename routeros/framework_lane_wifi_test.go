@@ -2,9 +2,11 @@ package routeros
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"testing"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 )
@@ -765,9 +767,70 @@ func testUpgradeOfImportByID(t *testing.T, name, menu, config string, row Mikrot
 	}
 }
 
+// The offline replacement of an upgrade case, because a wireless interface needs a radio: the SDK adopts the interface of a
+// radio or adds a virtual one, and the Framework takes over the state. The router prints what a real board does.
+func TestWirelessInterfaceMovesToFramework(t *testing.T) {
+	testClearProviderEnv(t)
+	printed := MikrotikItem{
+		"ampdu-priorities": "0", "amsdu-limit": "8192", "antenna-gain": "3", "area": "", "arp": "enabled", "band": "2ghz-b/g/n",
+		"basic-rates-a/g": "6Mbps", "country": "etsi", "default-name": "wlan1", "disabled": "true", "distance": "indoors",
+		"frequency": "auto", "hide-ssid": "false", "hw-retries": "7", "l2mtu": "1600", "mac-address": "D4:01:C3:30:E2:87",
+		"mode": "ap-bridge", "mtu": "1500", "nv2-preshared-key": "", "radio-name": "D401C330E287", "running": "false",
+		"rx-chains": "0,1,2", "secondary-frequency": "", "security-profile": "default", "ssid": "MikroTik-30E287", "vlan-id": "1",
+		"vlan-mode": "no-tag", "wds-ignore-ssid": "false",
+	}
+	for _, transport := range testNames {
+		for name, rows := range map[string]map[string]MikrotikItem{
+			"physical": {"*1": {".id": "*1", "name": "wlan1", "interface-type": "Atheros AR9300"}},
+			"virtual":  {},
+		} {
+			t.Run(name+"/"+transport, func(t *testing.T) {
+				const typeName = "routeros_interface_wireless"
+				sdk, framework := newLife(t, typeName, transport, false), newLife(t, typeName, transport, true)
+				sdk.router.rows, sdk.router.always = rows, maps.Clone(printed)
+				sdk.router.always["interface-type"] = "virtual"
+				config := func(ssid string) cty.Value {
+					return sdk.config(map[string]cty.Value{
+						"name": cty.StringVal("wlan1"), "ssid": cty.StringVal(ssid), "comment": cty.StringVal(""), "area": cty.StringVal(""),
+						"disabled": cty.False, "hide_ssid": cty.False, "vlan_id": cty.NumberIntVal(1),
+						"basic_rates_ag": cty.SetVal([]cty.Value{cty.StringVal("9Mbps"), cty.StringVal("6Mbps")}),
+					})
+				}
+				apply := func(l *life, config cty.Value, want string) {
+					t.Helper()
+					action, planned, private, err := l.plan(config)
+					if err == nil && action != "nothing" {
+						err = l.apply(planned, private, config)
+					}
+					if err == nil {
+						err = l.read()
+					}
+					if err != nil || action != want {
+						t.Fatalf("the plan is %s for %s, want %s, error %v", action, changedNames(l.state, planned), want, err)
+					}
+				}
+				apply(sdk, config("a"), "create")
+				apply(sdk, config("a"), "nothing")
+
+				framework.router.rows, framework.router.always = sdk.router.rows, sdk.router.always
+				framework.state, framework.private = sdk.state, sdk.private
+				if err := framework.read(); err != nil {
+					t.Fatal(err)
+				}
+				apply(framework, config("a"), "nothing")
+				apply(framework, config("b"), "update")
+				apply(framework, config("b"), "nothing")
+				if row := framework.router.rows["*1"]; len(framework.router.rows) != 1 || row["ssid"] != "b" {
+					t.Errorf("the router has %v", framework.router.rows)
+				}
+			})
+		}
+	}
+}
+
 func TestLaneWifiIsCovered(t *testing.T) {
 	testLaneIsCovered(t, frameworkLaneWifi, slices.Concat(wifiUpgrades, wirelessUpgrades), map[string]string{
-		"routeros_interface_wireless":                  "a wireless interface needs a radio, and the test router has none",
+		"routeros_interface_wireless":                  "a wireless interface needs a radio, see TestWirelessInterfaceMovesToFramework",
 		"routeros_capsman_manager_interface import":    "TestAccUpgradeWifiWirelessImportByID has it, because only the router knows the id",
 		"routeros_interface_wifi_sniffer":              "RouterOS has no such settings, so every create, update and import fails",
 		"routeros_interface_wifi_network_radio import": "TestAccUpgradeWifiImportByID has it, because only the router knows the id",
