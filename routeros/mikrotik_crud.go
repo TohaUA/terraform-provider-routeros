@@ -73,12 +73,14 @@ func ReadItemsFiltered(filter []string, resourcePath string, c Client) (*[]Mikro
 	// Filter format: name=value
 	// REST query: name=value; name=value
 	// API  query: ?=name=value; ?=name=value
+	query := filter
 	if c.GetTransport() == TransportAPI {
-		for i, s := range filter {
-			filter[i] = "?=" + s
+		query = make([]string, 0, len(filter))
+		for _, s := range filter {
+			query = append(query, "?="+s)
 		}
 	}
-	url := &URL{Path: resourcePath, Query: filter}
+	url := &URL{Path: resourcePath, Query: query}
 
 	var res []MikrotikItem
 	err := c.SendRequest(crudRead, url, nil, &res)
