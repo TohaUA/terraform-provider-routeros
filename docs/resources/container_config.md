@@ -6,6 +6,7 @@
 resource "routeros_container_config" "config" {
   registry_url = "https://registry-1.docker.io"
   ram_high     = "0"
+  memory_max   = "512M"
   tmpdir       = "/usb1-part1/containers/tmp"
   layer_dir    = "/usb1-part1/containers/layers"
 }
@@ -19,10 +20,12 @@ resource "routeros_container_config" "config" {
 > **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
 
 - `layer_dir` (String) Container layers directory.
+- `memory_max` (String) Hard memory limit for each container, for example `512M`. A container that exceeds it is killed. If the container has its own limit, the lower one applies.
 - `password` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Specifies the password for authentication (starting from ROS 7.8). This is a write-only attribute (not stored in plan or state); increment `password_wo_version` to update it.
 - `password_wo_version` (Number) Increment this value to update the write-only `password` attribute on the router.
 - `ram_high` (String) RAM usage limit.
 - `registry_url` (String) External registry url from where the container will be downloaded.
+- `swap_max` (String) Swap limit for each container. If the container has its own limit, the lower one applies. The router needs swap space.
 - `tmpdir` (String) Container extraction directory.
 - `username` (String) Specifies the username for authentication (starting from ROS 7.8)
 
