@@ -1004,6 +1004,86 @@ func TestAccCapsManDefaultsAfterAnUpdate(t *testing.T) {
 	}
 }
 
+// The removal of basic clears it on the router. The state can have null for it until the next refresh, which gives an empty set,
+// and neither makes another plan.
+func TestCapsManRatesRemovesBasic(t *testing.T) {
+	testClearProviderEnv(t)
+	for _, transport := range testNames {
+		t.Run(transport, func(t *testing.T) {
+			var sent [2][]MikrotikItem
+			var rows [2]map[string]MikrotikItem
+			for i, library := range []string{"SDK", "Framework"} {
+				l := newLife(t, "routeros_capsman_rates", transport, library == "Framework")
+				l.router.rows = map[string]MikrotikItem{}
+				apply := func(arguments map[string]cty.Value, want string) {
+					t.Helper()
+					arguments["name"] = cty.StringVal("a")
+					config := l.config(arguments)
+					action, planned, private, err := l.plan(config)
+					if err == nil && action != "nothing" {
+						err = l.apply(planned, private, config)
+					}
+					if err != nil || action != want {
+						t.Fatalf("%s: the plan is %q, want %q, error %v", library, action, want, err)
+					}
+				}
+				supported := cty.SetVal([]cty.Value{cty.StringVal("mcs-3")})
+				apply(map[string]cty.Value{"basic": cty.SetVal([]cty.Value{cty.StringVal("9Mbps")})}, "create")
+				if err := l.read(); err != nil {
+					t.Fatal(err)
+				}
+				apply(map[string]cty.Value{"ht_supported_mcs": supported}, "update")
+				t.Logf("%s: basic is %#v after the update", library, l.state.GetAttr("basic"))
+				apply(map[string]cty.Value{"ht_supported_mcs": supported}, "nothing")
+				if err := l.read(); err != nil {
+					t.Fatal(err)
+				}
+				t.Logf("%s: basic is %#v after the refresh", library, l.state.GetAttr("basic"))
+				apply(map[string]cty.Value{"ht_supported_mcs": supported}, "nothing")
+				sent[i], rows[i] = l.router.sets, l.router.rows
+			}
+			if len(sent[0]) != 1 || !reflect.DeepEqual(sent[0], sent[1]) || !reflect.DeepEqual(rows[0], rows[1]) {
+				t.Errorf("the SDK sends %v and leaves %v, the Framework %v and %v", sent[0], rows[0], sent[1], rows[1])
+			}
+			for _, row := range rows[1] {
+				if row["basic"] != "" {
+					t.Errorf("the router still has %v", row)
+				}
+			}
+		})
+	}
+}
+
+// Every step fails if the plan after it is not empty.
+func TestAccCapsManRatesRemovesBasic(t *testing.T) {
+	testAccPreCheck(t)
+	skipWithoutWirelessPackage(t)
+	config := func(argument string) string {
+		return providerConfig + `
+resource "routeros_capsman_rates" "test" {
+  name = "rates-basic"
+  ` + argument + `
+}
+`
+	}
+	const address = "routeros_capsman_rates.test"
+	for _, transport := range testNames {
+		t.Run(transport, func(t *testing.T) {
+			resource.Test(t, resource.TestCase{
+				PreCheck:                 func() { testAccPreCheck(t); testSetTransportEnv(t, transport) },
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/caps-man/rates", "routeros_capsman_rates"),
+				Steps: []resource.TestStep{
+					{Config: config(`basic = ["9Mbps"]`), Check: resource.TestCheckResourceAttr(address, "basic.#", "1")},
+					{Config: config(`ht_supported_mcs = ["mcs-3"]`)},
+					{RefreshState: true, Check: resource.TestCheckResourceAttr(address, "basic.#", "0")},
+					{Config: config(`ht_supported_mcs = ["mcs-3"]`), PlanOnly: true},
+				},
+			})
+		})
+	}
+}
+
 func TestLaneWifiIsCovered(t *testing.T) {
 	testLaneIsCovered(t, frameworkLaneWifi, slices.Concat(wifiUpgrades, wirelessUpgrades), map[string]string{
 		"routeros_interface_wireless":                  "it needs a radio, see TestWirelessInterfaceMovesOffline",
