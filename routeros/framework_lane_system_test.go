@@ -764,7 +764,9 @@ func TestLaneSystemIsCovered(t *testing.T) {
 		"routeros_system_routerboard_settings":            "a virtual router does not have this menu",
 		"routeros_system_routerboard_usb":                 "a virtual router does not have this menu",
 		"routeros_app":                                    noContainers, "routeros_app_settings": noContainers,
-		"routeros_container": noContainers, "routeros_container_config": noContainers,
+		"routeros_app_cleanup": noContainers, "routeros_app_restart": noContainers,
+		"routeros_app_update": noContainers + ", and the command would update an App",
+		"routeros_container":  noContainers, "routeros_container_config": noContainers,
 		"routeros_container_envs": noContainers, "routeros_container_mounts": noContainers,
 		"routeros_mac_bootstrap":              "it needs a layer-2 segment, which only the layer-2 job has: see TestAccMacBootstrap, and TestResourceMacBootstrapChanges for the plans",
 		"routeros_move_items import":          "it has no import",
@@ -955,6 +957,47 @@ func TestPlanDoesNotPromiseOldValues(t *testing.T) {
 					t.Errorf("the plan changes %s", attribute)
 				}
 			}
+		})
+	}
+}
+
+// The reset of a removed setting is an update too: it restarts a container, and moves the paths of the Apps.
+func TestResetReadsWhatItChanges(t *testing.T) {
+	for _, tc := range []struct {
+		resource, removed string
+		config            unsetConfig
+		reported          map[string]string
+	}{
+		{"routeros_container", "restart_policy", containerConfig(unsetConfig{"restart_policy": cty.StringVal("always")}),
+			map[string]string{"healthcheck_status": "healthcheck-status", "memory_current": "memory-current"}},
+		{"routeros_app_settings", "disk", unsetConfig{"disk": cty.StringVal("disk1")},
+			map[string]string{"assumed_media_path": "assumed-media-path", "assumed_download_path": "assumed-download-path"}},
+	} {
+		t.Run(tc.resource, func(t *testing.T) {
+			var row MikrotikItem
+			if tc.resource == "routeros_app_settings" {
+				row = MikrotikItem{}
+			}
+			forEachResetTransport(t, tc.resource, resetRemoved, row, func(t *testing.T, core *unsetCore, _ *ExtraParams) {
+				if row == nil {
+					containerRow(core, new([]string))
+				}
+				report := func(value string) {
+					core.router.always = MikrotikItem{}
+					for _, name := range tc.reported {
+						core.router.always[name] = value
+					}
+				}
+				report("before")
+				core.apply(tc.config)
+				report("after")
+				config := maps.Clone(tc.config)
+				delete(config, tc.removed)
+				core.apply(config)
+				for attribute := range tc.reported {
+					core.wantText(attribute, "after")
+				}
+			})
 		})
 	}
 }

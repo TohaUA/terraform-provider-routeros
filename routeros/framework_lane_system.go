@@ -3,7 +3,10 @@ package routeros
 var frameworkLaneSystem = servedNames{
 	resources: []string{
 		"routeros_app",
+		"routeros_app_cleanup",
+		"routeros_app_restart",
 		"routeros_app_settings",
+		"routeros_app_update",
 		"routeros_container",
 		"routeros_container_config",
 		"routeros_container_envs",
