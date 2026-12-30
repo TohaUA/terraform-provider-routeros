@@ -475,3 +475,36 @@ func TestVlanMacAddressFollowsTheInterface(t *testing.T) {
 		}
 	}
 }
+
+// RouterOS prints an empty list of route targets as "". That is no target, and not one without a name.
+func TestEmptyListInBlockSettles(t *testing.T) {
+	for _, framework := range []bool{false, true} {
+		l := newLife(t, "routeros_routing_bgp_vpn", "REST", framework)
+		block := func(name string, targets ...cty.Value) cty.Value {
+			attributes := map[string]cty.Value{}
+			for attribute, s := range l.r.Schema[name].Elem.(*schema.Resource).Schema {
+				attributes[attribute] = cty.NullVal(s.AttributeType())
+			}
+			attributes["route_targets"] = cty.SetValEmpty(cty.String)
+			if len(targets) != 0 {
+				attributes["route_targets"] = cty.SetVal(targets)
+			}
+			return cty.ListVal([]cty.Value{cty.ObjectVal(attributes)})
+		}
+		for _, imported := range []cty.Value{block("import", cty.StringVal("1:2")), block("import")} {
+			config := l.config(map[string]cty.Value{
+				"name": cty.StringVal("a"), "route_distinguisher": cty.StringVal("1:1"), "export": block("export"), "import": imported,
+			})
+			_, planned, private, err := l.plan(config)
+			if err == nil {
+				err = l.apply(planned, private, config)
+			}
+			if err == nil {
+				err = l.read()
+			}
+			if action, planned, _, planErr := l.plan(config); err != nil || planErr != nil || action != "nothing" {
+				t.Errorf("framework %v: the next plan is %s %s, errors %v, %v", framework, action, changedNames(l.state, planned), err, planErr)
+			}
+		}
+	}
+}

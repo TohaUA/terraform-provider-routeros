@@ -57,6 +57,10 @@ tests failed and still do, so whoever moves the resource has to deal with them:
 | `routeros_ip_service` | `TestResetRemovedIPService` | after a change of `numbers` the plan has unknown values, not those of the other service |
 | `routeros_interface_6to4`, `routeros_interface_bridge_host`, `routeros_interface_wireguard_peer`, `routeros_ip_arp`, `routeros_ip_cloud`, `routeros_ip_firewall_addr_list`, `routeros_queue_simple`, `routeros_queue_tree`, `routeros_interface_wifi_network_radio`, `routeros_wifi_configuration`, `routeros_system_certificate` | their acceptance test | the test expects the form of the router right after an apply |
 
+The same run found `engine_id`, `gmt_offset` and `status` one read behind, see `STALE` above. `routeros_mac_bootstrap`,
+`routeros_app`, `routeros_container`, `routeros_container_mounts`, `routeros_ip_ipsec_key` and `routeros_wireguard_keys` are
+not in `TestLivesAreTheSame`, so look at them by hand.
+
 Two resources cannot move: `routeros_ipv6_nd_prefix` and `routeros_wifi_interworking` have attributes that begin with a
 digit. That needs a decision before #114.
 

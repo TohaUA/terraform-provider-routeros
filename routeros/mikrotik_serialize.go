@@ -727,9 +727,12 @@ func MikrotikResourceDataToTerraform(item MikrotikItem, s map[string]*schema.Sch
 					case schema.TypeBool:
 						v = BoolFromMikrotikJSON(mikrotikValue)
 					case schema.TypeSet:
-						var nl []interface{} // Nested list.
+						nl := []interface{}{} // Nested list.
 
 						for _, v := range strings.Split(mikrotikValue, ",") {
+							if mikrotikValue == "" { // an empty list, as above
+								break
+							}
 							switch s[terraformSnakeName].Elem.(*schema.Resource).Schema[subFieldSnakeName].Elem.(*schema.Schema).Type {
 							case schema.TypeFloat:
 								f, err := strconv.ParseFloat(v, 64)
