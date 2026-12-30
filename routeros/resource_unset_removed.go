@@ -427,7 +427,7 @@ func (s *routerServer) PlanResourceChange(ctx context.Context, req *tfprotov6.Pl
 		// Without this, an upgrade could show a change where v2.23.0 shows none: for `comment = ""` after an import, for
 		// example, the state has no comment. The flag stops Terraform from comparing the plan with the configuration, and
 		// it only stands on a plan that changes nothing.
-		resp.PlannedState, resp.UnsafeToUseLegacyTypeSystem = req.PriorState, true
+		resp.PlannedState, resp.UnsafeToUseLegacyTypeSystem = req.PriorState, true //nolint:staticcheck // see "A plan that changes nothing" in tools/framework-parity/README.md
 	}
 
 	return resp, err

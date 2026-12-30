@@ -330,7 +330,7 @@ func isZero(value cty.Value) bool {
 		return value.LengthInt() == 0
 	}
 	return slices.Contains([]string{"", "false", "0"}, asString(value)) && value.Type().IsPrimitiveType() &&
-		!(value.Type() == cty.String && value.AsString() != "")
+		(value.Type() != cty.String || value.AsString() == "")
 }
 
 // withAttr returns object with another value for an attribute.

@@ -34,6 +34,9 @@ Before and after, for a resource that needs nothing else:
 | a read-only attribute is one read behind after an update | the plan promised the old value, and Terraform holds the provider to it | `ComputedWhen: []string{"the attributes that change it"}` on the read-only attribute |
 | a test sees the configured map or text after an apply, not the one of the router | Terraform refuses any other result | read before the comparison; the next plan must still be empty |
 | "Provider produced inconsistent result after apply" for an attribute that is not in the configuration | the plan had a known value for it | `Computed: true` or `ComputedWhen` |
+| `TestCheckResourceAttr` sees the configured text after the first apply (`secp256r1`), not the form of the router (`prime256v1`) | the same reason; the next refresh stores the form of the router | in the test, check the value in a second step with the same configuration. An `ImportStateVerify` straight after it needs the same step before it |
+| `Attribute '...' not found` for a removed argument | the state has null, not `""` or `0` | `TestCheckNoResourceAttr` in the test |
+| "inconsistent result" for `.id` after an update | the update made another object | `OtherObjectWhen: []string{"the attributes that do it"}` on the resource |
 | code tells `null` in the state from `""` (`GetRawState`) | SDKv2 stores `""` where the Framework stores null for an absent argument | decide with the configuration or with another attribute |
 | an update depends on `HasChange` for a value that no router reported | the function sees the same view as with SDKv2, see "Planning" | compare `GetRawState` and `GetRawConfig` |
 | `Invalid Attribute/Block Name` | the Framework allows no name that begins with a digit | see `refusedByFramework` in `framework_parity_test.go` |

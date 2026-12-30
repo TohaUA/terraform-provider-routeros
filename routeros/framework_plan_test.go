@@ -49,7 +49,7 @@ func planOf(t *testing.T, server tfprotov6.ProviderServer, announced *tfprotov6.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !resp.UnsafeToUseLegacyTypeSystem {
+	if !resp.UnsafeToUseLegacyTypeSystem { //nolint:staticcheck // SDKv2 sets it
 		for _, refused := range refusedPlan(announced, prior, config, planned) {
 			t.Errorf("Terraform refuses the plan of %s: %s", name, refused)
 		}

@@ -132,7 +132,7 @@ func attribute(s *schema.Schema, root map[string]*schema.Schema) *sdk.Schema {
 		DiffSuppressOnRefresh: s.DiffSuppressOnRefresh, StateFunc: sdk.SchemaStateFunc(s.StateFunc),
 		MaxItems: s.MaxItems, MinItems: s.MinItems, Set: sdk.SchemaSetFunc(s.Set),
 		ConflictsWith: s.ConflictsWith, ExactlyOneOf: s.ExactlyOneOf, AtLeastOneOf: s.AtLeastOneOf, RequiredWith: s.RequiredWith,
-		ValidateFunc: sdk.SchemaValidateFunc(s.ValidateFunc),
+		ValidateFunc: sdk.SchemaValidateFunc(s.ValidateFunc), //nolint:staticcheck // the declarations use this form
 	}
 	switch elem := s.Elem.(type) {
 	case *schema.Schema:

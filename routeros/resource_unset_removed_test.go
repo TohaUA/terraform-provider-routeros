@@ -427,7 +427,7 @@ func (c *unsetCore) plan(config unsetConfig) (cty.Value, []byte) {
 	if err != nil {
 		c.t.Fatalf("plan: %v", err)
 	}
-	if !resp.UnsafeToUseLegacyTypeSystem {
+	if !resp.UnsafeToUseLegacyTypeSystem { //nolint:staticcheck // SDKv2 sets it
 		for _, refused := range refusedPlan(c.announced(), c.state, c.unpack(req.Config), c.unpack(resp.PlannedState)) {
 			c.t.Errorf("Terraform refuses the plan: %s", refused)
 		}
@@ -453,7 +453,7 @@ func (c *unsetCore) tryApply(config unsetConfig) (changed bool, err error) {
 		c.t.Fatalf("apply: %v", err)
 	}
 	c.state, c.private = c.unpack(resp.NewState), resp.Private
-	if err = unsetErrors(resp.Diagnostics); err == nil && !resp.UnsafeToUseLegacyTypeSystem {
+	if err = unsetErrors(resp.Diagnostics); err == nil && !resp.UnsafeToUseLegacyTypeSystem { //nolint:staticcheck // SDKv2 sets it
 		for _, refused := range refusedResult(c.typeName, planned, c.state) {
 			c.t.Errorf("Terraform refuses the result: %s", refused)
 		}

@@ -258,7 +258,7 @@ func (p *planner) suppressed(s *Schema, key string, prior, next cty.Value) bool 
 		if !ok {
 			value = none
 		}
-		if !(ok && value.RawEquals(old)) && !same(key+"."+name, old, value) {
+		if (!ok || !value.RawEquals(old)) && !same(key+"."+name, old, value) {
 			return false
 		}
 	}
