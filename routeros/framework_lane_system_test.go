@@ -369,7 +369,7 @@ resource "routeros_system_scheduler" "test" {
 }
 `,
 		importOf: "routeros_system_scheduler.test", importID: "name=upgrade",
-		change: [2]string{`"script1"`, `"script2"`},
+		change: [2]string{"disabled = true", "disabled = false"},
 	},
 	{
 		name: "routeros_system_scheduler",
@@ -628,11 +628,20 @@ func TestScriptRunIsInThePlan(t *testing.T) {
 		}
 		noComment := config("a", "1")
 		delete(noComment, "comment")
+		with := func(name string, value cty.Value) unsetConfig {
+			c := config("a", "1")
+			c[name] = value
+			return c
+		}
 		for _, tc := range []struct {
 			name          string
 			before, after unsetConfig
 			runs          bool
 		}{
+			{"source changed", config("a", "1"), with("source", cty.StringVal("c")), true},
+			{"name changed", config("a", "1"), with("name", cty.StringVal("c")), true},
+			{"policy changed", with("policy", textSet("read")), with("policy", textSet("write")), true},
+			{"permissions changed", config("a", "1"), with("dont_require_permissions", cty.True), true},
 			{"first trigger is unknown", config("a", ""), unknown("launch_trigger", ""), true},
 			{"first comment is unknown", noComment, unknown("comment", "1"), true},
 			{"no trigger", config("a", ""), config("b", ""), false},
