@@ -2,6 +2,7 @@ package routeros
 
 import (
 	"fmt"
+	"os"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -43,12 +44,13 @@ resource "routeros_wifi_access_list" "test" {
   radius_accounting         = false
   signal_range              = "-120..-85"
   ssid_regexp               = ""
-  time                      = "0s-1d,sun,mon"
+  time                      = "6m-20m,sun,sat"
   vlan_id                   = 7
 }
 `,
 		importOf: "routeros_wifi_access_list.test", importID: "comment=upgrade",
-		change: [2]string{`"-120..-85"`, `"-120..-80"`},
+		change:        [2]string{`"-120..-85"`, `"-120..-80"`},
+		importUpdates: []string{"passphrase_wo_version"},
 	},
 	{
 		name: "routeros_wifi_access_list",
@@ -172,7 +174,8 @@ resource "routeros_wifi_security" "test" {
 }
 `,
 		importOf: "routeros_wifi_security.test", importID: "name=security-upgrade",
-		change: [2]string{`["gcmp", "ccmp"]`, `["ccmp"]`},
+		change:        [2]string{`["gcmp", "ccmp"]`, `["ccmp"]`},
+		importUpdates: []string{"comment", "eap_password_wo_version", "passphrase_wo_version"},
 	},
 	{
 		name: "routeros_wifi_security",
@@ -197,7 +200,8 @@ resource "routeros_wifi_security_multi_passphrase" "test" {
 }
 `,
 		importOf: "routeros_wifi_security_multi_passphrase.test", importID: "comment=upgrade",
-		change: [2]string{"= 7", "= 8"},
+		change:        [2]string{"= 7", "= 8"},
+		importUpdates: []string{"passphrase_wo_version"},
 	},
 	{
 		name: "routeros_wifi_configuration",
@@ -331,17 +335,6 @@ resource "routeros_interface_wifi_network" "test" {
 		config: wifiNetworkRadioUpgrade,
 		change: [2]string{`"1.2345"`, `"2"`},
 	},
-	{
-		name: "routeros_interface_wifi_radio_settings",
-		config: `
-resource "routeros_interface_wifi_radio_settings" "test" {
-  external_antenna = false
-  wifi_band        = ""
-}
-`,
-		importOf: "routeros_interface_wifi_radio_settings.test", importID: ".",
-		change: [2]string{"= false", "= true"},
-	},
 }
 
 const wifiNetworkRadioUpgrade = `
@@ -359,7 +352,17 @@ resource "routeros_interface_wifi_network_radio" "test" {
 }
 `
 
-func TestAccUpgradeWifi(t *testing.T) { testUpgrades(t, wifiUpgrades) }
+func TestAccUpgradeWifi(t *testing.T) {
+	testUpgrades(t, wifiUpgrades)
+	if os.Getenv("TF_ACC") == "" {
+		return
+	}
+	// A destroy leaves the settings of the CAP, and TestAccWifi7CAP needs the router without them.
+	clean := MikrotikItem{"caps-man-addresses": "", "discovery-interfaces": "", "slaves-datapath": ""}
+	if err := configureTestAccClient(t).SendRequest(crudPost, &URL{Path: "/interface/wifi/cap/set"}, clean, nil); err != nil {
+		t.Error(err)
+	}
+}
 
 // An import of these takes only an id, and only the router knows the id.
 func TestAccUpgradeWifiImportByID(t *testing.T) {
@@ -403,6 +406,7 @@ func testUpgradeOfImportByID(t *testing.T, name, menu, config string, row Mikrot
 
 func TestLaneWifiIsCovered(t *testing.T) {
 	testLaneIsCovered(t, frameworkLaneWifi, wifiUpgrades, map[string]string{
+		"routeros_interface_wifi_radio_settings":       "the test router answers every set with: failure: Not supported",
 		"routeros_interface_wifi_sniffer":              "RouterOS has no such settings, so every create, update and import fails",
 		"routeros_interface_wifi_network_radio import": "TestAccUpgradeWifiImportByID has it, because only the router knows the id",
 	})
