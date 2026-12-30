@@ -8,7 +8,7 @@
 * If you remove both arguments, the file stays on the router, but it becomes empty.
 * If you add `contents_wo` to a file that had `contents` or neither argument, the file is replaced. Older copies of the state still hold the previous contents.
 * An import does not save the contents, because they can be a secret. The next apply writes `contents` or `contents_wo` to the imported file, without replacing it. With neither argument, the file keeps its contents.
-* The data source `routeros_files` still stores the contents of every file it finds in state, so filter it by name.
+* The data source `routeros_files` still stores the contents of every file it finds in state, so filter it by name or set `include_contents = false`.
 
 RouterOS limits the contents to 61439 bytes. A longer value is an error in the plan. Characters outside ASCII take more than one byte.
 

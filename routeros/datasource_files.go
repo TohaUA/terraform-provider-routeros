@@ -2,6 +2,7 @@ package routeros
 
 import (
 	"context"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -15,6 +16,14 @@ func DatasourceFiles() *schema.Resource {
 			MetaId:           PropId(Id),
 
 			KeyFilter: PropFilterRw,
+			"include_contents": {
+				Type:     schema.TypeBool,
+				Optional: true,
+				Default:  true,
+				Description: "Whether to read the contents of the files. The state holds them in plain text, although Terraform " +
+					"hides them in its output. With `false`, the provider does not request them from the router and `contents` is " +
+					"empty.",
+			},
 			"files": {
 				Type:     schema.TypeList,
 				Computed: true,
@@ -80,7 +89,13 @@ func datasourceFilesRead(ctx context.Context, d *schema.ResourceData, m interfac
 	s := DatasourceFiles().Schema
 	path := s[MetaResourcePath].Default.(string)
 
-	res, err := ReadItemsFiltered(buildReadFilter(d.Get(KeyFilter).(map[string]interface{})), path, m.(Client))
+	// Without a list of properties RouterOS adds the contents of small files.
+	var proplist []string
+	if !d.Get("include_contents").(bool) {
+		proplist = strings.Split(fileProperties, ",")
+	}
+
+	res, err := ReadItemsFilteredWithProplist(buildReadFilter(d.Get(KeyFilter).(map[string]interface{})), proplist, path, m.(Client))
 	if err != nil {
 		return diag.FromErr(err)
 	}
