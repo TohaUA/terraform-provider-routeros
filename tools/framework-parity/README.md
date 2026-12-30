@@ -93,7 +93,8 @@ A test that calls `Diff`, `Apply`, `Data` or `InternalValidate` of the SDK wraps
 | removals | `TestRemovalsAreTheSame` | the removal of an attribute, also in a block, leaves the same on the router with both libraries. A difference needs a reason in `removalDiffers` |
 | commands | `TestCommandsSaveTheResultOfEachRun` | every command saves the result of each run, keeps the last one after a failed run, and shows an unknown result only if the command runs |
 | read-only attributes | `TestReadOnlyAttributesSettle` | if the router reports other values after an update, both libraries have the same ones in the state after the next read |
-| Terraform's rules | `refusedPlan`, `refusedResult` | no plan or result that Terraform refuses |
+| the plan during the apply | `TestKnownValuesStayInTheFinalPlan` | whatever an unknown argument turns out to be, the values that were known in the first plan stay the same, and the action does not change |
+| Terraform's rules | `refusedPlan`, `refusedResult`, `lostInPlan` | no plan or result that Terraform refuses, and no lost change where it does not look |
 | upgrade, live | `TestAccUpgrade<Lane>` | an object of v2.24.0 from the registry has an empty plan with the new code, also after an import by v2.24.0. The pilots also start from v2.23.0 |
 
 `routeros/testdata/schema_v2.24.0.json.gz` is a record of the release. Do not generate it anew.
@@ -155,21 +156,28 @@ A known planned value must come back unchanged from the apply.
 
 1. An Optional attribute is announced as Optional and Computed, unless it is write-only. Only this allows a prior `""`, `0`
    or `false` to stay where the configuration has nothing. It is the only general difference in the schema.
-2. Configured: the prior value if `DiffSuppressFunc` or `StateFunc` takes both for the same, else the configured one.
+2. Configured: the prior value if `DiffSuppressFunc` or `StateFunc` takes both for the same, or if the state has nothing and
+   the configuration an empty value. Else the configured one.
 3. Not configured: the default; else the prior value if the attribute is Computed or suppressed, or the value is empty; else
    null. For a new object it is unknown if the router fills it in, that is, if it is Computed or suppressed.
 4. Read-only: the prior value; unknown for a new object, after `SetNewComputed`, and with `ComputedWhen`.
 5. After a successful apply the planned value wins over the one that the router printed. The next read finds the difference,
    and the next plan shows it. After an error the state is what the function left.
 6. `ForceNew` replaces if the value really changes. null and an empty value are the same here.
+7. Each value depends only on its own prior and configured value, also inside a list of objects or a map. Terraform plans again
+   during the apply, when everything is known, and a value that was known before must be the same then. If a
+   `DiffSuppressFunc` looks at another argument that is still unknown, and the answer matters, the value is unknown too.
 
-The functions of a resource do not see all of this. Where the plan had to have a value that SDKv2 would have hidden, such as
-a configured map without the elements of the router, `effective` gives them the view of SDKv2.
+**Values that mean the same.** After an import by v2.24.0 the state has no comment, and the configuration has `comment = ""`.
+SDKv2 plans nothing for it, but Terraform refuses the null of the state in a plan of the Framework. It is the same for a list
+of objects or a map where the plan has some values from the state and others from the configuration. For such a plan
+`routerServer` sets `UnsafeToUseLegacyTypeSystem`, which SDKv2 sets on every plan:
 
-**A plan that changes nothing but null to empty.** After an import by v2.24.0 the state has no comment, and the
-configuration has `comment = ""`. SDKv2 plans nothing. The rules above need an update. `routerServer` then answers with the
-prior state and `UnsafeToUseLegacyTypeSystem`, which SDKv2 always sets. It does so only if the whole plan means the same as
-the prior state, so nothing is ever applied under this flag.
+- Only an update has it, or a plan that changes nothing, and only if Terraform would refuse the plan without it
+  (`Resource.IsStrict`).
+- The flag hides that a planned value is not the configured one. So the tests look themselves: `lostInPlan` accepts an empty
+  value for none, and a value that `DiffSuppressFunc` or `StateFunc` takes for the same. Any other difference fails.
+- The answer to an apply never has the flag. Terraform still refuses a result that differs from a known planned value.
 
 **Blocks** stay blocks. Terraform forbids a planned block that is not configured, so a block that is Optional *and Computed*
 (`output` of the BGP connection and template) becomes an attribute of the same type. The block syntax still works for it, see

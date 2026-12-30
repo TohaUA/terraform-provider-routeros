@@ -2,11 +2,14 @@ package routeros
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // testCheckRemoved checks an argument that is not configured any more. The state has zero with the SDK and nothing with the
@@ -69,6 +72,53 @@ func refusedPlan(announced *tfprotov6.SchemaBlock, prior, config, planned cty.Va
 		}
 	}
 	return refused
+}
+
+// lostInPlan returns the configured values that a plan with UnsafeToUseLegacyTypeSystem does not have. Terraform does not look
+// then. Only an empty value for none, or one that DiffSuppressFunc or StateFunc takes for the same, can be missing.
+func lostInPlan(attributes map[string]*schema.Schema, prior, config, planned cty.Value) (lost []string) {
+	for name, s := range attributes {
+		configured, plan := config.GetAttr(name), planned.GetAttr(name)
+		before := cty.NullVal(configured.Type())
+		if prior != cty.NilVal && !prior.IsNull() {
+			before = prior.GetAttr(name)
+		}
+		if configured.IsNull() || s.WriteOnly || samePlan(plan, configured) ||
+			(s.DiffSuppressFunc != nil || s.StateFunc != nil || s.Computed && samePlan(configured, cty.NullVal(configured.Type()))) && plan.RawEquals(before) {
+			continue
+		}
+		block, isBlock := s.Elem.(*schema.Resource)
+		switch {
+		case s.Type == schema.TypeMap && s.DiffSuppressFunc != nil && plan.IsKnown() && !plan.IsNull():
+			elements := plan.AsValueMap()
+			for key, value := range configured.AsValueMap() {
+				if element, ok := elements[key]; !ok || !element.RawEquals(value) && (before.IsNull() || !element.RawEquals(before.AsValueMap()[key])) {
+					lost = append(lost, name+"."+key)
+				}
+			}
+		case isBlock && plan.IsKnown() && !plan.IsNull() && plan.LengthInt() == configured.LengthInt():
+			var olds []cty.Value
+			if !before.IsNull() && s.Type == schema.TypeList {
+				olds = before.AsValueSlice()
+			}
+			elements := plan.AsValueSlice()
+			for i, element := range configured.AsValueSlice() {
+				old := cty.NilVal
+				if i < len(olds) {
+					old = olds[i]
+				}
+				found := s.Type == schema.TypeSet && slices.ContainsFunc(elements, func(e cty.Value) bool { return len(lostInPlan(block.Schema, old, element, e)) == 0 })
+				if !found {
+					for _, inside := range lostInPlan(block.Schema, old, element, elements[i]) {
+						lost = append(lost, fmt.Sprintf("%s.%d.%s", name, i, inside))
+					}
+				}
+			}
+		default:
+			lost = append(lost, fmt.Sprintf("%s: planned %#v for %#v, the state has %#v", name, plan, configured, before))
+		}
+	}
+	return lost
 }
 
 // refusedResult returns the known planned values that a new state does not have, see AssertObjectCompatible.

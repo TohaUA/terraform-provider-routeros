@@ -53,6 +53,10 @@ func planOf(t *testing.T, server tfprotov6.ProviderServer, announced *tfprotov6.
 		for _, refused := range refusedPlan(announced, prior, config, planned) {
 			t.Errorf("Terraform refuses the plan of %s: %s", name, refused)
 		}
+	} else if s, ok := server.(*routerServer); ok && s.framework[name] {
+		for _, lost := range lostInPlan(r.Schema, prior, config, planned) {
+			t.Errorf("the plan of %s misses a change: %s", name, lost)
+		}
 	}
 	switch {
 	case prior.IsNull():

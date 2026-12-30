@@ -447,6 +447,48 @@ jobs:
             sleep 10
           done
 
+      # Each step of an upgrade test runs `terraform init`, which would fetch the released provider from GitHub again. So one
+      # failed download does not fail a job, and the tests take the copy. Terraform checks the signature and the checksum of
+      # the registry here. A version that is not in this list makes `terraform init` fail.
+      - name: Fetch the released provider
+        if: matrix.part != 'tests' || github.event.inputs.run != ''
+        run: |
+          mirror="$RUNNER_TEMP/released"
+          mkdir -p "$mirror" "$RUNNER_TEMP/fetch"
+          cd "$RUNNER_TEMP/fetch"
+          for version in 2.23.0 2.24.0; do
+            cat > main.tf <<EOF
+          terraform {
+            required_providers {
+              routeros = {
+                source  = "TohaUA/routeros"
+                version = "$version"
+              }
+            }
+          }
+          EOF
+            for attempt in 1 2 3 4 5; do
+              if terraform providers mirror -platform=linux_amd64 "$mirror"; then
+                continue 2
+              fi
+              echo "The download of v$version failed on attempt $attempt"
+              sleep $((attempt * 10))
+            done
+            exit 1
+          done
+          cat > "$RUNNER_TEMP/released.tfrc" <<EOF
+          provider_installation {
+            filesystem_mirror {
+              path    = "$mirror"
+              include = ["registry.terraform.io/tohaua/routeros"]
+            }
+            direct {
+              exclude = ["registry.terraform.io/tohaua/routeros"]
+            }
+          }
+          EOF
+          echo "TF_CLI_CONFIG_FILE=$RUNNER_TEMP/released.tfrc" >> "$GITHUB_ENV"
+
       # The banner in the container log is the login prompt, which RouterOS
       # prints before the API service accepts logins -- connections to 8728 are
       # accepted and then reset while the guest finishes booting. The setup
@@ -487,8 +529,8 @@ jobs:
               exit 1
             fi
           else
-            # The unit job runs the tests that compare the libraries.
-            go test -count=1 -parallel=1 -timeout 50m -v -skip '^(TestAccUpgrade|Test(Lives|Plans|Removals)AreTheSame$)' ./routeros
+            # The unit job runs the long tests that need no router.
+            go test -count=1 -parallel=1 -timeout 50m -v -skip '^(TestAccUpgrade|Test(Lives|Plans|Removals)AreTheSame$|TestKnownValuesStayInTheFinalPlan$)' ./routeros
           fi
         env:
           ROS_HOSTURL: https://127.0.0.1

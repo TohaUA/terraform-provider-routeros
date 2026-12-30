@@ -144,6 +144,10 @@ func (l *life) plan(config cty.Value) (action string, planned cty.Value, private
 		for _, refused := range refusedPlan(l.announced, l.state, config, planned) {
 			l.t.Errorf("Terraform refuses the plan of %s: %s", l.name, refused)
 		}
+	} else if l.server.framework[l.name] {
+		for _, lost := range lostInPlan(l.r.Schema, l.state, config, planned) {
+			l.t.Errorf("the plan of %s misses a change: %s", l.name, lost)
+		}
 	}
 	switch {
 	case l.state.IsNull():
