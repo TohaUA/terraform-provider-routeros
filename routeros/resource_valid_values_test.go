@@ -144,8 +144,8 @@ resource "routeros_routing_ospf_area" "values" {
 	}{
 		{typeName: "routeros_interface_vxlan", menu: "/interface/vxlan", required: "name = \"valid-values\"\nvni = 187", steps: []step{
 			{`dont_fragment = "auto"`, "dont_fragment", "auto"},
-			{`dont_fragment = "inherit"`, "dont_fragment", "auto"},
 			{`dont_fragment = "enabled"`, "dont_fragment", "enabled"},
+			{`dont_fragment = "inherit"`, "dont_fragment", "auto"},
 			{"interface = \"ether1\"\ngroup = \"239.1.1.1\"", "group", "239.1.1.1"},
 			{"interface = \"ether1\"\ngroup = \"239.1.1.2\"", "group", "239.1.1.2"},
 			{"interface = \"ether1\"\ngroup = \"FF05:0:0:0:0:0:0:1\"\nvteps_ip_version = \"ipv6\"", "group", "ff05::1"},
