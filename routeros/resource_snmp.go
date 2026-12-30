@@ -34,8 +34,9 @@ func ResourceSNMP() *schema.Resource {
 		},
 		KeyEnabled: PropEnabled("Used to disable/enable SNMP service"),
 		"engine_id": {
-			Type:     schema.TypeString,
-			Computed: true,
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"engine_id_suffix"},
 			Description: "For SNMP v3, the full engine ID of the router. You can configure the suffix part of the engine ID with " +
 				"`engine_id_suffix`. The router puts the prefix `80003a8c04` before the suffix.",
 		},

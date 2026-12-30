@@ -149,7 +149,7 @@ func ResourceInterfaceEthernet() *schema.Resource {
 		KeyLoopProtect:             PropLoopProtectRw,
 		KeyLoopProtectDisableTime:  PropLoopProtectDisableTimeRw,
 		KeyLoopProtectSendInterval: PropLoopProtectSendIntervalRw,
-		KeyLoopProtectStatus:       PropLoopProtectStatusRo,
+		KeyLoopProtectStatus:       computedWhen(PropLoopProtectStatusRo, KeyLoopProtect),
 		"mac_address": {
 			Type:             schema.TypeString,
 			Optional:         true,

@@ -27,8 +27,12 @@ func TestAccQueueSimpleTest_basic(t *testing.T) {
 							testResourcePrimaryInstanceId(testQueueSimple),
 							resource.TestCheckResourceAttr(testQueueSimple, "name", "server"),
 							resource.TestCheckResourceAttr(testQueueSimple, "target.0", "10.1.1.1/32"),
-							resource.TestCheckResourceAttr(testQueueSimple, "max_limit", "20000000/20000000"),
 						),
+					},
+					// The state gets the number of the router from the next refresh.
+					{
+						Config: testAccQueueSimpleConfig(),
+						Check:  resource.TestCheckResourceAttr(testQueueSimple, "max_limit", "20000000/20000000"),
 					},
 				},
 			})

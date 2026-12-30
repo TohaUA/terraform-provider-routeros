@@ -205,23 +205,154 @@ resource "routeros_snmp_community" "minimal" {
 		importOf: "routeros_snmp_community.minimal", importID: "name=snmp-upgrade-min",
 		change: [2]string{`comment      = ""`, `comment      = "changed"`},
 	},
+	{
+		name: "routeros_interface_bridge_host",
+		config: `
+resource "routeros_interface_bridge" "host" {
+  name           = "bridge-upgrade-host"
+  vlan_filtering = true
+}
+
+resource "routeros_interface_bridge_port" "host" {
+  bridge    = routeros_interface_bridge.host.name
+  interface = "ether3"
+  pvid      = 10
+}
+
+resource "routeros_interface_bridge_host" "test" {
+  bridge      = routeros_interface_bridge.host.name
+  interface   = routeros_interface_bridge_port.host.interface
+  mac_address = "02:00:5e:00:53:01"
+  vid         = 10
+  comment     = ""
+  disabled    = false
+}
+`,
+		importOf: "routeros_interface_bridge_host.test", importID: "mac_address=02:00:5E:00:53:01",
+		change: [2]string{"53:01", "53:02"},
+	},
+	{
+		name: "routeros_interface_bridge_port",
+		config: `
+resource "routeros_interface_bridge_port" "test" {
+  bridge    = "bridge"
+  interface = "ether3"
+  comment   = ""
+  disabled  = false
+  priority  = "0x80"
+  pvid      = 200
+  trusted   = false
+}
+`,
+		importOf: "routeros_interface_bridge_port.test", importID: "interface=ether3",
+		change: [2]string{"priority  = \"0x80\"\n  pvid      = 200", "priority  = \"0x90\"\n  pvid      = 201"},
+	},
+	{
+		name: "routeros_interface_bridge_port",
+		config: `
+resource "routeros_interface_bridge_port" "disabled" {
+  bridge    = "bridge"
+  interface = "ether4"
+  disabled  = true
+}
+`,
+		change: [2]string{"disabled  = true", "disabled  = false"},
+	},
+	{
+		name: "routeros_interface_ethernet",
+		config: `
+resource "routeros_interface_ethernet" "test" {
+  factory_name = "ether4"
+  name         = "ether4"
+  comment      = ""
+  disabled     = false
+  mtu          = 1500
+  loop_protect = "off"
+}
+`,
+		importOf: "routeros_interface_ethernet.test", importID: "name=ether4",
+		importUpdates: []string{"comment", "factory_name"}, // an import does not read factory_name
+		change:        [2]string{"mtu          = 1500\n  loop_protect = \"off\"", "mtu          = 1400\n  loop_protect = \"on\""},
+	},
+	{
+		name: "routeros_queue_simple",
+		config: `
+resource "routeros_queue_simple" "test" {
+  name            = "queue-upgrade"
+  target          = ["192.0.2.8/32"]
+  comment         = ""
+  disabled        = false
+  burst_limit     = "30M/30M"
+  burst_threshold = "25M/25M"
+  burst_time      = "10/10"
+  max_limit       = "20M/20M"
+  total_max_limit = 0
+}
+`,
+		importOf: "routeros_queue_simple.test", importID: "name=queue-upgrade",
+		change: [2]string{`"20M/20M"`, `"26M/26M"`},
+	},
+	{
+		name: "routeros_queue_tree",
+		config: `
+resource "routeros_queue_tree" "test" {
+  name        = "queue-tree-upgrade"
+  parent      = "global"
+  comment     = ""
+  disabled    = false
+  max_limit   = "10M"
+  packet_mark = ["pmark-upgrade"]
+}
+`,
+		importOf: "routeros_queue_tree.test", importID: "name=queue-tree-upgrade",
+		change: [2]string{`"10M"`, `"12M"`},
+	},
+	{
+		name: "routeros_snmp",
+		config: `
+resource "routeros_snmp" "test" {
+  enabled          = false
+  contact          = ""
+  location         = "Backyard"
+  engine_id_suffix = "8a3c"
+  trap_target      = []
+  trap_version     = 1
+}
+`,
+		importOf: "routeros_snmp.test", importID: ".",
+		change: [2]string{`"8a3c"`, `"8a3d"`},
+	},
 }
 
 func TestAccUpgradeInterfaces(t *testing.T) { testUpgrades(t, interfacesUpgrades) }
 
 func TestLaneInterfacesIsCovered(t *testing.T) {
-	const noUserManager = "the test router does not have the user-manager package, and its installation needs a reboot"
+	const (
+		noUserManager = "the test router does not have the user-manager package, and its installation needs a reboot"
+		noSwitchChip  = "a virtual router has no switch chip and no such menu"
+	)
 	testLaneIsCovered(t, frameworkLaneInterfaces, interfacesUpgrades, map[string]string{
-		"routeros_user_manager_advanced":           noUserManager,
-		"routeros_user_manager_attribute":          noUserManager,
-		"routeros_user_manager_database":           noUserManager,
-		"routeros_user_manager_limitation":         noUserManager,
-		"routeros_user_manager_profile":            noUserManager,
-		"routeros_user_manager_profile_limitation": noUserManager,
-		"routeros_user_manager_router":             noUserManager,
-		"routeros_user_manager_settings":           noUserManager,
-		"routeros_user_manager_user":               noUserManager,
-		"routeros_user_manager_user_group":         noUserManager,
-		"routeros_user_manager_user_profile":       noUserManager,
+		"routeros_interface_ethernet_poe":                                 "a virtual router has no PoE ports and no such menu",
+		"routeros_interface_ethernet_pon":                                 "a virtual router has no PON port, so the menu has no entry",
+		"routeros_interface_ethernet_switch":                              noSwitchChip,
+		"routeros_interface_ethernet_switch_crs":                          noSwitchChip,
+		"routeros_interface_ethernet_switch_crs_egress_vlan_tag":          noSwitchChip,
+		"routeros_interface_ethernet_switch_crs_egress_vlan_translation":  noSwitchChip,
+		"routeros_interface_ethernet_switch_crs_ingress_vlan_translation": noSwitchChip,
+		"routeros_interface_ethernet_switch_crs_vlan":                     noSwitchChip,
+		"routeros_interface_ethernet_switch_host":                         noSwitchChip,
+		"routeros_interface_ethernet_switch_rule":                         noSwitchChip,
+		"routeros_interface_ethernet_switch_vlan":                         noSwitchChip,
+		"routeros_user_manager_advanced":                                  noUserManager,
+		"routeros_user_manager_attribute":                                 noUserManager,
+		"routeros_user_manager_database":                                  noUserManager,
+		"routeros_user_manager_limitation":                                noUserManager,
+		"routeros_user_manager_profile":                                   noUserManager,
+		"routeros_user_manager_profile_limitation":                        noUserManager,
+		"routeros_user_manager_router":                                    noUserManager,
+		"routeros_user_manager_settings":                                  noUserManager,
+		"routeros_user_manager_user":                                      noUserManager,
+		"routeros_user_manager_user_group":                                noUserManager,
+		"routeros_user_manager_user_profile":                              noUserManager,
 	})
 }

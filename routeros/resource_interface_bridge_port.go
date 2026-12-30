@@ -504,6 +504,16 @@ func ResourceInterfaceBridgePort() *schema.Resource {
 		},
 	}
 
+	// The state of the port and of its spanning tree follows these arguments.
+	for _, name := range []string{
+		"actual_path_cost", "designated_bridge", "designated_bridge_id", "designated_cost", "designated_port_id",
+		"designated_port_number", "edge_port", "edge_port_discovery", "external_fdb_status", "forwarding", "hw_offload",
+		"hw_offload_group", KeyInactive, "last_topology_change", "learning", "point_to_point_port", "port_id", "role",
+		"root_path_cost", "sending_rstp", "status",
+	} {
+		resSchema[name] = computedWhen(resSchema[name], "bridge", KeyDisabled, "edge", KeyInterface, "path_cost", "point_to_point", "priority")
+	}
+
 	addAPI725Fields(resSchema)
 	return &schema.Resource{
 		CreateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
