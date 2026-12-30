@@ -215,3 +215,68 @@ func TestApplyResult(t *testing.T) {
 		})
 	}
 }
+
+// The answer to an update does not always have the values that the plan could not know.
+func TestApplyReadsWhatTheUpdateDidNotSet(t *testing.T) {
+	text := cty.StringVal
+	for name, tc := range map[string]struct {
+		update, read func(d *ResourceData) diag.Diagnostics
+		want         string
+		reads        int
+		warnings     int
+	}{
+		"not set":      {read: func(d *ResourceData) diag.Diagnostics { return diag.FromErr(d.Set("after", "new")) }, want: "new", reads: 1},
+		"set":          {update: func(d *ResourceData) diag.Diagnostics { return diag.FromErr(d.Set("after", "new")) }, want: "new"},
+		"not reported": {want: "old", reads: 1},
+		"failed read":  {read: func(*ResourceData) diag.Diagnostics { return diag.Errorf("no answer") }, want: "old", reads: 1, warnings: 1},
+		"warning": {read: func(d *ResourceData) diag.Diagnostics {
+			return append(diag.FromErr(d.Set("after", "new")), diag.Diagnostic{Severity: diag.Warning, Summary: "note", Detail: "no answer"})
+		}, want: "new", reads: 1, warnings: 1},
+		"gone": {read: func(d *ResourceData) diag.Diagnostics { d.SetId(""); return nil }, want: "old", reads: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			reads := 0
+			call := func(f func(*ResourceData) diag.Diagnostics, d *ResourceData) diag.Diagnostics {
+				if f == nil {
+					return nil
+				}
+				return f(d)
+			}
+			r := &Resource{
+				Schema: map[string]*Schema{
+					"after":   {Type: TypeString, Computed: true, ComputedWhen: []string{"setting"}},
+					"kept":    {Type: TypeString, Computed: true},
+					"setting": {Type: TypeString, Optional: true},
+				},
+				UpdateContext: func(_ context.Context, d *ResourceData, _ any) diag.Diagnostics { return call(tc.update, d) },
+				ReadContext: func(_ context.Context, d *ResourceData, _ any) diag.Diagnostics {
+					reads++
+					if err := d.Set("kept", "other"); err != nil {
+						return diag.FromErr(err)
+					}
+					return call(tc.read, d)
+				},
+			}
+			prior := object(r, map[string]cty.Value{"id": text("1"), "after": text("old"), "kept": text("k"), "setting": text("a")})
+			config := object(r, map[string]cty.Value{"setting": text("b")})
+			plan, err := r.Plan(context.Background(), prior, config, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result := r.Apply(context.Background(), Values{State: prior, Plan: plan.Planned, Config: config}, nil)
+			want := object(r, map[string]cty.Value{"id": text("1"), "after": text(tc.want), "kept": text("k"), "setting": text("b")})
+			if !result.State.RawEquals(want) {
+				t.Errorf("state %#v", result.State)
+			}
+			if tc.warnings != 0 && (len(result.Diagnostics) == 0 || result.Diagnostics[0].Detail != "no answer") {
+				t.Errorf("the warning is %v", result.Diagnostics)
+			}
+			if name == "warning" && result.Diagnostics[0].Summary != "note" {
+				t.Errorf("the warning of a read that worked is %v", result.Diagnostics)
+			}
+			if result.Diagnostics.HasError() || len(result.Diagnostics) != tc.warnings || reads != tc.reads {
+				t.Errorf("%d reads, %v", reads, result.Diagnostics)
+			}
+		})
+	}
+}

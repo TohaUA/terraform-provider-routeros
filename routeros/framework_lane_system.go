@@ -36,6 +36,7 @@ var frameworkLaneSystem = servedNames{
 		"routeros_system_routerboard_usb",
 		"routeros_system_scheduler",
 		"routeros_system_script",
+		"routeros_system_ssh_exec",
 		"routeros_system_user",
 		"routeros_system_user_aaa",
 		"routeros_system_user_group",

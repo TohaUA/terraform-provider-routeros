@@ -402,6 +402,26 @@ resource "routeros_system_script" "launched" {
 `,
 		change: [2]string{`"1"`, `"2"`},
 	},
+	{
+		name: "routeros_system_ssh_exec", // the router runs a command on itself
+		config: `
+resource "routeros_system_user" "ssh" {
+  name     = "upgrade-ssh"
+  group    = "full"
+  password = "upgrade-user-secret"
+}
+
+resource "routeros_system_ssh_exec" "test" {
+  address            = "127.0.0.1"
+  user               = routeros_system_user.ssh.name
+  password           = "upgrade-user-secret"
+  command            = ":put upgrade"
+  known_hosts_ignore = true
+  triggers           = { run = "one" }
+}
+`,
+		change: [2]string{`"one"`, `"two"`},
+	},
 }
 
 var userAndBoardUpgrades = []upgradeCase{
@@ -735,6 +755,7 @@ func TestLaneSystemIsCovered(t *testing.T) {
 		"routeros_system_led":                             "a virtual router has no LEDs",
 		"routeros_system_led_settings change":             "a virtual router refuses every change: this feature is not supported on this board",
 		"routeros_system_routerboard":                     "a virtual router does not have this menu",
+		"routeros_system_ssh_exec import":                 "it is a command, so it has no import",
 		"routeros_system_ptp":                             "a virtual router does not have this menu",
 		"routeros_system_ptp_port":                        "a virtual router does not have this menu",
 		"routeros_system_routerboard_button_mode":         "a virtual router does not have this menu",
