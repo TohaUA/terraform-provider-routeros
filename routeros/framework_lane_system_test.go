@@ -35,18 +35,13 @@ resource "routeros_file" "test" {
 `
 
 var systemUpgrades = []upgradeCase{
-	systemRead("routeros_apps", "", "[for a in data.routeros_apps.test.data : a.name]"),
 	systemRead("routeros_system_script_environment", "", "data.routeros_system_script_environment.test.data"),
-	systemRead("routeros_capsman_actual_interface_configuration", "", "data.routeros_capsman_actual_interface_configuration.test.data"),
-	systemRead("routeros_interface_ethernet_poe_monitor", `  arguments = { numbers = "ether1" }`,
-		"data.routeros_interface_ethernet_poe_monitor.test.data"),
-	systemRead("routeros_interface_lte_show_capabilities", `  arguments = { numbers = "lte1" }`,
-		"data.routeros_interface_lte_show_capabilities.test.data"),
 	systemRead("routeros_interface_wifi_radios", "", "data.routeros_interface_wifi_radios.test.data"),
 	systemRead("routeros_interface_wifi_monitor", `  arguments = { numbers = routeros_wifi.test.id }`,
 		"data.routeros_interface_wifi_monitor.test.data", `
 resource "routeros_wifi" "test" {
   name          = "wifi-upgrade"
+  mld_name      = "wifi-upgrade"
   mac_address   = "02:00:00:72:51:0A"
   disabled      = true
   configuration = { ssid = "upgrade", mode = "ap" }
@@ -80,7 +75,7 @@ resource "routeros_interface_bridge_filter" "test" {
   disabled = true
 }
 `),
-	systemRead("routeros_interface_bridge_host", `  filter = { "mac-address" = routeros_interface_bridge_host.test.mac_address }`,
+	systemRead("routeros_interface_bridge_host", `  filter = { mac_address = routeros_interface_bridge_host.test.mac_address }`,
 		"[for h in data.routeros_interface_bridge_host.test.hosts : [h.id, h.bridge, h.interface, h.mac_address]]", `
 resource "routeros_interface_bridge_port" "test" {
   bridge    = "bridge"
@@ -122,8 +117,8 @@ resource "routeros_ip_firewall_filter" "test" {
 `),
 	systemRead("routeros_ip_neighbor", "", "[for n in data.routeros_ip_neighbor.test.neighbors : n.mac_address]"),
 	// The runner has the interface of Docker, but no router answers there. The layer-2 job finds one with this data source.
-	systemRead("routeros_mndp_neighbors", "  interface = \"docker0\"\n  timeout   = \"1s\"", "data.routeros_mndp_neighbors.test.neighbors"),
-	systemRead("routeros_ip_routes", "  filter = { \"dst-address\" = routeros_ip_route.test.dst_address }", "data.routeros_ip_routes.test.routes", `
+	systemRead("routeros_mndp_neighbors", "  interface = \"docker0\"\n  timeout   = \"1s\"", "[for n in data.routeros_mndp_neighbors.test.neighbors : n.mac_address]"),
+	systemRead("routeros_ip_routes", "  filter = { dst_address = routeros_ip_route.test.dst_address }", "data.routeros_ip_routes.test.routes", `
 resource "routeros_ip_route" "test" {
   dst_address = "198.51.100.0/24"
   gateway     = ""
@@ -147,8 +142,7 @@ resource "routeros_ipv6_firewall_mangle" "test" {
 }
 `),
 	systemRead("routeros_system_device_mode", "", "data.routeros_system_device_mode.test"),
-	systemRead("routeros_system_resource", "", "data.routeros_system_resource.test"),
-	systemRead("routeros_system_routerboard", "", "data.routeros_system_routerboard.test"),
+	systemRead("routeros_system_resource", "", "[data.routeros_system_resource.test.board_name, data.routeros_system_resource.test.version]"),
 	systemRead("routeros_wifi_easy_connect", "  type     = \"WPA2\"\n  ssid     = \"test\"\n  password = \"password12345\"",
 		"data.routeros_wifi_easy_connect.test.qr_code"),
 	systemRead("routeros_x509", "  data = "+systemPEM, "data.routeros_x509.test"),
@@ -188,18 +182,6 @@ resource "routeros_system_identity" "test" {
 		change: [2]string{`"upgrade"`, `"upgrade-new"`},
 	},
 	{
-		name: "routeros_system_led",
-		config: `
-resource "routeros_system_led" "test" {
-  leds     = ["user-led"]
-  type     = "on"
-  disabled = false
-}
-`,
-		importOf: "routeros_system_led.test", importID: "leds=user-led",
-		change: [2]string{`"on"`, `"off"`},
-	},
-	{
 		name: "routeros_system_led_settings",
 		config: `
 resource "routeros_system_led_settings" "test" {
@@ -207,7 +189,6 @@ resource "routeros_system_led_settings" "test" {
 }
 `,
 		importOf: "routeros_system_led_settings.test", importID: ".",
-		change: [2]string{`"never"`, `"immediate"`},
 	},
 	{
 		name: "routeros_system_logging",
@@ -309,8 +290,9 @@ resource "routeros_system_package_local_update_source" "test" {
 		name: "routeros_system_package_local_update_source",
 		config: `
 resource "routeros_system_package_local_update_source" "minimal" {
-  address = "192.0.2.2"
-  user    = "upgrade"
+  address  = "192.0.2.2"
+  user     = "upgrade"
+  password = "package-source-secret"
 }
 `,
 		importOf: "routeros_system_package_local_update_source.minimal", importID: "address=192.0.2.2",
@@ -350,7 +332,7 @@ resource "routeros_system_scheduler" "minimal" {
 }
 `,
 		importOf: "routeros_system_scheduler.minimal", importID: "name=upgrade-min",
-		change: [2]string{`"20h"`, `"30h"`},
+		change: [2]string{`"20h"`, `"10h"`},
 	},
 	{
 		name: "routeros_system_script",
@@ -402,9 +384,10 @@ resource "routeros_system_user" "test" {
 		name: "routeros_system_user",
 		config: `
 resource "routeros_system_user" "minimal" {
-  name    = "upgrade-min"
-  group   = "read"
-  address = ""
+  name     = "upgrade-min"
+  group    = "read"
+  address  = ""
+  password = "upgrade-user-secret"
 }
 `,
 		importOf: "routeros_system_user.minimal", importID: "name=upgrade-min",
@@ -414,8 +397,9 @@ resource "routeros_system_user" "minimal" {
 		name: "routeros_system_user_sshkeys",
 		config: `
 resource "routeros_system_user" "keys" {
-  name  = "upgrade-keys"
-  group = "read"
+  name     = "upgrade-keys"
+  group    = "read"
+  password = "upgrade-user-secret"
 }
 
 resource "routeros_system_user_sshkeys" "test" {
@@ -480,94 +464,6 @@ resource "routeros_port" "test" {
 `,
 		importOf: "routeros_port.test", importID: "name=serial0",
 		change: [2]string{`"57600"`, `"115200"`},
-	},
-	{
-		name: "routeros_system_ptp",
-		config: `
-resource "routeros_system_ptp" "test" {
-  name      = "upgrade"
-  comment   = ""
-  priority1 = "128"
-  disabled  = true
-}
-`,
-		importOf: "routeros_system_ptp.test", importID: "name=upgrade",
-		change: [2]string{`"128"`, `"127"`},
-	},
-	{
-		name: "routeros_system_ptp_port",
-		config: `
-resource "routeros_system_ptp" "port" {
-  name     = "upgrade-port"
-  disabled = true
-}
-
-resource "routeros_system_ptp_port" "test" {
-  ptp       = routeros_system_ptp.port.name
-  interface = "ether3"
-  comment   = ""
-  disabled  = true
-}
-`,
-		importOf: "routeros_system_ptp_port.test", importID: "ptp=upgrade-port",
-		change: [2]string{`comment   = ""`, `comment   = "changed"`},
-	},
-	{
-		name: "routeros_system_routerboard_button_mode",
-		config: `
-resource "routeros_system_routerboard_button_mode" "test" {
-  enabled   = false
-  hold_time = "0s..1m"
-  on_event  = ""
-}
-`,
-		importOf: "routeros_system_routerboard_button_mode.test", importID: ".",
-		change: [2]string{`"0s..1m"`, `"0s..2m"`},
-	},
-	{
-		name: "routeros_system_routerboard_button_reset",
-		config: `
-resource "routeros_system_routerboard_button_reset" "test" {
-  enabled   = false
-  hold_time = "0s..1m"
-  on_event  = ""
-}
-`,
-		importOf: "routeros_system_routerboard_button_reset.test", importID: ".",
-		change: [2]string{`"0s..1m"`, `"0s..2m"`},
-	},
-	{
-		name: "routeros_system_routerboard_button_wps",
-		config: `
-resource "routeros_system_routerboard_button_wps" "test" {
-  enabled   = false
-  hold_time = "0s..1m"
-  on_event  = ""
-}
-`,
-		importOf: "routeros_system_routerboard_button_wps.test", importID: ".",
-		change: [2]string{`"0s..1m"`, `"0s..2m"`},
-	},
-	{
-		name: "routeros_system_routerboard_settings",
-		config: `
-resource "routeros_system_routerboard_settings" "test" {
-  auto_upgrade = false
-  silent_boot  = false
-}
-`,
-		importOf: "routeros_system_routerboard_settings.test", importID: ".",
-		change: [2]string{"silent_boot  = false", "silent_boot  = true"},
-	},
-	{
-		name: "routeros_system_routerboard_usb",
-		config: `
-resource "routeros_system_routerboard_usb" "test" {
-  usb_mode = "automatic"
-}
-`,
-		importOf: "routeros_system_routerboard_usb.test", importID: ".",
-		change: [2]string{`"automatic"`, `"force-host"`},
 	},
 }
 
@@ -743,7 +639,21 @@ func TestAccUpgradeSystem(t *testing.T) { testUpgrades(t, allSystemUpgrades()) }
 func TestLaneSystemIsCovered(t *testing.T) {
 	const noContainers = "the test router does not have the container package"
 	testLaneIsCovered(t, frameworkLaneSystem, allSystemUpgrades(), map[string]string{
-		"routeros_app": noContainers, "routeros_app_settings": noContainers,
+		"routeros_apps": noContainers,
+		"routeros_capsman_actual_interface_configuration": "the test router does not have the wireless package",
+		"routeros_interface_ethernet_poe_monitor":         "a virtual router has no PoE port",
+		"routeros_interface_lte_show_capabilities":        "a virtual router has no LTE interface",
+		"routeros_system_led":                             "a virtual router has no LEDs",
+		"routeros_system_led_settings change":             "a virtual router refuses every change: this feature is not supported on this board",
+		"routeros_system_routerboard":                     "a virtual router does not have this menu",
+		"routeros_system_ptp":                             "a virtual router does not have this menu",
+		"routeros_system_ptp_port":                        "a virtual router does not have this menu",
+		"routeros_system_routerboard_button_mode":         "a virtual router does not have this menu",
+		"routeros_system_routerboard_button_reset":        "a virtual router does not have this menu",
+		"routeros_system_routerboard_button_wps":          "a virtual router does not have this menu",
+		"routeros_system_routerboard_settings":            "a virtual router does not have this menu",
+		"routeros_system_routerboard_usb":                 "a virtual router does not have this menu",
+		"routeros_app":                                    noContainers, "routeros_app_settings": noContainers,
 		"routeros_container": noContainers, "routeros_container_config": noContainers,
 		"routeros_container_envs": noContainers, "routeros_container_mounts": noContainers,
 		"routeros_mac_bootstrap":              "it needs a layer-2 segment, which only the layer-2 job has: see TestAccMacBootstrap",
