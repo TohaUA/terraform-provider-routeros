@@ -159,10 +159,13 @@ func ResourceRoutingTable() *schema.Resource {
 				return diag.FromErr(err)
 			}
 
-			if _, ok := res["fib"]; ok {
-				res["fib"] = "yes"
-			} else {
-				res["fib"] = "no"
+			// The API answers an update without the row, which says nothing about fib.
+			if m.(Client).GetTransport() == TransportREST {
+				if _, ok := res["fib"]; ok {
+					res["fib"] = "yes"
+				} else {
+					res["fib"] = "no"
+				}
 			}
 
 			return MikrotikResourceDataToTerraform(res, resSchema, d)

@@ -13,7 +13,7 @@ const testRoutingTableAddress = "routeros_routing_table.test_table"
 
 // RouterOS prints fib without a value, and only for a table that has it. The Framework keeps the planned value and hides a
 // wrong one, so this runs in terraform-plugin-sdk.
-func TestRoutingTableCreateReadsFib(t *testing.T) {
+func TestRoutingTableReadsFib(t *testing.T) {
 	for _, transport := range testNames {
 		for _, fib := range []string{"true", "false"} {
 			t.Run(transport+"/"+fib, func(t *testing.T) {
@@ -33,7 +33,23 @@ func TestRoutingTableCreateReadsFib(t *testing.T) {
 					t.Errorf("the router has fib %q, present %v", value, present)
 				}
 				if state.Attributes["fib"] != fib {
-					t.Errorf("fib is %s in the state, want %s", state.Attributes["fib"], fib)
+					t.Errorf("fib is %s in the state after the create, want %s", state.Attributes["fib"], fib)
+				}
+
+				state.Attributes["fib"] = fib
+				state.RawState, err = state.AttrsAsObjectValue(res.CoreConfigSchema().ImpliedType())
+				if err != nil {
+					t.Fatal(err)
+				}
+				config = terraform.NewResourceConfigRaw(map[string]interface{}{"name": "table", "fib": fib == "true", "comment": "new"})
+				if diff, err = res.Diff(context.Background(), state, config, client); err != nil {
+					t.Fatal(err)
+				}
+				if state, diags = res.Apply(context.Background(), state, diff, client); diags.HasError() {
+					t.Fatal(diags)
+				}
+				if router.setCount() != 1 || state.Attributes["fib"] != fib {
+					t.Errorf("fib is %s in the state after %d updates, want %s after one", state.Attributes["fib"], router.setCount(), fib)
 				}
 			})
 		}
