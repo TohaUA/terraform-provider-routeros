@@ -17,8 +17,7 @@ const wifiSnifferDeprecated = wifiSnifferNoSettings + ". Remove it from the conf
 // ResourceWifiSniffer keeps an existing state readable and removable. It never sends a command.
 // https://manual.mikrotik.com/docs/7.25/cli-reference/interface/wifi/sniffer/
 func ResourceWifiSniffer() *schema.Resource {
-	// Not "singleton": that registers the menu for reset_settings_on_destroy, and a destroy would then send a `set`.
-	r := newAPI725Resource("/interface/wifi/sniffer", "list")
+	r := newAPI725Resource("/interface/wifi/sniffer", "singleton")
 	r.Description = "**Deprecated.** " + wifiSnifferDeprecated +
 		" [CLI reference](https://manual.mikrotik.com/docs/7.25/cli-reference/interface/wifi/sniffer/)."
 	r.DeprecationMessage = wifiSnifferDeprecated

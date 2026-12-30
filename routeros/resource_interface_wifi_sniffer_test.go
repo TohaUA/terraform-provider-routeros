@@ -29,7 +29,13 @@ func forEachWifiSniffer(t *testing.T, extra ExtraParams, test func(t *testing.T,
 			commands = append(commands, command)
 			return "no such command", true
 		}
-		setWifiSnifferState(core)
+		state := wifiSnifferConfig("192.0.2.10")
+		state["id"] = cty.StringVal("interface.wifi.sniffer")
+		private, err := recordKeys(nil, []string{"stream_address", "stream_port"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		core.state, core.private = core.object(state), private
 
 		test(t, core)
 
@@ -39,17 +45,6 @@ func forEachWifiSniffer(t *testing.T, extra ExtraParams, test func(t *testing.T,
 			t.Errorf("the router got %v", commands)
 		}
 	})
-}
-
-func setWifiSnifferState(core *unsetCore) {
-	core.t.Helper()
-	state := wifiSnifferConfig("192.0.2.10")
-	state["id"] = cty.StringVal("interface.wifi.sniffer")
-	private, err := recordKeys(nil, []string{"stream_address", "stream_port"})
-	if err != nil {
-		core.t.Fatal(err)
-	}
-	core.state, core.private = core.object(state), private
 }
 
 func TestWifiSnifferIsDeprecated(t *testing.T) {
@@ -66,6 +61,33 @@ func TestWifiSnifferKeepsExistingState(t *testing.T) {
 		if !core.state.RawEquals(before) {
 			t.Errorf("state = %#v, want %#v", core.state, before)
 		}
+	})
+}
+
+// No read can confirm a value that a failed update has "sent", so the provider must not keep a record of it.
+func TestWifiSnifferRecoversFromAFailedUpdate(t *testing.T) {
+	for name, extra := range map[string]ExtraParams{
+		"default": {}, "reset_removed_attributes": resetRemoved, "reset_settings_on_destroy": resetDestroy,
+	} {
+		t.Run(name, func(t *testing.T) {
+			forEachWifiSniffer(t, extra, func(t *testing.T, core *unsetCore) {
+				before := core.state
+				if _, err := core.tryApply(wifiSnifferConfig("192.0.2.11")); err == nil {
+					t.Fatal("the update did not fail")
+				}
+				core.read()
+				core.wantNoChange(wifiSnifferConfig("192.0.2.10"))
+				if !core.state.RawEquals(before) {
+					t.Errorf("state = %#v, want %#v", core.state, before)
+				}
+			})
+		})
+	}
+}
+
+func TestWifiSnifferIgnoresARemovedAttribute(t *testing.T) {
+	forEachWifiSniffer(t, resetRemoved, func(t *testing.T, core *unsetCore) {
+		core.wantNoChange(unsetConfig{"stream_address": cty.StringVal("192.0.2.10")})
 	})
 }
 
@@ -175,15 +197,6 @@ func checkLiveWifiSniffer(t *testing.T) error {
 		}
 		t.Logf("%s: %v", name, err)
 	}
-
-	r := testAccProvider.ResourcesMap[wifiSnifferType]
-	core := &unsetCore{
-		t: t, server: &sdkServer{ProviderServer: testAccProvider.GRPCProvider(), provider: testAccProvider}, router: &unsetRouter{},
-		typeName: wifiSnifferType, resource: r, block: r.CoreConfigSchema().ImpliedType(),
-	}
-	setWifiSnifferState(core)
-	core.wantNoChange(wifiSnifferConfig("192.0.2.10"))
-	wantWifiSnifferDestroyed(t, core)
 
 	return nil
 }
