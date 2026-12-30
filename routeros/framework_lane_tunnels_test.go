@@ -348,10 +348,216 @@ resource "routeros_ppp_profile" "test" {
 		importOf: "routeros_ppp_profile.test", importID: "name=profile-upgrade",
 		change: [2]string{`"192.0.2.53", `, ""},
 	},
+	{
+		name: "routeros_interface_l2tp_client",
+		config: `
+resource "routeros_interface_l2tp_client" "test" {
+  name                    = "l2tp-upgrade"
+  connect_to              = "192.0.2.10"
+  user                    = "upgrade"
+  password                = "tf-upgrade"
+  password_wo_version     = 1
+  use_ipsec               = true
+  ipsec_secret            = "tf-upgrade-ipsec"
+  ipsec_secret_wo_version = 1
+  allow                   = ["mschap2"]
+  add_default_route       = false
+  comment                 = ""
+  disabled                = false
+}
+`,
+		importOf: "routeros_interface_l2tp_client.test", importID: "name=l2tp-upgrade",
+		change:        [2]string{`"upgrade"`, `"changed"`},
+		importUpdates: []string{"comment", "ipsec_secret_wo_version", "password_wo_version"},
+	},
+	{
+		name: "routeros_interface_l2tp_server",
+		config: `
+resource "routeros_interface_l2tp_server" "test" {
+  enabled                 = false
+  authentication          = ["mschap2"]
+  max_mtu                 = 1400
+  use_ipsec               = false
+  ipsec_secret            = "tf-upgrade"
+  ipsec_secret_wo_version = 1
+}
+`,
+		importOf: "routeros_interface_l2tp_server.test", importID: ".",
+		change:        [2]string{"= 1400", "= 1412"},
+		importUpdates: []string{"ipsec_secret_wo_version"},
+	},
+	{
+		name: "routeros_interface_sstp_client",
+		config: `
+resource "routeros_interface_sstp_client" "test" {
+  name                = "sstp-upgrade"
+  connect_to          = "192.0.2.10"
+  user                = "upgrade"
+  password            = "tf-upgrade"
+  password_wo_version = 1
+  authentication      = ["mschap2"]
+  tls_version         = "only-1.2"
+  comment             = ""
+  disabled            = false
+}
+`,
+		importOf: "routeros_interface_sstp_client.test", importID: "name=sstp-upgrade",
+		change:        [2]string{`"upgrade"`, `"changed"`},
+		importUpdates: []string{"comment", "password_wo_version"},
+	},
+	{
+		name: "routeros_interface_sstp_server",
+		config: `
+resource "routeros_interface_sstp_server" "test" {
+  enabled        = false
+  port           = 4443
+  authentication = ["mschap2"]
+  tls_version    = "only-1.2"
+}
+`,
+		importOf: "routeros_interface_sstp_server.test", importID: ".",
+		change: [2]string{"= 4443", "= 4444"},
+	},
+	{
+		name: "routeros_interface_ovpn_client",
+		config: `
+resource "routeros_interface_ovpn_client" "test" {
+  name                = "ovpn-upgrade"
+  connect_to          = "192.0.2.10"
+  user                = "upgrade"
+  password            = "tf-upgrade"
+  password_wo_version = 1
+  auth                = "sha256"
+  cipher              = "aes256-cbc"
+  tls_version         = "only-1.2"
+  comment             = ""
+  disabled            = false
+}
+`,
+		importOf: "routeros_interface_ovpn_client.test", importID: "name=ovpn-upgrade",
+		change:        [2]string{`"sha256"`, `"sha512"`},
+		importUpdates: []string{"comment", "password_wo_version"},
+	},
+	{
+		name: "routeros_interface_ovpn_server",
+		config: `
+resource "routeros_interface_ovpn_server" "test" {
+  name     = "ovpn-in-upgrade"
+  user     = "upgrade"
+  comment  = ""
+  disabled = false
+}
+`,
+		importOf: "routeros_interface_ovpn_server.test", importID: "name=ovpn-in-upgrade",
+		change: [2]string{`"upgrade"`, `"changed"`},
+	},
+	{
+		name: "routeros_interface_pppoe_server_service",
+		config: `
+resource "routeros_interface_pppoe_server_service" "test" {
+  interface             = "ether4"
+  service_name          = ""
+  authentication        = ["mschap2", "chap"]
+  keepalive_timeout     = "0"
+  max_sessions          = "0"
+  pppoe_over_vlan_range = "100-115, 7-7"
+  comment               = ""
+  disabled              = true
+}
+`,
+		importOf: "routeros_interface_pppoe_server_service.test", importID: "interface=ether4",
+		change: [2]string{`"100-115, 7-7"`, `"100-115, 8-8"`},
+	},
+	{
+		// RouterOS prints the public key of the private key, so they have to be a pair.
+		name: "routeros_interface_wireguard_peer",
+		config: `
+resource "routeros_interface_wireguard_peer" "test" {
+  interface                = "wg1"
+  name                     = "peer-upgrade"
+  public_key               = "+KlTWi0v9gXo4UTVT071xiMTogVduyH93T/ZwpnrAV0="
+  private_key              = "dwdtCnMYpX08FsFyUbJmRd9ML5LrwJkqwXf7pR25LCo="
+  private_key_wo_version   = 1
+  preshared_key            = "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA="
+  preshared_key_wo_version = 1
+  allowed_address          = ["192.0.2.0/30", "192.0.2.8/30"]
+  endpoint_address         = "192.0.2.10"
+  endpoint_port            = "13231"
+  client_keepalive         = "85s"
+  persistent_keepalive     = "25s"
+  comment                  = ""
+  disabled                 = false
+}
+`,
+		importOf: "routeros_interface_wireguard_peer.test", importID: "name=peer-upgrade",
+		change:        [2]string{`, "192.0.2.8/30"`, ""},
+		importUpdates: []string{"comment", "preshared_key_wo_version", "private_key_wo_version"},
+	},
+	{
+		name: "routeros_interface_wireguard_peer",
+		config: `
+resource "routeros_interface_wireguard_peer" "minimal" {
+  interface       = "wg1"
+  name            = "peer-upgrade-min"
+  public_key      = "QxC+CTcrDdU5+ny0+2ChUH3NegTrwoVCv53TllI5T0I="
+  allowed_address = ["192.0.2.12/30"]
+}
+`,
+		importOf: "routeros_interface_wireguard_peer.minimal", importID: "name=peer-upgrade-min",
+	},
+	{
+		name: "routeros_interface_lte_apn",
+		config: `
+resource "routeros_interface_lte_apn" "test" {
+  name                = "apn-upgrade"
+  apn                 = "internet"
+  authentication      = "pap"
+  user                = "upgrade"
+  password            = "tf-upgrade"
+  password_wo_version = 1
+  comment             = ""
+}
+`,
+		importOf: "routeros_interface_lte_apn.test", importID: "name=apn-upgrade",
+		change:        [2]string{`"internet"`, `"changed"`},
+		importUpdates: []string{"comment", "password_wo_version"},
+	},
+	{
+		name: "routeros_interface_lte_settings",
+		config: `
+resource "routeros_interface_lte_settings" "test" {
+  mode                = "auto"
+  esim_channel        = "auto"
+  link_recovery_timer = 120
+}
+`,
+		importOf: "routeros_interface_lte_settings.test", importID: ".",
+		change: [2]string{"= 120", "= 180"},
+	},
+	{
+		name: "routeros_wireguard_keys",
+		config: `
+resource "routeros_wireguard_keys" "test" {
+  number = 2
+}
+`,
+	},
 }
 
 func TestAccUpgradeTunnels(t *testing.T) { testUpgrades(t, tunnelsUpgrades) }
 
 func TestLaneTunnelsIsCovered(t *testing.T) {
-	testLaneIsCovered(t, frameworkLaneTunnels, tunnelsUpgrades, nil)
+	noZerotier := "a CHR has no menu /zerotier"
+	noW60g := "a CHR has no menu /interface/w60g"
+	testLaneIsCovered(t, frameworkLaneTunnels, tunnelsUpgrades, map[string]string{
+		"routeros_interface_lte":          "a CHR has the menu, but no modem in it",
+		"routeros_interface_pwr_line":     "a CHR has no menu /interface/pwr-line",
+		"routeros_interface_w60g":         noW60g,
+		"routeros_interface_w60g_station": noW60g,
+		"routeros_zerotier":               noZerotier,
+		"routeros_zerotier_controller":    noZerotier,
+		"routeros_zerotier_interface":     noZerotier,
+		"routeros_wireguard_keys import":  "it has no import",
+		"routeros_wireguard_keys change":  "a change of its only argument makes new keys",
+	})
 }

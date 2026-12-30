@@ -283,6 +283,7 @@ func TestAccInterfacePPPoEServerService_basic(t *testing.T) {
 					resource.TestCheckResourceAttr(testPPPoEServerService, "authentication.#", "4"),
 				),
 			},
+			{Config: testAccPPPoEServerServiceConfig("")}, // reads what the router prints for the absent arguments
 			{ResourceName: testPPPoEServerService, ImportState: true, ImportStateVerify: true},
 			{
 				Config:           testAccPPPoEServerServiceConfig(full),

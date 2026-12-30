@@ -81,8 +81,11 @@ resource "routeros_interface_wireguard_peer" "whitespace" {
 				PreCheck: func() { testSetTransportEnv(t, transport) }, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				CheckDestroy: testCheckResourceDestroy("/interface/wireguard/peers", "routeros_interface_wireguard_peer"),
 				Steps: []resource.TestStep{
+					// The state has the key as it is configured until the next refresh.
+					{Config: config(" \t" + wireguard7252Key + "\n")},
 					{Config: config(" \t" + wireguard7252Key + "\n"), Check: resource.TestCheckResourceAttr(address, "public_key", wireguard7252Key)},
 					{Config: config(" \t" + wireguard7252Key + "\n"), PlanOnly: true, ExpectNonEmptyPlan: false},
+					{Config: config(" " + next + " ")},
 					{Config: config(" " + next + " "), Check: resource.TestCheckResourceAttr(address, "public_key", next)},
 					{Config: config(next), PlanOnly: true, ExpectNonEmptyPlan: false},
 					{ResourceName: address, ImportState: true, ImportStateVerify: true},
