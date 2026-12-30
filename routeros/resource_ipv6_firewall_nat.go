@@ -181,8 +181,9 @@ func ResourceIPv6FirewallNat() *schema.Resource {
 			ValidateFunc: validation.IntBetween(0, 63),
 		},
 		"invalid": {
-			Type:     schema.TypeBool,
-			Computed: true,
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: ipv6FirewallRuleInterfaces,
 		},
 		"ipsec_policy": {
 			Type:        schema.TypeString,

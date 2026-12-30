@@ -34,7 +34,7 @@ func ResourceRoutingTable() *schema.Resource {
 			ForceNew:    true,
 			Description: "fib parameter should be specified if the routing table is intended to push routes to the FIB.",
 		},
-		KeyInvalid: PropInvalidRo,
+		KeyInvalid: computedWhen(PropInvalidRo, KeyDisabled),
 		"name": {
 			Type:        schema.TypeString,
 			Optional:    true,

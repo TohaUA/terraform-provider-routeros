@@ -55,7 +55,7 @@ func ResourceRoutingRule() *schema.Resource {
 				"place. When `false`, a changed order on the router is not detected. In a chain of rules, moving one rule " +
 				"can leave an earlier one behind it. The next plan shows this, so repeat the apply until the plan is empty.",
 		},
-		KeyInactive: PropInactiveRo,
+		KeyInactive: computedWhen(PropInactiveRo, KeyDisabled),
 		"interface": {
 			Type:        schema.TypeString,
 			Optional:    true,

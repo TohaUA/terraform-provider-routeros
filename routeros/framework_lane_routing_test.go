@@ -453,6 +453,17 @@ resource "routeros_ipv6_dhcp_client" "disabled" {
 }
 `,
 		change: [2]string{"disabled  = false", "disabled  = true"},
+	}, {
+		// The DUID follows this argument.
+		name: "routeros_ipv6_dhcp_client",
+		config: `
+resource "routeros_ipv6_dhcp_client" "duid" {
+  interface          = "ether2"
+  request            = ["address"]
+  use_interface_duid = false
+}
+`,
+		change: [2]string{"use_interface_duid = false", "use_interface_duid = true"},
 	},
 	{
 		name: "routeros_ipv6_dhcp_client",

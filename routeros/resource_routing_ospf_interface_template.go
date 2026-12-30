@@ -105,7 +105,7 @@ func ResourceRoutingOspfInterfaceTemplate() *schema.Resource {
 			ValidateFunc:     ValidationTime,
 			DiffSuppressFunc: TimeEqual,
 		},
-		KeyInactive: PropInactiveRo,
+		KeyInactive: computedWhen(PropInactiveRo, KeyDisabled),
 		"interfaces": {
 			Type:        schema.TypeSet,
 			Optional:    true,

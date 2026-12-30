@@ -115,8 +115,9 @@ func ResourceRoutingBgpConnection() *schema.Resource {
 				"keepalive messages.",
 		},
 		"inactive": {
-			Type:     schema.TypeBool,
-			Computed: true,
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{KeyDisabled},
 		},
 		"input": {
 			Type:        schema.TypeList,
