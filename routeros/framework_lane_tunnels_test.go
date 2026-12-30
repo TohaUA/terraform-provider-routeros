@@ -577,9 +577,12 @@ var tunnelsFollowers = []struct {
 	{"routeros_interface_vrrp", "interface", cty.StringVal("ether1"), cty.StringVal("ether2"), []string{"mtu"}},
 	{"routeros_interface_vxlan", "loop_protect", cty.StringVal("off"), cty.StringVal("on"), []string{"loop_protect_status"}},
 	{"routeros_interface_pwr_line", "loop_protect", cty.StringVal("off"), cty.StringVal("on"), []string{"loop_protect_status"}},
+	{"routeros_interface_lte_settings", "external_antenna", cty.StringVal("a"), cty.StringVal("b"), []string{"external_antenna_selected"}},
 	{"routeros_interface_wireguard_peer", "endpoint_address", cty.StringVal("192.0.2.10"), cty.StringVal("192.0.2.11"), []string{"current_endpoint_address", "current_endpoint_port"}},
+	{"routeros_interface_wireguard_peer", "endpoint_port", cty.StringVal("13231"), cty.StringVal("13232"), []string{"current_endpoint_address", "current_endpoint_port"}},
 	{"routeros_zerotier", "identity", cty.StringVal("a"), cty.StringVal("b"), []string{"identity_public"}},
-	{"routeros_zerotier_interface", "network", cty.StringVal("1234567812345678"), cty.StringVal("1234567812345679"), []string{"mac_address", "network_name", "status", "type"}},
+	{"routeros_zerotier_interface", "network", cty.StringVal("1234567812345678"), cty.StringVal("1234567812345679"), []string{"mac_address", "mtu", "network_name", "status", "type"}},
+	{"routeros_zerotier_interface", "instance", cty.StringVal("a"), cty.StringVal("b"), []string{"mac_address", "status"}},
 	{"routeros_interface_vxlan", "hw", cty.False, cty.True, []string{"hw_offloaded"}},
 }
 

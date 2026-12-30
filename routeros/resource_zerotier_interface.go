@@ -74,8 +74,8 @@ func ResourceZerotierInterface() *schema.Resource {
 			Required:    true,
 			Description: "The ZeroTier instance name.",
 		},
-		KeyMacAddress: computedWhen(PropMacAddressRo, "network"),
-		KeyMtu:        PropL2MtuRo,
+		KeyMacAddress: computedWhen(PropMacAddressRo, "instance", "network"),
+		KeyMtu:        computedWhen(PropL2MtuRo, "network"),
 		KeyName:       PropName("Name of the ZeroTier interface."),
 		"network": {
 			Type:        schema.TypeString,
@@ -92,7 +92,7 @@ func ResourceZerotierInterface() *schema.Resource {
 		"status": {
 			Type:         schema.TypeString,
 			Computed:     true,
-			ComputedWhen: []string{"network"},
+			ComputedWhen: []string{"instance", "network"},
 			Description:  "The status of the ZeroTier connection.",
 		},
 		"type": {
