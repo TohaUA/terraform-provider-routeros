@@ -1,3 +1,23 @@
+## [2.24.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.23.0...v2.24.0) (2026-12-30)
+
+### Features
+
+* **pppoe:** add a resource for the PPPoE server ([#208](https://github.com/TohaUA/terraform-provider-routeros/issues/208)) ([5672997](https://github.com/TohaUA/terraform-provider-routeros/commit/5672997b5f6aed298e8718db97d5555567266289)), closes [#192](https://github.com/TohaUA/terraform-provider-routeros/issues/192)
+
+### Bug Fixes
+
+* accept the values that RouterOS has, refuse those it does not have ([#206](https://github.com/TohaUA/terraform-provider-routeros/issues/206)) ([80ff713](https://github.com/TohaUA/terraform-provider-routeros/commit/80ff713da437aad67d1ac251bdb108f2c835d74e)), closes [#187](https://github.com/TohaUA/terraform-provider-routeros/issues/187)
+* **bgp:** do not send keepalive-time=3m on its own ([#197](https://github.com/TohaUA/terraform-provider-routeros/issues/197)) ([0c7e8a2](https://github.com/TohaUA/terraform-provider-routeros/commit/0c7e8a23952783960bb8fc2ba9328777db5c9b1d)), closes [#193](https://github.com/TohaUA/terraform-provider-routeros/issues/193)
+* **bridge:** retry a bridge port when RouterOS briefly refuses the MLD name ([#209](https://github.com/TohaUA/terraform-provider-routeros/issues/209)) ([76148a4](https://github.com/TohaUA/terraform-provider-routeros/commit/76148a471e6f75c42286e5d77f0bb312e8d77134)), closes [#98](https://github.com/TohaUA/terraform-provider-routeros/issues/98)
+* **import:** accept any ID for wireless CAP and neighbor discovery settings ([#203](https://github.com/TohaUA/terraform-provider-routeros/issues/203)) ([f3486d6](https://github.com/TohaUA/terraform-provider-routeros/commit/f3486d6577fa8eab29e7203ab4e904b3abe8b7d6)), closes [#194](https://github.com/TohaUA/terraform-provider-routeros/issues/194)
+* **ipv6:** read mangle and nat in the firewall data source ([#202](https://github.com/TohaUA/terraform-provider-routeros/issues/202)) ([5901839](https://github.com/TohaUA/terraform-provider-routeros/commit/59018391f6e3e7ce385a71eb1a5e390c5b144cb2)), closes [#189](https://github.com/TohaUA/terraform-provider-routeros/issues/189)
+* read addresses, times and algorithms as text ([#200](https://github.com/TohaUA/terraform-provider-routeros/issues/200)) ([828206f](https://github.com/TohaUA/terraform-provider-routeros/commit/828206f1cea597983e6ebe87841af6046dc793a5)), closes [#188](https://github.com/TohaUA/terraform-provider-routeros/issues/188)
+* replace arguments under names that RouterOS does not have ([#207](https://github.com/TohaUA/terraform-provider-routeros/issues/207)) ([d52d171](https://github.com/TohaUA/terraform-provider-routeros/commit/d52d17119aab053ee5e2dfcf4aada791d14df65d)), closes [#186](https://github.com/TohaUA/terraform-provider-routeros/issues/186)
+* send three arguments under the names that RouterOS has ([#205](https://github.com/TohaUA/terraform-provider-routeros/issues/205)) ([0afef02](https://github.com/TohaUA/terraform-provider-routeros/commit/0afef025a60b35a1fc272a985a7451f812a2b0ad)), closes [#186](https://github.com/TohaUA/terraform-provider-routeros/issues/186)
+* **wifi:** deprecate routeros_interface_wifi_sniffer, which cannot work ([#195](https://github.com/TohaUA/terraform-provider-routeros/issues/195)) ([016f824](https://github.com/TohaUA/terraform-provider-routeros/commit/016f8247d9c211300afdfb71497293a213a76475)), closes [#191](https://github.com/TohaUA/terraform-provider-routeros/issues/191)
+* **wifi:** write a complete QR code for WPA2-EAP ([#198](https://github.com/TohaUA/terraform-provider-routeros/issues/198)) ([4f0d85a](https://github.com/TohaUA/terraform-provider-routeros/commit/4f0d85ad76890231dcb34f15f6c02a19925a63f1)), closes [#190](https://github.com/TohaUA/terraform-provider-routeros/issues/190)
+* **zerotier:** mark the identity as sensitive ([#199](https://github.com/TohaUA/terraform-provider-routeros/issues/199)) ([7529b3d](https://github.com/TohaUA/terraform-provider-routeros/commit/7529b3d84098bd9b02f48fa18e1351753a7f4e99)), closes [#185](https://github.com/TohaUA/terraform-provider-routeros/issues/185)
+
 ## [2.23.0](https://github.com/TohaUA/terraform-provider-routeros/compare/v2.22.0...v2.23.0) (2026-12-30)
 
 ### Features
