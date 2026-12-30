@@ -88,7 +88,9 @@ resource "routeros_wifi_cap" "test" {
 		name: "routeros_wifi_capsman",
 		config: `
 resource "routeros_wifi_capsman" "test" {
-  enabled                  = false
+  enabled                  = true
+  ca_certificate           = "auto"
+  certificate              = "none"
   interfaces               = ["bridge"]
   package_path             = ""
   require_peer_certificate = false
@@ -96,7 +98,7 @@ resource "routeros_wifi_capsman" "test" {
 }
 `,
 		importOf: "routeros_wifi_capsman.test", importID: ".",
-		change: [2]string{`"none"`, `"suggest-same-version"`},
+		change: [2]string{`certificate              = "none"`, `certificate              = "auto"`},
 	},
 	{
 		name: "routeros_wifi_channel",
@@ -359,6 +361,7 @@ func TestAccUpgradeWifi(t *testing.T) {
 		return
 	}
 	// A destroy leaves the settings of the CAP, and TestAccWifi7CAP needs the router without them.
+	testSetTransportEnv(t, "REST")
 	clean := MikrotikItem{"caps-man-addresses": "", "discovery-interfaces": "", "!slaves-datapath": ""}
 	if err := configureTestAccClient(t).SendRequest(crudPost, &URL{Path: "/interface/wifi/cap/set"}, clean, nil); err != nil {
 		t.Error(err)
@@ -446,6 +449,43 @@ func TestWifiRadioSettingsMoveOffline(t *testing.T) {
 		}
 		testMoveOffline(t, "routeros_interface_wifi_radio_settings", transport, map[string]MikrotikItem{"*1": {}},
 			MikrotikItem{"external-antenna": "false", "wifi-band": ""}, settings(false), settings(true))
+	}
+}
+
+// followers are read-only attributes that the router changes in an update from before to after.
+var followers = []struct {
+	typeName, attribute string
+	before, after       map[string]cty.Value
+}{
+	{"routeros_wifi_cap", "requested_certificate", map[string]cty.Value{"certificate": cty.StringVal("none")}, map[string]cty.Value{"certificate": cty.StringVal("request")}},
+	{"routeros_wifi_capsman", "generated_ca_certificate", map[string]cty.Value{"ca_certificate": cty.StringVal("none")}, map[string]cty.Value{"ca_certificate": cty.StringVal("auto")}},
+	{"routeros_wifi_capsman", "generated_certificate", map[string]cty.Value{"certificate": cty.StringVal("none")}, map[string]cty.Value{"certificate": cty.StringVal("auto")}},
+}
+
+func TestWifiCertificatesFollowAnUpdate(t *testing.T) {
+	testClearProviderEnv(t)
+	for _, tc := range followers {
+		for _, transport := range testNames {
+			t.Run(tc.typeName+"/"+tc.attribute+"/"+transport, func(t *testing.T) {
+				l := newLife(t, tc.typeName, transport, true)
+				update := func(arguments map[string]cty.Value, printed string) {
+					t.Helper()
+					l.router.always = MikrotikItem{SnakeToKebab(tc.attribute): printed}
+					_, planned, private, err := l.plan(l.config(arguments))
+					if err == nil {
+						err = l.apply(planned, private, l.config(arguments))
+					}
+					if err != nil {
+						t.Fatal(err)
+					}
+					if got := l.state.GetAttr(tc.attribute); !got.RawEquals(cty.StringVal(printed)) {
+						t.Errorf("the state has %#v, and the router %q", got, printed)
+					}
+				}
+				update(tc.before, "old")
+				update(tc.after, "new")
+			})
+		}
 	}
 }
 
