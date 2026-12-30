@@ -35,7 +35,14 @@ resource "routeros_file" "test" {
 `
 
 var systemUpgrades = []upgradeCase{
-	systemRead("routeros_system_script_environment", "", "data.routeros_system_script_environment.test.data"),
+	systemRead("routeros_system_script_environment", "  depends_on = [routeros_system_script.test]",
+		`[for v in data.routeros_system_script_environment.test.data : v if v.name == "upgradeFixture"]`, `
+resource "routeros_system_script" "test" {
+  name           = "upgrade-environment"
+  source         = ":global upgradeFixture \"upgrade\""
+  launch_trigger = "1"
+}
+`),
 	systemRead("routeros_interface_wifi_radios", "", "data.routeros_interface_wifi_radios.test.data"),
 	systemRead("routeros_interface_wifi_monitor", `  arguments = { numbers = routeros_wifi.test.id }`,
 		"data.routeros_interface_wifi_monitor.test.data", `
@@ -107,7 +114,7 @@ resource "routeros_ip_dhcp_server_lease" "test" {
   nat {}
   rules {
     filter = { comment = routeros_ip_firewall_filter.test.comment }
-  }`, "data.routeros_ip_firewall.test.rules", `
+  }`, "data.routeros_ip_firewall.test", `
 resource "routeros_ip_firewall_filter" "test" {
   chain    = "forward"
   action   = "accept"
@@ -126,12 +133,19 @@ resource "routeros_ip_route" "test" {
 }
 `),
 	systemRead("routeros_ip_services", "", "[for s in data.routeros_ip_services.test.services : [s.name, s.port, s.disabled]]"),
-	systemRead("routeros_ipv6_addresses", "", "data.routeros_ipv6_addresses.test.addresses"),
+	systemRead("routeros_ipv6_addresses", "  filter = { address = routeros_ipv6_address.test.address }",
+		"data.routeros_ipv6_addresses.test.addresses", `
+resource "routeros_ipv6_address" "test" {
+  address   = "2001:db8:72::1/64"
+  interface = "bridge"
+  advertise = false
+}
+`),
 	systemRead("routeros_ipv6_firewall", `  mangle {
     filter = { comment = routeros_ipv6_firewall_mangle.test.comment }
   }
   nat {}
-  rules {}`, "[data.routeros_ipv6_firewall.test.mangle, data.routeros_ipv6_firewall.test.nat]", `
+  rules {}`, "data.routeros_ipv6_firewall.test", `
 resource "routeros_ipv6_firewall_mangle" "test" {
   chain           = "prerouting"
   action          = "mark-packet"
@@ -408,7 +422,6 @@ resource "routeros_system_user_sshkeys" "test" {
   comment = "upgrade"
 }
 `,
-		change: [2]string{`comment = "upgrade"`, `comment = "changed"`},
 	},
 	{
 		name: "routeros_system_user_aaa",
@@ -598,7 +611,63 @@ func TestLaneSystemIsCovered(t *testing.T) {
 		"routeros_container_envs": noContainers, "routeros_container_mounts": noContainers,
 		"routeros_mac_bootstrap":              "it needs a layer-2 segment, which only the layer-2 job has: see TestAccMacBootstrap",
 		"routeros_system_certificate_acme":    "it needs an ACME server that can reach the router",
+		"routeros_system_user_sshkeys change": "the menu has no set command, so an update fails in v2.24.0 too",
 		"routeros_system_user_sshkeys import": "the router does not show the key, so v2.24.0 replaces the object after its import",
+	})
+}
+
+// Only a script with a launch_trigger runs in an update.
+func TestScriptRunIsInThePlan(t *testing.T) {
+	forEachUnsetTransport(t, "routeros_system_script", func(t *testing.T, core *unsetCore) {
+		core.router.always = MikrotikItem{"run-count": "3", "last-started": "2026-12-30 10:00:00"}
+		config := func(comment, trigger string) unsetConfig {
+			c := unsetConfig{"name": cty.StringVal("a"), "source": cty.StringVal("b"), "comment": cty.StringVal(comment)}
+			if trigger != "" {
+				c["launch_trigger"] = cty.StringVal(trigger)
+			}
+			return c
+		}
+		for _, tc := range []struct {
+			name          string
+			before, after unsetConfig
+			runs          bool
+		}{
+			{"no trigger", config("a", ""), config("b", ""), false},
+			{"trigger removed", config("a", "1"), config("a", ""), false},
+			{"trigger changed", config("a", "1"), config("a", "2"), true},
+			{"comment changed", config("a", "1"), config("b", "1"), true},
+			{"nothing changed", config("a", "1"), config("a", "1"), false},
+		} {
+			if _, err := core.tryApply(tc.before); err != nil {
+				t.Fatal(err)
+			}
+			planned, _ := core.plan(tc.after)
+			for _, name := range []string{"last_started", "run_count"} {
+				if known := planned.GetAttr(name).IsKnown(); known == tc.runs {
+					t.Errorf("%s: %s is known in the plan: %t", tc.name, name, known)
+				}
+			}
+		}
+	})
+}
+
+// An imported clock has no applied time. It stays so after an update of another attribute, and the first configured time is
+// not written.
+func TestImportedClockKeepsItsTimeAfterAnUpdate(t *testing.T) {
+	forEachUnsetTransport(t, "routeros_system_clock", func(t *testing.T, core *unsetCore) {
+		core.router.rows = map[string]MikrotikItem{"*1": {"time-zone-name": "UTC", "date": "2026-12-30", "time": "10:00:00"}}
+		core.upgradeState(map[string]any{"id": "system.clock", "time_zone_name": "UTC"})
+		zone := unsetConfig{"time_zone_name": cty.StringVal("Etc/GMT-1")}
+		core.apply(zone)
+		zone["time"] = cty.StringVal("12:00:00")
+		core.apply(zone)
+		for _, sent := range core.router.sets {
+			if value, ok := sent["time"]; ok {
+				t.Errorf("the time %s was written", value)
+			}
+		}
+		core.wantText("time", "12:00:00")
+		core.wantNoChange(zone)
 	})
 }
 
