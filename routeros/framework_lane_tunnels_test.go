@@ -491,9 +491,12 @@ resource "routeros_interface_wireguard_peer" "minimal" {
   name            = "peer-upgrade-min"
   public_key      = "QxC+CTcrDdU5+ny0+2ChUH3NegTrwoVCv53TllI5T0I="
   allowed_address = ["192.0.2.12/30"]
+  endpoint_address = "192.0.2.10"
+  endpoint_port = "13231"
 }
 `,
 		importOf: "routeros_interface_wireguard_peer.minimal", importID: "name=peer-upgrade-min",
+		change: [2]string{`"192.0.2.10"`, `"192.0.2.11"`},
 	},
 	{
 		name: "routeros_interface_lte_apn",
@@ -538,18 +541,16 @@ func TestAccUpgradeTunnels(t *testing.T) { testUpgrades(t, tunnelsUpgrades) }
 
 func TestLaneTunnelsIsCovered(t *testing.T) {
 	noZerotier := "a CHR has no menu /zerotier"
-	noW60g := "a CHR has no menu /interface/w60g"
 	testLaneIsCovered(t, frameworkLaneTunnels, tunnelsUpgrades, map[string]string{
-		"routeros_interface_lte":          "a CHR has the menu, but no modem in it",
-		"routeros_interface_pwr_line":     "a CHR has no menu /interface/pwr-line",
-		"routeros_interface_w60g":         noW60g,
-		"routeros_interface_w60g_station": noW60g,
-		"routeros_zerotier":               noZerotier,
-		"routeros_zerotier_controller":    noZerotier,
-		"routeros_zerotier_interface":     noZerotier,
-		"routeros_wireguard_keys import":  "it has no import",
-		"routeros_wireguard_keys change":  "a change of its only argument makes new keys",
-		"routeros_interface_veth":         "a CHR has no menu /interface/veth",
+		"routeros_interface_lte_run_modem_update": "it would update the firmware of a modem",
+		"routeros_interface_pwr_line":             "a CHR has no menu /interface/pwr-line",
+		"routeros_interface_w60g_station":         "a CHR has no menu /interface/w60g",
+		"routeros_zerotier":                       noZerotier,
+		"routeros_zerotier_controller":            noZerotier,
+		"routeros_zerotier_interface":             noZerotier,
+		"routeros_wireguard_keys import":          "it has no import",
+		"routeros_wireguard_keys change":          "a change of its only argument makes new keys",
+		"routeros_interface_veth":                 "a CHR has no menu /interface/veth",
 	})
 }
 
@@ -571,6 +572,10 @@ var tunnelsFollowers = []struct {
 	{"routeros_interface_macvlan", "interface", cty.StringVal("ether1"), cty.StringVal("ether2"), []string{"l2mtu"}},
 	{"routeros_interface_vrrp", "vrid", cty.NumberIntVal(91), cty.NumberIntVal(92), []string{"mac_address"}},
 	{"routeros_interface_vxlan", "loop_protect", cty.StringVal("off"), cty.StringVal("on"), []string{"loop_protect_status"}},
+	{"routeros_interface_pwr_line", "loop_protect", cty.StringVal("off"), cty.StringVal("on"), []string{"loop_protect_status"}},
+	{"routeros_interface_wireguard_peer", "endpoint_address", cty.StringVal("192.0.2.10"), cty.StringVal("192.0.2.11"), []string{"current_endpoint_address", "current_endpoint_port"}},
+	{"routeros_zerotier", "identity", cty.StringVal("a"), cty.StringVal("b"), []string{"identity_public"}},
+	{"routeros_zerotier_interface", "network", cty.StringVal("1234567812345678"), cty.StringVal("1234567812345679"), []string{"mac_address", "network_name", "status", "type"}},
 }
 
 func TestTunnelsFollowers(t *testing.T) {
