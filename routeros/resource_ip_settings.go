@@ -1,6 +1,9 @@
 package routeros
 
 import (
+	"context"
+
+	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -140,10 +143,10 @@ func ResourceIpSettings() *schema.Resource {
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"route_cache": {
-			Type:     schema.TypeBool,
-			Optional: true,
-			Description: "RouterOS has no such property since version " +
-				"7.13, so it cannot be used.",
+			Type:             schema.TypeBool,
+			Optional:         true,
+			Deprecated:       refusedArgument(""),
+			Description:      "RouterOS has no such property since version 7.13, so it cannot be used: RouterOS refuses every create or update that sends it.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"rp_filter": {
@@ -195,7 +198,9 @@ func ResourceIpSettings() *schema.Resource {
 	return &schema.Resource{
 		CreateContext: DefaultSystemCreate(resSchema),
 		ReadContext:   DefaultSystemRead(resSchema),
-		UpdateContext: DefaultSystemUpdate(resSchema),
+		UpdateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+			return SystemResourceCreateUpdate(ctx, withoutRemoved(resSchema, d), d, m)
+		},
 		DeleteContext: DefaultSystemDelete(resSchema),
 
 		Importer: &schema.ResourceImporter{

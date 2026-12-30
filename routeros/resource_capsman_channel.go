@@ -99,14 +99,15 @@ func ResourceCapsManChannel() *schema.Resource {
 		"width": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "Channel Width in MHz.",
+			Deprecated:  "The RouterOS 7.25 reference does not have this property. Use control_channel_width instead.",
+			Description: "RouterOS 7.25 documents no such property for a CAPsMAN channel. Use `control_channel_width`.",
 		},
 	}
 
 	return &schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: DefaultUpdate(resSchema),
+		UpdateContext: updateWithoutRemoved(resSchema),
 		DeleteContext: DefaultDelete(resSchema),
 
 		Importer: &schema.ResourceImporter{

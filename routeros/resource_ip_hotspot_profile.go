@@ -74,10 +74,10 @@ func ResourceIpHotspotProfile() *schema.Resource {
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"https_redirect": {
-			Type:     schema.TypeBool,
-			Optional: true,
-			Description: "The RouterOS 7 HotSpot profile has no such " +
-				"property, so it cannot be used.",
+			Type:        schema.TypeBool,
+			Optional:    true,
+			Deprecated:  refusedArgument(""),
+			Description: "The RouterOS 7 HotSpot profile has no such property, so it cannot be used: RouterOS refuses every create or update that sends it.",
 		},
 		"login_by": {
 			Type:     schema.TypeSet,
@@ -228,7 +228,7 @@ func ResourceIpHotspotProfile() *schema.Resource {
 	return &schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: DefaultUpdate(resSchema),
+		UpdateContext: updateWithoutRemoved(resSchema),
 		DeleteContext: DefaultDelete(resSchema),
 
 		Importer: &schema.ResourceImporter{

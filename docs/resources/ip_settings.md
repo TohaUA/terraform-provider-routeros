@@ -34,7 +34,7 @@ The default values for certain RAM sizes:
   *  8192 for 256 MB,
   *  16384 for 512 MB or higher.
 The ARP cache stores ARP entries, and if some of these entries are incomplete, they can stay in the cache for an indefinite period of time. This will only happen if the number of entries in the cache is less than one-fourth of the maximum number allowed. The reason for this is to prevent the unnecessary running of the garbage-collector when the ARP table is not close to being full.
-- `route_cache` (Boolean) RouterOS has no such property since version 7.13, so it cannot be used.
+- `route_cache` (Boolean, Deprecated) RouterOS has no such property since version 7.13, so it cannot be used: RouterOS refuses every create or update that sends it.
 - `rp_filter` (String) Disables or enables source validation.
   *  no - No source validation.
   *  strict - Strict mode as defined in RFC3704 Strict Reverse Path. Each incoming packet is tested against the FIB and if the interface is not the best reverse path the packet check will fail. By default failed packets are discarded.

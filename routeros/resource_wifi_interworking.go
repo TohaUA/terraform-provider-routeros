@@ -67,7 +67,8 @@ func ResourceWifiInterworking() *schema.Resource {
 		"asra": {
 			Type:        schema.TypeBool,
 			Optional:    true,
-			Description: "RouterOS has no such property, so it cannot be used.",
+			Deprecated:  refusedArgument(""),
+			Description: "RouterOS has no such property, so it cannot be used: RouterOS refuses every create or update that sends it.",
 		},
 		"authentication_types": {
 			Type:        schema.TypeList,
@@ -228,7 +229,7 @@ func ResourceWifiInterworking() *schema.Resource {
 	return &schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: DefaultUpdate(resSchema),
+		UpdateContext: updateWithoutRemoved(resSchema),
 		DeleteContext: DefaultDelete(resSchema),
 
 		Importer: &schema.ResourceImporter{

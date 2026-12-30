@@ -155,6 +155,14 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 			Description: "List of destination port numbers or port number ranges.",
 		},
 		KeyDynamic: PropDynamicRo,
+		"hop_limit": {
+			Type:     schema.TypeString,
+			Optional: true,
+			Description: "Matches the hop limit of the IPv6 header, for example `equal:64`. The mode is `equal`, `not-equal`, " +
+				"`less-than` or `greater-than`." + removedWithRecord,
+			// The provider did not read this property before, so a rule can have a value that no configuration knows.
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+		},
 		"icmp_options": {
 			Type:        schema.TypeString,
 			Optional:    true,
@@ -199,6 +207,13 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 			ValidateFunc: validation.StringMatch(regexp.MustCompile(`^(in|out)\s?,\s?(ipsec|none)$`),
 				"Value must be written in the following format: direction, policy."),
 		},
+		"jump_target": {
+			Type:        schema.TypeString,
+			Optional:    true,
+			Description: "Name of the target chain to jump to. Applicable only if action=jump." + removedWithRecord,
+			// The provider did not read this property before, so a rule can have a value that no configuration knows.
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+		},
 		"limit": {
 			Type:     schema.TypeString,
 			Optional: true,
@@ -229,6 +244,14 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 			Description:  "Sets a new DSCP value for a packet.",
 			ValidateFunc: validation.IntBetween(0, 63),
 		},
+		"new_hop_limit": {
+			Type:     schema.TypeString,
+			Optional: true,
+			Description: "Sets a new hop limit, for example `set:64`. The mode is `set`, `increment` or `decrement`. Applicable " +
+				"only if action=change-hop-limit." + removedWithRecord,
+			// The provider did not read this property before, so a rule can have a value that no configuration knows.
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+		},
 		"new_mss": {
 			Type:     schema.TypeString,
 			Optional: true,
@@ -256,7 +279,8 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 		"new_ttl": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "RouterOS has no `new-ttl` property for IPv6 (it has `new-hop-limit`), so it cannot be used.",
+			Deprecated:  refusedArgument(`new_hop_limit with action = "change-hop-limit"`),
+			Description: "RouterOS has no `new-ttl` property for IPv6, so it cannot be used: RouterOS refuses every create or update that sends it. Use `new_hop_limit` with `action = \"change-hop-limit\"`.",
 		},
 		"nth": {
 			Type:     schema.TypeString,
@@ -391,11 +415,12 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 		"ttl": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "RouterOS has no `ttl` matcher for IPv6 (it has `hop-limit`), so it cannot be used.",
+			Deprecated:  refusedArgument("hop_limit"),
+			Description: "RouterOS has no `ttl` matcher for IPv6, so it cannot be used: RouterOS refuses every create or update that sends it. Use `hop_limit`.",
 		},
 	}
 	resSchema[MetaSetUnsetFields] = firewallOptionalStringUnsetFields(resSchema)
-	return &schema.Resource{
+	return unsetRemoved(&schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
 		UpdateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
@@ -404,7 +429,7 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 			// resSchema is shared by every invocation, and writing its Default
 			// here raced with concurrent creates, and two overlapping updates
 			// could leave place_before in the shared list for the rest of the run.
-			return ResourceUpdate(ctx, schemaWithSkipFields(resSchema, KeyPlaceBefore), d, m)
+			return ResourceUpdate(ctx, schemaWithSkipFields(withoutRemoved(resSchema, d), KeyPlaceBefore), d, m)
 		},
 		DeleteContext: DefaultDelete(resSchema),
 		Importer: &schema.ResourceImporter{
@@ -412,5 +437,5 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 		},
 
 		Schema: resSchema,
-	}
+	})
 }

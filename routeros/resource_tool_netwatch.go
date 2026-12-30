@@ -34,10 +34,11 @@ func ResourceToolNetwatch() *schema.Resource {
 			// TCP
 			"tcp_connect_time",
 			// HTTP, HTTPS
-			"http_status_code", "http_codes",
+			"http_status_code",
 			// DNS
 			"ip", "ip6", "mail_servers", "name_servers",
 		),
+		MetaSetUnsetFields: PropSetUnsetFields("http_codes"), // RouterOS stores an empty value as one
 
 		KeyComment:  PropCommentRw,
 		KeyDisabled: PropDisabledRw,
@@ -216,17 +217,25 @@ func ResourceToolNetwatch() *schema.Resource {
 			Description:      "Fail threshold for http-resp-time.",
 			DiffSuppressFunc: TimeEqual,
 		},
+		"http_codes": {
+			Type:        schema.TypeString,
+			Optional:    true,
+			Description: "HTTP status codes that count as `up`: codes and ranges from 100 to 599, for example `200-299,404`." + removedWithRecord,
+			// The provider did not read this property before, so a probe can have a value that no configuration knows.
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+		},
 		"http_code_min": {
 			Type:             schema.TypeInt,
 			Optional:         true,
-			Description:      "RouterOS has no such property, so it cannot be used. RouterOS uses `http-codes` instead, which this resource does not support.",
+			Deprecated:       refusedArgument("http_codes"),
+			Description:      "RouterOS has no such property, so it cannot be used: RouterOS refuses every create or update that sends it. Use `http_codes`.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"http_code_max": {
-			Type:     schema.TypeInt,
-			Optional: true,
-			Description: "RouterOS has no such property, so it cannot be used. RouterOS uses `http-codes` instead, which this " +
-				"resource does not support.",
+			Type:             schema.TypeInt,
+			Optional:         true,
+			Deprecated:       refusedArgument("http_codes"),
+			Description:      "RouterOS has no such property, so it cannot be used: RouterOS refuses every create or update that sends it. Use `http_codes`.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 
@@ -246,7 +255,7 @@ func ResourceToolNetwatch() *schema.Resource {
 		},
 	}
 
-	return &schema.Resource{
+	return unsetRemoved(&schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
 		UpdateContext: DefaultUpdate(resSchema),
@@ -257,5 +266,5 @@ func ResourceToolNetwatch() *schema.Resource {
 		},
 
 		Schema: resSchema,
-	}
+	})
 }
