@@ -28,13 +28,15 @@ func ResourceSystemClock() *schema.Resource {
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"dst_active": {
-			Type:        schema.TypeBool,
-			Computed:    true,
-			Description: `This property has the value yes while daylight saving time of the current time zone is active.`,
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{"date", "time", "time_zone_autodetect", "time_zone_name"},
+			Description:  `This property has the value yes while daylight saving time of the current time zone is active.`,
 		},
 		"gmt_offset": {
-			Type:     schema.TypeString,
-			Computed: true,
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"date", "time", "time_zone_autodetect", "time_zone_name"},
 			Description: `This is the current value of GMT offset used by the system, after applying base time zone ` +
 				`offset and active daylight saving time offset.`,
 		},

@@ -24,6 +24,9 @@ import (
 
 // ResourceSystemScript https://manual.mikrotik.com/docs/cli-reference/system/script/
 func ResourceSystemScript() *schema.Resource {
+	// With a launch_trigger, every update runs the script.
+	scriptArguments := []string{KeyComment, "dont_require_permissions", "launch_trigger", KeyName, "policy", "source"}
+
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/system/script"),
 		MetaId:           PropId(Id),
@@ -38,9 +41,10 @@ func ResourceSystemScript() *schema.Resource {
 		},
 		KeyInvalid: PropInvalidRo,
 		"last_started": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "Date and time when the script was last invoked.",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: scriptArguments,
+			Description:  "Date and time when the script was last invoked.",
 		},
 		KeyName: PropName("Name of the script."),
 		"owner": {
@@ -75,9 +79,10 @@ policy = ["ftp", "read", "write"]
 			Description: "Changing the attribute value causes the script to run.",
 		},
 		"run_count": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "This counter is incremented each time the script is executed.",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: scriptArguments,
+			Description:  "This counter is incremented each time the script is executed.",
 		},
 		"source": {
 			Type:             schema.TypeString,
