@@ -427,6 +427,521 @@ resource "routeros_routing_pimsm_static_rp" "test" {
 		importOf: "routeros_routing_pimsm_static_rp.test", importID: "instance=upgrade-pim-for-rp",
 		change: [2]string{`8::1"`, `8::2"`},
 	},
+	{
+		name: "routeros_ipv6_dhcp_client",
+		config: `
+resource "routeros_ipv6_dhcp_client" "test" {
+  interface          = "ether4"
+  request            = ["prefix"]
+  pool_name          = "upgrade-v6-provider"
+  pool_prefix_length = 64
+  prefix_hint        = "::/60"
+  script             = ""
+  comment            = ""
+  disabled           = false
+}
+`,
+		importOf: "routeros_ipv6_dhcp_client.test", importID: "interface=ether4",
+		change: [2]string{`"::/60"`, `"::/56"`},
+	},
+	{
+		name: "routeros_ipv6_dhcp_client",
+		config: `
+resource "routeros_ipv6_dhcp_client" "options" {
+  interface    = "ether3"
+  request      = ["address", "prefix"]
+  pool_name    = "upgrade-v6-options"
+  dhcp_options = []
+}
+`,
+		change: [2]string{`"address", `, ""},
+	},
+	{
+		name: "routeros_ipv6_firewall_filter",
+		config: `
+resource "routeros_ipv6_firewall_filter" "test" {
+  chain       = "upgrade-v6-filter"
+  action      = "drop"
+  src_address = "ff00::/8"
+  protocol    = "icmpv6"
+  hop_limit   = "equal:1"
+  log         = false
+  log_prefix  = ""
+  comment     = ""
+  disabled    = false
+}
+`,
+		importOf: "routeros_ipv6_firewall_filter.test", importID: "chain=upgrade-v6-filter",
+		change: [2]string{"equal:1", "equal:2"},
+	},
+	{
+		name: "routeros_ipv6_firewall_filter",
+		config: `
+resource "routeros_ipv6_firewall_filter" "address_list" {
+  chain                = "upgrade-v6-list"
+  action               = "add-src-to-address-list"
+  address_list         = "upgrade-v6-seen"
+  address_list_timeout = "10s"
+  place_before         = routeros_ipv6_firewall_filter.anchor.id
+}
+
+resource "routeros_ipv6_firewall_filter" "anchor" {
+  chain  = "upgrade-v6-list"
+  action = "accept"
+}
+`,
+		change: [2]string{`"10s"`, `"20s"`},
+	},
+	{
+		name: "routeros_ipv6_firewall_nat",
+		config: `
+resource "routeros_ipv6_firewall_nat" "test" {
+  chain    = "upgrade-v6-nat"
+  action   = "accept"
+  comment  = ""
+  disabled = true
+}
+`,
+		importOf: "routeros_ipv6_firewall_nat.test", importID: "chain=upgrade-v6-nat",
+		change: [2]string{`comment  = ""`, `comment  = "changed"`},
+	},
+	{
+		name: "routeros_ipv6_firewall_mangle",
+		config: `
+resource "routeros_ipv6_firewall_mangle" "test" {
+  chain               = "upgrade-v6-mangle"
+  action              = "mark-connection"
+  new_connection_mark = "upgrade-mark"
+  passthrough         = false
+  comment             = ""
+  disabled            = false
+}
+`,
+		importOf: "routeros_ipv6_firewall_mangle.test", importID: "chain=upgrade-v6-mangle",
+		change: [2]string{`"upgrade-mark"`, `"upgrade-other"`},
+	},
+	{
+		name: "routeros_ipv6_firewall_mangle",
+		config: `
+resource "routeros_ipv6_firewall_mangle" "minimal" {
+  chain               = "upgrade-v6-mangle-min"
+  action              = "mark-connection"
+  new_connection_mark = "upgrade-mark-min"
+}
+`,
+		importOf: "routeros_ipv6_firewall_mangle.minimal", importID: "chain=upgrade-v6-mangle-min",
+	},
+	{
+		name: "routeros_routing_bgp_connection",
+		config: `
+resource "routeros_routing_bgp_instance" "for_connection" {
+  name = "upgrade-bgp-for-connection"
+  as   = "65000"
+}
+
+resource "routeros_routing_bgp_connection" "test" {
+  name        = "upgrade-bgp-connection"
+  instance    = routeros_routing_bgp_instance.for_connection.name
+  as          = "65000"
+  hold_time   = "infinity"
+  comment     = ""
+  templates   = []
+  tcp_md5_key = "poipoipoi"
+  multihop    = false
+  input {
+    accept_nlri               = ""
+    affinity                  = "alone"
+    allow_as                  = 0
+    filter                    = ""
+    limit_process_routes_ipv4 = 5
+  }
+  local {
+    address = "127.0.0.1"
+    port    = 22334
+    role    = "ebgp"
+  }
+  output {
+    affinity          = "alone"
+    default_originate = "never"
+    filter_chain      = ""
+    redistribute      = "rip,bgp"
+  }
+  remote {
+    address = "172.17.0.1"
+    as      = "12345"
+    ttl     = "5"
+  }
+}
+`,
+		importOf: "routeros_routing_bgp_connection.test", importID: "name=upgrade-bgp-connection",
+		change:        [2]string{`"rip,bgp"`, `"rip"`},
+		importUpdates: []string{"input", "local", "output", "remote"}, // an import does not read the blocks
+	},
+	{
+		// Without an output block, although the router always reports a property of it.
+		name: "routeros_routing_bgp_connection",
+		config: `
+resource "routeros_routing_bgp_instance" "for_minimal" {
+  name = "upgrade-bgp-for-minimal"
+  as   = "65000"
+}
+
+resource "routeros_routing_bgp_connection" "minimal" {
+  name     = "upgrade-bgp-connection-min"
+  instance = routeros_routing_bgp_instance.for_minimal.name
+  as       = "65000"
+  local {
+    role = "ebgp"
+  }
+  remote {
+    address = "172.17.0.2"
+  }
+}
+`,
+		change: [2]string{"172.17.0.2", "172.17.0.3"},
+	},
+	{
+		name: "routeros_routing_bgp_evpn",
+		config: `
+resource "routeros_routing_bgp_instance" "for_evpn" {
+  name = "upgrade-bgp-for-evpn"
+  as   = "65000"
+}
+
+resource "routeros_routing_bgp_evpn" "test" {
+  name     = "upgrade-evpn"
+  instance = routeros_routing_bgp_instance.for_evpn.name
+  vni      = 1011
+  comment  = ""
+  disabled = false
+  export {
+    route_targets = ["1011:1", "1011:2"]
+  }
+  import {
+    route_targets = ["1011:1"]
+  }
+}
+`,
+		importOf: "routeros_routing_bgp_evpn.test", importID: "name=upgrade-evpn",
+		change:        [2]string{`["1011:1", "1011:2"]`, `["1011:2"]`},
+		importUpdates: []string{"export", "import"}, // an import does not read the blocks
+	},
+	{
+		name: "routeros_routing_bgp_template",
+		config: `
+resource "routeros_routing_bgp_template" "test" {
+  name      = "upgrade-bgp-template"
+  as        = "65521"
+  comment   = ""
+  save_to   = ""
+  templates = []
+  input {
+    limit_process_routes_ipv4 = 5
+    filter                    = ""
+  }
+  output {
+    affinity             = "alone"
+    keep_sent_attributes = true
+    default_originate    = "never"
+  }
+}
+`,
+		importOf: "routeros_routing_bgp_template.test", importID: "name=upgrade-bgp-template",
+		change:        [2]string{`"never"`, `"always"`},
+		importUpdates: []string{"input", "output"}, // an import does not read the blocks
+	},
+	{
+		name: "routeros_routing_bgp_template",
+		config: `
+resource "routeros_routing_bgp_template" "minimal" {
+  name = "upgrade-bgp-template-min"
+  as   = "65521"
+}
+`,
+		importOf: "routeros_routing_bgp_template.minimal", importID: "name=upgrade-bgp-template-min",
+		change: [2]string{`"65521"`, `"65522"`},
+	},
+	{
+		name: "routeros_routing_ospf_interface_template",
+		config: `
+resource "routeros_routing_ospf_instance" "for_interface" {
+  name = "upgrade-ospf-for-interface"
+}
+
+resource "routeros_routing_ospf_area" "for_interface" {
+  name     = "upgrade-ospf-area-for-interface"
+  instance = routeros_routing_ospf_instance.for_interface.name
+}
+
+resource "routeros_routing_ospf_interface_template" "test" {
+  area                = routeros_routing_ospf_area.for_interface.name
+  interfaces          = ["ether3", "ether4"]
+  networks            = []
+  auth                = "md5"
+  auth_id             = 1
+  auth_key            = "12345678"
+  auth_key_wo_version = 1
+  passive             = true
+  comment             = ""
+  disabled            = false
+}
+`,
+		importOf: "routeros_routing_ospf_interface_template.test", importID: "area=upgrade-ospf-area-for-interface",
+		change:        [2]string{`"ether3", `, ""},
+		importUpdates: []string{"auth_key_wo_version"},
+	},
+	{
+		name: "routeros_routing_rule",
+		config: `
+resource "routeros_routing_rule" "test" {
+  dst_address = "198.51.100.0/24"
+  action      = "lookup-only-in-table"
+  interface   = "ether1"
+  table       = "main"
+  comment     = ""
+  disabled    = false
+}
+`,
+		importOf: "routeros_routing_rule.test", importID: "dst-address=198.51.100.0/24",
+		change: [2]string{`"lookup-only-in-table"`, `"lookup"`},
+	},
+	{
+		name: "routeros_routing_rule",
+		config: `
+resource "routeros_routing_rule" "ordered" {
+  dst_address   = "198.51.101.0/24"
+  action        = "drop"
+  enforce_order = true
+  place_before  = routeros_routing_rule.anchor.id
+}
+
+resource "routeros_routing_rule" "anchor" {
+  dst_address = "198.51.102.0/24"
+  action      = "drop"
+}
+`,
+		change: [2]string{`"drop"`, `"unreachable"`},
+	},
+	{
+		name: "routeros_routing_table",
+		config: `
+resource "routeros_routing_table" "test" {
+  name     = "upgrade-table"
+  fib      = false
+  comment  = ""
+  disabled = false
+}
+`,
+		importOf: "routeros_routing_table.test", importID: "name=upgrade-table",
+		change: [2]string{`comment  = ""`, `comment  = "changed"`},
+	},
+	{
+		name: "routeros_routing_table",
+		config: `
+resource "routeros_routing_table" "fib" {
+  name = "upgrade-table-fib"
+}
+`,
+		importOf: "routeros_routing_table.fib", importID: "name=upgrade-table-fib",
+	},
+	{
+		name: "routeros_tool_bandwidth_server",
+		config: `
+resource "routeros_tool_bandwidth_server" "test" {
+  enabled                 = true
+  authenticate            = false
+  max_sessions            = 100
+  allocate_udp_ports_from = 2000
+}
+`,
+		importOf: "routeros_tool_bandwidth_server.test", importID: ".",
+		change: [2]string{"= 100", "= 99"},
+	},
+	{
+		name: "routeros_tool_email",
+		config: `
+resource "routeros_tool_email" "test" {
+  from                = "John Doe <jdoe@example.com>"
+  password            = "password"
+  password_wo_version = 1
+  port                = "25"
+  server              = "smtp.example.com"
+  tls                 = "yes"
+  user                = ""
+  vrf                 = "main"
+}
+`,
+		importOf: "routeros_tool_email.test", importID: ".",
+		change:        [2]string{`"25"`, `"26"`},
+		importUpdates: []string{"password_wo_version"},
+	},
+	{
+		name: "routeros_tool_graphing_interface",
+		config: `
+resource "routeros_tool_graphing_interface" "test" {
+  interface     = "ether3"
+  allow_address = "0.0.0.0/0"
+  store_on_disk = false
+}
+`,
+		importOf: "routeros_tool_graphing_interface.test", importID: "interface=ether3",
+		change: [2]string{`"0.0.0.0/0"`, `"192.0.2.0/24"`},
+	},
+	{
+		name: "routeros_tool_graphing_queue",
+		config: `
+resource "routeros_tool_graphing_queue" "test" {
+  simple_queue  = "all"
+  allow_address = "0.0.0.0/0"
+  allow_target  = false
+  store_on_disk = false
+}
+`,
+		importOf: "routeros_tool_graphing_queue.test", importID: "simple-queue=all",
+		change: [2]string{`"0.0.0.0/0"`, `"192.0.2.0/24"`},
+	},
+	{
+		name: "routeros_tool_graphing_resource",
+		config: `
+resource "routeros_tool_graphing_resource" "test" {
+  allow_address = "198.51.100.0/24"
+  store_on_disk = false
+}
+`,
+		importOf: "routeros_tool_graphing_resource.test", importID: "allow-address=198.51.100.0/24",
+		change: [2]string{"store_on_disk = false", "store_on_disk = true"},
+	},
+	{
+		name: "routeros_tool_mac_server",
+		config: `
+resource "routeros_tool_mac_server" "test" {
+  allowed_interface_list = "static"
+}
+`,
+		importOf: "routeros_tool_mac_server.test", importID: ".",
+		change: [2]string{`"static"`, `"all"`},
+	},
+	{
+		name: "routeros_tool_mac_server_ping",
+		config: `
+resource "routeros_tool_mac_server_ping" "test" {
+  enabled = false
+}
+`,
+		importOf: "routeros_tool_mac_server_ping.test", importID: ".",
+		change: [2]string{"enabled = false", "enabled = true"},
+	},
+	{
+		name: "routeros_tool_mac_server_winbox",
+		config: `
+resource "routeros_tool_mac_server_winbox" "test" {
+  allowed_interface_list = "static"
+}
+`,
+		importOf: "routeros_tool_mac_server_winbox.test", importID: ".",
+		change: [2]string{`"static"`, `"all"`},
+	},
+	{
+		name: "routeros_tool_netwatch",
+		config: `
+resource "routeros_tool_netwatch" "test" {
+  name        = "upgrade-netwatch"
+  type        = "icmp"
+  host        = "192.0.2.1"
+  interval    = "30s"
+  thr_max     = "400ms"
+  down_script = ""
+  up_script   = ":log info up"
+  comment     = ""
+  disabled    = false
+}
+`,
+		importOf: "routeros_tool_netwatch.test", importID: "name=upgrade-netwatch",
+		change: [2]string{`"30s"`, `"31s"`},
+	},
+	{
+		name: "routeros_tool_netwatch",
+		config: `
+resource "routeros_tool_netwatch" "http" {
+  name       = "upgrade-netwatch-http"
+  type       = "http-get"
+  host       = "192.0.2.2"
+  port       = 8080
+  http_codes = "200-299"
+}
+`,
+		importOf: "routeros_tool_netwatch.http", importID: "name=upgrade-netwatch-http",
+		change: [2]string{`"200-299"`, `"200-298"`},
+	},
+	{
+		name: "routeros_tool_romon",
+		config: `
+resource "routeros_tool_romon" "test" {
+  enabled            = true
+  romon_id           = "02:00:00:00:00:0B"
+  secrets            = "upgrade"
+  secrets_wo_version = 1
+}
+`,
+		importOf: "routeros_tool_romon.test", importID: ".",
+		change:        [2]string{"= true", "= false"},
+		importUpdates: []string{"secrets_wo_version"},
+	},
+	{
+		name: "routeros_tool_romon_port",
+		config: `
+resource "routeros_tool_romon_port" "test" {
+  interface          = "ether3"
+  forbid             = false
+  cost               = 200
+  secrets            = "upgrade"
+  secrets_wo_version = 1
+  comment            = ""
+  disabled           = false
+}
+`,
+		importOf: "routeros_tool_romon_port.test", importID: "interface=ether3",
+		change:        [2]string{"= 200", "= 300"},
+		importUpdates: []string{"secrets_wo_version"},
+	},
+	{
+		// The entry that the router always has.
+		name: "routeros_tool_romon_port",
+		config: `
+resource "routeros_tool_romon_port" "all" {
+  interface = "all"
+  cost      = 100
+}
+`,
+		importOf: "routeros_tool_romon_port.all", importID: "interface=all",
+	},
+	{
+		name: "routeros_tool_sniffer",
+		config: `
+resource "routeros_tool_sniffer" "test" {
+  streaming_enabled               = true
+  streaming_server                = "192.0.2.5:37008"
+  filter_stream                   = true
+  filter_interface                = ["ether3"]
+  filter_ip_address               = []
+  filter_direction                = "rx"
+  filter_operator_between_entries = "or"
+}
+`,
+		importOf: "routeros_tool_sniffer.test", importID: ".",
+		change: [2]string{`"or"`, `"and"`},
+	},
+	{
+		// The router reports in running whether the sniffer is enabled.
+		name: "routeros_tool_sniffer",
+		config: `
+resource "routeros_tool_sniffer" "stopped" {
+  enabled          = true
+  filter_interface = ["ether3"]
+}
+`,
+		change: [2]string{"= true", "= false"},
+	},
 }
 
 func TestAccUpgradeRouting(t *testing.T) { testUpgrades(t, routingUpgrades) }
