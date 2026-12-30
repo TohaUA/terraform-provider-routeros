@@ -86,7 +86,7 @@ func ResourceInterfaceEthernetSwitchCrsIngressVlanTranslation() *schema.Resource
 		"protocol": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "Matching Ethernet protocol (only for Ingress VLAN Translation), as a name or a number.",
+			Description: "Matching Ethernet protocol (only for Ingress VLAN Translation): `length`, `llc-bpdu` or an EtherType number.",
 		},
 		"sa_learning": {
 			Type:        schema.TypeString,

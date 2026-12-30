@@ -28,7 +28,7 @@ resource "routeros_interface_ethernet_switch_crs_ingress_vlan_translation" "test
 - `new_service_vid` (String) The new service VLAN ID replaces the matching service VLAN ID.
 - `pcp_propagation` (String) Enables or disables PCP propagation. If the port type is Edge, the customer PCP is copied from the service PCP. If the port type is Network, the service PCP is copied from the customer PCP.
 - `ports` (Set of String) Matching switch ports for VLAN translation rule.
-- `protocol` (String) Matching Ethernet protocol (only for Ingress VLAN Translation), as a name or a number.
+- `protocol` (String) Matching Ethernet protocol (only for Ingress VLAN Translation): `length`, `llc-bpdu` or an EtherType number.
 - `sa_learning` (String) Enables or disables source MAC learning after VLAN translation (only for Ingress VLAN Translation).
 - `service_dei` (String) Matching DEI of the service tag.
 - `service_pcp` (String) Matching PCP of the service tag.
