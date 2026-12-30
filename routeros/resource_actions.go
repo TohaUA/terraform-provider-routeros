@@ -255,6 +255,28 @@ func ResourceRead(ctx context.Context, s map[string]*schema.Schema, d *schema.Re
 	return MikrotikResourceDataToTerraform((*res)[0], s, d)
 }
 
+// updateFailed returns the error of an update and puts the old versions of the write-only secrets back. The router does
+// not report a version, so with the new one in the state no later apply would send the secret. The other planned values
+// stay in the state: a refresh corrects them, and unsetRemoved compares them with the router. d.Partial would drop them.
+func updateFailed(s map[string]*schema.Schema, d *schema.ResourceData, err error) diag.Diagnostics {
+	diags := diag.FromErr(err)
+	if d.IsNewResource() {
+		// Terraform replaces a resource whose create failed, and sends every secret again.
+		return diags
+	}
+	for name := range s {
+		if !isWriteOnlyVersionAttr(s, name) || !d.HasChange(name) {
+			continue
+		}
+		old, _ := d.GetChange(name)
+		if err := d.Set(name, old); err != nil {
+			diags = append(diags, diag.FromErr(err)...)
+		}
+	}
+
+	return diags
+}
+
 // ResourceUpdate Updating the resource in accordance with the TF Schema.
 func ResourceUpdate(ctx context.Context, s map[string]*schema.Schema, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 	item, metadata := TerraformResourceDataToMikrotik(s, d)
@@ -266,13 +288,13 @@ func ResourceUpdate(ctx context.Context, s map[string]*schema.Schema, d *schema.
 		// There is nothing to update, because resource id not found
 		// or some other error.
 		ColorizedDebug(ctx, fmt.Sprintf(ErrorMsgPatch, err))
-		return diag.FromErr(err)
+		return updateFailed(s, d, err)
 	}
 
 	res, err := UpdateItem(&ItemId{Id, id}, metadata.Path, item, m.(Client))
 	if err != nil {
 		ColorizedDebug(ctx, fmt.Sprintf(ErrorMsgPatch, err))
-		return diag.FromErr(err)
+		return updateFailed(s, d, err)
 	}
 
 	return MikrotikResourceDataToTerraform(res, s, d)
@@ -338,7 +360,7 @@ func SystemResourceCreateUpdate(ctx context.Context, s map[string]*schema.Schema
 
 	err := m.(Client).SendRequest(crudPost, &URL{Path: metadata.Path + resUrl}, item, nil)
 	if err != nil {
-		return diag.FromErr(err)
+		return updateFailed(s, d, err)
 	}
 
 	return SystemResourceRead(ctx, s, d, m)
