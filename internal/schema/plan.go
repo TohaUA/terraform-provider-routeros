@@ -83,19 +83,7 @@ func (r *Resource) Plan(ctx context.Context, prior, config cty.Value, meta any) 
 	if p.create {
 		return Plan{Planned: cty.ObjectVal(planned)}, nil
 	}
-	// Another object has other values, although the resource stays the same. An unknown value here is no change in itself, so
-	// it never replaces the resource.
-	otherObject := slices.ContainsFunc(r.OtherObjectWhen, diff.changes)
-	for name, s := range r.Schema {
-		byRouter := s.Computed || s.DiffSuppressFunc != nil && s.Default == nil
-		if config.GetAttr(name).IsNull() && (otherObject && byRouter && !s.WriteOnly || s.Computed && slices.ContainsFunc(s.ComputedWhen, diff.changes)) {
-			planned[name] = cty.UnknownVal(s.AttributeType())
-		}
-	}
-	if otherObject {
-		planned["id"] = cty.UnknownVal(cty.String)
-	}
-	result := Plan{Planned: cty.ObjectVal(planned)}
+	result := Plan{Planned: r.PlanUnknown(cty.ObjectVal(planned), config, diff.changes)}
 	for _, name := range slices.Sorted(maps.Keys(r.Schema)) {
 		s := r.Schema[name]
 		if diff.changes(name) && (s.ForceNew || diff.replace[name] || blockForcesNew(s, attribute(prior, name), attribute(diff.plan, name))) {
@@ -106,6 +94,24 @@ func (r *Resource) Plan(ctx context.Context, prior, config cty.Value, meta any) 
 	result.Unchanged = len(result.RequiresReplace) == 0 && sameObject(prior, diff.plan)
 
 	return result, nil
+}
+
+// PlanUnknown returns the plan of an update with an unknown value for each attribute that the changes can lead to. An unknown
+// value is no change in itself, so it never replaces the resource. Whoever changes a plan afterwards has to call it again.
+func (r *Resource) PlanUnknown(planned, config cty.Value, changes func(name string) bool) cty.Value {
+	attributes := planned.AsValueMap()
+	// Another object has other values, although the resource stays the same.
+	otherObject := slices.ContainsFunc(r.OtherObjectWhen, changes)
+	for name, s := range r.Schema {
+		byRouter := s.Computed || s.DiffSuppressFunc != nil && s.Default == nil
+		if config.GetAttr(name).IsNull() && (otherObject && byRouter && !s.WriteOnly || s.Computed && slices.ContainsFunc(s.ComputedWhen, changes)) {
+			attributes[name] = cty.UnknownVal(s.AttributeType())
+		}
+	}
+	if otherObject {
+		attributes["id"] = cty.UnknownVal(cty.String)
+	}
+	return cty.ObjectVal(attributes)
 }
 
 func sameObject(a, b cty.Value) bool {
@@ -355,9 +361,17 @@ func (r *Resource) effective(prior, planned, config cty.Value, removed []string)
 	}
 	p := planner{d: r.NewData(Values{State: prior, Config: config})}
 	attributes := planned.AsValueMap()
+	otherObject := slices.ContainsFunc(r.OtherObjectWhen, func(name string) bool {
+		return !sameValue(attribute(prior, name), attribute(planned, name))
+	})
 	for name, s := range r.Schema {
 		// The plan has the configured value, except for an element in ignore_changes. In an apply config lacks that.
 		before, after := attribute(prior, name), attributes[name]
+		if (otherObject && !s.ReadOnly() || len(s.ComputedWhen) != 0) && before != cty.NilVal && !after.IsKnown() && config.GetAttr(name).IsNull() {
+			// Only Terraform has to know that it can change. The update would send a zero value for it.
+			attributes[name] = before
+			continue
+		}
 		if _, isBlock := s.Block(); before == cty.NilVal || isBlock || s.WriteOnly || config.GetAttr(name).IsNull() || after.IsNull() ||
 			!after.IsWhollyKnown() || after.RawEquals(before) {
 			continue
