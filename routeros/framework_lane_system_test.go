@@ -23,16 +23,18 @@ output "test" {
 `, name, arguments, value)}
 }
 
-// firewallRead reads one disabled entry of every section: the counters of the other entries change all the time.
+// firewallRead reads one disabled entry of every section: the counter of an active one changes. The id is new in every read.
 func firewallRead(name, fixtures string, sections ...string) upgradeCase {
 	arguments := fmt.Sprintf("  depends_on = [%[1]s_mangle.test, %[1]s_nat.test, %[1]s_filter.test]", name)
 	if name == "routeros_ip_firewall" {
 		arguments = strings.Replace(arguments, "]", ", routeros_ip_firewall_addr_list.test]", 1)
 	}
+	var values []string
 	for _, section := range sections {
+		values = append(values, "data."+name+".test."+section)
 		arguments += "\n  " + section + " {\n    filter = { comment = \"upgrade\" }\n  }"
 	}
-	return systemRead(name, arguments, "data."+name+".test", fixtures, fmt.Sprintf(`
+	return systemRead(name, arguments, "["+strings.Join(values, ", ")+"]", fixtures, fmt.Sprintf(`
 resource "%[1]s_nat" "test" {
   chain    = "srcnat"
   action   = "accept"
