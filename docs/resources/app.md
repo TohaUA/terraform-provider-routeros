@@ -1,7 +1,9 @@
 # routeros_app (Resource)
-Manage an App on RouterOS 7.25.1 with the container package and container device mode enabled: a custom App from `yaml`, or a catalog App adopted by `name`. Disabled by default. With `disabled = false`, the App deploys in the background; `wait_for_running` tells whether Terraform waits until it runs. Destroy removes a custom definition using /app/remove, and leaves a catalog App as it is. Neither removes the App data unless `cleanup_on_destroy` is true. YAML, environment, and secrets remain in Terraform state. [Apps documentation](https://manual.mikrotik.com/docs/7.25/containers/apps/).
+Manage an App on RouterOS 7.25.1 with the container package and container device mode enabled: a custom App from `yaml`, or a catalog App adopted by `name`. Disabled by default. With `disabled = false`, create and update wait until the App runs, unless `wait_for_running` is false. Destroy removes a custom definition using /app/remove, and leaves a catalog App as it is. Neither removes the App data unless `cleanup_on_destroy` is true. YAML, environment, and secrets remain in Terraform state. [Apps documentation](https://manual.mikrotik.com/docs/7.25/containers/apps/).
 
 ~> An enabled App creates firewall and NAT objects on its own: one destination NAT rule for each mapped port, a source NAT masquerade rule for the internal network, and a mangle drop rule with `network_outgoing_access = false`. It also creates a VETH interface, a bridge port and, with `use_https = true`, a reverse proxy rule. These objects appear next to the rules that Terraform manages and are not in its state.
+
+~> **Upgrade note:** earlier versions did not wait for the App. The next create or update of an App with `disabled = false` that never reaches the running state now blocks until the timeout (20 minutes) and fails. Examples are a one-shot container, or an App that waits for a router address. Set `wait_for_running = false` for such an App.
 
 ## Example Usage
 ```terraform
@@ -23,7 +25,8 @@ resource "routeros_app" "worker" {
     }
   })
 
-  # Without this, Terraform does not wait for a custom App.
+  # With disabled = false, Terraform waits until the App runs. Set false for an
+  # App that does not keep running, such as a one-shot container.
   wait_for_running = true
 }
 
@@ -63,7 +66,7 @@ resource "routeros_app" "pihole" {
 - `secrets` (String, Sensitive) RouterOS `secrets` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
 - `timeouts` (Block, Optional) (see [below for nested schema](#nestedblock--timeouts))
 - `use_https` (Boolean) RouterOS `use-https` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
-- `wait_for_running` (Boolean) With `disabled = false`, wait in create and update until the App runs, and fail with its `status` text at the timeout. Without a value, Terraform waits for a catalog App (`name`) and does not wait for a custom App (`yaml`), because configurations with `yaml` from before this attribute did not wait. After an update, the router can still report the state from before the change, so this does not prove that the new configuration runs.
+- `wait_for_running` (Boolean) With `disabled = false`, wait in create and update until the App runs, and fail with its `status` text at the timeout. Defaults to `true`. Set false for an App that does not keep running, such as a one-shot container, or that waits for something Terraform does not provide. After an update, the router can still report the state from before the change, so this does not prove that the new configuration runs.
 - `yaml` (String, Sensitive) Custom App composition, including name and services. Supports RouterOS service options and runtime placeholders. Stored in Terraform state. Set either `yaml` or `name`.
 
 ### Read-Only

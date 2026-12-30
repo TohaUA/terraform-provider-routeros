@@ -60,14 +60,20 @@ resources accept the complete service YAML, including per-service `privileged` a
 `[networkRouterIP]` placeholders. They require the container package and enabled
 container device mode.
 
-Definitions default to `disabled = true`. Set it to false to deploy the App.
-`wait_for_running` tells whether create and update then wait until `running` is true
-and `status` is empty, and fail with the `status` text at the timeout (20 minutes,
-see the `timeouts` block). Without a value, Terraform waits for a catalog App and
-does not wait for a custom App, because configurations with `yaml` from before this
-attribute did not wait. After an update, the router can still report the state from
-before the change, so a finished wait does not prove that the new configuration
-runs. Configure a formatted,
+Definitions default to `disabled = true`. Set it to false to deploy the App. Create
+and update then wait until `running` is true and `status` is empty, and fail with the
+`status` text at the timeout (20 minutes, see the `timeouts` block). Set
+`wait_for_running = false` to skip the wait. A disabled App never waits. After an
+update, the router can still report the state from before the change, so a finished
+wait does not prove that the new configuration runs.
+
+**Upgrade note:** earlier versions did not wait for the App. An upgrade alone plans no
+change. But the next create or update of an App with `disabled = false` that never
+reaches the running state now blocks until the timeout and fails. Examples are a
+one-shot container, or an App that waits for a router address. Set
+`wait_for_running = false` for such an App.
+
+Configure a formatted,
 mounted storage disk beforehand. Terraform does not run the interactive setup
 wizard, format storage, or enable device mode. Set `router_ip` in App settings;
 without it, deployment can remain at `waiting for router ip to be configured`.
@@ -88,7 +94,7 @@ leaves the App as it is, also when it runs, unless `cleanup_on_destroy = true` s
 it and deletes its data. If an adoption fails, nothing is saved in state, and the
 next apply adopts the App again.
 
-If Terraform waits for a new custom App and the deployment fails, the resource is
+If a new custom App does not run before the timeout, the resource is
 tainted and the next apply replaces it; run `terraform untaint` to keep it. A failed
 create or update does not turn on `cleanup_on_destroy` in state, so the replacement
 does not run cleanup. The next successful apply turns it on.

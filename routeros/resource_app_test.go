@@ -109,6 +109,10 @@ func TestAppLifecycle(t *testing.T) {
 	}
 	next := strings.ReplaceAll(appTestYAML, "privileged: true", "privileged: false")
 	update := resourceDataWithRawConfig(r, "*A", map[string]cty.Value{"yaml": cty.StringVal(next)})
+	// Terraform plans the default. Without it the App counts as enabled, and the update waits.
+	if err := update.Set("disabled", true); err != nil {
+		t.Fatal(err)
+	}
 	if ds := r.UpdateContext(context.Background(), update, c); ds.HasError() {
 		t.Fatal(ds)
 	}

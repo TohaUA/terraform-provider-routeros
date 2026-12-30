@@ -16,7 +16,8 @@ resource "routeros_app" "worker" {
     }
   })
 
-  # Without this, Terraform does not wait for a custom App.
+  # With disabled = false, Terraform waits until the App runs. Set false for an
+  # App that does not keep running, such as a one-shot container.
   wait_for_running = true
 }
 

@@ -433,11 +433,45 @@ func TestAppRefusesToAdoptCustomApp(t *testing.T) {
 	})
 }
 
-// Configurations from before wait_for_running did not wait.
-func TestAppCustomDoesNotWaitByDefault(t *testing.T) {
+func TestAppCustomWaitsByDefault(t *testing.T) {
+	testAppTransports(t, func(t *testing.T, r *testAppRouter) {
+		short := "disabled = false\ntimeouts {\n update = \"1s\"\n}\n"
+		testAppSteps(t,
+			resource.TestStep{
+				Config: r.config(testAppCustom + short),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("routeros_app.test", "running", "true"),
+					resource.TestCheckNoResourceAttr("routeros_app.test", "wait_for_running"),
+				),
+			},
+			resource.TestStep{
+				PreConfig: func() {
+					r.mu.Lock()
+					defer r.mu.Unlock()
+					r.stuck = "waiting for router ip to be configured"
+				},
+				Config:      r.config(testAppCustom + short + `network = "lan"`),
+				ExpectError: regexp.MustCompile("waiting for router ip to be configured"),
+			},
+		)
+	})
+}
+
+func TestAppCustomCanSkipTheWait(t *testing.T) {
 	testAppTransports(t, func(t *testing.T, r *testAppRouter) {
 		r.stuck = "waiting for router ip to be configured"
-		short := "disabled = false\ntimeouts {\n create = \"2s\"\n update = \"2s\"\n}\n"
+		short := "disabled = false\nwait_for_running = false\ntimeouts {\n create = \"2s\"\n update = \"2s\"\n}\n"
+		testAppSteps(t,
+			resource.TestStep{Config: r.config(testAppCustom + short)},
+			resource.TestStep{Config: r.config(testAppCustom + short + `network = "lan"`)},
+		)
+		wantAppCommands(t, r, "add", "set", "remove")
+	})
+}
+
+func TestAppDisabledNeverWaits(t *testing.T) {
+	testAppTransports(t, func(t *testing.T, r *testAppRouter) {
+		short := "wait_for_running = true\ntimeouts {\n create = \"2s\"\n update = \"2s\"\n}\n"
 		testAppSteps(t,
 			resource.TestStep{Config: r.config(testAppCustom + short)},
 			resource.TestStep{Config: r.config(testAppCustom + short + `network = "lan"`)},
