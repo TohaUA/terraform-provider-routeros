@@ -3,6 +3,7 @@ package routeros
 var frameworkLaneSystem = servedNames{
 	resources: []string{
 		"routeros_disk_settings",
+		"routeros_port",
 		"routeros_system_clock",
 		"routeros_system_identity",
 		"routeros_system_led",
@@ -13,8 +14,20 @@ var frameworkLaneSystem = servedNames{
 		"routeros_system_ntp_server",
 		"routeros_system_package_local_update_source",
 		"routeros_system_package_update",
+		"routeros_system_ptp",
+		"routeros_system_ptp_port",
+		"routeros_system_routerboard_button_mode",
+		"routeros_system_routerboard_button_reset",
+		"routeros_system_routerboard_button_wps",
+		"routeros_system_routerboard_settings",
+		"routeros_system_routerboard_usb",
 		"routeros_system_scheduler",
 		"routeros_system_script",
+		"routeros_system_user",
+		"routeros_system_user_aaa",
+		"routeros_system_user_group",
+		"routeros_system_user_settings",
+		"routeros_system_user_sshkeys",
 	},
 	dataSources: []string{
 		"routeros_apps",

@@ -387,8 +387,202 @@ resource "routeros_system_script" "launched" {
 	},
 }
 
-func TestAccUpgradeSystem(t *testing.T) { testUpgrades(t, systemUpgrades) }
+var userAndBoardUpgrades = []upgradeCase{
+	{
+		name: "routeros_system_user",
+		config: `
+resource "routeros_system_user" "test" {
+  name                = "upgrade"
+  address             = "0.0.0.0/0"
+  group               = "read"
+  password            = "upgrade-user-secret"
+  password_wo_version = 1
+  comment             = ""
+  disabled            = false
+  inactivity_policy   = "none"
+}
+`,
+		change: [2]string{`password_wo_version = 1`, `password_wo_version = 2`},
+	},
+	{
+		name: "routeros_system_user",
+		config: `
+resource "routeros_system_user" "minimal" {
+  name    = "upgrade-min"
+  group   = "read"
+  address = ""
+}
+`,
+		importOf: "routeros_system_user.minimal", importID: "name=upgrade-min",
+		change: [2]string{`"read"`, `"write"`},
+	},
+	{
+		name: "routeros_system_user_sshkeys",
+		config: `
+resource "routeros_system_user" "keys" {
+  name  = "upgrade-keys"
+  group = "read"
+}
+
+resource "routeros_system_user_sshkeys" "test" {
+  user    = routeros_system_user.keys.name
+  key     = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ+a6XP3Bpt/sc7xoCxbGQUmFwwXNf5iYfCo+TTGHJ2n"
+  comment = "upgrade"
+}
+`,
+		change: [2]string{`comment = "upgrade"`, `comment = "changed"`},
+	},
+	{
+		name: "routeros_system_user_aaa",
+		config: `
+resource "routeros_system_user_aaa" "test" {
+  use_radius     = false
+  exclude_groups = []
+}
+`,
+		importOf: "routeros_system_user_aaa.test", importID: ".",
+		change: [2]string{"[]", `["full"]`},
+	},
+	{
+		name: "routeros_system_user_group",
+		config: `
+resource "routeros_system_user_group" "test" {
+  name    = "upgrade"
+  comment = ""
+  policy  = ["api", "!ftp", "!local", "password", "policy", "read", "!reboot", "!rest-api", "!romon", "sensitive", "!sniff", "!ssh", "!telnet", "!test", "!web", "!winbox", "write"]
+}
+`,
+		importOf: "routeros_system_user_group.test", importID: "name=upgrade",
+		change: [2]string{`"!ftp"`, `"ftp"`},
+	},
+	{
+		name: "routeros_system_user_group",
+		config: `
+resource "routeros_system_user_group" "minimal" {
+  name   = "upgrade-min"
+  policy = ["read", "write"]
+}
+`,
+		importOf: "routeros_system_user_group.minimal", importID: "name=upgrade-min",
+	},
+	{
+		name: "routeros_system_user_settings",
+		config: `
+resource "routeros_system_user_settings" "test" {
+  minimum_categories      = 0
+  minimum_password_length = 0
+}
+`,
+		importOf: "routeros_system_user_settings.test", importID: ".",
+		change: [2]string{"minimum_categories      = 0", "minimum_categories      = 1"},
+	},
+	{
+		name: "routeros_port",
+		config: `
+resource "routeros_port" "test" {
+  name      = "serial0"
+  baud_rate = "57600"
+}
+`,
+		importOf: "routeros_port.test", importID: "name=serial0",
+		change: [2]string{`"57600"`, `"115200"`},
+	},
+	{
+		name: "routeros_system_ptp",
+		config: `
+resource "routeros_system_ptp" "test" {
+  name      = "upgrade"
+  comment   = ""
+  priority1 = "128"
+  disabled  = true
+}
+`,
+		importOf: "routeros_system_ptp.test", importID: "name=upgrade",
+		change: [2]string{`"128"`, `"127"`},
+	},
+	{
+		name: "routeros_system_ptp_port",
+		config: `
+resource "routeros_system_ptp" "port" {
+  name     = "upgrade-port"
+  disabled = true
+}
+
+resource "routeros_system_ptp_port" "test" {
+  ptp       = routeros_system_ptp.port.name
+  interface = "ether3"
+  comment   = ""
+  disabled  = true
+}
+`,
+		importOf: "routeros_system_ptp_port.test", importID: "ptp=upgrade-port",
+		change: [2]string{`comment   = ""`, `comment   = "changed"`},
+	},
+	{
+		name: "routeros_system_routerboard_button_mode",
+		config: `
+resource "routeros_system_routerboard_button_mode" "test" {
+  enabled   = false
+  hold_time = "0s..1m"
+  on_event  = ""
+}
+`,
+		importOf: "routeros_system_routerboard_button_mode.test", importID: ".",
+		change: [2]string{`"0s..1m"`, `"0s..2m"`},
+	},
+	{
+		name: "routeros_system_routerboard_button_reset",
+		config: `
+resource "routeros_system_routerboard_button_reset" "test" {
+  enabled   = false
+  hold_time = "0s..1m"
+  on_event  = ""
+}
+`,
+		importOf: "routeros_system_routerboard_button_reset.test", importID: ".",
+		change: [2]string{`"0s..1m"`, `"0s..2m"`},
+	},
+	{
+		name: "routeros_system_routerboard_button_wps",
+		config: `
+resource "routeros_system_routerboard_button_wps" "test" {
+  enabled   = false
+  hold_time = "0s..1m"
+  on_event  = ""
+}
+`,
+		importOf: "routeros_system_routerboard_button_wps.test", importID: ".",
+		change: [2]string{`"0s..1m"`, `"0s..2m"`},
+	},
+	{
+		name: "routeros_system_routerboard_settings",
+		config: `
+resource "routeros_system_routerboard_settings" "test" {
+  auto_upgrade = false
+  silent_boot  = false
+}
+`,
+		importOf: "routeros_system_routerboard_settings.test", importID: ".",
+		change: [2]string{"silent_boot  = false", "silent_boot  = true"},
+	},
+	{
+		name: "routeros_system_routerboard_usb",
+		config: `
+resource "routeros_system_routerboard_usb" "test" {
+  usb_mode = "automatic"
+}
+`,
+		importOf: "routeros_system_routerboard_usb.test", importID: ".",
+		change: [2]string{`"automatic"`, `"force-host"`},
+	},
+}
+
+func TestAccUpgradeSystem(t *testing.T) {
+	testUpgrades(t, append(systemUpgrades, userAndBoardUpgrades...))
+}
 
 func TestLaneSystemIsCovered(t *testing.T) {
-	testLaneIsCovered(t, frameworkLaneSystem, systemUpgrades, nil)
+	testLaneIsCovered(t, frameworkLaneSystem, append(systemUpgrades, userAndBoardUpgrades...), map[string]string{
+		"routeros_system_user_sshkeys import": "the router does not show the key, so v2.24.0 replaces the object after its import",
+	})
 }
