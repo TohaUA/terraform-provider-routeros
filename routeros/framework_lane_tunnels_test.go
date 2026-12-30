@@ -356,6 +356,7 @@ var tunnelsFollowers = []struct {
 }{
 	{"routeros_interface_6to4", "mtu", cty.StringVal("1400"), cty.StringVal("1412"), []string{"actual_mtu"}},
 	{"routeros_interface_bonding", "forced_mac_address", cty.StringVal("02:00:00:00:09:01"), cty.StringVal("02:00:00:00:09:02"), []string{"mac_address"}},
+	{"routeros_interface_bonding", "slaves", cty.SetVal([]cty.Value{cty.StringVal("ether3")}), cty.SetVal([]cty.Value{cty.StringVal("ether4")}), []string{"mac_address"}},
 	{"routeros_interface_eoip", "mtu", cty.StringVal("1400"), cty.StringVal("1412"), []string{"actual_mtu"}},
 	{"routeros_interface_eoip", "loop_protect", cty.StringVal("off"), cty.StringVal("on"), []string{"loop_protect_status"}},
 	{"routeros_interface_eoipv6", "mtu", cty.StringVal("1400"), cty.StringVal("1412"), []string{"actual_mtu"}},
@@ -365,7 +366,11 @@ var tunnelsFollowers = []struct {
 	{"routeros_interface_ipip", "mtu", cty.StringVal("1400"), cty.StringVal("1412"), []string{"actual_mtu"}},
 	{"routeros_interface_macvlan", "interface", cty.StringVal("ether1"), cty.StringVal("ether2"), []string{"l2mtu"}},
 	{"routeros_interface_vrrp", "vrid", cty.NumberIntVal(91), cty.NumberIntVal(92), []string{"mac_address"}},
+	{"routeros_interface_vrrp", "version", cty.NumberIntVal(2), cty.NumberIntVal(3), []string{"mac_address"}},
+	{"routeros_interface_vrrp", "v3_protocol", cty.StringVal("ipv4"), cty.StringVal("ipv6"), []string{"mac_address"}},
+	{"routeros_interface_vrrp", "interface", cty.StringVal("ether1"), cty.StringVal("ether2"), []string{"mtu"}},
 	{"routeros_interface_vxlan", "loop_protect", cty.StringVal("off"), cty.StringVal("on"), []string{"loop_protect_status"}},
+	{"routeros_interface_vxlan", "hw", cty.False, cty.True, []string{"hw_offloaded"}},
 }
 
 func TestTunnelsFollowers(t *testing.T) {
