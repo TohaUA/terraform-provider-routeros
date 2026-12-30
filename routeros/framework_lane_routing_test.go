@@ -1,6 +1,13 @@
 package routeros
 
-import "testing"
+import (
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+)
 
 var routingUpgrades = []upgradeCase{
 	{
@@ -1311,6 +1318,52 @@ resource "routeros_tool_sniffer" "stopped" {
 }
 
 func TestAccUpgradeRouting(t *testing.T) { testUpgrades(t, routingUpgrades) }
+
+// Over REST, v2.24.0 stores fib = false for a new table that has it. The next refresh corrects that, but Terraform's test
+// library plans without a refresh first and would see a replacement. So the released provider ignores fib here, and the new
+// code gets the state as it is. It must not replace the table.
+func TestAccUpgradeRoutingTableWithFib(t *testing.T) {
+	if !inUpgradePart(t, os.Getenv("UPGRADE_PART"), 0) {
+		t.Skip("another CI job runs it")
+	}
+	const address = "routeros_routing_table.fib"
+	config := providerConfig + `
+resource "routeros_routing_table" "fib" {
+  name = "upgrade-table-fib"
+  fib  = true
+}
+`
+	stored := map[string]string{"API": "true", "REST": "false"}
+	for _, transport := range testNames {
+		t.Run(transport, func(t *testing.T) {
+			t.Setenv("TF_ACC_PROVIDER_NAMESPACE", "tohaua")
+			resource.Test(t, resource.TestCase{
+				PreCheck: func() {
+					testAccPreCheck(t)
+					testSetTransportEnv(t, transport)
+				},
+				Steps: []resource.TestStep{
+					{
+						ExternalProviders: map[string]resource.ExternalProvider{
+							"routeros": {Source: "TohaUA/routeros", VersionConstraint: releasedVersion},
+						},
+						Config: strings.Replace(config, "  fib  = true\n", "  fib  = true\n  lifecycle {\n    ignore_changes = [fib]\n  }\n", 1),
+						Check:  resource.TestCheckResourceAttr(address, "fib", stored[transport]),
+					},
+					{
+						ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+						Config:                   config,
+						ConfigPlanChecks: resource.ConfigPlanChecks{
+							PreApply:             []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+							PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+						},
+						Check: resource.TestCheckResourceAttr(address, "fib", "true"),
+					},
+				},
+			})
+		})
+	}
+}
 
 func TestLaneRoutingIsCovered(t *testing.T) {
 	testLaneIsCovered(t, frameworkLaneRouting, routingUpgrades, map[string]string{

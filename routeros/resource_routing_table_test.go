@@ -1,13 +1,44 @@
 package routeros
 
 import (
+	"context"
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
 const testRoutingTableAddress = "routeros_routing_table.test_table"
+
+// RouterOS prints fib without a value, and only for a table that has it. The Framework keeps the planned value and hides a
+// wrong one, so this runs in terraform-plugin-sdk.
+func TestRoutingTableCreateReadsFib(t *testing.T) {
+	for _, transport := range testNames {
+		for _, fib := range []string{"true", "false"} {
+			t.Run(transport+"/"+fib, func(t *testing.T) {
+				router := &unsetRouter{rows: map[string]MikrotikItem{}}
+				client := router.client(t, transport)
+				res := onSDK(ResourceRoutingTable())
+				config := terraform.NewResourceConfigRaw(map[string]interface{}{"name": "table", "fib": fib == "true"})
+				diff, err := res.Diff(context.Background(), nil, config, client)
+				if err != nil {
+					t.Fatal(err)
+				}
+				state, diags := res.Apply(context.Background(), nil, diff, client)
+				if diags.HasError() {
+					t.Fatal(diags)
+				}
+				if value, present := router.row()["fib"]; value != "" || present != (fib == "true") {
+					t.Errorf("the router has fib %q, present %v", value, present)
+				}
+				if state.Attributes["fib"] != fib {
+					t.Errorf("fib is %s in the state, want %s", state.Attributes["fib"], fib)
+				}
+			})
+		}
+	}
+}
 
 func TestAccRoutingTableTest_basic(t *testing.T) {
 	for _, name := range testNames {

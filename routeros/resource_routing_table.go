@@ -122,11 +122,13 @@ func ResourceRoutingTable() *schema.Resource {
 				}
 
 				res = (*r)[0]
-				if _, ok := res["fib"]; ok {
-					res["fib"] = "yes"
-				} else {
-					res["fib"] = "no"
-				}
+			}
+
+			// REST has the row in its reply to the create.
+			if _, ok := res["fib"]; ok {
+				res["fib"] = "yes"
+			} else {
+				res["fib"] = "no"
 			}
 
 			return MikrotikResourceDataToTerraform(res, resSchema, d)
