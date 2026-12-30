@@ -21,7 +21,6 @@ func ResourceSystemLed() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/system/leds"),
 		MetaId:           PropId(Id),
-		MetaTransformSet: PropTransformSet("modem_signal_treshold: modem-signal-threshold"),
 
 		KeyDefault:  PropDefaultRo,
 		KeyDisabled: PropDisabledRw,
@@ -41,7 +40,7 @@ func ResourceSystemLed() *schema.Resource {
 		"modem_signal_treshold": {
 			Type:             schema.TypeInt,
 			Optional:         true,
-			Description:      "Signal strength threshold of the modem, from -113 to -51 (RouterOS `modem-signal-threshold`).",
+			Description:      "The name of this attribute is misspelled: the RouterOS property is `modem-signal-threshold`, so this attribute cannot be used.",
 			ValidateFunc:     validation.IntBetween(-113, -51),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},

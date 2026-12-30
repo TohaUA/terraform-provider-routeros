@@ -31,8 +31,7 @@ func ResourceCapsManAccessList() *schema.Resource {
 		MetaId:           PropId(Id),
 		// Empty here on purpose. The update handler below skips `place_before`
 		// on its own copy of this map; see the comment there.
-		MetaSkipFields:   PropSkipFields(),
-		MetaTransformSet: PropTransformSet("mac_mask: mac-address-mask"),
+		MetaSkipFields: PropSkipFields(),
 
 		KeyComment:  PropCommentRw,
 		KeyDisabled: PropDisabledRw,
@@ -72,9 +71,7 @@ func ResourceCapsManAccessList() *schema.Resource {
 		"mac_mask": {
 			Type:        schema.TypeString,
 			Optional:    true,
-			Description: "MAC address mask to apply when comparing clients' addresses (RouterOS `mac-address-mask`). If it is not set, the value on the router stays as it is.",
-			// The provider did not read this property before, so a rule can have a mask that no configuration knows.
-			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+			Description: "MAC address mask to apply when comparing clients' addresses.",
 		},
 		"interface": {
 			Type:        schema.TypeString,

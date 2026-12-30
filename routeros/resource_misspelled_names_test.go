@@ -18,21 +18,11 @@ var misspelledNames = []struct {
 	printed, printedOther            string
 }{
 	{
-		typeName: "routeros_capsman_access_list", attribute: "mac_mask", wrong: "mac-mask", wire: "mac-address-mask",
-		value: cty.StringVal("FF:FF:FF:00:00:00"), other: cty.StringVal("FF:FF:00:00:00:00"),
-		printed: "FF:FF:FF:00:00:00", printedOther: "FF:FF:00:00:00:00",
-	},
-	{
 		typeName: "routeros_ip_traffic_flow_ipfix", attribute: "ip_total_lenght", wrong: "ip-total-lenght", wire: "ip-total-length",
 		required: unsetConfig{"nat_events": cty.StringVal("false")}, // has a plan of its own if it is not set
 		row:      MikrotikItem{"nat-events": "false"},
 		value:    cty.StringVal("false"), other: cty.StringVal("true"),
 		printed: "false", printedOther: "true",
-	},
-	{
-		typeName: "routeros_system_led", attribute: "modem_signal_treshold", wrong: "modem-signal-treshold", wire: "modem-signal-threshold",
-		value: cty.NumberIntVal(-91), other: cty.NumberIntVal(-80),
-		printed: "-91", printedOther: "-80",
 	},
 	{
 		typeName: "routeros_wifi_interworking", attribute: "3gpp_raw", wrong: "3gpp-raw", wire: "3gpp-info-raw",
@@ -120,8 +110,7 @@ func TestMisspelledNames(t *testing.T) {
 func TestMisspelledNamesAreInTheResetReference(t *testing.T) {
 	resources := Provider().ResourcesMap
 	for typeName, key := range map[string]string{
-		"routeros_capsman_access_list": "mac_mask",
-		"routeros_wifi_interworking":   "3gpp_raw",
+		"routeros_wifi_interworking": "3gpp_raw",
 	} {
 		reset, ok := resetOf(resources[typeName], key, cty.StringVal("x"))
 		if !ok || !reset.planned.IsNull() {
@@ -140,19 +129,9 @@ func TestAccMisspelledNames(t *testing.T) {
 		printed                         []string
 	}{
 		{
-			typeName: "routeros_capsman_access_list", menu: "/caps-man/access-list", attribute: "mac_mask", wire: "mac-address-mask",
-			filter: []string{"comment=tf-acc-name"}, required: map[string]any{"comment": "tf-acc-name", "mac_address": "02:00:00:00:00:00"},
-			values: []any{"FF:FF:FF:00:00:00", "FF:FF:00:00:00:00"}, printed: []string{"FF:FF:FF:00:00:00", "FF:FF:00:00:00:00"},
-		},
-		{
 			typeName: "routeros_ip_traffic_flow_ipfix", menu: "/ip/traffic-flow/ipfix", attribute: "ip_total_lenght", wire: "ip-total-length",
 			required: map[string]any{"nat_events": "false"},
 			values:   []any{"false", "true"}, printed: []string{"false", "true"},
-		},
-		{
-			typeName: "routeros_system_led", menu: "/system/leds", attribute: "modem_signal_treshold", wire: "modem-signal-threshold",
-			filter: []string{"type=modem-signal"}, required: map[string]any{"type": "modem-signal"},
-			values: []any{-91, -80}, printed: []string{"-91", "-80"},
 		},
 		{
 			typeName: "routeros_wifi_interworking", menu: "/interface/wifi/interworking", attribute: "3gpp_raw", wire: "3gpp-info-raw",
