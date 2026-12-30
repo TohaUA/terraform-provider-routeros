@@ -371,7 +371,7 @@ func TestLaneInterfacesIsCovered(t *testing.T) {
 	})
 }
 
-// A change of an argument makes these read-only attributes unknown in the plan, so the state does not keep an old value. No
+// A change of an argument makes these Computed attributes unknown in the plan, so the state does not keep an old value. No
 // other attribute becomes unknown, because an unknown value can plan a replacement of what refers to it.
 func TestInterfacesReadOnlyFollowsArgument(t *testing.T) {
 	const port, tree = "bridge disabled interface", " edge internal_path_cost path_cost point_to_point priority restricted_role"
@@ -385,13 +385,14 @@ func TestInterfacesReadOnlyFollowsArgument(t *testing.T) {
 		"routeros_interface_bridge_port": {
 			"actual_path_cost": port + " path_cost", "designated_bridge": port + tree, "designated_bridge_id": port + tree,
 			"designated_cost": port + tree, "designated_port_id": port + tree, "designated_port_number": port + tree,
-			"edge_port": port + " edge", "edge_port_discovery": port + " edge", "external_fdb_status": port, "forwarding": port + tree,
-			"hw_offload": port + " horizon hw", "hw_offload_group": port + " horizon hw", "inactive": port,
-			"last_topology_change": port + tree, "learning": port + " learn" + tree, "point_to_point_port": port + " point_to_point",
-			"port_id": port + " priority", "role": port + tree, "root_path_cost": port + tree, "sending_rstp": port, "status": port + tree,
+			"edge_port": port + " edge", "edge_port_discovery": port + " edge", "external_fdb_status": port + " learn", "forwarding": port + " auto_isolate" + tree,
+			"hw": "disabled", "hw_offload": port + " horizon hw tag_stacking", "hw_offload_group": port + " horizon hw tag_stacking", "inactive": port,
+			"last_topology_change": port + tree, "learning": port + " auto_isolate learn" + tree, "point_to_point_port": port + " point_to_point",
+			"port_id": port + " priority", "role": port + tree, "root_path_cost": port + " internal_path_cost path_cost",
+			"sending_rstp": port, "status": port,
 		},
-		"routeros_interface_ethernet":             {"loop_protect_status": "loop_protect", "running": "disabled"},
-		"routeros_interface_ethernet_switch_rule": {"invalid": "disabled switch"},
+		"routeros_interface_ethernet":             {"loop_protect_status": "loop_protect", "running": "disable_running_check disabled"},
+		"routeros_interface_ethernet_switch_rule": {"invalid": "disabled switch dst_address dst_address6 dst_mac_address dst_port dscp flow_label mac_protocol ports protocol src_address src_address6 src_mac_address src_port traffic_class vlan_header vlan_id vlan_priority"},
 		"routeros_queue_simple":                   {"invalid": "dst parent target"},
 		"routeros_queue_tree":                     {"invalid": "parent"},
 		"routeros_snmp":                           {"engine_id": "engine_id_suffix"},
@@ -438,7 +439,7 @@ func TestInterfacesReadOnlyFollowsArgument(t *testing.T) {
 				continue
 			}
 			for attribute, s := range l.r.Schema {
-				if !s.ReadOnly() || strings.HasPrefix(attribute, "___") {
+				if !s.Computed || attribute == argument || strings.HasPrefix(attribute, "___") {
 					continue
 				}
 				want := slices.Contains(strings.Fields(expected[name][attribute]), argument)

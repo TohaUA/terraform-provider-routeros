@@ -21,7 +21,9 @@ func ResourceInterfaceEthernetSwitchRule() *schema.Resource {
 		KeyComment:  PropCommentRw,
 		KeyDisabled: PropDisabledRw,
 		KeyDynamic:  PropDynamicRo,
-		KeyInvalid:  computedWhen(PropInvalidRo, KeyDisabled, "switch"), // the rules did not fit into the switch chip
+		// The rule did not fit into the switch chip, where a rule with more conditions takes more space.
+		KeyInvalid: computedWhen(PropInvalidRo, KeyDisabled, "switch", "dst_address", "dst_address6", "dst_mac_address", "dst_port", "dscp", "flow_label", "mac_protocol", "ports", "protocol",
+			"src_address", "src_address6", "src_mac_address", "src_port", "traffic_class", "vlan_header", KeyVlanId, "vlan_priority"),
 
 		"copy_to_cpu": {
 			Type:     schema.TypeBool,
@@ -191,7 +193,7 @@ func ResourceInterfaceEthernetSwitchRule() *schema.Resource {
 		ReadContext:   DefaultRead(resSchema),
 		UpdateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 			// A rule with an empty new-dst-ports drops the packets, and what an empty mirror-ports does is not known. So only a
-			// configured [] sends it. The router keeps the ports of a removed argument, and the next plan shows the removal again.
+			// configured [] sends it. The router keeps the value of a removed argument, and the next plan shows the removal of ports again.
 			// With ignore_changes, the configuration can have ports although the plan has none.
 			var skipped []string
 			for _, name := range []string{"mirror_ports", "new_dst_ports"} {

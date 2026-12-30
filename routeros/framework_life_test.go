@@ -22,6 +22,9 @@ import (
 
 // staleIsFine are read-only attributes that change on their own, so a value from before the update is not wrong: "menu attribute".
 var staleIsFine = []string{
+	"/interface/bridge/port edge_port", // the spanning tree settles after the port is added, as the next two
+	"/interface/bridge/port forwarding",
+	"/interface/bridge/port learning",
 	"/interface/ethernet running",
 	"/interface/vlan running", "/interface/wireguard running",
 	"/radius status",

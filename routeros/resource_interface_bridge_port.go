@@ -246,10 +246,11 @@ func ResourceInterfaceBridgePort() *schema.Resource {
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"hw": {
-			Type:        schema.TypeBool,
-			Computed:    true,
-			Optional:    true,
-			Description: "Enable or disable Hardware Offloading of the interface.",
+			Type:         schema.TypeBool,
+			Computed:     true,
+			Optional:     true,
+			ComputedWhen: []string{KeyDisabled}, // RouterOS 7.25.3 does not print it for a disabled port
+			Description:  "Enable or disable Hardware Offloading of the interface.",
 		},
 		"hw_offload": {
 			Type:        schema.TypeBool,
@@ -518,19 +519,19 @@ func ResourceInterfaceBridgePort() *schema.Resource {
 		"designated_port_number": tree,
 		"edge_port":              {"edge"},
 		"edge_port_discovery":    {"edge"},
-		"external_fdb_status":    nil,
-		"forwarding":             tree,
-		"hw_offload":             {"horizon", "hw"},
-		"hw_offload_group":       {"horizon", "hw"},
+		"external_fdb_status":    {"learn"},
+		"forwarding":             append([]string{"auto_isolate"}, tree...),
+		"hw_offload":             {"horizon", "hw", "tag_stacking"},
+		"hw_offload_group":       {"horizon", "hw", "tag_stacking"},
 		KeyInactive:              nil,
 		"last_topology_change":   tree,
-		"learning":               append([]string{"learn"}, tree...),
+		"learning":               append([]string{"auto_isolate", "learn"}, tree...),
 		"point_to_point_port":    {"point_to_point"},
 		"port_id":                {"priority"},
 		"role":                   tree,
-		"root_path_cost":         tree,
+		"root_path_cost":         {"internal_path_cost", "path_cost"},
 		"sending_rstp":           nil,
-		"status":                 tree,
+		"status":                 nil,
 	} {
 		resSchema[name] = computedWhen(resSchema[name], slices.Concat(port, arguments)...)
 	}
