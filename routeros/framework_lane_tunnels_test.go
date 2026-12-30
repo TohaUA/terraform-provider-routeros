@@ -544,6 +544,6 @@ func TestLaneTunnelsIsCovered(t *testing.T) {
 		"routeros_zerotier_interface":     noZerotier,
 		"routeros_wireguard_keys import":  "it has no import",
 		"routeros_wireguard_keys change":  "a change of its only argument makes new keys",
-		"routeros_interface_veth": "a CHR has no menu /interface/veth",
+		"routeros_interface_veth":         "a CHR has no menu /interface/veth",
 	})
 }
