@@ -109,7 +109,7 @@ func ResourceInterfaceVxlan() *schema.Resource {
 			Optional:         true,
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
-		KeyHwOffloaded: PropHwOffloadedRo,
+		KeyHwOffloaded: computedWhen(PropHwOffloadedRo, "hw"),
 		"interface": {
 			Type:     schema.TypeString,
 			Optional: true,
