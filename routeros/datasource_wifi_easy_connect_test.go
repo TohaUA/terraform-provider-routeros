@@ -1,11 +1,13 @@
 package routeros
 
 import (
+	"bytes"
 	"context"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/mdp/qrterminal/v3"
 )
 
 const testDatasourceWiFiEasyConnect = "data.routeros_wifi_easy_connect.test"
@@ -63,6 +65,69 @@ func TestWifiEasyConnectIDDoesNotDependOnPassword(t *testing.T) {
 	}
 	if other := easyConnectID(t, map[string]interface{}{"type": "WEP", "ssid": "test", "password": "password12345"}); other == first {
 		t.Errorf("two types share the ID %q", first)
+	}
+}
+
+// The text follows https://github.com/zxing/zxing/wiki/Barcode-Contents#wi-fi-network-config-android-ios-11
+func TestWifiEasyConnectText(t *testing.T) {
+	for name, tc := range map[string]struct {
+		config map[string]any
+		want   string
+	}{
+		"default type": {map[string]any{"ssid": "test", "password": "password12345"}, `WIFI:T:WPA;P:password12345;S:test;;`},
+		"WPA2":         {map[string]any{"type": "WPA2", "ssid": "test", "password": "password12345"}, `WIFI:T:WPA2;P:password12345;S:test;;`},
+		"hidden":       {map[string]any{"type": "WEP", "ssid": "test", "password": "12345", "hidden": true}, `WIFI:T:WEP;P:12345;S:test;H:true;;`},
+		"escaped":      {map[string]any{"ssid": `a;b,c`, "password": `d"e:f\g`}, `WIFI:T:WPA;P:d\"e\:f\\g;S:a\;b\,c;;`},
+		"no password":  {map[string]any{"type": "nopass", "ssid": "test", "password": ""}, `WIFI:S:test;;`},
+		"nopass leaves the password out": {
+			map[string]any{"type": "nopass", "ssid": "test", "password": "password12345"}, `WIFI:S:test;;`,
+		},
+		"EAP": {
+			map[string]any{
+				"type": "WPA2-EAP", "ssid": "test", "password": "password12345", "eap_method": "TTLS",
+				"eap_identity": "user", "eap_phase2": "MSCHAPV2", "eap_anonymous": true, "hidden": true,
+			},
+			`WIFI:T:WPA2-EAP;E:TTLS;I:user;PH2:MSCHAPV2;A:anon;P:password12345;S:test;H:true;;`,
+		},
+		"EAP escaped": {
+			map[string]any{
+				"type": "WPA2-EAP", "ssid": `a;b`, "password": `p;w\d`, "eap_identity": `corp\user,"x":y`, "eap_phase2": `P;2`,
+			},
+			`WIFI:T:WPA2-EAP;I:corp\\user\,\"x\"\:y;PH2:P\;2;P:p\;w\\d;S:a\;b;;`,
+		},
+		"EAP without the optional fields": {
+			map[string]any{"type": "WPA2-EAP", "ssid": "test", "password": "password12345"}, `WIFI:T:WPA2-EAP;P:password12345;S:test;;`,
+		},
+		"EAP without a password": {
+			map[string]any{"type": "WPA2-EAP", "ssid": "test", "password": "", "eap_identity": "user"}, `WIFI:T:WPA2-EAP;I:user;S:test;;`,
+		},
+		"EAP arguments with another type": {
+			map[string]any{"type": "WPA2", "ssid": "test", "password": "password12345", "eap_identity": "user", "eap_anonymous": true},
+			`WIFI:T:WPA2;P:password12345;S:test;;`,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := schema.TestResourceDataRaw(t, DatasourceWiFiEasyConnect().Schema, tc.config)
+			if diags := datasourceQRGenerate(context.Background(), d, nil); diags.HasError() {
+				t.Fatalf("datasourceQRGenerate returned %v", diags)
+			}
+			want := bytes.NewBuffer(nil)
+			qrterminal.GenerateWithConfig(tc.want, qrterminal.Config{
+				Writer: want, Level: qrterminal.L, QuietZone: 1, BlackChar: qrterminal.BLACK, WhiteChar: qrterminal.WHITE,
+			})
+			if d.Get("qr_code") != want.String() {
+				t.Errorf("the QR code does not hold %s", tc.want)
+			}
+		})
+	}
+}
+
+func TestWifiEasyConnectEAPIDDoesNotDependOnPassword(t *testing.T) {
+	id := func(password string) string {
+		return easyConnectID(t, map[string]any{"type": "WPA2-EAP", "ssid": "test", "password": password, "eap_identity": "user"})
+	}
+	if id("password12345") != id("another-password") {
+		t.Error("the ID changes with the password")
 	}
 }
 
