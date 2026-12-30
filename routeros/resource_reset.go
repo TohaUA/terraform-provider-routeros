@@ -72,9 +72,9 @@ var sameProperty = map[string]map[string]string{
 }
 
 // configuresProperty also finds a key that the configuration sets under its other name.
-func configuresProperty(r *schema.Resource, configured keyValues, key string) bool {
+func configuresProperty(r *schema.Resource, config cty.Value, configured keyValues, key string) bool {
 	other, ok := sameProperty[resourceMenu(r)][key]
-	return configured.configures(key) || ok && configured.configures(other)
+	return configured.configures(key) || ok && r.Schema[other] != nil && !config.GetAttr(other).IsNull()
 }
 
 // rowAttributes name the entry that a resource manages. They are no settings of it.
@@ -245,7 +245,7 @@ func planResets(r *schema.Resource, names, recorded []string, prior, planned, co
 	for _, key := range recorded {
 		name, _, _ := strings.Cut(key, ".")
 		value, ok := before[key]
-		if !ok || configuresProperty(r, configured, key) || slices.Contains(unsetOnRemoval[resourceMenu(r)], name) {
+		if !ok || configuresProperty(r, config, configured, key) || slices.Contains(unsetOnRemoval[resourceMenu(r)], name) {
 			continue
 		}
 		after, hidden := heldKeys(planned, names)[key]

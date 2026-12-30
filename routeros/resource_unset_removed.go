@@ -570,7 +570,7 @@ func recordApply(r *schema.Resource, names, resets []string, prior, planned, con
 	configured := setKeys(config, names)
 	recorded = slices.DeleteFunc(recorded, func(key string) bool {
 		return strings.HasPrefix(key, sentMark) || !configured.has(key) &&
-			(!same(key) || configuresProperty(r, configured, key)) && !slices.Contains(resets, key)
+			(!same(key) || configuresProperty(r, config, configured, key)) && !slices.Contains(resets, key)
 	})
 
 	// The suppression also works during an apply, and there it restores the old value. The next update would send it.
