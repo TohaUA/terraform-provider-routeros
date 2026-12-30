@@ -13,7 +13,6 @@ import (
 	"github.com/hashicorp/go-cty/cty/convert"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
-	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
 var wifiUpgrades = []upgradeCase{
@@ -871,7 +870,8 @@ func TestWirelessConnectListMovesOffline(t *testing.T) {
 	}
 }
 
-// followers are read-only attributes that the router changes in an update from before to after.
+// followers are read-only attributes that the router changes in an update from before to after. The flags of routeros_wifi have no
+// live test: inactive needs a radio, and an interface with an mld_name is no master before the update either.
 var followers = []struct {
 	typeName, attribute string
 	before, after       map[string]cty.Value
@@ -934,27 +934,6 @@ func TestWifiReadOnlyAttributesFollowAnUpdate(t *testing.T) {
 
 // The state has the flags of the router right after an update, so another refresh changes nothing. The last config makes the
 // interface a virtual one, which changes master. Without a radio inactive is always true, so this proves nothing about it.
-func TestAccWifiFlagsFollowAnUpdate(t *testing.T) {
-	config := func(arguments string) string {
-		return providerConfig + `
-resource "routeros_wifi" "master" {
-  name        = "wifi-flags-master"
-  mld_name    = "wifi-flags-master"
-  disabled    = true
-  mac_address = "02:00:00:00:51:11"
-}
-resource "routeros_wifi" "test" {
-  name        = "wifi-flags"
-  mac_address = "02:00:00:00:51:12"
-` + arguments + `
-}
-`
-	}
-	testFlagsFollowAnUpdate(t, "/interface/wifi", "routeros_wifi",
-		config("mld_name = \"wifi-flags\"\n  disabled = true"), config("mld_name = \"wifi-flags\"\n  disabled = false"),
-		config("disabled = false\n  master_interface = routeros_wifi.master.name"))
-}
-
 func TestAccCapsManInterfaceFlagsFollowAnUpdate(t *testing.T) {
 	testAccPreCheck(t)
 	skipWithoutWirelessPackage(t)
