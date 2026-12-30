@@ -15,6 +15,7 @@ resource "routeros_interface_vlan" "test" {
 }
 `,
 		importOf: "routeros_interface_vlan.test", importID: "name=vlan-upgrade",
+		change: [2]string{"= 901", "= 903"},
 	},
 	{
 		name: "routeros_interface_vlan",
@@ -37,6 +38,7 @@ resource "routeros_system_ntp_client" "test" {
 }
 `,
 		importOf: "routeros_system_ntp_client.test", importID: ".",
+		change: [2]string{`, "192.0.2.11"`, ""},
 	},
 	{
 		name: "routeros_ppp_secret",
@@ -51,6 +53,7 @@ resource "routeros_ppp_secret" "test" {
   service             = "l2tp"
 }
 `,
+		change: [2]string{`comment             = ""`, `comment             = "changed"`},
 	},
 	{
 		name: "routeros_ppp_secret",
@@ -86,7 +89,31 @@ resource "routeros_routing_bgp_vpn" "test" {
 }
 `,
 		importOf: "routeros_routing_bgp_vpn.test", importID: "name=bgp-vpn-upgrade",
+		change:        [2]string{`["1:1", "1:3"]`, `["1:1"]`},
 		importUpdates: []string{"export", "import"}, // an import does not read the blocks
+	},
+	{
+		// v2.23.0 sends nothing for a block with only an empty list, and the new code sends the empty list.
+		name: "routeros_routing_bgp_vpn",
+		config: `
+resource "routeros_routing_bgp_instance" "empty" {
+  as   = "65000"
+  name = "bgp-instance-empty"
+}
+
+resource "routeros_routing_bgp_vpn" "empty" {
+  export {
+    route_targets = []
+  }
+  import {
+    route_targets = ["1:2"]
+  }
+  instance            = routeros_routing_bgp_instance.empty.name
+  name                = "bgp-vpn-empty"
+  route_distinguisher = "1.2.3.4:3"
+}
+`,
+		change: [2]string{`["1:2"]`, "[]"},
 	},
 	{
 		name: "routeros_interface_wireguard",
@@ -98,6 +125,7 @@ resource "routeros_interface_wireguard" "test" {
 }
 `,
 		importOf: "routeros_interface_wireguard.test", importID: "name=wg-upgrade",
+		change: [2]string{"= 1400", "= 1412"},
 	},
 	{
 		name: "routeros_ip_addresses",

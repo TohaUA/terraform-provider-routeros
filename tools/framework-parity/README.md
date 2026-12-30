@@ -10,7 +10,8 @@ Refs #113 and #114. The first part is the recipe for a lane, the second explains
 3. Add an upgrade case to `routeros/framework_lane_<lane>_test.go`, next to `TestAccUpgrade<Lane>` and
    `TestLane<Lane>IsCovered`. Copy `framework_lane_pilot_test.go`. Take the configuration of the acceptance test and add
    some empty values (`comment = ""`, `disabled = false`, `limit = 0`). Add `importID` where an import works, and `importUpdates` if v2.23.0
-   itself updates attributes after its own import. If the test
+   itself updates attributes after its own import. `change` replaces a text of the configuration and checks an update by the
+   new code. If the test
    router cannot have the object, give the reason in the map of `testLaneIsCovered`.
 4. Run the offline tests of the resource. They use the library that serves it, through `newUnsetCore` or
    `testAccProtoV6ProviderFactories`, and they fail for a plan or a result that Terraform would refuse.
@@ -32,7 +33,7 @@ Before and after, for a resource that needs nothing else:
 
 | what you see | why | what to do |
 |---|---|---|
-| a read-only attribute is one read behind after an update | the plan promised the old value, and Terraform holds the provider to it | `ComputedWhen: []string{"the attributes that change it"}` on the read-only attribute |
+| `STALE <attribute>` in the log of a live run: a read-only attribute is one read behind after an update | the plan promised the old value, and Terraform holds the provider to it | `ComputedWhen: []string{"the attributes that change it"}` on the read-only attribute. A counter or a state such as `running` needs nothing |
 | a test sees the configured map or text after an apply, not the one of the router | Terraform refuses any other result | read before the comparison; the next plan must still be empty |
 | "Provider produced inconsistent result after apply" for an attribute that is not in the configuration | the plan had a known value for it | `Computed: true` or `ComputedWhen` |
 | `TestCheckResourceAttr` sees the configured text after the first apply (`secp256r1`), not the form of the router (`prime256v1`) | the same reason; the next refresh stores the form of the router | in the test, check the value in a second step with the same configuration. An `ImportStateVerify` straight after it needs the same step before it |
@@ -76,6 +77,7 @@ A test that calls `Diff`, `Apply`, `Data` or `InternalValidate` of the SDK wraps
 |---|---|---|
 | schema | `TestSchemaIsTheReleasedOne` | names, types, blocks, flags, limits, versions and identities are those of v2.23.0, for **every** name and with both libraries |
 | plans | `TestPlansAreTheSame` | both libraries plan the same action and value for every attribute: new, changed, removed, empty, null |
+| lives | `TestLivesAreTheSame` | create, change, change and plan with random configurations: both libraries plan the same action, send the same values and leave the same entry on the router of the tests |
 | Terraform's rules | `refusedPlan`, `refusedResult` | no plan or result that Terraform refuses |
 | upgrade, live | `TestAccUpgrade<Lane>` | an object of v2.23.0 from the registry has an empty plan with the new code, also after an import by v2.23.0 |
 

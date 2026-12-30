@@ -110,6 +110,9 @@ func (r *Resource) Plan(ctx context.Context, prior, config cty.Value, meta any) 
 
 func sameObject(a, b cty.Value) bool {
 	for name, value := range b.AsValueMap() {
+		if name == timeoutsBlock { // the router does not know it
+			continue
+		}
 		if !sameElements(attribute(a, name), value) {
 			return false
 		}
@@ -193,8 +196,9 @@ func (p *planner) plan(s *Schema, key string, prior, config cty.Value, isNew boo
 	if prior.RawEquals(config) || p.equivalent(s, key, prior, config) {
 		return prior
 	}
-	if s.Computed && s.Type == TypeString && config.AsString() == "" {
-		return prior // as in terraform-plugin-sdk: an empty text leaves the value to the router
+	// As in terraform-plugin-sdk: an empty text and an empty list of blocks leave the value to the router.
+	if _, isBlock := s.Elem.(*Resource); s.Computed && (s.Type == TypeString || isBlock) && isZero(config) {
+		return prior
 	}
 	return config
 }
@@ -352,9 +356,10 @@ func (r *Resource) effective(prior, planned, config cty.Value, removed []string)
 	p := planner{d: r.NewData(Values{State: prior, Config: config})}
 	attributes := planned.AsValueMap()
 	for name, s := range r.Schema {
-		before, after := attribute(prior, name), config.GetAttr(name)
-		if _, isBlock := s.Block(); before == cty.NilVal || isBlock || s.WriteOnly || after.IsNull() || !after.IsWhollyKnown() ||
-			attributes[name].RawEquals(before) {
+		// The plan has the configured value, except for an element in ignore_changes. In an apply config lacks that.
+		before, after := attribute(prior, name), attributes[name]
+		if _, isBlock := s.Block(); before == cty.NilVal || isBlock || s.WriteOnly || config.GetAttr(name).IsNull() || after.IsNull() ||
+			!after.IsWhollyKnown() || after.RawEquals(before) {
 			continue
 		}
 		if before.IsNull() {
@@ -453,8 +458,6 @@ func (d *planDiff) plannable(key string) (*Schema, error) {
 		return nil, fmt.Errorf("%s: the resource has no such attribute", key)
 	case !s.Computed:
 		return nil, fmt.Errorf("%s: only a Computed attribute can get another planned value", key)
-	case !attribute(d.config, key).IsNull():
-		return nil, fmt.Errorf("%s: the configuration sets the value", key)
 	}
 	return s, nil
 }
@@ -468,7 +471,7 @@ func (d *planDiff) SetNew(key string, value any) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", key, err)
 	}
-	d.plan = withAttr(d.plan, key, planned)
+	d.replan(key, planned)
 	return nil
 }
 
@@ -477,8 +480,15 @@ func (d *planDiff) SetNewComputed(key string) error {
 	if err != nil {
 		return err
 	}
-	d.plan = withAttr(d.plan, key, cty.UnknownVal(s.AttributeType()))
+	d.replan(key, cty.UnknownVal(s.AttributeType()))
 	return nil
+}
+
+// replan leaves a configured value as it is: Terraform accepts no other. With ignore_changes the prior value is configured.
+func (d *planDiff) replan(key string, value cty.Value) {
+	if attribute(d.config, key).IsNull() {
+		d.plan = withAttr(d.plan, key, value)
+	}
 }
 
 func (d *planDiff) ForceNew(key string) error {

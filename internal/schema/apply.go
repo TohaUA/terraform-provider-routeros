@@ -86,11 +86,21 @@ func (r *Resource) Apply(ctx context.Context, v Values, meta any) Result {
 
 	state := d.object(v.Plan)
 	if !diags.HasError() {
+		reported := state
 		state = r.keepPlanned(state, planned)
+		for name, s := range r.Schema {
+			if Stale != nil && !d.isNew && s.ReadOnly() && !sameValue(state.GetAttr(name), reported.GetAttr(name)) {
+				Stale(name)
+			}
+		}
 	}
 
 	return r.result(d, state, diags)
 }
+
+// Stale is a hook for tests. An update calls it for a read-only attribute that the router changed although the plan had
+// promised the old value. Such an attribute can need ComputedWhen.
+var Stale func(attribute string)
 
 // keepPlanned puts the planned values back where the router reports others: Terraform refuses a result that differs from
 // the plan. The next read finds the value of the router, and the next plan shows a real difference.

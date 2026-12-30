@@ -66,7 +66,9 @@ func (v *validator) value(s *Schema, name string, value cty.Value, path cty.Path
 				at = path // the path of a set element would show its value
 			}
 			switch {
-			case element.IsNull() || !element.IsKnown():
+			case element.IsNull():
+				v.fail(at, "Null value found in list", "Null values are not allowed for this attribute value.")
+			case !element.IsKnown():
 			case isBlock:
 				v.object(block.Schema, element, at, fmt.Sprintf("%s.%d.", key, i))
 			default:

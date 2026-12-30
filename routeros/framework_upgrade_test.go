@@ -25,6 +25,10 @@ type upgradeCase struct {
 	// importID also checks a state that v2.23.0 has imported, for the resource address in importOf.
 	importOf, importID string
 
+	// change replaces a text of the configuration after the upgrade. The new code has to update the object of v2.23.0 then.
+	// Every test ends with a destroy by the new code.
+	change [2]string
+
 	// importUpdates are the attributes that v2.23.0 itself updates in the first apply after its import. The new code still has
 	// to plan nothing after that.
 	importUpdates []string
@@ -55,6 +59,16 @@ func testUpgrades(t *testing.T, cases []upgradeCase) {
 				}
 				// One test cannot go back to the released provider after the new code: Terraform has locked another one then.
 				all := map[string][]resource.TestStep{"created": {created, upgraded}}
+				if tc.change != [2]string{} {
+					all["created"] = append(all["created"], resource.TestStep{
+						ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+						Config:                   strings.Replace(config, tc.change[0], tc.change[1], 1),
+						ConfigPlanChecks: resource.ConfigPlanChecks{
+							PreApply:             []plancheck.PlanCheck{plancheck.ExpectNonEmptyPlan()},
+							PostApplyPostRefresh: nothing.PostApplyPostRefresh,
+						},
+					})
+				}
 				if tc.importID != "" {
 					all["imported"] = []resource.TestStep{
 						created,
@@ -122,16 +136,32 @@ func forget(tc upgradeCase) string {
 	return before + after + fmt.Sprintf("\nremoved {\n  from = %s\n  lifecycle {\n    destroy = false\n  }\n}\n", tc.importOf)
 }
 
-// Every moved name needs an upgrade case, or a reason why the test router cannot have it.
+// Every moved name needs an upgrade case, and a resource one with an import, or a reason why the test router cannot have it:
+// notOnTestRouter["name"] or notOnTestRouter["name import"].
 func testLaneIsCovered(t *testing.T, served servedNames, cases []upgradeCase, notOnTestRouter map[string]string) {
 	t.Helper()
 	covered := map[string]bool{}
 	for _, tc := range cases {
 		covered[tc.name] = true
+		covered[tc.name+" import"] = covered[tc.name+" import"] || tc.importID != ""
+		if !strings.Contains(tc.config, fmt.Sprintf("resource %q", tc.name)) && !strings.Contains(tc.config, fmt.Sprintf("data %q", tc.name)) {
+			t.Errorf("the configuration of a case for %s does not have it", tc.name)
+		}
+		if tc.importID != "" && !strings.HasPrefix(tc.importOf, tc.name+".") {
+			t.Errorf("a case for %s imports %s", tc.name, tc.importOf)
+		}
+		if tc.change != [2]string{} && !strings.Contains(tc.config, tc.change[0]) {
+			t.Errorf("a case for %s changes %q, which it does not have", tc.name, tc.change[0])
+		}
 	}
 	for _, name := range slices.Concat(served.resources, served.dataSources) {
 		if reason := strings.TrimSpace(notOnTestRouter[name]); !covered[name] && reason == "" {
 			t.Errorf("%s has no upgrade case", name)
+		}
+	}
+	for _, name := range served.resources {
+		if reason := strings.TrimSpace(notOnTestRouter[name] + notOnTestRouter[name+" import"]); !covered[name+" import"] && reason == "" {
+			t.Errorf("%s has no upgrade case with an import", name)
 		}
 	}
 }

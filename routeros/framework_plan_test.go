@@ -268,6 +268,17 @@ func TestPlansAreTheSame(t *testing.T) {
 					}
 				}
 				gotAction, got := planOf(t, framework, ofFramework[name].Block, name, r, state, cty.ObjectVal(config))
+				if name == "routeros_routing_bgp_template" || name == "routeros_routing_bgp_connection" { // or it is an empty list
+					explicit := maps.Clone(config)
+					for _, attribute := range tested {
+						if _, ok := blocksAsAttributes[name+"."+attribute]; ok && config[attribute].IsNull() {
+							explicit[attribute] = cty.ListValEmpty(types[attribute].ElementType())
+						}
+					}
+					if action, _ := planOf(t, framework, ofFramework[name].Block, name, r, state, cty.ObjectVal(explicit)); action != wantAction {
+						t.Errorf("%s: %s with an empty list, SDK %s", c.name, action, wantAction)
+					}
+				}
 				note := func(path, difference string) {
 					if planDifferences[c.name] == "" && planDifferences[path+" "+c.name] == "" {
 						key := c.name + ": " + difference

@@ -1,0 +1,411 @@
+package routeros
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"math/rand"
+	"os"
+	"reflect"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/hashicorp/go-cty/cty"
+	"github.com/hashicorp/go-cty/cty/msgpack"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+)
+
+// Search the log of a live run for STALE. See ComputedWhen in tools/framework-parity/README.md.
+func init() {
+	schema.Stale = func(attribute string) { fmt.Fprintln(os.Stderr, "STALE", attribute) }
+}
+
+// life is one object on a router of its own, served by one library. Unlike unsetCore it returns every error.
+type life struct {
+	t         *testing.T
+	server    *routerServer
+	router    *unsetRouter
+	name      string
+	r         *schema.Resource
+	announced *tfprotov6.SchemaBlock
+	state     cty.Value
+	private   []byte
+}
+
+func newLife(t *testing.T, name, transport string, framework bool) *life {
+	router := &unsetRouter{rows: map[string]MikrotikItem{"*1": {".id": "*1", "name": "7"}}}
+	p := NewProvider()
+	p.SetMeta(router.client(t, transport))
+	served := servedNames{}
+	if framework {
+		served.resources = []string{name}
+	}
+	server, err := newRouterServer(context.Background(), p, served)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := server.GetProviderSchema(context.Background(), &tfprotov6.GetProviderSchemaRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := p.ResourcesMap[name]
+	return &life{
+		t: t, server: server, router: router, name: name, r: r, announced: resp.ResourceSchemas[name].Block,
+		state: cty.NullVal(r.ImpliedType()),
+	}
+}
+
+func (l *life) pack(value cty.Value) *tfprotov6.DynamicValue {
+	packed, err := msgpack.Marshal(value, l.r.ImpliedType())
+	if err != nil {
+		l.t.Fatal(err)
+	}
+	return &tfprotov6.DynamicValue{MsgPack: packed}
+}
+
+func (l *life) unpack(packed *tfprotov6.DynamicValue) cty.Value {
+	value, err := msgpack.Unmarshal(packed.MsgPack, l.r.ImpliedType())
+	if err != nil {
+		l.t.Fatal(err)
+	}
+	return value
+}
+
+func (l *life) validate(config cty.Value) error {
+	resp, err := l.server.ValidateResourceConfig(context.Background(), &tfprotov6.ValidateResourceConfigRequest{
+		TypeName: l.name, Config: l.pack(config),
+		ClientCapabilities: &tfprotov6.ValidateResourceConfigClientCapabilities{WriteOnlyAttributesAllowed: true},
+	})
+	if err != nil {
+		return err
+	}
+	return unsetErrors(resp.Diagnostics)
+}
+
+func (l *life) read() error {
+	if l.state.IsNull() {
+		return nil
+	}
+	resp, err := l.server.ReadResource(context.Background(), &tfprotov6.ReadResourceRequest{
+		TypeName: l.name, CurrentState: l.pack(l.state), Private: l.private,
+	})
+	if err != nil {
+		return err
+	}
+	if err := unsetErrors(resp.Diagnostics); err != nil {
+		return err
+	}
+	l.state, l.private = l.unpack(resp.NewState), resp.Private
+	return nil
+}
+
+func (l *life) plan(config cty.Value) (action string, planned cty.Value, private []byte, err error) {
+	proposed := config.AsValueMap()
+	for _, a := range l.announced.Attributes {
+		if a.Computed && proposed[a.Name].IsNull() && !l.state.IsNull() {
+			proposed[a.Name] = l.state.GetAttr(a.Name)
+		}
+	}
+	resp, err := l.server.PlanResourceChange(context.Background(), &tfprotov6.PlanResourceChangeRequest{
+		TypeName: l.name, PriorState: l.pack(l.state), PriorPrivate: l.private, Config: l.pack(config),
+		ProposedNewState: l.pack(cty.ObjectVal(proposed)),
+	})
+	if err != nil {
+		return "", cty.NilVal, nil, err
+	}
+	if err := unsetErrors(resp.Diagnostics); err != nil {
+		return "", cty.NilVal, nil, err
+	}
+	planned = l.unpack(resp.PlannedState)
+	if !resp.UnsafeToUseLegacyTypeSystem { //nolint:staticcheck // SDKv2 sets it
+		for _, refused := range refusedPlan(l.announced, l.state, config, planned) {
+			l.t.Errorf("Terraform refuses the plan of %s: %s", l.name, refused)
+		}
+	}
+	switch {
+	case l.state.IsNull():
+		action = "create"
+	case planned.RawEquals(l.state):
+		action = "nothing"
+	case len(resp.RequiresReplace) != 0:
+		action = "replace"
+	default:
+		action = "update"
+	}
+	return action, planned, resp.PlannedPrivate, nil
+}
+
+func (l *life) apply(planned cty.Value, private []byte, config cty.Value) error {
+	resp, err := l.server.ApplyResourceChange(context.Background(), &tfprotov6.ApplyResourceChangeRequest{
+		TypeName: l.name, PriorState: l.pack(l.state), PlannedState: l.pack(planned), PlannedPrivate: private, Config: l.pack(config),
+	})
+	if err != nil {
+		return err
+	}
+	l.state, l.private = l.unpack(resp.NewState), resp.Private
+	if err := unsetErrors(resp.Diagnostics); err != nil {
+		return err
+	}
+	if !resp.UnsafeToUseLegacyTypeSystem { //nolint:staticcheck // SDKv2 sets it
+		for _, refused := range refusedResult("", planned, l.state) {
+			l.t.Errorf("Terraform refuses the result of %s: %s", l.name, refused)
+		}
+	}
+	return nil
+}
+
+// config returns a configuration with these arguments and nothing else.
+func (l *life) config(arguments map[string]cty.Value) cty.Value {
+	config := map[string]cty.Value{}
+	for name, t := range l.r.ImpliedType().AttributeTypes() {
+		config[name] = cty.NullVal(t)
+		if s := l.r.Schema[name]; s != nil && isConfigurableBlock(s) {
+			_, _, config[name] = samples(s, t)
+		}
+	}
+	maps.Copy(config, arguments)
+	return cty.ObjectVal(config)
+}
+
+func randomValue(random *rand.Rand, s *schema.Schema, t cty.Type) cty.Value {
+	a, b, zero := samples(s, t)
+	block, isBlock := s.Elem.(*schema.Resource)
+	switch n := random.Intn(6); {
+	case isBlock && n < 3 && !s.Required:
+		return zero
+	case isBlock:
+		attributes := map[string]cty.Value{}
+		for name, nested := range block.Schema {
+			attributes[name] = cty.NullVal(nested.AttributeType())
+		}
+		for _, name := range slices.Sorted(maps.Keys(block.Schema)) {
+			if nested := block.Schema[name]; !nested.ReadOnly() {
+				attributes[name] = randomValue(random, nested, nested.AttributeType())
+			}
+		}
+		if s.Type == schema.TypeSet {
+			return cty.SetVal([]cty.Value{cty.ObjectVal(attributes)})
+		}
+		return cty.ListVal([]cty.Value{cty.ObjectVal(attributes)})
+	case n < 2:
+		return a
+	case n == 2 || s.Required:
+		return b
+	case n == 3:
+		return zero
+	}
+	return cty.NullVal(t)
+}
+
+// randomConfig changes about every fourth argument of prior.
+func randomConfig(random *rand.Rand, r *schema.Resource, prior cty.Value) cty.Value {
+	types := r.ImpliedType().AttributeTypes()
+	config := map[string]cty.Value{}
+	for _, name := range slices.Sorted(maps.Keys(types)) {
+		s := r.Schema[name]
+		switch {
+		case s == nil, s.ReadOnly(), strings.HasPrefix(name, "___"):
+			config[name] = cty.NullVal(types[name])
+		case prior != cty.NilVal && (s.ForceNew || random.Intn(4) != 0):
+			config[name] = prior.GetAttr(name)
+		default:
+			config[name] = randomValue(random, s, types[name])
+		}
+	}
+	return cty.ObjectVal(config)
+}
+
+// These do more than write an entry of a menu, which the router of the tests cannot answer. They have tests of their own.
+var notInLifeTest = []string{
+	"routeros_app", "routeros_container", "routeros_container_mounts", "routeros_ip_ipsec_key", "routeros_mac_bootstrap", "routeros_wireguard_keys",
+}
+
+// clearedByFramework are properties that only the Framework clears for an explicit [] in a block without another value. The SDK
+// takes such a block for absent, so it sends nothing, and an earlier value stays on the router.
+var clearedByFramework = map[string][]string{
+	"routeros_routing_bgp_vpn":  {"export.route-targets", "import.route-targets"},
+	"routeros_routing_bgp_evpn": {"export.route-targets", "import.route-targets"},
+}
+
+var testPort = regexp.MustCompile(`127\.0\.0\.1:\d+`)
+
+// The same life of an object with both libraries: a create, two changes, and a plan without a change. Both have to plan the
+// same action, send the same values and leave the same entry on the router. The Framework may plan nothing where an update by
+// the SDK leaves the router as it was, or only writes a zero value that the router did not have.
+func TestLivesAreTheSame(t *testing.T) {
+	testClearProviderEnv(t)
+	p := NewProvider()
+	steps := 0
+	for _, name := range everything(p).resources {
+		if isCommand(p.ResourcesMap[name]) || slices.Contains(notInLifeTest, name) {
+			continue
+		}
+		t.Run(name, func(t *testing.T) {
+			for seed := range 4 {
+				sdk, framework := newLife(t, name, testNames[seed%2], false), newLife(t, name, testNames[seed%2], true)
+				random := rand.New(rand.NewSource(int64(seed)))
+				config := randomConfig(random, sdk.r, cty.NilVal)
+				for step := range 4 {
+					if step == 1 || step == 2 {
+						config = randomConfig(random, sdk.r, config)
+					}
+					steps++
+					if !sameStep(t, fmt.Sprintf("seed %d, step %d", seed, step), sdk, framework, config) {
+						break
+					}
+				}
+			}
+		})
+	}
+	t.Logf("%d steps", steps)
+}
+
+// onlyZerosMore says that a has the entries of b, and more only by properties like disabled=no, which mean that nothing is set.
+func onlyZerosMore(a, b map[string]MikrotikItem) bool {
+	for id, row := range a {
+		for name, value := range row {
+			if had, ok := b[id][name]; had != value && (ok || !slices.Contains([]string{"", "no", "false", "0"}, value)) {
+				return false
+			}
+		}
+		for name := range b[id] {
+			if _, ok := row[name]; !ok {
+				return false
+			}
+		}
+	}
+	return len(a) == len(b)
+}
+
+// sameStep says whether the life goes on.
+func sameStep(t *testing.T, at string, sdk, framework *life, config cty.Value) bool {
+	var actions, errs [2]string
+	var changes [2]string
+	for i, l := range []*life{sdk, framework} {
+		l.router.sets = nil
+		err := l.read()
+		if err == nil {
+			var planned cty.Value
+			var private []byte
+			actions[i], planned, private, err = l.plan(config)
+			if err == nil {
+				changes[i] = changedNames(l.state, planned)
+			}
+			if err == nil && (actions[i] == "create" || actions[i] == "update") {
+				err = l.apply(planned, private, config)
+			}
+		}
+		if err != nil {
+			errs[i] = testPort.ReplaceAllString(err.Error(), "router")
+		}
+		for _, property := range clearedByFramework[l.name] {
+			for _, sent := range l.router.sets {
+				maps.DeleteFunc(sent, func(name, value string) bool { return name == property && value == "" })
+			}
+			for _, row := range l.router.rows {
+				maps.DeleteFunc(row, func(name, value string) bool { return name == property && value == "" })
+			}
+		}
+	}
+	switch {
+	case errs[0] != errs[1]:
+		t.Errorf("%s: error %q, SDK %q", at, errs[1], errs[0])
+	case errs[0] != "":
+	case actions[0] == "update" && actions[1] == "nothing" && onlyZerosMore(sdk.router.rows, framework.router.rows):
+		return true // the SDK plans null -> false, or an unknown read-only value, and changes nothing that counts on the router
+	case actions[0] != actions[1]:
+		t.Errorf("%s: %s %.300s, SDK %s %.300s", at, actions[1], changes[1], actions[0], changes[0])
+	case !reflect.DeepEqual(sdk.router.sets, framework.router.sets):
+		t.Errorf("%s: sent %v, SDK %v", at, framework.router.sets, sdk.router.sets)
+	case !onlyZerosMore(sdk.router.rows, framework.router.rows): // the values that were sent are the same
+		t.Errorf("%s: the router has %v, SDK %v", at, framework.router.rows, sdk.router.rows)
+	default:
+		return actions[0] != "replace"
+	}
+	return false
+}
+
+// Terraform plans with the prior value of an element in ignore_changes and applies with the configuration as it is written.
+func TestIgnoredMapElementIsNotSent(t *testing.T) {
+	for _, transport := range testNames {
+		l := newLife(t, "routeros_capsman_configuration", transport, true)
+		config := func(frequency, width string) cty.Value {
+			return l.config(map[string]cty.Value{"name": cty.StringVal("a"), "channel": stringMap(map[string]string{"frequency": frequency, "width": width})})
+		}
+		_, planned, private, err := l.plan(config("2412", "20mhz"))
+		if err == nil {
+			err = l.apply(planned, private, config("2412", "20mhz"))
+		}
+		if err == nil {
+			_, planned, private, err = l.plan(config("2412", "40mhz"))
+		}
+		if err == nil {
+			err = l.apply(planned, private, config("9999", "40mhz"))
+		}
+		if sent := l.router.sets[len(l.router.sets)-1]; err != nil || sent["channel.frequency"] == "9999" || sent["channel.width"] != "40mhz" {
+			t.Errorf("%s: sent %v, error %v", transport, sent, err)
+		}
+	}
+}
+
+func TestTimeoutsAreNoChange(t *testing.T) {
+	for _, name := range []string{"routeros_container", "routeros_app", "routeros_system_certificate_acme"} {
+		l := newLife(t, name, "REST", true)
+		arguments, prior := map[string]cty.Value{}, map[string]cty.Value{"id": cty.StringVal("*1")}
+		for attribute, s := range l.r.Schema {
+			if s.Default != nil && !strings.HasPrefix(attribute, "___") {
+				prior[attribute] = defaultOf(s, s.AttributeType())
+			}
+			if s.Required {
+				arguments[attribute], _, _ = samples(s, s.AttributeType())
+				prior[attribute] = arguments[attribute]
+			}
+		}
+		l.state = l.config(prior)
+		timeouts := map[string]cty.Value{}
+		for operation := range l.r.ImpliedType().AttributeType("timeouts").AttributeTypes() {
+			timeouts[operation] = cty.StringVal("7m")
+		}
+		before, _, _, err := l.plan(l.config(arguments))
+		if err != nil {
+			t.Fatal(err)
+		}
+		arguments["timeouts"] = cty.ObjectVal(timeouts)
+		if after, _, _, err := l.plan(l.config(arguments)); err != nil || before != "nothing" || after != "nothing" {
+			t.Errorf("%s: %s without timeouts, %s with them, error %v", name, before, after, err)
+		}
+	}
+}
+
+func TestNullInListIsRefused(t *testing.T) {
+	for _, framework := range []bool{false, true} {
+		l := newLife(t, "routeros_system_ntp_client", "REST", framework)
+		servers := cty.ListVal([]cty.Value{cty.StringVal("192.0.2.1"), cty.NullVal(cty.String)})
+		config := l.config(map[string]cty.Value{"servers": servers})
+		err := l.validate(config)
+		if err == nil { // the SDK finds it in the plan
+			_, _, _, err = l.plan(config)
+		}
+		if err == nil || !strings.Contains(err.Error(), "Null value found in list") {
+			t.Errorf("framework %v: error %v", framework, err)
+		}
+	}
+}
+
+// ignore_changes = [name] puts the prior name into the configuration of the plan.
+func TestIgnoredAttributeOfCustomizeDiff(t *testing.T) {
+	l := newLife(t, "routeros_container_mounts", "REST", true)
+	mount := func(arguments map[string]cty.Value) cty.Value {
+		arguments["src"], arguments["dst"] = cty.StringVal("/a"), cty.StringVal("/b")
+		return l.config(arguments)
+	}
+	l.state = mount(map[string]cty.Value{"id": cty.StringVal("*1"), "name": cty.StringVal("a"), "list": cty.StringVal("a")})
+	_, planned, _, err := l.plan(mount(map[string]cty.Value{"name": cty.StringVal("a"), "list": cty.StringVal("b")}))
+	if err != nil || planned.GetAttr("name").AsString() != "a" || planned.GetAttr("list").AsString() != "b" {
+		t.Errorf("planned %#v, error %v", planned, err)
+	}
+}
