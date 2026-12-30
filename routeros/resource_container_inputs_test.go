@@ -372,6 +372,62 @@ func TestContainerFormerNamesAfterImport(t *testing.T) {
 	})
 }
 
+// The router and the state keep the order of the text.
+func TestContainerFormerEnvlistOrder(t *testing.T) {
+	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
+		config := containerConfig(unsetConfig{"envlist": cty.StringVal("b,a")})
+		core.apply(config)
+		if got := core.router.row()["envlists"]; got != "b,a" {
+			t.Errorf("envlists = %q", got)
+		}
+		core.wantNoChange(config)
+		config["comment"] = cty.StringVal("new")
+		core.apply(config)
+		core.wantNoChange(config)
+	})
+}
+
+func TestContainerFormerNamesIgnoreChanges(t *testing.T) {
+	for name, imported := range map[string]bool{"created": false, "imported": true} {
+		t.Run(name, func(t *testing.T) {
+			forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
+				config := containerConfig(unsetConfig{"mounts": textSet("a"), "envlist": cty.StringVal("e")})
+				if imported {
+					core.apply(containerConfig(unsetConfig{"mountlists": textSet("a"), "envlists": textSet("e")}))
+				} else {
+					core.apply(config)
+				}
+				core.ignoreChanges = []string{"mounts", "envlist"}
+				core.router.hand(MikrotikItem{"mountlists": "z", "envlists": "y"})
+				config["comment"] = cty.StringVal("new")
+				core.apply(config)
+				if row := core.router.row(); row["mountlists"] != "z" || row["envlists"] != "y" || row["comment"] != "new" {
+					t.Errorf("row = %v", row)
+				}
+			})
+		})
+	}
+}
+
+// After the first update, the removal of the former names is a change again.
+func TestContainerFormerNamesRemovedAfterImport(t *testing.T) {
+	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
+		core.apply(containerConfig(unsetConfig{"mountlists": textSet("a", "b"), "envlists": textSet("e", "f")}))
+		core.router.hand(MikrotikItem{"envlists": "e,f"})
+		core.read()
+		config := containerConfig(unsetConfig{"mounts": textSet("a", "b"), "envlist": cty.StringVal("f,e")})
+		core.wantEmptyPlan(config)
+		config["comment"] = cty.StringVal("new")
+		core.apply(config)
+		core.wantText("envlist", "e,f")
+		core.wantNoChange(config)
+		core.apply(containerConfig(unsetConfig{"comment": cty.StringVal("new")}))
+		if row := core.router.row(); row["mountlists"] != "" || row["envlists"] != "" {
+			t.Errorf("row after the removal = %v", row)
+		}
+	})
+}
+
 func TestContainerFormerState(t *testing.T) {
 	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
 		// Somebody has set at the console what the former provider could not.

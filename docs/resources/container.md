@@ -64,7 +64,7 @@ variable "api_token" {
 - `env` (Map of String, Sensitive) Environment variables set directly on the container, for values that are not secret: they are stored in the state. Use `env_wo` for secrets. The attribute replaces all variables of the container, and removing it removes them. Without it, the provider does not read the variables that the router has, also not in an import. A value cannot contain a comma.
 - `env_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Environment variables set directly on the container that hold secrets, in the form `KEY=value,KEY2=value2`. A value cannot contain a comma. The attribute replaces all variables of the container, and removing it removes them. This is a write-only attribute (not stored in plan or state); increment `env_wo_version` to update it.
 - `env_wo_version` (Number) Increment this value to update the write-only `env_wo` attribute on the router. The first version is 1 or higher. After a failed update of the variables, the state has -1, and the next apply sends or removes them again.
-- `envlist` (String, Deprecated) list of environmental variables (configured under /container envs ) to be used with container
+- `envlist` (String, Deprecated) Former name of `envlists`. If you remove it after an import and before the first update of the container, the router keeps the lists.
 - `envlists` (Set of String) Lists of environment variables (`routeros_container_envs`) to use in the container. To remove all of them, set `[]`.
 - `file` (String) container *tar.gz tarball if the container is imported from a file
 - `healthcheck_cmd` (String) Command that checks the application in the container. Exit code 0 means healthy. Without it, RouterOS uses the health check of the image.
@@ -83,7 +83,7 @@ variable "api_token" {
 - `memory_max` (String) Hard memory limit, for example `512M`. A container that exceeds it is killed. If `routeros_container_config` also has a limit, the lower one applies.
 - `mount` (String) Mounts set directly on the container, passed on as they are, so write them in the form RouterOS prints. `routeros_container_mounts` with `mountlists` has an attribute for each part.
 - `mountlists` (Set of String) Lists of mounts (`list` of `routeros_container_mounts`) to use in the container. To remove all of them, set `[]`.
-- `mounts` (Set of String, Deprecated) Former name of `mountlists`.
+- `mounts` (Set of String, Deprecated) Former name of `mountlists`. If you remove it after an import and before the first update of the container, the router keeps the lists.
 - `privileged` (Boolean) Run the container in privileged mode.
 - `remote_image` (String) The container image name to be installed if an external registry is used (configured under /container/config set registry-url=...)
 - `repull_triggers` (Map of String) Any values. When one of them changes or is added to an existing container, the provider stops the container, downloads and extracts `remote_image` again (`/container/repull`), and starts the container if `running` is true. If that fails, the apply fails and the next one tries again. The download counts towards the `update` timeout. Removing the map does nothing.

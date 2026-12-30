@@ -139,7 +139,7 @@ func ResourceContainer() *schema.Resource {
 			ConflictsWith:    []string{"envlists"},
 			DiffSuppressFunc: formerName("envlists"),
 			Deprecated:       "A container can use several lists since RouterOS 7.20. Use envlists instead.",
-			Description:      "list of environmental variables (configured under /container envs ) to be used with container",
+			Description:      "Former name of `envlists`. " + formerNameImport,
 		},
 		"file": {
 			Type:         schema.TypeString,
@@ -241,7 +241,7 @@ func ResourceContainer() *schema.Resource {
 			ConflictsWith:    []string{"mountlists"},
 			DiffSuppressFunc: formerName("mountlists"),
 			Deprecated:       "RouterOS 7.21 replaced the names of mounts with lists. Use mountlists instead.",
-			Description:      "Former name of `mountlists`.",
+			Description:      "Former name of `mountlists`. " + formerNameImport,
 		},
 		"name": {
 			Type:        schema.TypeString,
@@ -570,6 +570,7 @@ func ResourceContainer() *schema.Resource {
 			}
 		}
 
+		keepFormerNames(d)
 		return resRead(ctx, d, m)
 	}
 

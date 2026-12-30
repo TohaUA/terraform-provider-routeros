@@ -47,20 +47,24 @@ func replacedBy(newer string) schema.SchemaDiffSuppressFunc {
 	}
 }
 
+const formerNameImport = "If you remove it after an import and before the first update of the container, the router keeps the lists."
+
 // formerName is replacedBy for a list attribute that has a new name. An import only fills the new name, so it also hides
-// the difference as long as the router has exactly the lists that the configuration names.
+// the difference as long as the router has exactly the lists that the configuration names, in any order.
 func formerName(newer string) schema.SchemaDiffSuppressFunc {
 	return func(k, old, new string, d *schema.ResourceData) bool {
 		name, _, _ := strings.Cut(k, ".")
 		if !isConfigured(d, name) {
 			return isConfigured(d, newer)
 		}
-		if former, _ := d.GetChange(name); len(listNames(former)) != 0 {
-			return false
-		}
 		configured, known := configuredLists(d, name)
-		current, _ := d.GetChange(newer)
-		return known && len(configured) != 0 && slices.Equal(configured, listNames(current))
+		former, _ := d.GetChange(name)
+		current := listNames(former)
+		if len(current) == 0 {
+			imported, _ := d.GetChange(newer)
+			current = listNames(imported)
+		}
+		return known && len(configured) != 0 && slices.Equal(configured, current)
 	}
 }
 
@@ -272,22 +276,29 @@ func containerArgumentsCustomizeDiff(_ context.Context, d *schema.ResourceDiff, 
 func containerInputs(d *schema.ResourceData) MikrotikItem {
 	item := configuredLimits(d, "memory_max", "swap_max", "shm_size")
 	set := func(name string) string { return ListToString(d.Get(name).(*schema.Set).List()) }
-	former := func(name string) string {
-		names, _ := configuredLists(d, name)
-		return strings.Join(names, ",")
+	former := func(name, newer string) {
+		planned := d.Get(name)
+		if text, ok := planned.(string); ok && text != "" {
+			item[newer] = text
+		} else if names := listNames(planned); len(names) != 0 {
+			item[newer] = strings.Join(names, ",")
+		} else if configured, _ := configuredLists(d, name); len(configured) == 0 {
+			item[newer] = "" // removed, or explicitly empty
+		}
+		// Otherwise formerName or ignore_changes hides a difference, and the router keeps what it has.
 	}
 
 	switch {
 	case isConfigured(d, "mountlists"):
 		item["mountlists"] = set("mountlists")
 	case isConfigured(d, "mounts") || d.HasChange("mounts"):
-		item["mountlists"] = former("mounts")
+		former("mounts", "mountlists")
 	}
 	switch {
 	case isConfigured(d, "envlists"):
 		item["envlists"] = set("envlists")
 	case isConfigured(d, "envlist") || d.HasChange("envlist"):
-		item["envlists"] = former("envlist")
+		former("envlist", "envlists")
 	}
 	for _, name := range []string{"cmd", "entrypoint"} {
 		if isConfigured(d, name+"_args") {
@@ -307,6 +318,22 @@ func containerInputs(d *schema.ResourceData) MikrotikItem {
 	}
 
 	return item
+}
+
+// keepFormerNames saves the former names that formerName has hidden since an import. Without them, their later removal
+// would be no change.
+func keepFormerNames(d *schema.ResourceData) {
+	for name, newer := range map[string]string{"mounts": "mountlists", "envlist": "envlists"} {
+		names, known := configuredLists(d, name)
+		if !known || len(names) == 0 || len(listNames(d.Get(name))) != 0 || !slices.Equal(names, listNames(d.Get(newer))) {
+			continue
+		}
+		if name == "envlist" {
+			_ = d.Set(name, rawConfigAttr(d.GetRawConfig(), name).AsString())
+		} else {
+			_ = d.Set(name, names)
+		}
+	}
 }
 
 // setContainerInputs is the opposite of containerInputs.
