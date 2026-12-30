@@ -23,6 +23,34 @@ output "test" {
 `, name, arguments, value)}
 }
 
+// firewallRead reads one disabled entry of every section: the counter of an active one changes. The id is new in every read.
+func firewallRead(name, fixtures string, sections ...string) upgradeCase {
+	arguments := fmt.Sprintf("  depends_on = [%[1]s_mangle.test, %[1]s_nat.test, %[1]s_filter.test]", name)
+	if name == "routeros_ip_firewall" {
+		arguments = strings.Replace(arguments, "]", ", routeros_ip_firewall_addr_list.test]", 1)
+	}
+	var values []string
+	for _, section := range sections {
+		values = append(values, "data."+name+".test."+section)
+		arguments += "\n  " + section + " {\n    filter = { comment = \"upgrade\" }\n  }"
+	}
+	return systemRead(name, arguments, "["+strings.Join(values, ", ")+"]", fixtures, fmt.Sprintf(`
+resource "%[1]s_nat" "test" {
+  chain    = "srcnat"
+  action   = "accept"
+  comment  = "upgrade"
+  disabled = true
+}
+
+resource "%[1]s_filter" "test" {
+  chain    = "forward"
+  action   = "accept"
+  comment  = "upgrade"
+  disabled = true
+}
+`, name))
+}
+
 const systemFile = `
 resource "routeros_file" "test" {
   name     = "upgrade-fixture.txt"
@@ -105,19 +133,22 @@ resource "routeros_ip_dhcp_server_lease" "test" {
   mac_address = "AA:BB:CC:DD:EE:34"
 }
 `),
-	systemRead("routeros_ip_firewall", `  address_list {}
-  mangle {}
-  nat {}
-  rules {
-    filter = { comment = routeros_ip_firewall_filter.test.comment }
-  }`, "data.routeros_ip_firewall.test", `
-resource "routeros_ip_firewall_filter" "test" {
-  chain    = "forward"
-  action   = "accept"
+	firewallRead("routeros_ip_firewall", `
+resource "routeros_ip_firewall_addr_list" "test" {
+  address  = "192.0.2.72"
+  list     = "upgrade"
   comment  = "upgrade"
   disabled = true
 }
-`),
+
+resource "routeros_ip_firewall_mangle" "test" {
+  chain           = "prerouting"
+  action          = "mark-packet"
+  new_packet_mark = "upgrade"
+  comment         = "upgrade"
+  disabled        = true
+}
+`, "address_list", "mangle", "nat", "rules"),
 	systemRead("routeros_ip_neighbor", "", "[for n in data.routeros_ip_neighbor.test.neighbors : n.mac_address]"),
 	// The test router is in the network of Docker. It does not answer every time within a second.
 	systemRead("routeros_mndp_neighbors", "  interface = \"docker0\"\n  timeout   = \"5s\"", "[for n in data.routeros_mndp_neighbors.test.neighbors : n.mac_address]"),
@@ -137,11 +168,7 @@ resource "routeros_ipv6_address" "test" {
   advertise = false
 }
 `),
-	systemRead("routeros_ipv6_firewall", `  mangle {
-    filter = { comment = routeros_ipv6_firewall_mangle.test.comment }
-  }
-  nat {}
-  rules {}`, "data.routeros_ipv6_firewall.test", `
+	firewallRead("routeros_ipv6_firewall", `
 resource "routeros_ipv6_firewall_mangle" "test" {
   chain           = "prerouting"
   action          = "mark-packet"
@@ -150,7 +177,7 @@ resource "routeros_ipv6_firewall_mangle" "test" {
   dscp            = 10
   disabled        = true
 }
-`),
+`, "mangle", "nat", "rules"),
 	systemRead("routeros_system_device_mode", "", "data.routeros_system_device_mode.test"),
 	systemRead("routeros_system_resource", "", "[data.routeros_system_resource.test.board_name, data.routeros_system_resource.test.version]"),
 	systemRead("routeros_wifi_easy_connect", "  type     = \"WPA2\"\n  ssid     = \"test\"\n  password = \"password12345\"",
