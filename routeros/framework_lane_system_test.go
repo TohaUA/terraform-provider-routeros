@@ -600,11 +600,20 @@ func TestScriptRunIsInThePlan(t *testing.T) {
 			}
 			return c
 		}
+		unknown := func(name, trigger string) unsetConfig {
+			c := config("a", trigger)
+			c[name] = cty.UnknownVal(cty.String)
+			return c
+		}
+		noComment := config("a", "1")
+		delete(noComment, "comment")
 		for _, tc := range []struct {
 			name          string
 			before, after unsetConfig
 			runs          bool
 		}{
+			{"first trigger is unknown", config("a", ""), unknown("launch_trigger", ""), true},
+			{"first comment is unknown", noComment, unknown("comment", "1"), true},
 			{"no trigger", config("a", ""), config("b", ""), false},
 			{"trigger removed", config("a", "1"), config("a", ""), false},
 			{"trigger changed", config("a", "1"), config("a", "2"), true},
