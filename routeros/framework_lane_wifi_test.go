@@ -952,6 +952,54 @@ resource "routeros_capsman_interface" "test" {
 	}
 }
 
+// The router fills in these attributes when the configuration does not have them. A change of another argument has to leave the
+// same in the state as the next refresh.
+func TestAccCapsManDefaultsAfterAnUpdate(t *testing.T) {
+	testAccPreCheck(t)
+	skipWithoutWirelessPackage(t)
+	for typeName, bodies := range map[string][]string{
+		// interim_update, mac_caching; the last one has the defaults of the router
+		"routeros_capsman_aaa": {`called_format = "mac"`, `mac_mode = "as-username-and-password"`, ``},
+		// hide_ssid
+		"routeros_capsman_configuration": {`ssid = "a"`, "ssid = \"b\"\n  mode = \"ap\""},
+		// ht_basic_mcs, ht_supported_mcs, vht_basic_mcs, vht_supported_mcs: each of them alone
+		"routeros_capsman_rates": {
+			`basic = ["6Mbps"]`, `basic = ["9Mbps"]`, `ht_supported_mcs = ["mcs-3"]`, `ht_basic_mcs = ["mcs-7"]`,
+			`vht_supported_mcs = "mcs0-7"`, `vht_basic_mcs = "mcs0-9"`,
+		},
+	} {
+		for _, transport := range testNames {
+			t.Run(typeName+"/"+transport, func(t *testing.T) {
+				address, name := typeName+".test", ""
+				if typeName != "routeros_capsman_aaa" {
+					name = `name = "capsman-defaults"`
+				}
+				var steps []resource.TestStep
+				for i, body := range bodies {
+					applied := map[string]string{}
+					steps = append(steps, resource.TestStep{
+						Config: providerConfig + fmt.Sprintf("\nresource %q \"test\" {\n  %s\n  %s\n}\n", typeName, name, body),
+						Check: func(s *terraform.State) error {
+							maps.Copy(applied, s.RootModule().Resources[address].Primary.Attributes)
+							return nil
+						},
+					}, resource.TestStep{RefreshState: true, Check: func(s *terraform.State) error {
+						if got := s.RootModule().Resources[address].Primary.Attributes; !maps.Equal(got, applied) {
+							return fmt.Errorf("step %d: %v after the update, %v after a refresh", i, applied, got)
+						}
+						return nil
+					}})
+				}
+				resource.Test(t, resource.TestCase{
+					PreCheck:                 func() { testAccPreCheck(t); testSetTransportEnv(t, transport) },
+					ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+					Steps:                    steps,
+				})
+			})
+		}
+	}
+}
+
 func TestLaneWifiIsCovered(t *testing.T) {
 	testLaneIsCovered(t, frameworkLaneWifi, slices.Concat(wifiUpgrades, wirelessUpgrades), map[string]string{
 		"routeros_interface_wireless":                  "it needs a radio, see TestWirelessInterfaceMovesOffline",
