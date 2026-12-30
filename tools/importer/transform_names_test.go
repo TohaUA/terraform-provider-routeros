@@ -13,6 +13,7 @@ import (
 func TestImporterFindsRenamedAttributes(t *testing.T) {
 	provider := routeros.NewProvider()
 	for _, tc := range []struct{ export, attribute, search string }{
+		{"/caps-man access-list add mac-address-mask=FF:FF:FF:00:00:00\n", "mac_mask", "mac-address-mask=FF:FF:FF:00:00:00"},
 		{"/ip traffic-flow ipfix set ip-total-length=no\n", "ip_total_lenght", "ip-total-length=no"},
 		// HCL has no names that start with a digit, so the value is only good for the search.
 		{"/interface wifi interworking add name=test 3gpp-info-raw=0a0b\n", "", "3gpp-info-raw=0a0b"},

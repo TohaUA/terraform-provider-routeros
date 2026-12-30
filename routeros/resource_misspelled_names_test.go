@@ -18,6 +18,11 @@ var misspelledNames = []struct {
 	printed, printedOther            string
 }{
 	{
+		typeName: "routeros_capsman_access_list", attribute: "mac_mask", wrong: "mac-mask", wire: "mac-address-mask",
+		value: cty.StringVal("FF:FF:FF:00:00:00"), other: cty.StringVal("FF:FF:00:00:00:00"),
+		printed: "FF:FF:FF:00:00:00", printedOther: "FF:FF:00:00:00:00",
+	},
+	{
 		typeName: "routeros_ip_traffic_flow_ipfix", attribute: "ip_total_lenght", wrong: "ip-total-lenght", wire: "ip-total-length",
 		required: unsetConfig{"nat_events": cty.StringVal("false")}, // has a plan of its own if it is not set
 		row:      MikrotikItem{"nat-events": "false"},
@@ -110,7 +115,8 @@ func TestMisspelledNames(t *testing.T) {
 func TestMisspelledNamesAreInTheResetReference(t *testing.T) {
 	resources := Provider().ResourcesMap
 	for typeName, key := range map[string]string{
-		"routeros_wifi_interworking": "3gpp_raw",
+		"routeros_capsman_access_list": "mac_mask",
+		"routeros_wifi_interworking":   "3gpp_raw",
 	} {
 		reset, ok := resetOf(resources[typeName], key, cty.StringVal("x"))
 		if !ok || !reset.planned.IsNull() {
@@ -123,11 +129,18 @@ func TestMisspelledNamesAreInTheResetReference(t *testing.T) {
 func TestAccMisspelledNames(t *testing.T) {
 	for _, tc := range []struct {
 		typeName, menu, attribute, wire string
+		skip                            string
 		filter                          []string
 		required                        map[string]any
 		values                          []any
 		printed                         []string
 	}{
+		{
+			typeName: "routeros_capsman_access_list", menu: "/caps-man/access-list", attribute: "mac_mask", wire: "mac-address-mask",
+			skip:   "the router in CI has no wireless package, so it has no /caps-man menu",
+			filter: []string{"comment=tf-acc-name"}, required: map[string]any{"comment": "tf-acc-name", "mac_address": "02:00:00:00:00:00"},
+			values: []any{"FF:FF:FF:00:00:00", "FF:FF:00:00:00:00"}, printed: []string{"FF:FF:FF:00:00:00", "FF:FF:00:00:00:00"},
+		},
 		{
 			typeName: "routeros_ip_traffic_flow_ipfix", menu: "/ip/traffic-flow/ipfix", attribute: "ip_total_lenght", wire: "ip-total-length",
 			required: map[string]any{"nat_events": "false"},
@@ -152,6 +165,9 @@ func TestAccMisspelledNames(t *testing.T) {
 			return string(text)
 		}
 		t.Run(tc.typeName, func(t *testing.T) {
+			if tc.skip != "" {
+				t.Skip(tc.skip)
+			}
 			testAccResetCase(t, func(string) []resource.TestStep {
 				var steps []resource.TestStep
 				for i, value := range tc.values {
@@ -178,5 +194,14 @@ func TestWifiInterworking3gppRawIgnoresTheCase(t *testing.T) {
 		if got := core.router.row()["3gpp-info-raw"]; got != "000700050102f820" {
 			t.Errorf("the router has %q", got)
 		}
+	})
+}
+
+func TestCapsManAccessListMacMaskIgnoresTheCase(t *testing.T) {
+	forEachUnsetTransport(t, "routeros_capsman_access_list", func(t *testing.T, core *unsetCore) {
+		config := unsetConfig{"mac_mask": cty.StringVal("ff:ff:ff:00:00:00")}
+		core.apply(config)
+		core.router.hand(MikrotikItem{"mac-address-mask": "FF:FF:FF:00:00:00"})
+		core.wantNoChange(config)
 	})
 }
