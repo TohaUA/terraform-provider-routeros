@@ -964,8 +964,12 @@ func TestAccCapsManDefaultsAfterAnUpdate(t *testing.T) {
 		"routeros_capsman_configuration": {`ssid = "a"`, "ssid = \"b\"\n  mode = \"ap\""},
 		// ht_basic_mcs, ht_supported_mcs, vht_basic_mcs, vht_supported_mcs: each of them alone
 		"routeros_capsman_rates": {
-			`basic = ["6Mbps"]`, `basic = ["9Mbps"]`, `ht_supported_mcs = ["mcs-3"]`, `ht_basic_mcs = ["mcs-7"]`,
-			`vht_supported_mcs = "mcs0-7"`, `vht_basic_mcs = "mcs0-9"`,
+			`basic = ["6Mbps"]`,
+			`basic = ["9Mbps"]`,
+			"basic = [\"9Mbps\"]\n  ht_supported_mcs = [\"mcs-3\"]",
+			"basic = [\"9Mbps\"]\n  ht_basic_mcs = [\"mcs-7\"]",
+			"basic = [\"9Mbps\"]\n  vht_supported_mcs = \"mcs0-7\"",
+			"basic = [\"9Mbps\"]\n  vht_basic_mcs = \"mcs0-9\"",
 		},
 	} {
 		for _, transport := range testNames {
