@@ -2,7 +2,7 @@ package routeros
 
 import (
 	"fmt"
-	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -371,44 +371,81 @@ func TestLaneInterfacesIsCovered(t *testing.T) {
 	})
 }
 
-// A change of the argument makes the read-only attribute unknown in the plan, so the state does not keep an old value.
+// A change of an argument makes these read-only attributes unknown in the plan, so the state does not keep an old value. No
+// other attribute becomes unknown, because an unknown value can plan a replacement of what refers to it.
 func TestInterfacesReadOnlyFollowsArgument(t *testing.T) {
-	for _, tc := range []struct{ name, argument, readOnly string }{
-		{"routeros_interface_bridge", "admin_mac", "mac_address"},
-		{"routeros_interface_bridge", "mtu", "actual_mtu"},
-		{"routeros_interface_bridge_settings", "allow_fast_path", "bridge_fast_path_active"},
-		{"routeros_interface_bridge_vlan", "tagged", "current_tagged"},
-		{"routeros_interface_bridge_host", "vid", "invalid"},
-		{"routeros_interface_bridge_port", "horizon", "hw_offload"},
-		{"routeros_interface_bridge_port", "hw", "hw_offload"},
-		{"routeros_interface_bridge_port", "priority", "port_id"},
-		{"routeros_interface_ethernet", "loop_protect", "loop_protect_status"},
-		{"routeros_queue_simple", "parent", "invalid"},
-		{"routeros_queue_tree", "parent", "invalid"},
-		{"routeros_snmp", "engine_id_suffix", "engine_id"},
-	} {
-		l := newLife(t, tc.name, "REST", true)
-		arguments := map[string]cty.Value{}
-		for attribute, s := range l.r.Schema {
-			if s.Required {
-				arguments[attribute], _, _ = samples(s, s.AttributeType())
+	const port, tree = "bridge disabled interface", " edge internal_path_cost path_cost point_to_point priority restricted_role"
+	expected := map[string]map[string]string{
+		"routeros_interface_bridge":          {"actual_mtu": "mtu", "mac_address": "admin_mac auto_mac"},
+		"routeros_interface_bridge_host":     {"invalid": "bridge disabled interface vid"},
+		"routeros_interface_bridge_settings": {"bridge_fast_path_active": "allow_fast_path use_ip_firewall"},
+		"routeros_interface_bridge_vlan": {
+			"current_tagged": "bridge disabled tagged untagged vlan_ids", "current_untagged": "bridge disabled tagged untagged vlan_ids",
+		},
+		"routeros_interface_bridge_port": {
+			"actual_path_cost": port + " path_cost", "designated_bridge": port + tree, "designated_bridge_id": port + tree,
+			"designated_cost": port + tree, "designated_port_id": port + tree, "designated_port_number": port + tree,
+			"edge_port": port + " edge", "edge_port_discovery": port + " edge", "external_fdb_status": port, "forwarding": port + tree,
+			"hw_offload": port + " horizon hw", "hw_offload_group": port + " horizon hw", "inactive": port,
+			"last_topology_change": port + tree, "learning": port + " learn" + tree, "point_to_point_port": port + " point_to_point",
+			"port_id": port + " priority", "role": port + tree, "root_path_cost": port + tree, "sending_rstp": port, "status": port + tree,
+		},
+		"routeros_interface_ethernet":             {"loop_protect_status": "loop_protect", "running": "disabled"},
+		"routeros_interface_ethernet_switch_rule": {"invalid": "disabled switch"},
+		"routeros_queue_simple":                   {"invalid": "dst parent target"},
+		"routeros_queue_tree":                     {"invalid": "parent"},
+		"routeros_snmp":                           {"engine_id": "engine_id_suffix"},
+	}
+	for _, name := range frameworkLaneInterfaces.resources {
+		resource := NewProvider().ResourcesMap[name]
+		if isCommand(resource) {
+			continue // each run has a new result
+		}
+		for argument, s := range resource.Schema {
+			if s.ReadOnly() || s.ForceNew || s.WriteOnly || strings.HasPrefix(argument, "___") ||
+				argument == rowSelectors[resourceMenu(resource)] { // another row has other values
+				continue
 			}
-		}
-		s := l.r.Schema[tc.argument]
-		before, after, _ := samples(s, s.AttributeType())
-		arguments[tc.argument] = before
-		prior := maps.Clone(arguments)
-		prior["id"] = cty.StringVal("*1")
-		prior[tc.readOnly], _, _ = samples(nil, l.r.Schema[tc.readOnly].AttributeType())
-		l.state = l.config(prior)
-		arguments[tc.argument] = after
-		action, planned, _, err := l.plan(l.config(arguments))
-		if err != nil || action != "update" {
-			t.Errorf("%s %s: %s, error %v", tc.name, tc.argument, action, err)
-			continue
-		}
-		if value := planned.GetAttr(tc.readOnly); value.IsKnown() {
-			t.Errorf("%s: a change of %s plans %s = %#v", tc.name, tc.argument, tc.readOnly, value)
+			l := newLife(t, name, "REST", true)
+			prior := map[string]cty.Value{}
+			for attribute, s := range l.r.Schema {
+				if s.Required || s.ReadOnly() && !strings.HasPrefix(attribute, "___") {
+					prior[attribute], _, _ = samples(s, s.AttributeType())
+				}
+				switch byDefault := s.Default.(type) {
+				case bool:
+					prior[attribute] = cty.BoolVal(byDefault)
+				case int:
+					prior[attribute] = cty.NumberIntVal(int64(byDefault))
+				case string:
+					prior[attribute] = cty.StringVal(byDefault)
+				}
+			}
+			prior["id"] = cty.StringVal("*1")
+			before, after, _ := samples(s, s.AttributeType())
+			prior[argument] = before
+			l.state = l.config(prior)
+			arguments := map[string]cty.Value{}
+			for attribute, value := range prior {
+				if s := l.r.Schema[attribute]; s != nil && !s.ReadOnly() {
+					arguments[attribute] = value
+				}
+			}
+			arguments[argument] = after
+			action, planned, _, err := l.plan(l.config(arguments))
+			if err != nil || action != "update" {
+				t.Errorf("%s %s: %s, error %v", name, argument, action, err)
+				continue
+			}
+			for attribute, s := range l.r.Schema {
+				if !s.ReadOnly() || strings.HasPrefix(attribute, "___") {
+					continue
+				}
+				want := slices.Contains(strings.Fields(expected[name][attribute]), argument)
+				if unknown := !planned.GetAttr(attribute).IsKnown(); unknown != want {
+					t.Errorf("%s: a change of %s makes %s unknown: %t, want %t", name, argument, attribute, unknown, want)
+				}
+			}
 		}
 	}
 }
@@ -484,6 +521,46 @@ func TestSwitchRuleKeepsRemovedPorts(t *testing.T) {
 							t.Errorf("the next plan: %s, want %s", again, tc.again)
 						}
 					})
+				}
+			}
+		}
+	}
+}
+
+// With ignore_changes, Terraform plans with the ports of the state, but the apply gets the configuration as it is written.
+func TestSwitchRuleIgnoresConfiguredPorts(t *testing.T) {
+	null := cty.NullVal(cty.Set(cty.String))
+	ether2, ether3 := cty.SetVal([]cty.Value{cty.StringVal("ether2")}), cty.SetVal([]cty.Value{cty.StringVal("ether3")})
+	for _, attribute := range []string{"mirror_ports", "new_dst_ports"} {
+		for _, transport := range testNames {
+			for _, framework := range []bool{false, true} {
+				for _, tc := range []struct {
+					state cty.Value
+					want  string
+				}{{null, ""}, {ether2, "ether2"}} {
+					l := newLife(t, "routeros_interface_ethernet_switch_rule", transport, framework)
+					config := func(ports cty.Value, comment string) cty.Value {
+						return l.config(map[string]cty.Value{
+							"switch": cty.StringVal("switch1"), "ports": cty.ListVal([]cty.Value{cty.StringVal("ether1")}),
+							attribute: ports, "comment": cty.StringVal(comment),
+						})
+					}
+					for _, step := range [][2]cty.Value{{config(tc.state, "a"), config(tc.state, "a")}, {config(tc.state, "b"), config(ether3, "b")}} {
+						_, planned, private, err := l.plan(step[0])
+						if err == nil {
+							err = l.apply(planned, private, step[1])
+						}
+						if err != nil {
+							t.Fatal(err)
+						}
+					}
+					if len(l.router.sets) != 1 {
+						t.Fatalf("sent %v", l.router.sets)
+					}
+					value, sent := l.router.sets[0][SnakeToKebab(attribute)]
+					if value != tc.want || sent != (tc.want != "") {
+						t.Errorf("%s over %s, framework %t, state %#v: sent %t %q", attribute, transport, framework, tc.state, sent, value)
+					}
 				}
 			}
 		}

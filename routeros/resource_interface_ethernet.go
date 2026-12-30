@@ -231,9 +231,10 @@ func ResourceInterfaceEthernet() *schema.Resource {
 			},
 		},
 		"running": {
-			Type:        schema.TypeBool,
-			Computed:    true,
-			Description: "Whether interface is running. Note that some interface does not have running check and they are always reported as \"running\"",
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{KeyDisabled},
+			Description:  "Whether interface is running. Note that some interface does not have running check and they are always reported as \"running\"",
 		},
 		"rx_flow_control": {
 			Type:     schema.TypeString,

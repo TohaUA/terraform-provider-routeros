@@ -1,6 +1,8 @@
 package routeros
 
 import (
+	"slices"
+
 	"context"
 	"fmt"
 	"strconv"
@@ -504,14 +506,33 @@ func ResourceInterfaceBridgePort() *schema.Resource {
 		},
 	}
 
-	// The state of the port and of its spanning tree follows these arguments.
-	for _, name := range []string{
-		"actual_path_cost", "designated_bridge", "designated_bridge_id", "designated_cost", "designated_port_id",
-		"designated_port_number", "edge_port", "edge_port_discovery", "external_fdb_status", "forwarding", "hw_offload",
-		"hw_offload_group", KeyInactive, "last_topology_change", "learning", "point_to_point_port", "port_id", "role",
-		"root_path_cost", "sending_rstp", "status",
+	// The state of the port follows the arguments of the port, and the state of its spanning tree also those of the tree.
+	port := []string{"bridge", KeyDisabled, KeyInterface}
+	tree := []string{"edge", "internal_path_cost", "path_cost", "point_to_point", "priority", "restricted_role"}
+	for name, arguments := range map[string][]string{
+		"actual_path_cost":       {"path_cost"},
+		"designated_bridge":      tree,
+		"designated_bridge_id":   tree,
+		"designated_cost":        tree,
+		"designated_port_id":     tree,
+		"designated_port_number": tree,
+		"edge_port":              {"edge"},
+		"edge_port_discovery":    {"edge"},
+		"external_fdb_status":    nil,
+		"forwarding":             tree,
+		"hw_offload":             {"horizon", "hw"},
+		"hw_offload_group":       {"horizon", "hw"},
+		KeyInactive:              nil,
+		"last_topology_change":   tree,
+		"learning":               append([]string{"learn"}, tree...),
+		"point_to_point_port":    {"point_to_point"},
+		"port_id":                {"priority"},
+		"role":                   tree,
+		"root_path_cost":         tree,
+		"sending_rstp":           nil,
+		"status":                 tree,
 	} {
-		resSchema[name] = computedWhen(resSchema[name], "bridge", KeyDisabled, "edge", "horizon", "hw", KeyInterface, "path_cost", "point_to_point", "priority")
+		resSchema[name] = computedWhen(resSchema[name], slices.Concat(port, arguments)...)
 	}
 
 	addAPI725Fields(resSchema)
