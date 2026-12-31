@@ -123,7 +123,7 @@ func newTestAppRouter(t *testing.T, transport string) *testAppRouter {
 		if app["running"] == "true" {
 			app["running"], app["status"] = "false", "stopping"
 		} else {
-			app["disabled"], app["status"], app["container-command-lines"] = "true", "cleanup", "web:none:test"
+			app["disabled"], app["status"], app["container-command-lines"] = "true", "cleanup", "web:none:docker.io/test/web:app-1.2,db:none:app-db:1"
 		}
 		go r.finishCleanup(app, r.reads)
 		return fakeReply{}
@@ -164,7 +164,7 @@ func (r *testAppRouter) finishCleanup(app MikrotikItem, first int) {
 	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
 		r.mu.Lock()
 		if app["status"] == "stopping" && r.reads >= first+r.polls {
-			app["disabled"], app["status"], app["container-command-lines"] = "true", "cleanup", "web:none:test"
+			app["disabled"], app["status"], app["container-command-lines"] = "true", "cleanup", "web:none:docker.io/test/web:app-1.2,db:none:app-db:1"
 		}
 		done := app["status"] == "cleanup" && r.reads >= first+2*r.polls && r.cleanup != "cleanup"
 		if done {
@@ -194,7 +194,7 @@ func (r *testAppRouter) start(app MikrotikItem) {
 			app["status"] = "downloading/extracting"
 		default:
 			app["status"], app["running"], app["app-size"], app["data-size"] = "", "true", "8297575", "4096"
-			app["container-command-lines"] = "web:app-" + app["name"] + ":test"
+			app["container-command-lines"] = "web:app-" + app["name"] + "-web:docker.io/test/web:app-1.2,db:app-" + app["name"] + "-db:app-db:1"
 		}
 		ready := app["running"] == "true"
 		r.mu.Unlock()
