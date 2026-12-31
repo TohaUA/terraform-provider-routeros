@@ -886,7 +886,7 @@ resource "routeros_ip_address" "enabled" {
   disabled  = true
 }
 `,
-		change: [2]string{"= true", "= false"},
+		change: [2]string{"disabled  = true", "disabled  = false"},
 	},
 	{
 		name: "routeros_ip_arp",
@@ -967,7 +967,7 @@ resource "routeros_ip_route" "enabled" {
   disabled    = true
 }
 `,
-		change: [2]string{"= true", "= false"},
+		change: [2]string{"disabled    = true", "disabled    = false"},
 	},
 	{
 		// Telnet, because the tests need the API and REST.
@@ -1143,7 +1143,7 @@ resource "routeros_ip_ipsec_peer" "enabled" {
   disabled = true
 }
 `,
-		change: [2]string{"= true", "= false"},
+		change: [2]string{"disabled = true", "disabled = false"},
 	},
 	{
 		name: "routeros_ip_ipsec_policy",
