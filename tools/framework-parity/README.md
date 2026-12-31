@@ -91,6 +91,7 @@ A test that calls `Diff`, `Apply`, `Data` or `InternalValidate` of the SDK wraps
 | plans | `TestPlansAreTheSame` | both libraries plan the same action and value for every attribute: new, changed, removed, empty, null |
 | lives | `TestLivesAreTheSame` | create, change, change and plan with random configurations: both libraries plan the same action, send the same values and leave the same entry on the router of the tests |
 | removals | `TestRemovalsAreTheSame` | the removal of an attribute, also in a block, leaves the same on the router with both libraries. A difference needs a reason in `removalDiffers` |
+| failed updates | `TestFailedUpdatesAreTheSame` | after a refused update, or one whose reply got lost, the next one leaves the same on the router with both libraries, without a refresh, or what a successful update leaves. It tries every fourth change; `FAILED=each` tries all, also with a refresh |
 | commands | `TestCommandsSaveTheResultOfEachRun` | every command saves the result of each run, keeps the last one after a failed run, and shows an unknown result only if the command runs |
 | read-only attributes | `TestReadOnlyAttributesSettle` | if the router reports other values after an update, both libraries have the same ones in the state after the next read |
 | the plan during the apply | `TestKnownValuesStayInTheFinalPlan` | whatever an unknown argument turns out to be, the values that were known in the first plan stay the same, and the action does not change. The check does not reach two known exceptions, see the known differences |
@@ -122,7 +123,8 @@ What no check covers:
 - A read-only attribute in a block that already exists: `ComputedWhen` and `STALE` do not work there, so it is old until the
   next refresh.
 - A `CustomizeDiff` that looks at a removed attribute runs before its reset, with both libraries.
-- A failed update of a resource that is no command, compared with SDKv2, and an ID that changes with the row.
+- A failed update of a resource with more than one command, or of one that is in `noUpdateInLifeTest` or `notInLifeTest`, and an ID that
+  changes with the row.
 - `TestLivesAreTheSame` runs only a few random configurations for each resource, so it can miss a removal that differs.
   `TestRemovalsAreTheSame` removes each attribute for that reason, but with one value for each, or both of a bool. It does not test an explicit
   empty value such as `x = ""`, commands, what a replacement sends, and what is in `removalNotReached` or `notInLifeTest`.
@@ -137,6 +139,7 @@ Known differences, found with more random configurations than the tests run:
 | `routeros_routing_bgp_vpn`, `filter_chain = ""` in a block | sends nothing | sends the empty value |
 | `routeros_interface_ethernet_switch` for a switch that does not exist | no error, and no object in the state | "the object is gone after the create" |
 | an update leads to another row, and the read after it fails | read-only attributes keep the values of the old row | they are null until the next refresh. The old ones could stay for ever if the new row does not print them |
+| a refused update that removes a text, and no refresh after it | the state has `""`, so the router keeps the old text | the state keeps the text, so the next plan removes it again |
 | a command whose reply lacks a text such as `status` | `""` | null |
 
 An unknown argument that decides about a replacement can turn the update of the first plan into a replacement during the apply,
