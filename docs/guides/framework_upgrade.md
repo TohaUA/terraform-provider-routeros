@@ -122,20 +122,20 @@ reference.
 
 Some resources have new attributes. An output that holds such a resource as a whole, and not a single attribute of it, changes:
 
-- `routeros_interface_ethernet` and `routeros_interface_ethernet_pon` have their first **sensitive** attributes now. An output with
-  the whole object, or with a map of such objects, stops the plan with "Output refers to sensitive values", on every
-  RouterOS version. Give the output only the attributes that you need, or set `sensitive = true`.
+- `routeros_interface_ethernet_pon` has its first **sensitive** attributes now. An output with the whole object, or with a map of
+  such objects, stops the plan with "Output refers to sensitive values", on every RouterOS version. Give the
+  output only the attributes that you need, or set `sensitive = true`.
 - For the other resources, and for the `mangle` rules of the data source `routeros_ipv6_firewall`, the first plan adds the new
   attributes to the output. Nothing changes on the router. The resources are `routeros_interface_wifi_network`,
   `routeros_interface_wifi_radio_settings`, `routeros_ipv6_firewall_mangle`, `routeros_wifi_access_list`,
   `routeros_wifi_datapath` and `routeros_wifi_steering`.
 
 ```terraform
-output "uplink" {
-  # value = routeros_interface_ethernet.uplink # fails now
+output "pon" {
+  # value = routeros_interface_ethernet_pon.uplink # fails now
   value = {
-    name        = routeros_interface_ethernet.uplink.name
-    mac_address = routeros_interface_ethernet.uplink.mac_address
+    name   = routeros_interface_ethernet_pon.uplink.name
+    status = routeros_interface_ethernet_pon.uplink.status
   }
 }
 ```
@@ -367,8 +367,8 @@ The upgrade of these was not tested on a router either: `routeros_mac_bootstrap`
 `routeros_container` that runs, because v2.24.0 cannot start one on these versions. The new code itself was tested with running
 containers.
 
-Of the attributes that are new in this release, those for a PON module (in `routeros_interface_ethernet` and
-`routeros_interface_ethernet_pon`) were never tried on such a module. `batman_adv` and `datapath_batman_adv` were only tested with the
+Of the attributes that are new in this release, those of `routeros_interface_ethernet_pon` were never tried on a router with a PON
+module. `batman_adv` and `datapath_batman_adv` were only tested with the
 value `none`.
 
 If your first plan is not empty and this page does not explain it, do not apply it. Please
