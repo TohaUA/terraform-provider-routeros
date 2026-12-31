@@ -37,6 +37,7 @@ func checkProviderDeclaration(p *schema.Provider) error {
 	provider := declarationRules{root: p.Schema}
 	provider.attributes("", p.Schema)
 	provider.reserved(reservedInProvider)
+	provider.refuse(hasWriteOnly(&schema.Resource{Schema: p.Schema}), "the provider", "has a write-only attribute")
 	errs := provider.errs
 	for name, r := range p.ResourcesMap {
 		if err := checkResourceDeclaration(r); err != nil {
@@ -48,6 +49,7 @@ func checkProviderDeclaration(p *schema.Provider) error {
 		c.attributes("", r.Schema)
 		c.reserved(reservedInResource)
 		c.refuse(r.CreateContext != nil || r.UpdateContext != nil || r.DeleteContext != nil || r.CustomizeDiff != nil, name, "a data source only reads")
+		c.refuse(hasWriteOnly(r) || len(r.ValidateRawResourceConfigFuncs) != 0, name, "a data source has no write-only attribute and no validation of a resource")
 		if len(c.errs) != 0 {
 			errs = append(errs, fmt.Errorf("data source %s: %w", name, errors.Join(c.errs...)))
 		}
@@ -254,8 +256,22 @@ func TestDeclarationRulesFindEachMistake(t *testing.T) {
 			t.Errorf("%s: no error", name)
 		}
 	}
-	writes := &schema.Provider{DataSourcesMap: map[string]*schema.Resource{"routeros_example": correctDeclaration()}}
-	if checkProviderDeclaration(writes) == nil {
-		t.Error("a data source with a create: no error")
+
+	reads := func() *schema.Resource {
+		return &schema.Resource{Schema: correctDeclaration().Schema, ReadContext: schema.NoopContext}
+	}
+	secret := map[string]*schema.Schema{"secret": {Type: schema.TypeString, Optional: true, WriteOnly: true}}
+	if err := checkProviderDeclaration(&schema.Provider{Schema: reads().Schema, DataSourcesMap: map[string]*schema.Resource{"routeros_example": reads()}}); err != nil {
+		t.Fatalf("the correct data source: %v", err)
+	}
+	for name, p := range map[string]*schema.Provider{
+		"a data source with a create":     {DataSourcesMap: map[string]*schema.Resource{"routeros_example": correctDeclaration()}},
+		"a data source with a write-only": {DataSourcesMap: map[string]*schema.Resource{"routeros_example": {Schema: secret, ReadContext: schema.NoopContext}}},
+		"a provider with a write-only":    {Schema: secret},
+		"a provider with a reserved name": {Schema: map[string]*schema.Schema{"alias": reads().Schema["text"]}},
+	} {
+		if checkProviderDeclaration(p) == nil {
+			t.Errorf("%s: no error", name)
+		}
 	}
 }
