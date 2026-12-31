@@ -149,6 +149,10 @@ func (l *life) plan(config cty.Value) (action string, planned cty.Value, private
 		for _, refused := range refusedPlan(l.announced, l.state, config, planned) {
 			l.t.Errorf("Terraform refuses the plan of %s: %s", l.name, refused)
 		}
+	} else if l.server.framework[l.name] {
+		for _, lost := range flagged(l.r, l.announced, l.state, config, planned) {
+			l.t.Errorf("the plan of %s: %s", l.name, lost)
+		}
 	}
 	switch {
 	case l.state.IsNull():
@@ -178,6 +182,8 @@ func (l *life) apply(planned cty.Value, private []byte, config cty.Value) error 
 		for _, refused := range refusedResult("", planned, l.state) {
 			l.t.Errorf("Terraform refuses the result of %s: %s", l.name, refused)
 		}
+	} else if l.server.framework[l.name] {
+		l.t.Errorf("the result of %s has UnsafeToUseLegacyTypeSystem, so Terraform does not check it", l.name)
 	}
 	return nil
 }
@@ -691,6 +697,39 @@ func TestEmptyListInBlockSettles(t *testing.T) {
 			if action, planned, _, planErr := l.plan(config); err != nil || planErr != nil || action != "nothing" {
 				t.Errorf("framework %v: the next plan is %s %s, errors %v, %v", framework, action, changedNames(l.state, planned), err, planErr)
 			}
+		}
+	}
+}
+
+// The record of what a configuration has set must not get an empty value that ignore_changes hides: its removal would unset
+// what somebody else has set.
+func TestIgnoredEmptyValueIsNotRecorded(t *testing.T) {
+	for _, ignored := range []bool{true, false} {
+		for _, framework := range []bool{false, true} {
+			t.Run(fmt.Sprintf("ignored=%t/framework=%t", ignored, framework), func(t *testing.T) {
+				l := newLife(t, "routeros_tool_netwatch", "REST", framework)
+				arguments := map[string]cty.Value{"host": cty.StringVal("192.0.2.1"), "type": cty.StringVal("http-get")}
+				if err := l.step(l.config(arguments)); err != nil {
+					t.Fatal(err)
+				}
+				arguments["comment"] = cty.StringVal("a")
+				seen := l.config(arguments) // Terraform plans with the value of the state
+				arguments["http_codes"] = cty.StringVal("")
+				config := l.config(arguments)
+				if !ignored {
+					seen = config
+				}
+				_, planned, private, err := l.plan(seen)
+				if err == nil {
+					err = l.apply(planned, private, config)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := slices.Contains(recordedKeys(l.private), "http_codes"); got == ignored {
+					t.Errorf("recorded: %t, the record is %v", got, recordedKeys(l.private))
+				}
+			})
 		}
 	}
 }

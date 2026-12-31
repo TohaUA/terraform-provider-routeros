@@ -441,6 +441,20 @@ func TestContainerFormerNamesWithoutTriggers(t *testing.T) {
 	})
 }
 
+// The same if only the reset of another argument makes the update.
+func TestContainerFormerNamesWithReset(t *testing.T) {
+	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
+		p := core.server.provider
+		p.SetMeta(resetTestClient{Client: p.Meta().(Client), extra: &resetRemoved})
+		core.apply(containerConfig(unsetConfig{"mountlists": textSet("a"), "envlists": textSet("e"), "restart_policy": cty.StringVal("always")}))
+		core.apply(containerConfig(unsetConfig{"mounts": textSet("a"), "envlist": cty.StringVal("e")}))
+		core.apply(containerConfig(nil))
+		if row := core.router.row(); row["mountlists"] != "" || row["envlists"] != "" {
+			t.Errorf("row after the removal = %v", row)
+		}
+	})
+}
+
 func TestContainerFormerState(t *testing.T) {
 	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
 		// Somebody has set at the console what the former provider could not.

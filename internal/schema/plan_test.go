@@ -51,13 +51,13 @@ func TestPlanOfOneAttribute(t *testing.T) {
 		"suppressed change":                     {suppressed, text("a"), text("b"), text("a"), "unchanged"},
 		"empty text, computed":                  {computed, text("a"), text(""), text("a"), "unchanged"},
 		"empty in the state":                    {optional, text(""), null, text(""), "unchanged"},
-		"empty in the configuration":            {optional, null, text(""), text(""), "unchanged"},
-		"suppressed, nothing in the state":      {suppressed, null, text("b"), text("b"), "unchanged"},
+		"empty in the configuration":            {optional, null, text(""), null, "unchanged"},
+		"suppressed, nothing in the state":      {suppressed, null, text("b"), unknown, "unchanged"},
 		"default, nothing in the state":         {byDefault, null, null, text("d"), "changed"},
 		"empty default, nothing in the state":   {&Schema{Type: TypeString, Optional: true, Default: ""}, null, null, null, "unchanged"},
 		"unknown":                               {optional, text("a"), unknown, unknown, "changed"},
 		"replaced":                              {forced, text("a"), text("b"), text("b"), "replaced"},
-		"not replaced by an empty value":        {forced, null, text(""), text(""), "unchanged"},
+		"not replaced by an empty value":        {forced, null, text(""), null, "unchanged"},
 		"write-only":                            {&Schema{Type: TypeString, Optional: true, WriteOnly: true}, null, text("secret"), null, "unchanged"},
 		"the state function takes them for one": {&Schema{Type: TypeString, Required: true, StateFunc: func(v any) string { return v.(string)[:1] }}, text("a"), text("ab"), text("a"), "unchanged"},
 	} {
@@ -135,7 +135,7 @@ func TestPlanOfOtherAttributes(t *testing.T) {
 	}
 }
 
-// The router has "b" besides. The plan has to be the configured map, but the update must not take "b" for removed.
+// The router has "b" and "c" besides. routerServer takes "c" away, but the update must not take "b" for removed.
 func TestApplyKeepsUnmanagedElements(t *testing.T) {
 	elements := func(values ...string) cty.Value {
 		all := map[string]cty.Value{}
@@ -161,17 +161,17 @@ func TestApplyKeepsUnmanagedElements(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := plan.Planned.GetAttr("m"); !got.RawEquals(elements("a", "d")) {
+	if got := plan.Planned.GetAttr("m"); !got.RawEquals(elements("a", "b", "c", "d")) {
 		t.Errorf("planned %#v", got)
 	}
-	result := r.Apply(context.Background(), Values{State: prior, Plan: plan.Planned, Config: config, Removed: []string{"m.c"}}, nil)
+	result := r.Apply(context.Background(), Values{State: prior, Plan: withAttr(plan.Planned, "m", elements("a", "b", "d")), Config: config, Removed: []string{"m.c"}}, nil)
 	if result.Diagnostics.HasError() {
 		t.Fatal(result.Diagnostics)
 	}
 	if want := map[string]any{"a": "1", "b": "1", "d": "1"}; !reflect.DeepEqual(seen, want) {
 		t.Errorf("the update saw %v, want %v", seen, want)
 	}
-	if got := result.State.GetAttr("m"); !got.RawEquals(elements("a", "d")) {
+	if got := result.State.GetAttr("m"); !got.RawEquals(elements("a", "b", "d")) {
 		t.Errorf("state %#v", got)
 	}
 }
@@ -315,5 +315,55 @@ func TestApplyReadsWhatTheUpdateDidNotSet(t *testing.T) {
 				t.Errorf("%d reads, %v", reads, result.Diagnostics)
 			}
 		})
+	}
+}
+
+// A value of the plan must not depend on another one: Terraform plans again when the unknown ones are known.
+func TestPlanOfOneValueIgnoresTheOthers(t *testing.T) {
+	text, null := cty.StringVal, cty.NullVal(cty.String)
+	nested := map[string]*Schema{
+		"network": {Type: TypeString, Optional: true}, "early": {Type: TypeString, Optional: true}, "late": {Type: TypeString, Optional: true},
+	}
+	list := func(network, early, late cty.Value) cty.Value {
+		return cty.ListVal([]cty.Value{cty.ObjectVal(map[string]cty.Value{"network": network, "early": early, "late": late})})
+	}
+	r := &Resource{Schema: map[string]*Schema{
+		"output": {Type: TypeList, Optional: true, Computed: true, Elem: &Resource{Schema: nested}},
+		"empty":  {Type: TypeString, Optional: true},
+		"other":  {Type: TypeString, Optional: true},
+		"text":   {Type: TypeString, Optional: true},
+		"args": {Type: TypeString, Optional: true, DiffSuppressFunc: func(_, _, _ string, d *ResourceData) bool {
+			return !d.GetRawConfig().GetAttr("text").IsNull()
+		}},
+	}}
+	prior := object(r, map[string]cty.Value{
+		"id": text("1"), "output": list(text("n"), text(""), text("l")), "other": text("o"), "args": text("a"),
+	})
+	plan := func(network, other, replacement cty.Value) Plan {
+		config := object(r, map[string]cty.Value{"output": list(network, null, text("l")), "empty": text(""), "other": other, "text": replacement})
+		plan, err := r.Plan(context.Background(), prior, config, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strict := r.IsStrict(prior, config, plan.Planned); strict {
+			t.Error("the plan has values of the state that are not the configured ones, but it is called strict")
+		}
+		return plan
+	}
+	unknown := cty.UnknownVal(cty.String)
+	first := plan(unknown, unknown, unknown).Planned
+	for name, want := range map[string]cty.Value{"output": list(unknown, text(""), text("l")), "empty": null, "other": unknown, "args": unknown} {
+		if got := first.GetAttr(name); !got.RawEquals(want) {
+			t.Errorf("%s: planned %#v, want %#v", name, got, want)
+		}
+	}
+	for _, network := range []cty.Value{text("n"), text("m"), text(""), null} {
+		final := plan(network, text("o"), null).Planned
+		if got := final.GetAttr("output").AsValueSlice()[0].GetAttr("early"); !got.RawEquals(text("")) {
+			t.Errorf("network %#v: planned %#v for another argument", network, got)
+		}
+		if got := final.GetAttr("empty"); !got.IsNull() {
+			t.Errorf("network %#v: planned %#v for an empty argument", network, got)
+		}
 	}
 }

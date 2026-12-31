@@ -289,7 +289,7 @@ func (s *Schema) asEmptyAs(value, prior cty.Value) cty.Value {
 			attributes := element.AsValueMap()
 			for name, nested := range block.Schema {
 				was := before[i].GetAttr(name)
-				if isZero(attributes[name]) && isZero(was) {
+				if IsZero(attributes[name]) && IsZero(was) {
 					attributes[name] = was
 				} else {
 					attributes[name] = nested.asEmptyAs(attributes[name], was)
@@ -318,13 +318,16 @@ func asString(value cty.Value) string {
 	return ""
 }
 
-// isZero says that a value means no more than an absent one: null, "", 0, false or an empty collection.
-func isZero(value cty.Value) bool {
+// IsZero says that a value means no more than an absent one: null, "", 0, false or an empty collection.
+func IsZero(value cty.Value) bool {
 	if value == cty.NilVal || value.IsNull() {
 		return true
 	}
 	if !value.IsKnown() {
 		return false
+	}
+	if value.Type().IsMapType() {
+		return len(elementsOf(value, nil)) == 0
 	}
 	if value.Type().IsCollectionType() {
 		return value.LengthInt() == 0
