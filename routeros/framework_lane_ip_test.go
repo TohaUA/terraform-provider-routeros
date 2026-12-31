@@ -1313,6 +1313,11 @@ func TestIPValuesOfTheRouterFollowTheUpdate(t *testing.T) {
 			arguments{"gateway": text("192.0.2.1"), "distance": cty.NumberIntVal(1)}, "false", "true",
 		},
 		{
+			"routeros_ip_route", "immediate_gw", "immediate-gw",
+			arguments{"gateway": text("192.0.2.1"), "disabled": cty.True},
+			arguments{"gateway": text("192.0.2.1"), "disabled": cty.False}, "", "192.0.2.1%bridge",
+		},
+		{
 			"routeros_ip_route", "hw_offloaded", "hw-offloaded",
 			arguments{"gateway": text("192.0.2.1")},
 			arguments{"gateway": text("192.0.2.1"), "suppress_hw_offload": cty.True}, "true", "false",

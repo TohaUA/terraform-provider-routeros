@@ -81,7 +81,7 @@ func ResourceIPRoute() *schema.Resource {
 		"immediate_gw": {
 			Type:         schema.TypeString,
 			Computed:     true,
-			ComputedWhen: []string{"blackhole", "gateway", "target_scope"},
+			ComputedWhen: []string{"blackhole", KeyDisabled, "gateway", "target_scope"},
 			Description:  "Shows actual (resolved) gateway and interface that will be used for packet forwarding.",
 		},
 		KeyInactive: computedWhen(PropInactiveRo, selection...),
