@@ -59,6 +59,10 @@ func TestContainerReadRunningState(t *testing.T) {
 				{"current no without tag", MikrotikItem{"running": "no"}, "", false},
 				{"legacy running without tag", MikrotikItem{"status": "running"}, "", true},
 				{"legacy stopped with tag", MikrotikItem{"status": "stopped", "tag": "registry-1.docker.io/library/alpine:latest"}, "assumed-registry-url", false},
+				{"healthy", MikrotikItem{"healthy": "true"}, "", true},
+				{"unhealthy", MikrotikItem{"unhealthy": "true"}, "", true},
+				{"waiting for the first health check", MikrotikItem{"starting-with-healthcheck": "true"}, "", true},
+				{"stopped after a failed health check", MikrotikItem{"stopped": "true", "stop-on-unhealthy": "true"}, "", false},
 				{"no running field or status", MikrotikItem{}, "", false},
 			} {
 				t.Run(tt.name, func(t *testing.T) {

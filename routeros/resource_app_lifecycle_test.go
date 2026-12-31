@@ -26,6 +26,8 @@ type testAppRouter struct {
 	stuck string // an enabled App stays in this status
 	polls int    // reads until an enabled App runs, or a cleanup ends
 	early bool   // an App was removed during its cleanup
+	// Where a cleanup stays: "ignored" changes nothing, "cleanup" never ends.
+	cleanup string
 }
 
 func newTestAppRouter(t *testing.T, transport string) *testAppRouter {
@@ -47,6 +49,10 @@ func newTestAppRouter(t *testing.T, transport string) *testAppRouter {
 		}
 		r.mu.Lock()
 		defer r.mu.Unlock()
+		changed, running := false, app["running"] == "true"
+		if app["status"] == "stopping" {
+			return fakeReply{trap: "failure: the App is stopping"}
+		}
 		for name, value := range args {
 			switch name {
 			case ".id":
@@ -58,7 +64,10 @@ func newTestAppRouter(t *testing.T, transport string) *testAppRouter {
 				}
 			case "name", "cleanup-on-destroy", "check-certificate":
 				return fakeReply{trap: "unknown parameter " + name}
+			case "firewall-redirects":
+				return fakeReply{trap: "input does not match any value of proto"}
 			case "yaml":
+				changed = changed || app["yaml"] != "" && app["yaml"] != value
 				app["yaml"] = value
 				if definition, err := decodeAppYAML(value); err == nil {
 					app["name"] = definition["name"].(string)
@@ -66,6 +75,9 @@ func newTestAppRouter(t *testing.T, transport string) *testAppRouter {
 			default:
 				app[name] = value
 			}
+		}
+		if changed { // measured on 7.25.3 and 7.26rc4, also with disabled=no in the same command
+			go r.stop(app, r.reads, running)
 		}
 		return fakeReply{rows: []MikrotikItem{maps.Clone(app)}}
 	}
@@ -104,12 +116,16 @@ func newTestAppRouter(t *testing.T, transport string) *testAppRouter {
 		app := r.app(args["numbers"])
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		app["disabled"], app["running"], app["status"] = "true", "false", ""
-		app["cleaning"] = "yes"
-		if app["data-size"] == "" {
-			app["data-size"] = "1.0MiB"
+		if r.cleanup == "ignored" {
+			return fakeReply{}
 		}
-		go r.finishCleanup(app, r.reads+r.polls)
+		app["cleaning"] = "yes"
+		if app["running"] == "true" {
+			app["running"], app["status"] = "false", "stopping"
+		} else {
+			app["disabled"], app["status"], app["container-command-lines"] = "true", "cleanup", "web:none:docker.io/test/web:app-1.2,db:none:app-db:1"
+		}
+		go r.finishCleanup(app, r.reads)
 		return fakeReply{}
 	})
 	r.url = r.hostURL(t, transport)
@@ -143,13 +159,16 @@ func (r *testAppRouter) remove(id string) fakeReply {
 	return fakeReply{}
 }
 
-// finishCleanup empties the sizes, like the manual of 7.25 says.
-func (r *testAppRouter) finishCleanup(app MikrotikItem, reads int) {
+// finishCleanup does what 7.25.3 and 7.26rc4 do: a running App stops first, and the sizes keep their last value.
+func (r *testAppRouter) finishCleanup(app MikrotikItem, first int) {
 	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
 		r.mu.Lock()
-		done := r.reads >= reads
+		if app["status"] == "stopping" && r.reads >= first+r.polls {
+			app["disabled"], app["status"], app["container-command-lines"] = "true", "cleanup", "web:none:docker.io/test/web:app-1.2,db:none:app-db:1"
+		}
+		done := app["status"] == "cleanup" && r.reads >= first+2*r.polls && r.cleanup != "cleanup"
 		if done {
-			app["app-size"], app["data-size"] = "", ""
+			app["status"] = ""
 			delete(app, "cleaning")
 		}
 		r.mu.Unlock()
@@ -174,11 +193,31 @@ func (r *testAppRouter) start(app MikrotikItem) {
 		case r.reads < first+r.polls:
 			app["status"] = "downloading/extracting"
 		default:
-			app["status"], app["running"], app["app-size"], app["data-size"] = "", "true", "8.0MiB", "1.0MiB"
+			app["status"], app["running"], app["app-size"], app["data-size"] = "", "true", "8297575", "4096"
+			app["container-command-lines"] = "web:app-" + app["name"] + "-web:docker.io/test/web:app-1.2,db:app-" + app["name"] + "-db:app-db:1"
 		}
 		ready := app["running"] == "true"
 		r.mu.Unlock()
 		if !enabled || ready || r.stuck != "" {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// stop disables an App after a change of its composition. A running one is stopping for some reads before.
+func (r *testAppRouter) stop(app MikrotikItem, first int, running bool) {
+	for {
+		r.mu.Lock()
+		done := !running || r.reads > first+r.polls
+		switch {
+		case done:
+			app["disabled"], app["running"], app["status"] = "true", "false", ""
+		case r.reads > first:
+			app["running"], app["status"] = "false", "stopping"
+		}
+		r.mu.Unlock()
+		if done {
 			return
 		}
 		time.Sleep(time.Millisecond)
@@ -262,7 +301,7 @@ func TestAppCustomRunsAndCleansUp(t *testing.T) {
 			},
 			// Only the provider uses the switch, so it does not touch the running App.
 			resource.TestStep{Config: r.config(testAppCustom + "disabled = false\ncleanup_on_destroy = false")},
-			resource.TestStep{Config: r.config(testAppCustom + "disabled = false\ncleanup_on_destroy = true")},
+			resource.TestStep{Config: r.config(testAppCustom + "disabled = false\ncleanup_on_destroy = true\ntimeouts {\n delete = \"5s\"\n}")},
 		)
 		wantAppCommands(t, r, "add", "cleanup", "remove")
 		if r.early {
@@ -543,6 +582,41 @@ func TestAppCleanupOfDisabledAppEndsBeforeRemove(t *testing.T) {
 	})
 }
 
+// The router can ignore a cleanup or never end it. The entry stays then, as nothing else leads to the data.
+func TestAppUnfinishedCleanupKeepsTheApp(t *testing.T) {
+	for _, state := range []string{"ignored", "cleanup"} {
+		t.Run(state, func(t *testing.T) {
+			testAppTransports(t, func(t *testing.T, r *testAppRouter) {
+				running := testAppCustom + "disabled = false\nwait_for_running = true\ncleanup_on_destroy = true\ntimeouts {\n delete = \"2s\"\n}"
+				// A disabled App has the flags of a cleaned one, but it still has its containers.
+				disabled := r.config(strings.Replace(running, "disabled = false", "disabled = true", 1))
+				testAppSteps(t,
+					resource.TestStep{Config: r.config(running)},
+					resource.TestStep{Config: disabled},
+					resource.TestStep{
+						PreConfig: func() { r.set(state) },
+						Config:    disabled, Destroy: true, ExpectError: regexp.MustCompile(`did not\s+finish\s+/app/cleanup`),
+					},
+					resource.TestStep{
+						PreConfig: func() { wantAppCommands(t, r, "add", "set", "cleanup"); r.set("") },
+						Config:    disabled,
+					},
+				)
+				wantAppCommands(t, r, "add", "set", "cleanup", "cleanup", "remove")
+				if r.early {
+					t.Error("the App was removed before its cleanup ended")
+				}
+			})
+		})
+	}
+}
+
+func (r *testAppRouter) set(cleanup string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.cleanup = cleanup
+}
+
 func TestAppDuplicateNameIsRefused(t *testing.T) {
 	testAppTransports(t, func(t *testing.T, r *testAppRouter) {
 		config := r.config("name = \"store-app\"\ncleanup_on_destroy = true")
@@ -605,6 +679,59 @@ func TestAppCustomRename(t *testing.T) {
 		)
 		wantAppCommands(t, r, "add", "set", "remove")
 	})
+}
+
+func TestAppRunsAfterAChangeOfTheYAML(t *testing.T) {
+	for _, wait := range []bool{true, false} {
+		t.Run(fmt.Sprintf("wait=%t", wait), func(t *testing.T) {
+			testAppTransports(t, func(t *testing.T, r *testAppRouter) {
+				config := testAppCustom + fmt.Sprintf("wait_for_running = %t\ntimeouts {\n create = \"5s\"\n update = \"5s\"\n}\n", wait)
+				other := strings.Replace(config, "alpine", "busybox", 1)
+				testAppSteps(t,
+					resource.TestStep{Config: r.config(config + "disabled = false")},
+					resource.TestStep{
+						Config: r.config(other + "disabled = false"),
+						Check:  resource.TestCheckResourceAttr("routeros_app.test", "disabled", "false"),
+					},
+					resource.TestStep{Config: r.config(config + "disabled = true")},
+					resource.TestStep{
+						Config: r.config(other + "disabled = true"),
+						Check:  resource.TestCheckResourceAttr("routeros_app.test", "disabled", "true"),
+					},
+				)
+				wantAppCommands(t, r, "add", "set", "set", "set", "set", "remove")
+			})
+		})
+	}
+}
+
+func TestAppSendsOnlyWhatIsConfigured(t *testing.T) {
+	for _, base := range []string{"name = \"pihole\"\n", testAppCustom} {
+		testAppTransports(t, func(t *testing.T, r *testAppRouter) {
+			report := func() {
+				r.mu.Lock()
+				defer r.mu.Unlock()
+				for _, app := range r.apps {
+					app["firewall-redirects"], app["required-mounts"], app["network"] = "8080:80:tcp:web", "/data", "internal"
+				}
+			}
+			report()
+			steps := []resource.TestStep{{Config: r.config(base)}}
+			for _, name := range []string{"network_outgoing_access", "auto_update", "use_https"} {
+				for _, value := range []string{"true", "false"} {
+					steps = append(steps, resource.TestStep{PreConfig: report, Config: r.config(base + name + " = " + value)})
+				}
+			}
+			testAppSteps(t, steps...)
+			for _, command := range r.sent() {
+				for _, name := range []string{"firewall-redirects", "required-mounts", "network"} {
+					if value, ok := command.args[name]; ok {
+						t.Errorf("sent %s=%s, which only the router has set", name, value)
+					}
+				}
+			}
+		})
+	}
 }
 
 func TestAppAdoptionDoesNotStopAnApp(t *testing.T) {

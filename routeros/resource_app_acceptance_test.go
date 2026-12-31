@@ -3,6 +3,7 @@ package routeros
 import (
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -91,9 +92,11 @@ services:
   worker:
     image: docker.io/library/alpine:3.22
     privileged: true
-    command: ["/bin/sh", "-c", "while true; do sleep 60; done"]
+    command: ["/bin/sh", "-c", "echo test > /data/file; while true; do sleep 60; done"]
     environment:
       ROUTER: "[networkRouterIP]"
+    volumes:
+      - data:/data
 YAML
 }
 `, disabled, description)
@@ -141,6 +144,29 @@ YAML
 				}
 				return fmt.Errorf("App did not reach running state within five minutes")
 			}
+			// dataFiles counts the files of the App on the disk. The list can be some seconds late.
+			dataFiles := func(want int) resource.TestCheckFunc {
+				return func(*terraform.State) error {
+					found := -1
+					for range 15 {
+						rows, err := ReadItems(nil, "/file", testAccProvider.Meta().(Client))
+						if err != nil {
+							return err
+						}
+						found = 0
+						for _, row := range *rows {
+							if strings.HasSuffix(row["name"], "/tf-acc-app-running7251/data/file") {
+								found++
+							}
+						}
+						if found == want {
+							return nil
+						}
+						time.Sleep(time.Second)
+					}
+					return fmt.Errorf("the App has %d data files, not %d", found, want)
+				}
+			}
 			action := func(name string) string {
 				return fmt.Sprintf(`
 resource "routeros_app_%s" "%s" {
@@ -150,21 +176,27 @@ resource "routeros_app_%s" "%s" {
 			}
 			resource.Test(t, resource.TestCase{
 				PreCheck: func() { testSetTransportEnv(t, transport) }, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
-				CheckDestroy: testCheckResourceDestroy("/app", "routeros_app"),
+				CheckDestroy: resource.ComposeTestCheckFunc(testCheckResourceDestroy("/app", "routeros_app"), dataFiles(0)),
 				Steps: []resource.TestStep{
 					{Config: base(false), Check: resource.ComposeTestCheckFunc(
 						resource.TestCheckResourceAttr("routeros_app.test", "running", "true"),
 						resource.TestCheckResourceAttr("routeros_app.test", "status", ""),
 					)},
-					{PreConfig: watch, Config: config(false, "updated"), Check: func(*terraform.State) error {
-						time.Sleep(10 * time.Second)
-						stopWatch()
-						return nil
-					}},
+					{PreConfig: watch, Config: config(false, "updated"), Check: resource.ComposeTestCheckFunc(
+						resource.TestCheckResourceAttr("routeros_app.test", "running", "true"),
+						func(*terraform.State) error {
+							time.Sleep(10 * time.Second)
+							stopWatch()
+							return nil
+						},
+						waitRunning,
+					)},
 					{Config: base(false) + action("restart"), Check: waitRunning},
 					{Config: base(false) + action("restart") + action("update"), Check: waitRunning},
 					{Config: base(true)},
 					{Config: base(true) + action("cleanup")},
+					// The destroy cleans up an App that runs and has data.
+					{Config: base(false), Check: resource.ComposeTestCheckFunc(waitRunning, dataFiles(1))},
 				},
 			})
 		})
@@ -179,16 +211,16 @@ func TestAccAppCatalog(t *testing.T) {
 	}
 	for _, transport := range testNames {
 		t.Run(transport, func(t *testing.T) {
-			config := func(outgoing bool) string {
+			config := func(name string, value bool) string {
 				return providerConfig + fmt.Sprintf(`
 data "routeros_apps" "catalog" {
   filter = { custom = "false" }
 }
 resource "routeros_app" "test" {
   name = nonsensitive(data.routeros_apps.catalog.data[0].name)
-  network_outgoing_access = %t
+  %s = %t
 }
-`, outgoing)
+`, name, value)
 			}
 			var name string
 			resource.Test(t, resource.TestCase{
@@ -204,7 +236,7 @@ resource "routeros_app" "test" {
 					return nil
 				},
 				Steps: []resource.TestStep{
-					{Config: config(false), Check: resource.ComposeTestCheckFunc(
+					{Config: config("network_outgoing_access", false), Check: resource.ComposeTestCheckFunc(
 						resource.TestCheckResourceAttr("routeros_app.test", "custom", "false"),
 						resource.TestCheckResourceAttr("routeros_app.test", "disabled", "true"),
 						resource.TestCheckResourceAttrWith("routeros_app.test", "name", func(value string) error {
@@ -212,7 +244,11 @@ resource "routeros_app" "test" {
 							return nil
 						}),
 					)},
-					{Config: config(true), Check: resource.TestCheckResourceAttr("routeros_app.test", "network_outgoing_access", "true")},
+					{Config: config("network_outgoing_access", true), Check: resource.TestCheckResourceAttr("routeros_app.test", "network_outgoing_access", "true")},
+					{Config: config("auto_update", true), Check: resource.TestCheckResourceAttr("routeros_app.test", "auto_update", "true")},
+					{Config: config("auto_update", false), Check: resource.TestCheckResourceAttr("routeros_app.test", "auto_update", "false")},
+					{Config: config("use_https", true), Check: resource.TestCheckResourceAttr("routeros_app.test", "use_https", "true")},
+					{Config: config("use_https", false), Check: resource.TestCheckResourceAttr("routeros_app.test", "use_https", "false")},
 					{ResourceName: "routeros_app.test", ImportState: true, ImportStateVerify: true},
 				},
 			})
