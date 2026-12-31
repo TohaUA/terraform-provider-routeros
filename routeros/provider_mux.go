@@ -18,6 +18,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-mux/tf6muxserver"
 
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/fwadapter"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/sdkadapter"
 )
@@ -255,13 +256,14 @@ func (s privateFilter) ApplyResourceChange(ctx context.Context, req *tfprotov6.A
 	return s.fullProviderServer.ApplyResourceChange(ctx, &filtered)
 }
 
-// GetProviderSchema puts back the limits of a block, which the Framework does not announce.
+// GetProviderSchema puts back what the Framework does not announce: the limits of a block, and a name that begins with a digit.
 func (s *routerServer) GetProviderSchema(ctx context.Context, req *tfprotov6.GetProviderSchemaRequest) (*tfprotov6.GetProviderSchemaResponse, error) {
-	resp, err := s.fullProviderServer.GetProviderSchema(ctx, req)
+	resp, err := s.fullProviderServer.GetProviderSchema(fwadapter.WithDigitNames(ctx), req)
 	if err != nil {
 		return resp, err
 	}
 	for name, announced := range resp.ResourceSchemas {
+		fwadapter.RestoreDigitNames(announced.Block)
 		if r := s.provider.ResourcesMap[name]; r != nil {
 			setBlockLimits(announced.Block, r)
 		}

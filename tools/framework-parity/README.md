@@ -46,7 +46,7 @@ Before and after, for a resource that needs nothing else:
 | "inconsistent result" for `.id` after an update | the update made another object | `OtherObjectWhen: []string{"the attributes that do it"}` on the resource |
 | code tells `null` in the state from `""` (`GetRawState`) | SDKv2 stores `""` where the Framework stores null for an absent argument | decide with the configuration or with another attribute |
 | an update depends on `HasChange` for a value that no router reported | the function sees the same view as with SDKv2, see "Planning" | compare `GetRawState` and `GetRawConfig` |
-| `Invalid Attribute/Block Name` | the Framework allows no name that begins with a digit | see `refusedByFramework` in `framework_parity_test.go` |
+| `Invalid Attribute/Block Name` | the Framework allows no name that begins with a digit | nothing for an attribute of a resource itself, see "Names that begin with a digit". In a block or a data source such a name is not possible |
 
 Never loosen a check to get a name through. `planDifferences` and `newSinceRelease` take a single attribute and a reason.
 
@@ -67,10 +67,6 @@ These tests failed and still do, so whoever moves the resource has to deal with 
 `routeros_mac_bootstrap`, `routeros_app`, `routeros_container`, `routeros_container_mounts`, `routeros_ip_ipsec_key` and
 `routeros_wireguard_keys` are not in `TestLivesAreTheSame` and `TestReadOnlyAttributesSettle`, so look at them by hand.
 In the tests nothing updates the resources in `noUpdateInLifeTest` and `noReadOnlyChange`, so look at those too.
-
-Two resources cannot move yet: `routeros_ipv6_nd_prefix` and `routeros_wifi_interworking` have attributes that begin with a
-digit, which the Framework refuses. The branch `feat/framework-digit-names` has a wrapper that serves them without a change for users. #114
-needs a decision about it.
 
 ### Code that comes from an older branch
 
@@ -95,6 +91,7 @@ A test that calls `Diff`, `Apply`, `Data` or `InternalValidate` of the SDK wraps
 | read-only attributes | `TestReadOnlyAttributesSettle` | if the router reports other values after an update, both libraries have the same ones in the state after the next read |
 | the plan during the apply | `TestKnownValuesStayInTheFinalPlan` | whatever an unknown argument turns out to be, the values that were known in the first plan stay the same, and the action does not change. The check does not reach two known exceptions, see the known differences |
 | Terraform's rules | `refusedPlan`, `refusedResult`, `flagged` | no plan or result that Terraform refuses. The flag stands only on a plan that needs it, never on a result, and no change is lost where Terraform does not look |
+| state | `TestUpgradeKeepsEveryValue` | the state of an older version still has each value after `UpgradeResourceState`, before any read |
 | upgrade, live | `TestAccUpgrade<Lane>` | an object of v2.24.0 from the registry has an empty plan with the new code, also after an import by v2.24.0. The pilots also start from v2.23.0 |
 
 `routeros/testdata/schema_v2.24.0.json.gz` is a record of the release. Do not generate it anew.
@@ -202,6 +199,11 @@ of objects or a map where the plan has some values from the state and others fro
 resets, the warning before a destroy, the check for `hosturl`, the generated configuration, and the limits of blocks, which
 the Framework does not announce. It alone uses the private data. The Framework cannot decode what SDKv2 or `routerServer`
 stored there, so `privateFilter` hides it.
+
+**Names that begin with a digit** (`internal/fwadapter/digits.go`), such as `3gpp_raw`: the Framework refuses them, but only in
+its answer to `GetProviderSchema`. There the resource announces `_3gpp_raw`, and `routerServer` puts the real name back. All other calls
+have the real name. The Framework does not document this, so `TestDigitNames` fails if a new version checks the names elsewhere.
+Only the JSON syntax can set such an attribute, so its upgrade case has a `jsonOverride`.
 
 **State.** Same types, names and schema version, so the state of v2.24.0 loads as it is. There were never state upgraders: a
 lower version is read with the current schema.

@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-testing/config"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 )
@@ -24,10 +26,13 @@ type upgradeCase struct {
 	name   string // the resource or data source, which a lane has to serve with the Framework
 	config string // without a provider block
 
+	// jsonOverride is an override file for config: only the JSON syntax takes a name that begins with a digit.
+	jsonOverride string
+
 	// importID also checks a state that v2.24.0 has imported, for the resource address in importOf.
 	importOf, importID string
 
-	// change replaces a text of the configuration after the upgrade. The new code has to update the object of v2.24.0 then.
+	// change replaces a text of config or jsonOverride after the upgrade. The new code has to update the object of v2.24.0 then.
 	// Every test ends with a destroy by the new code.
 	change [2]string
 
@@ -93,15 +98,22 @@ func testUpgradesFrom(t *testing.T, version string, cases []upgradeCase) {
 					}
 				}
 				for name, steps := range all {
+					for i := range steps {
+						override := tc.jsonOverride
+						if name == "created" && i == 2 {
+							override = strings.Replace(override, tc.change[0], tc.change[1], 1)
+						}
+						steps[i] = withOverride(t, steps[i], version, override)
+					}
 					t.Run(name, func(t *testing.T) {
 						if name == "imported" {
 							// Before the import only the router has the object. The new code imports it and destroys it. If the
 							// import did work, the object is gone by now and this is one more error.
 							t.Cleanup(func() {
 								if t.Failed() && forgotten {
-									resource.Test(t, resource.TestCase{Steps: []resource.TestStep{{
+									resource.Test(t, resource.TestCase{Steps: []resource.TestStep{withOverride(t, resource.TestStep{
 										ProtoV6ProviderFactories: testAccProtoV6ProviderFactories, Config: importing(config, tc),
-									}}})
+									}, version, tc.jsonOverride)}})
 								}
 							})
 						}
@@ -117,6 +129,30 @@ func testUpgradesFrom(t *testing.T, version string, cases []upgradeCase) {
 			})
 		}
 	}
+}
+
+// withOverride adds an override file to a step that has the resource. Such a step has a directory instead of a text, and there
+// the released provider can only stand in the configuration itself.
+func withOverride(t *testing.T, step resource.TestStep, version, override string) resource.TestStep {
+	t.Helper()
+	if override == "" || !strings.Contains(step.Config, "\nresource ") {
+		return step
+	}
+	provider := `source = "tohaua/routeros"`
+	if step.ExternalProviders != nil {
+		provider += fmt.Sprintf("\n      version = %q", version)
+	}
+	dir := t.TempDir()
+	for file, content := range map[string]string{
+		"main.tf":               fmt.Sprintf("terraform {\n  required_providers {\n    routeros = {\n      %s\n    }\n  }\n}\n", provider) + step.Config,
+		"main_override.tf.json": override,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	step.Config, step.ExternalProviders, step.ConfigDirectory = "", nil, config.StaticDirectory(dir)
+	return step
 }
 
 func importing(config string, tc upgradeCase) string {
@@ -212,7 +248,7 @@ func testLaneIsCovered(t *testing.T, served servedNames, cases []upgradeCase, no
 		if tc.importID != "" && !strings.HasPrefix(tc.importOf, tc.name+".") {
 			t.Errorf("a case for %s imports %s", tc.name, tc.importOf)
 		}
-		if tc.change != [2]string{} && !strings.Contains(tc.config, tc.change[0]) {
+		if tc.change != [2]string{} && !strings.Contains(tc.config+tc.jsonOverride, tc.change[0]) {
 			t.Errorf("a case for %s changes %q, which it does not have", tc.name, tc.change[0])
 		}
 	}

@@ -68,8 +68,9 @@ func (m *managed) Metadata(_ context.Context, _ resource.MetadataRequest, resp *
 	resp.TypeName = m.name
 }
 
-func (m *managed) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+func (m *managed) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = resourceSchema(m.r)
+	hideDigitNames(ctx, resp.Schema.Attributes, &resp.Diagnostics)
 }
 
 func (m *managed) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
