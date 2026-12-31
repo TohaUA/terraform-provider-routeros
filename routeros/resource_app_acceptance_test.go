@@ -156,11 +156,15 @@ resource "routeros_app_%s" "%s" {
 						resource.TestCheckResourceAttr("routeros_app.test", "running", "true"),
 						resource.TestCheckResourceAttr("routeros_app.test", "status", ""),
 					)},
-					{PreConfig: watch, Config: config(false, "updated"), Check: func(*terraform.State) error {
-						time.Sleep(10 * time.Second)
-						stopWatch()
-						return nil
-					}},
+					{PreConfig: watch, Config: config(false, "updated"), Check: resource.ComposeTestCheckFunc(
+						resource.TestCheckResourceAttr("routeros_app.test", "running", "true"),
+						func(*terraform.State) error {
+							time.Sleep(10 * time.Second)
+							stopWatch()
+							return nil
+						},
+						waitRunning,
+					)},
 					{Config: base(false) + action("restart"), Check: waitRunning},
 					{Config: base(false) + action("restart") + action("update"), Check: waitRunning},
 					{Config: base(true)},
@@ -179,16 +183,16 @@ func TestAccAppCatalog(t *testing.T) {
 	}
 	for _, transport := range testNames {
 		t.Run(transport, func(t *testing.T) {
-			config := func(outgoing bool) string {
+			config := func(name string, value bool) string {
 				return providerConfig + fmt.Sprintf(`
 data "routeros_apps" "catalog" {
   filter = { custom = "false" }
 }
 resource "routeros_app" "test" {
   name = nonsensitive(data.routeros_apps.catalog.data[0].name)
-  network_outgoing_access = %t
+  %s = %t
 }
-`, outgoing)
+`, name, value)
 			}
 			var name string
 			resource.Test(t, resource.TestCase{
@@ -204,7 +208,7 @@ resource "routeros_app" "test" {
 					return nil
 				},
 				Steps: []resource.TestStep{
-					{Config: config(false), Check: resource.ComposeTestCheckFunc(
+					{Config: config("network_outgoing_access", false), Check: resource.ComposeTestCheckFunc(
 						resource.TestCheckResourceAttr("routeros_app.test", "custom", "false"),
 						resource.TestCheckResourceAttr("routeros_app.test", "disabled", "true"),
 						resource.TestCheckResourceAttrWith("routeros_app.test", "name", func(value string) error {
@@ -212,7 +216,11 @@ resource "routeros_app" "test" {
 							return nil
 						}),
 					)},
-					{Config: config(true), Check: resource.TestCheckResourceAttr("routeros_app.test", "network_outgoing_access", "true")},
+					{Config: config("network_outgoing_access", true), Check: resource.TestCheckResourceAttr("routeros_app.test", "network_outgoing_access", "true")},
+					{Config: config("auto_update", true), Check: resource.TestCheckResourceAttr("routeros_app.test", "auto_update", "true")},
+					{Config: config("auto_update", false), Check: resource.TestCheckResourceAttr("routeros_app.test", "auto_update", "false")},
+					{Config: config("use_https", true), Check: resource.TestCheckResourceAttr("routeros_app.test", "use_https", "true")},
+					{Config: config("use_https", false), Check: resource.TestCheckResourceAttr("routeros_app.test", "use_https", "false")},
 					{ResourceName: "routeros_app.test", ImportState: true, ImportStateVerify: true},
 				},
 			})
