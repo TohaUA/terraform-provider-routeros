@@ -702,6 +702,36 @@ jobs:
           # OpenTofu looks for a provider without a source in its own registry.
           TF_ACC_PROVIDER_HOST: registry.opentofu.org
 
+      # The oldest Terraform that the README promises. It has no identities, so an object that is gone is a case of its own.
+      - name: Setup the oldest Terraform
+        if: matrix.only == '' && matrix.part == 'tests' && github.event.inputs.run == ''
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e  # v4.0.1
+        with:
+          terraform_version: 1.11.4
+          terraform_wrapper: false
+
+      - name: Run a few tests with the oldest Terraform
+        if: matrix.only == '' && matrix.part == 'tests' && github.event.inputs.run == ''
+        shell: bash
+        run: |
+          terraform version | grep -F 'Terraform v1.11.4'
+          TF_ACC_TERRAFORM_PATH=$(command -v terraform)
+          export TF_ACC_TERRAFORM_PATH
+          go test -count=1 -parallel=1 -timeout 10m -v -run '^TestAccObjectIsGone$|^TestAccUpgradePilot$/^routeros_(interface_vlan|system_ntp_client|ppp_secret)$' ./routeros 2>&1 | tee "$RUNNER_TEMP/oldest.log"
+          # A renamed or skipped test must not pass as a green job.
+          test "$(grep -c '^--- PASS: TestAcc' "$RUNNER_TEMP/oldest.log")" -eq 2
+          if grep -e '--- SKIP' "$RUNNER_TEMP/oldest.log"; then exit 1; fi
+          for name in interface_vlan system_ntp_client ppp_secret; do
+            grep -q "^ *--- PASS: TestAccUpgradePilot/routeros_$name/" "$RUNNER_TEMP/oldest.log"
+          done
+        env:
+          ROS_HOSTURL: https://127.0.0.1
+          ROS_VERSION: ${{ matrix.routeros }}
+          ROS_USERNAME: admin
+          ROS_PASSWORD: ''
+          ROS_INSECURE: true
+          TF_ACC: 1
+
       - name: RouterOS logs
         if: failure()
         run: docker logs routeros 2>&1 | tail -200
