@@ -209,7 +209,7 @@ names and IDs. Check these first.
 | `routeros_interface_wireguard_peer` | `current_endpoint_address`, `current_endpoint_port` | `endpoint_address`, `endpoint_port` |
 | `routeros_ip_address` | `network` | `address` |
 | `routeros_ip_address` | `actual_interface`, `slave`, `vrf` | `interface` |
-| `routeros_ip_address`, `routeros_ip_arp`, `routeros_ip_dhcp_client`, `routeros_ip_dhcp_relay`, `routeros_ip_dhcp_server`, `routeros_ip_hotspot`, `routeros_ipv6_neighbor_discovery` | `invalid` | `disabled`, `interface` |
+| `routeros_ip_address`, `routeros_ip_arp`, `routeros_ip_dhcp_client`, `routeros_ip_dhcp_relay`, `routeros_ip_dhcp_server`, `routeros_ip_hotspot`, `routeros_ipv6_address`, `routeros_ipv6_dhcp_client`, `routeros_ipv6_dhcp_server`, `routeros_ipv6_neighbor_discovery` | `invalid` | `disabled`, `interface` |
 | `routeros_ip_arp` | `complete`, `status` | `address`, `disabled`, `interface`, `mac_address` |
 | `routeros_ip_cloud` | `status` | `back_to_home_vpn`, `ddns_enabled` |
 | `routeros_ip_dhcp_client` | `status` | `add_default_route`, `disabled`, `interface` |
@@ -219,7 +219,7 @@ names and IDs. Check these first.
 | `routeros_ip_firewall_addr_list`, `routeros_ipv6_firewall_addr_list` | `dynamic` | `timeout` |
 | `routeros_ip_firewall_connection_tracking` | `active_ipv4`, `active_ipv6` | `enabled` |
 | `routeros_ip_firewall_filter`, `routeros_ip_firewall_mangle`, `routeros_ip_firewall_nat`, `routeros_ip_firewall_raw`, `routeros_ipv6_firewall_filter`, `routeros_ipv6_firewall_mangle`, `routeros_ipv6_firewall_nat` | `invalid` | `disabled`, `in_bridge_port`, `in_bridge_port_list`, `in_interface`, `in_interface_list`, `out_bridge_port`, `out_bridge_port_list`, `out_interface`, `out_interface_list` |
-| `routeros_ip_firewall_mangle` | `passthrough` | `action` |
+| `routeros_ip_firewall_mangle`, `routeros_ipv6_firewall_mangle` | `passthrough` | `action` |
 | `routeros_ip_hotspot_service_port` | `id`, `disabled`, `ports` | `name` |
 | `routeros_ip_hotspot_walled_garden_ip` | `invalid` | `disabled`, `server` |
 | `routeros_ip_ipsec_peer` | `responder` | `passive` |
@@ -233,10 +233,9 @@ names and IDs. Check these first.
 | `routeros_ip_ssh_server` | `host_key_fingerprint` | `host_key_type` |
 | `routeros_ipv6_address` | `address` | `from_pool`; `eui_64` when it is turned on; `interface` with `eui_64 = true` |
 | `routeros_ipv6_address` | `global`, `link_local` | `address`, `from_pool` |
-| `routeros_ipv6_address` | `actual_interface`, `invalid`, `slave`, `vrf` | `interface` |
+| `routeros_ipv6_address` | `actual_interface`, `slave`, `vrf` | `interface` |
 | `routeros_ipv6_dhcp_client` | `duid` | `interface`, `use_interface_duid` |
 | `routeros_ipv6_dhcp_client` | `status` | `disabled`, `interface` |
-| `routeros_ipv6_dhcp_client`, `routeros_ipv6_dhcp_server` | `invalid` | `interface` |
 | `routeros_ipv6_settings` | `ipv6_fast_path_active` | `allow_fast_path` |
 | `routeros_move_items` | `id` | `resource_name`, `resource_path` |
 | `routeros_port` | `line_state` | `dtr`, `rts` |
