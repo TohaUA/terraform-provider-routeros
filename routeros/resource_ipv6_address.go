@@ -171,7 +171,7 @@ func ResourceIPv6Address() *schema.Resource {
 			StateContext: ImportStateCustomContext(resSchema),
 		},
 
-		// With EUI-64 the address has the MAC address of the interface, so it changes when EUI-64 is turned on and when the
+		// With EUI-64 the address has the MAC address of the interface, so it can change when EUI-64 is turned on and when the
 		// interface changes. This is no ComputedWhen, because other resources refer to the address, and the router keeps it on a
 		// move without EUI-64 and when EUI-64 is turned off. A configured prefix keeps the old address in the state until the next
 		// refresh: Terraform accepts no unknown value for it.

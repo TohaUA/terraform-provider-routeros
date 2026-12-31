@@ -3,6 +3,7 @@ package routeros
 import (
 	"fmt"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -102,6 +103,51 @@ resource "routeros_ipv6_address" "pool" {
 					{RefreshState: true, Check: prefix("2001:db8:31:")},
 					{Config: config("second"), Check: prefix("2001:db8:32:")},
 					{RefreshState: true, Check: prefix("2001:db8:32:")},
+				},
+			})
+		})
+	}
+}
+
+// The state has the new address directly after the update, not only after the next refresh. staleIsFine turns the general check
+// for that off for this attribute.
+func TestAccInterfaceIPv6AddressTest_eui64(t *testing.T) {
+	for _, name := range testNames {
+		t.Run(name, func(t *testing.T) {
+			config := func(iface string, eui64 bool) string {
+				return providerConfig + fmt.Sprintf(`
+resource "routeros_ipv6_pool" "eui64" {
+  name          = "address-eui64"
+  prefix        = "2001:db8:33::/48"
+  prefix_length = 64
+}
+
+resource "routeros_ipv6_address" "eui64" {
+  interface = %q
+  from_pool = routeros_ipv6_pool.eui64.name
+  advertise = true
+  eui_64    = %v
+}
+`, iface, eui64)
+			}
+			former := ""
+			fromMAC := resource.TestCheckResourceAttrWith("routeros_ipv6_address.eui64", "address", func(address string) error {
+				if !strings.Contains(address, "ff:fe") || address == former {
+					return fmt.Errorf("the address is %s after %s", address, former)
+				}
+				former = address
+				return nil
+			})
+			resource.Test(t, resource.TestCase{
+				PreCheck: func() {
+					testAccPreCheck(t)
+					testSetTransportEnv(t, name)
+				},
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				Steps: []resource.TestStep{
+					{Config: config("bridge", false)},
+					{Config: config("bridge", true), Check: fromMAC},
+					{Config: config("ether4", true), Check: fromMAC},
 				},
 			})
 		})
