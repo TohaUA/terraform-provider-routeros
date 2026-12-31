@@ -337,11 +337,8 @@ resource "routeros_snmp" "test" {
 func TestAccUpgradeInterfaces(t *testing.T) { testUpgrades(t, interfacesUpgrades) }
 
 func TestLaneInterfacesIsCovered(t *testing.T) {
-	const (
-		noUserManager = "the test router does not have the user-manager package, and its installation needs a reboot"
-		noSwitchChip  = "a virtual router has no switch chip and no such menu"
-	)
-	testLaneIsCovered(t, frameworkLaneInterfaces, interfacesUpgrades, map[string]string{
+	const noSwitchChip = "a virtual router has no switch chip and no such menu"
+	testLaneIsCovered(t, frameworkLaneInterfaces, slices.Concat(interfacesUpgrades, userManagerUpgrades), map[string]string{
 		"routeros_interface_ethernet_poe":                                 "a virtual router has no PoE ports and no such menu",
 		"routeros_interface_ethernet_pon":                                 "a virtual router has no PON port, so the menu has no entry",
 		"routeros_interface_ethernet_switch":                              noSwitchChip,
@@ -357,17 +354,7 @@ func TestLaneInterfacesIsCovered(t *testing.T) {
 		"routeros_interface_ethernet_switch_rule_reset_counters":          noSwitchChip,
 		"routeros_interface_ethernet_switch_rule_reset_counters_all":      noSwitchChip,
 		"routeros_interface_ethernet_switch_vlan":                         noSwitchChip,
-		"routeros_user_manager_advanced":                                  noUserManager,
-		"routeros_user_manager_attribute":                                 noUserManager,
-		"routeros_user_manager_database":                                  noUserManager,
-		"routeros_user_manager_limitation":                                noUserManager,
-		"routeros_user_manager_profile":                                   noUserManager,
-		"routeros_user_manager_profile_limitation":                        noUserManager,
-		"routeros_user_manager_router":                                    noUserManager,
-		"routeros_user_manager_settings":                                  noUserManager,
-		"routeros_user_manager_user":                                      noUserManager,
-		"routeros_user_manager_user_group":                                noUserManager,
-		"routeros_user_manager_user_profile":                              noUserManager,
+		"routeros_user_manager_user_profile change":                       "RouterOS has no set in this menu, so every update fails, as with v2.24.0",
 	})
 }
 
