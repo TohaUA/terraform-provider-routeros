@@ -3,7 +3,6 @@ package routeros
 import (
 	"context"
 	"fmt"
-	"net/url"
 	"strings"
 	"time"
 
@@ -278,9 +277,14 @@ func ResourceContainer() *schema.Resource {
 					return true
 				}
 
-				// Checking the presence of a tag:
 				// ~ remote_image = "traefik/whoami:latest" -> "traefik/whoami" # forces replacement
-				return old == new || old == new+":latest"
+				if resolveImage(old, "") == resolveImage(new, "") {
+					return true
+				}
+
+				// The state has the image without its registry, and the configuration with it.
+				tag := d.Get("tag").(string)
+				return tag != "" && hasRegistry(new) && resolveImage(new, "") == resolveImage(tag, "")
 			},
 		},
 		"repull_triggers": {
@@ -432,6 +436,7 @@ func ResourceContainer() *schema.Resource {
 
 		item := (*res)[0]
 		d.SetId(item.GetID(metadata.IdType))
+		image := d.Get("remote_image").(string)
 
 		diags := MikrotikResourceDataToTerraform(item, resSchema, d)
 		if diags.HasError() {
@@ -481,19 +486,12 @@ func ResourceContainer() *schema.Resource {
 				}
 			}
 
-			u, err := url.Parse(registryUrl)
-			if err != nil {
-				return diag.FromErr(err)
+			// The state keeps the name of the configuration while it means the image of the container. Otherwise the plan has to show
+			// the difference, also if only the registry is another one now.
+			if image == "" || resolveImage(image, registryUrl) != resolveImage(tag, registryUrl) {
+				image = strings.TrimPrefix(dockerHub(tag), dockerHub(trimScheme(registryUrl)+"/"))
 			}
-
-			// Remove http(s); host:port; path...
-			for _, item := range []string{u.Scheme, u.Host, u.Path} {
-				tag = strings.TrimPrefix(tag, item)
-			}
-			// Remove (:////)adguard/adguardhome:latest
-			tag = strings.TrimLeft(tag, ":/")
-
-			d.Set("remote_image", strings.TrimPrefix(tag, registryUrl))
+			d.Set("remote_image", image)
 		}
 
 		return nil
@@ -623,6 +621,40 @@ func ResourceContainer() *schema.Resource {
 			Delete: schema.DefaultTimeout(1 * time.Minute),
 		},
 	}, containerAddedFields)
+}
+
+func trimScheme(name string) string {
+	if _, rest, ok := strings.Cut(name, "://"); ok {
+		name = rest
+	}
+	return strings.TrimSuffix(name, "/")
+}
+
+// hasRegistry says that an image name starts with a registry, as in ghcr.io/user/image or 192.0.2.1:5000/image.
+func hasRegistry(image string) bool {
+	first, _, ok := strings.Cut(trimScheme(image), "/")
+	return ok && (strings.ContainsAny(first, ".:") || first == "localhost")
+}
+
+// dockerHub replaces the short name of the Docker Hub, for which RouterOS reports the full one.
+func dockerHub(image string) string {
+	if rest, ok := strings.CutPrefix(image, "docker.io/"); ok {
+		return "registry-1.docker.io/" + rest
+	}
+	return image
+}
+
+// resolveImage returns the full name of an image, as RouterOS reports it in `tag`. registry is the one of
+// /container/config, which RouterOS uses for a name without a registry. The default version is `latest`.
+func resolveImage(image, registry string) string {
+	image = trimScheme(image)
+	if !hasRegistry(image) {
+		image = trimScheme(registry) + "/" + image
+	}
+	if !strings.ContainsAny(image[strings.LastIndex(image, "/")+1:], ":@") {
+		image += ":latest"
+	}
+	return dockerHub(image)
 }
 
 // healthChecked says that a container with a health check runs. RouterOS reports the result of the check instead of `running`.

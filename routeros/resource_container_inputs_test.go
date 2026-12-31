@@ -1043,3 +1043,93 @@ func (c *containerConfigClient) SendRequest(method crudMethod, _ *URL, item Mikr
 	}
 	return nil
 }
+
+// RouterOS reports an image with its registry in `tag`. The names below are the ones that a router with 7.25.3 and 7.26rc4 has
+// resolved so.
+func TestContainerImageNames(t *testing.T) {
+	const alpine, watchtower = "registry-1.docker.io/library/alpine:3.22", "ghcr.io/containrrr/watchtower:latest"
+	for name, tc := range map[string]struct {
+		registry, tag string // tag is empty for the default registry
+		same, other   []string
+	}{
+		"default registry": {
+			tag:   alpine,
+			same:  []string{"library/alpine:3.22", "docker.io/library/alpine:3.22", alpine, "https://" + alpine},
+			other: []string{"library/alpine:3.21", "library/alpine", "library/busybox:3.22", "ghcr.io/library/alpine:3.22"},
+		},
+		"registry with a scheme": {registry: "https://registry-1.docker.io", tag: alpine, same: []string{"library/alpine:3.22", alpine}, other: []string{"ghcr.io/library/alpine:3.22"}},
+		"short registry":         {registry: "https://docker.io", tag: alpine, same: []string{"library/alpine:3.22", alpine}},
+		"other registry": {
+			registry: "https://ghcr.io", tag: watchtower,
+			same:  []string{"containrrr/watchtower:latest", "containrrr/watchtower", watchtower, "ghcr.io/containrrr/watchtower"},
+			other: []string{"docker.io/containrrr/watchtower:latest", "containrrr/watchtower:1.7.1"},
+		},
+		"image of another registry": {registry: "https://ghcr.io", tag: alpine, same: []string{alpine, "docker.io/library/alpine:3.22"}, other: []string{"ghcr.io/library/alpine:3.22"}},
+		"no registry":               {registry: "-", tag: alpine, same: []string{alpine}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
+				report := MikrotikItem{"tag": tc.tag}
+				switch tc.registry { // the fake router has one row for each path, so it also answers for /container/config
+				case "":
+					report["assumed-registry-url"] = "docker.io"
+				case "-":
+					report["registry-url"] = ""
+				default:
+					report["registry-url"] = tc.registry
+				}
+				core.router.always = report
+				image := func(name string) unsetConfig {
+					return containerConfig(unsetConfig{"remote_image": cty.StringVal(name)})
+				}
+				for _, same := range tc.same {
+					core.state = cty.NullVal(core.state.Type())
+					core.private = nil
+					core.router.rows = map[string]MikrotikItem{}
+					core.apply(image(same))
+					core.wantNoChange(image(same))
+					core.wantText("remote_image", same)
+					if full := tc.tag; full != same {
+						core.wantNoChange(image(full))
+					}
+					for _, other := range tc.other {
+						if !core.replaces(image(other)) {
+							t.Errorf("%q does not replace %q", other, same)
+						}
+					}
+				}
+			})
+		})
+	}
+}
+
+// replaces says that the plan replaces the resource.
+func (c *unsetCore) replaces(config unsetConfig) bool {
+	c.t.Helper()
+	c.read()
+	resp, err := c.server.PlanResourceChange(context.Background(), c.planRequest(config))
+	if err == nil {
+		err = unsetErrors(resp.Diagnostics)
+	}
+	if err != nil {
+		c.t.Fatalf("plan: %v", err)
+	}
+	return len(resp.RequiresReplace) != 0
+}
+
+// A name without a registry means another image when the registry of /container/config changes.
+func TestContainerImageOfAnotherRegistry(t *testing.T) {
+	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
+		const full = "registry-1.docker.io/library/alpine:3.22"
+		short := containerConfig(unsetConfig{"remote_image": cty.StringVal("library/alpine:3.22")})
+		core.router.always = MikrotikItem{"tag": full, "assumed-registry-url": "docker.io"}
+		core.apply(short)
+		core.wantNoChange(short)
+		core.router.always = MikrotikItem{"tag": full, "registry-url": "https://ghcr.io"}
+		if !core.replaces(short) {
+			t.Error("the new registry does not replace the container")
+		}
+		core.wantNoChange(containerConfig(unsetConfig{"remote_image": cty.StringVal(full)}))
+	})
+}
+
