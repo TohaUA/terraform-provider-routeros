@@ -142,10 +142,15 @@ func checkReports(r *schema.Resource, hasRouter bool) *schema.Resource {
 				}
 				if hasRouter {
 					// Over the native API, an update of a route answers without the entry, which reads as no blackhole.
-					if path := resourceMenu(r); name == "blackhole" && (path == "/ip/route" || path == "/ipv6/route") {
+					if path := resourceMenu(r); name == "blackhole" && (path == "/ip/route" || path == "/ipv6/route") &&
+						!d.IsNewResource() && want.RawEquals(cty.True) && m.(Client).GetTransport() == TransportAPI {
 						continue
 					}
-					read := r.Read(ctx, schema.Values{State: reported}, m)
+					before := reported
+					if _, isBlock := s.Elem.(*schema.Resource); !isBlock && !s.Computed {
+						before = withAttribute(before, name, want) // a read keeps what the router does not print
+					}
+					read := r.Read(ctx, schema.Values{State: before}, m)
 					if read.Diagnostics.HasError() || read.State.IsNull() || read.State.GetAttr(name).RawEquals(got) {
 						continue
 					}
