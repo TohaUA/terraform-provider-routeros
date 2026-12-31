@@ -44,13 +44,14 @@ type changeSinceRecord struct {
 
 const sinceRecordPlace = "sinceRecord in routeros/framework_since_record_test.go"
 
-// changeOf returns the entry of an attribute, or that of its whole block or resource.
+// changeOf returns the entry of an attribute, or that of its whole block or resource, if that is new or removed.
 func changeOf(name, attribute string) (changeSinceRecord, bool) {
+	if change, ok := sinceRecord[name+" "+attribute]; ok {
+		return change, true
+	}
 	block, _, _ := strings.Cut(attribute, ".")
-	for _, path := range []string{attribute, block} {
-		if change, ok := sinceRecord[name+" "+path]; ok {
-			return change, true
-		}
+	if change, ok := sinceRecord[name+" "+block]; ok && change.kind != isChanged {
+		return change, true
 	}
 	change, ok := sinceRecord[name]
 	return change, ok
@@ -202,10 +203,13 @@ func TestNewSinceRecord(t *testing.T) {
 		name, attribute, isAttribute := strings.Cut(key, " ")
 		switch r := resources[name]; {
 		case r == nil || change.kind == isRemoved || change.test != "":
-		case isAttribute:
-			check[name+" "+attribute] = change
 		default:
-			for _, attribute := range attributePaths(r.Schema, "") {
+			for _, path := range attributePaths(r.Schema, "") {
+				inBlock := change.kind == isNew && strings.HasPrefix(path, attribute+".")
+				if isAttribute && path != attribute && !inBlock {
+					continue
+				}
+				attribute := path
 				if own, ok := sinceRecord[name+" "+attribute]; attribute != "id" && !strings.HasPrefix(attribute, "___") && (!ok || own.test == "") {
 					check[name+" "+attribute] = own
 				}
@@ -214,9 +218,6 @@ func TestNewSinceRecord(t *testing.T) {
 	}
 	for _, key := range slices.Sorted(maps.Keys(check)) {
 		name, attribute, _ := strings.Cut(key, " ")
-		if find(resources[name], attribute) == nil {
-			continue // TestSinceRecordIsTrue reports it
-		}
 		for _, transport := range testNames {
 			for _, reset := range []bool{false, true} {
 				if err := checkNew(t, name, attribute, transport, reset, check[key].samples); err != nil {
@@ -253,8 +254,17 @@ func checkNew(t *testing.T, name, attribute, transport string, reset bool, chose
 	switch {
 	case s.Sensitive && s.Type == schema.TypeString:
 		a, b = cty.StringVal("first-secret"), cty.StringVal("other-secret")
+	case s.Sensitive && s.AttributeType() == cty.List(cty.String):
+		a, b = cty.ListVal([]cty.Value{cty.StringVal("first-secret")}), cty.ListVal([]cty.Value{cty.StringVal("other-secret")})
+	case s.Sensitive && s.AttributeType() == cty.Set(cty.String):
+		a, b = textSet("first-secret"), textSet("other-secret")
+	case s.Sensitive && s.AttributeType() == cty.Map(cty.String):
+		a, b = stringMap(map[string]string{"k": "first-secret"}), stringMap(map[string]string{"k": "other-secret"})
 	case s.Sensitive && s.AttributeType() == cty.Number:
 		a, b = cty.NumberIntVal(7654), cty.NumberIntVal(8765)
+	}
+	if elem, ok := s.Elem.(*schema.Resource); ok {
+		a, b = blockSamples(name, attribute, s, elem)
 	}
 	if len(chosen) == 2 {
 		a, b = chosen[0], chosen[1]
@@ -411,13 +421,39 @@ func checkNew(t *testing.T, name, attribute, transport string, reset bool, chose
 			return fmt.Errorf("the update is tried again after %s, and does not reach the router", failure)
 		}
 	}
-	for _, value := range []cty.Value{a, b} {
-		if secret, err := convert.Convert(value, cty.String); s.Sensitive && err == nil &&
-			slices.ContainsFunc(l.said, func(text string) bool { return strings.Contains(text, secret.AsString()) }) {
-			return fmt.Errorf("an error or a warning has the secret in it")
+	leaks := func(_ cty.Path, value cty.Value) (bool, error) {
+		text, err := convert.Convert(value, cty.String)
+		if err == nil && slices.ContainsFunc(l.said, func(said string) bool { return strings.Contains(said, text.AsString()) }) {
+			return false, fmt.Errorf("an error or a warning has the secret in it")
 		}
+		return true, nil
+	}
+	if s.Sensitive {
+		if err := cty.Walk(a, leaks); err != nil {
+			return err
+		}
+		return cty.Walk(b, leaks)
 	}
 	return nil
+}
+
+// blockSamples are samples of a whole block, with the samples of the entries of what is in it.
+func blockSamples(name, block string, s *schema.Schema, elem *schema.Resource) (cty.Value, cty.Value) {
+	first, second := map[string]cty.Value{}, map[string]cty.Value{}
+	for nested, o := range elem.Schema {
+		first[nested], second[nested], _ = samples(o, o.AttributeType())
+		switch entry := sinceRecord[name+" "+block+"."+nested]; {
+		case len(entry.samples) == 2:
+			first[nested], second[nested] = entry.samples[0], entry.samples[1]
+		case o.ReadOnly() || o.WriteOnly || entry.test != "":
+			first[nested], second[nested] = cty.NullVal(o.AttributeType()), cty.NullVal(o.AttributeType())
+		}
+	}
+	if a, b := cty.ObjectVal(first), cty.ObjectVal(second); s.Type != schema.TypeSet {
+		return cty.ListVal([]cty.Value{a}), cty.ListVal([]cty.Value{b})
+	} else {
+		return cty.SetVal([]cty.Value{a}), cty.SetVal([]cty.Value{b})
+	}
 }
 
 // startEmpty is start with entries that have only a name.

@@ -259,10 +259,7 @@ func (l *life) withoutNew(rows map[string]MikrotikItem, sets []MikrotikItem) (ma
 	}
 	var sent []MikrotikItem
 	for _, set := range sets {
-		// A set can have only new ones in it.
-		if cleaned := clean(set); len(cleaned) == len(set) || len(cleaned) > 1 || len(cleaned) == 1 && cleaned[".id"] == "" {
-			sent = append(sent, cleaned)
-		}
+		sent = append(sent, clean(set))
 	}
 	return cleaned, sent
 }

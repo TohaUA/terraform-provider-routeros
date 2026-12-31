@@ -1139,8 +1139,8 @@ func TestCertificateRemovalsAreTheSame(t *testing.T) {
 				return "", false
 			}
 			_, sent := l.withoutNew(nil, []MikrotikItem{arguments})
-			for _, item := range sent {
-				note("%s %v", command, map[string]string(item))
+			if len(sent[0]) > 1 || len(sent[0]) == len(arguments) { // or it had only new ones in it
+				note("%s %v", command, map[string]string(sent[0]))
 			}
 			if command == "import" || command == "add-scep" {
 				l.router.rows["*9"] = MikrotikItem{".id": "*9", "name": "a", "common-name": "b"}

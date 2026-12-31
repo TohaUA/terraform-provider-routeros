@@ -132,7 +132,7 @@ and prints the line to add.
   `TestNewSinceRecord` then checks it by itself: it reaches the router, a second plan is empty, a change, a removal, an import and
   an update that the router refused. A read-only one has to follow the router, and a write-only one is never in the plan or the state.
   - If the resource refuses the values of the test, the message asks for two others:
-    `samples: []cty.Value{cty.StringVal("on"), cty.StringVal("off")}`. In a new resource, the attribute gets its own line for them.
+    `samples: []cty.Value{cty.StringVal("on"), cty.StringVal("off")}`. In a new block or resource, the attribute gets its own line for them.
   - If the test cannot check it, as in a command or if it needs another argument (`RequiredWith`), write a test and name it:
     `test: "TestExample"`.
   - The test does not know which other arguments change a read-only attribute. Say so with `ComputedWhen`.

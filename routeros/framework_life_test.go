@@ -87,7 +87,7 @@ type life struct {
 	announced *tfprotov6.SchemaBlock
 	state     cty.Value
 	private   []byte
-	said      []string // all the errors and warnings of the applies
+	said      []string // all the errors and warnings of the applies and reads
 }
 
 func newLife(t *testing.T, name, transport string, framework bool) *life {
@@ -152,6 +152,12 @@ func (l *life) validate(config cty.Value) error {
 	return unsetErrors(resp.Diagnostics)
 }
 
+func (l *life) hear(diags []*tfprotov6.Diagnostic) {
+	for _, d := range diags {
+		l.said = append(l.said, d.Summary+": "+d.Detail)
+	}
+}
+
 func (l *life) read() error {
 	if l.state.IsNull() {
 		return nil
@@ -162,6 +168,7 @@ func (l *life) read() error {
 	if err != nil {
 		return err
 	}
+	l.hear(resp.Diagnostics)
 	if err := unsetErrors(resp.Diagnostics); err != nil {
 		return err
 	}
@@ -217,9 +224,7 @@ func (l *life) apply(planned cty.Value, private []byte, config cty.Value) error 
 		return err
 	}
 	l.state, l.private = l.unpack(resp.NewState), resp.Private
-	for _, d := range resp.Diagnostics {
-		l.said = append(l.said, d.Summary+": "+d.Detail)
-	}
+	l.hear(resp.Diagnostics)
 	if err := unsetErrors(resp.Diagnostics); err != nil {
 		return err
 	}
