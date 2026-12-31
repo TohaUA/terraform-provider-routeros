@@ -33,6 +33,7 @@ type unsetRouter struct {
 	lost   bool // the next changes are made, but the answer is an error
 	// printsAlways answers a command such as monitor with the rows.
 	printsAlways bool
+	asked        []string // then: the commands with their filters
 	// hook runs before every command and can change the rows. If it returns true, it has executed the command, with an
 	// error if trap is not empty. The trap connectionLost ends the connection without a reply, and so does serverError, which
 	// is a status 502 with REST.
@@ -76,6 +77,11 @@ func (r *unsetRouter) execute(command string, args, query map[string]string) (ro
 	}
 
 	if r.printsAlways {
+		request := command
+		for _, name := range slices.Sorted(maps.Keys(query)) {
+			request += " " + name + "=" + query[name]
+		}
+		r.asked = append(r.asked, request)
 		command = "print"
 	}
 	switch command {

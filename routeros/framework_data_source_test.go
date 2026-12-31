@@ -80,6 +80,7 @@ type dataSourceInput struct {
 type dataSourceAnswer struct {
 	Validation []string       `json:"validation"`
 	Read       []string       `json:"read"`
+	Requests   []string       `json:"requests"`
 	State      recordedObject `json:"state"`
 }
 
@@ -150,7 +151,7 @@ func dataSourceInputs(name string, r *schema.Resource) (all []dataSourceInput) {
 	other["not-in-the-schema"] = "7"
 	menus := []map[string]MikrotikItem{
 		rows(full, zero, sparse), rows(full), rows(zero), rows(sparse), rows(),
-		rows(row("*1", "7", "x", "true")), rows(other),
+		rows(row("*1", "7", "x", "true")), rows(other), rows(MikrotikItem{}),
 	}
 
 	null, a, b, zeros := map[string]cty.Value{}, map[string]cty.Value{}, map[string]cty.Value{}, map[string]cty.Value{}
@@ -239,7 +240,7 @@ func readDataSource(t *testing.T, name string, in dataSourceInput, framework boo
 	if err != nil {
 		t.Fatal(err)
 	}
-	out.Read = diagnosticsToRecord(read.Diagnostics)
+	out.Read, out.Requests = diagnosticsToRecord(read.Diagnostics), router.asked
 	if read.State == nil {
 		return out
 	}
@@ -285,6 +286,35 @@ var dataSourceDiffers = map[string]string{
 	"routeros_ip_services filter": "the read puts dynamic into the map for its own query, and SDKv2 saved that",
 }
 
+// emptyAsOnSDK is for an entry that the router prints without any property, not even an ID. SDKv2 has null for each
+// attribute of it, unless the data source sets them itself, and the Framework the zero value, as both have it for a property
+// that is missing from another entry.
+func emptyAsOnSDK(state, onSDK recordedObject) recordedObject {
+	result := maps.Clone(state)
+	for name, value := range state {
+		entries, ok := value.([]any)
+		if !ok || len(entries) != 1 || !reflect.DeepEqual(onSDK[name], []any{map[string]any{}}) {
+			continue
+		}
+		entry, ok := entries[0].(map[string]any)
+		if !ok {
+			continue
+		}
+		empty := true
+		for _, value := range entry {
+			switch fmt.Sprint(value) {
+			case "", "0", "false", "[]", "map[]":
+			default:
+				empty = false
+			}
+		}
+		if empty {
+			result[name] = []any{map[string]any{}}
+		}
+	}
+	return result
+}
+
 // Each data source has to give the same answer as SDKv2 for the same configuration and the same entries on the router. One
 // that is newer than the record needs a test of its own.
 func TestDataSourcesAreTheSame(t *testing.T) {
@@ -321,6 +351,9 @@ func TestDataSourcesAreTheSame(t *testing.T) {
 			got := asRecorded(t, readDataSource(t, name, c.In, true))
 			if slices.ContainsFunc(got.Read, func(line string) bool { return strings.HasPrefix(line, "ERROR") }) {
 				got.State, c.Out.State = nil, nil // Terraform does not look at it
+			}
+			if first := c.In.Rows["*1"]; first != nil && len(first) == 0 && got.State != nil {
+				got.State = emptyAsOnSDK(got.State, c.Out.State)
 			}
 			for attribute, value := range c.In.Config {
 				if differs := dataSourceDiffers[name+" "+attribute] != "" || value == "" || reflect.DeepEqual(value, map[string]any{}); differs && c.Out.State != nil && got.State != nil {

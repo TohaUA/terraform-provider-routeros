@@ -136,6 +136,12 @@ A configuration that showed a change in every plan with v2.24.0 can still do so.
   `public_address_ipv6` and `warning` of `routeros_ip_cloud`. `dns_name` is left out
   of the table on purpose: an unknown name would plan a new certificate in `routeros_system_certificate_acme`.
 
+### For data sources
+
+- **An output or an expression that uses an argument of a data source now gets what you configured.** `filter` of
+  `routeros_ip_services` had an added `dynamic = "true"` in v2.24.0. An argument that you set to `""` or `{}` was null. The
+  request to the router and the entries that it returns are the same as before.
+
 ### For single resources
 
 | resource | what changes |
