@@ -762,18 +762,24 @@ func testUpgradeOfImportByID(t *testing.T, name, menu, config string, row Mikrot
 // testMoveOffline replaces an upgrade case for an object that the test router cannot have: the SDK creates it, and the Framework
 // takes over the state. Then it plans nothing, and the change is an update. A create by the Framework has to
 // do the same. printed is what the router adds to each object.
-func testMoveOffline(t *testing.T, typeName, transport string, rows map[string]MikrotikItem, printed MikrotikItem, before, after map[string]cty.Value) {
+func testMoveOffline(t *testing.T, typeName, transport string, rows map[string]MikrotikItem, printed MikrotikItem, before, after map[string]cty.Value) map[string]MikrotikItem {
 	t.Helper()
-	sdk, framework := newLife(t, typeName, transport, false), newLife(t, typeName, transport, true)
-	sdk.router.rows, sdk.router.always = rows, printed
-	created := newLife(t, typeName, transport, true)
-	created.router.rows, created.router.always = map[string]MikrotikItem{}, printed
-	for id, row := range rows {
-		created.router.rows[id] = maps.Clone(row)
+	type input struct {
+		Rows    map[string]MikrotikItem `json:"rows"`
+		Printed MikrotikItem            `json:"printed"`
+		Config  recordedObject          `json:"config"`
 	}
-	apply := func(l *life, arguments map[string]cty.Value, want string) {
+	type output struct {
+		State   recordedObject          `json:"state"`
+		Private []byte                  `json:"private"`
+		Rows    map[string]MikrotikItem `json:"rows"`
+		Sets    []MikrotikItem          `json:"sets"`
+	}
+	if !sdkOnly.MatchString(typeName) {
+		return nil
+	}
+	apply := func(l *life, config cty.Value, want string) {
 		t.Helper()
-		config := l.config(arguments)
 		action, planned, private, err := l.plan(config)
 		if err == nil && action != "nothing" {
 			err = l.apply(planned, private, config)
@@ -785,22 +791,38 @@ func testMoveOffline(t *testing.T, typeName, transport string, rows map[string]M
 			t.Fatalf("the plan is %q, want %q, error %v", action, want, err)
 		}
 	}
-	apply(sdk, before, "create")
-	apply(sdk, before, "nothing")
-	apply(created, before, "create")
-	apply(created, before, "nothing")
-	if !reflect.DeepEqual(created.router.rows, sdk.router.rows) || !reflect.DeepEqual(created.router.sets, sdk.router.sets) {
-		t.Errorf("a create by the Framework leaves %v, by the SDK %v", created.router.rows, sdk.router.rows)
+	create := func(in input, framework bool) output {
+		l := newLife(t, typeName, transport, framework)
+		l.router.rows, l.router.always = map[string]MikrotikItem{}, in.Printed
+		for id, row := range in.Rows {
+			l.router.rows[id] = maps.Clone(row)
+		}
+		config := argumentsOf(t, l.r, in.Config)
+		apply(l, config, "create")
+		apply(l, config, "nothing")
+		return asRecorded(t, output{toRecord(l.state), l.private, l.router.rows, l.router.sets})
+	}
+	framework := newLife(t, typeName, transport, true)
+	in := asRecorded(t, input{rows, printed, toRecord(framework.config(before))})
+	cases := sdkCases(t, fmt.Sprintf("move %s, %d rows", transport, len(rows)), typeName,
+		func(in input) output { return create(in, false) }, func(run func(input) output) { run(in) })
+	if len(cases) != 1 {
+		t.Fatalf("%d cases", len(cases))
+	}
+	sdk := cases[0].Out
+	if created := create(in, true); !reflect.DeepEqual(created.Rows, sdk.Rows) || !reflect.DeepEqual(created.Sets, sdk.Sets) {
+		t.Errorf("a create by the Framework leaves %v, by the SDK %v", created.Rows, sdk.Rows)
 	}
 
-	framework.router.rows, framework.router.always = sdk.router.rows, sdk.router.always
-	framework.state, framework.private = sdk.state, sdk.private
+	framework.router.rows, framework.router.always = sdk.Rows, printed
+	framework.state, framework.private = argumentsOf(t, framework.r, sdk.State), sdk.Private
 	if err := framework.read(); err != nil {
 		t.Fatal(err)
 	}
-	apply(framework, before, "nothing")
-	apply(framework, after, "update")
-	apply(framework, after, "nothing")
+	apply(framework, framework.config(before), "nothing")
+	apply(framework, framework.config(after), "update")
+	apply(framework, framework.config(after), "nothing")
+	return framework.router.rows
 }
 
 func TestWifiRadioSettingsMoveOffline(t *testing.T) {
@@ -839,7 +861,10 @@ func TestWirelessInterfaceMovesOffline(t *testing.T) {
 			"virtual":  {},
 		} {
 			t.Run(name+"/"+transport, func(t *testing.T) {
-				testMoveOffline(t, "routeros_interface_wireless", transport, rows, printed, wireless("a"), wireless("b"))
+				rows := testMoveOffline(t, "routeros_interface_wireless", transport, rows, printed, wireless("a"), wireless("b"))
+				if rows == nil {
+					return // SDK_ONLY has other resources
+				}
 				if len(rows) != 1 || rows["*1"]["ssid"] != "b" {
 					t.Errorf("the router has %v", rows)
 				}

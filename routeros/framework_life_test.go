@@ -611,44 +611,51 @@ func TestOtherRowGetsNoZeroValues(t *testing.T) {
 	tested := map[string]bool{}
 	for name, r := range NewProvider().ResourcesMap {
 		selector, ok := rowSelectors[resourceMenu(r)]
-		if !ok {
+		if !ok || !sdkOnly.MatchString(name) {
 			continue
 		}
 		for _, transport := range testNames {
 			t.Run(name+"/"+transport, func(t *testing.T) {
-				var sent [2][]MikrotikItem
-				for i := range sent {
-					l := newLife(t, name, transport, i == 1)
+				life := func(in lifeInput, framework bool) []MikrotikItem {
+					l := newLife(t, name, in.Transport, framework)
 					l.twoRows()
-					for _, row := range []string{"a", "b"} {
+					for i, recorded := range in.Configs {
 						l.router.sets = nil
-						config := map[string]cty.Value{selector: cty.StringVal(row)}
-						for attribute, s := range l.r.Schema {
-							if s.Required && attribute != selector {
-								config[attribute], _, _ = samples(s, s.AttributeType())
-							}
-						}
-						_, planned, private, err := l.plan(l.config(config))
+						config := argumentsOf(t, l.r, recorded)
+						_, planned, private, err := l.plan(config)
 						if err == nil {
-							err = l.apply(planned, private, l.config(config))
+							err = l.apply(planned, private, config)
 						}
 						if err != nil {
-							t.Fatalf("framework %v, row %s: %v", i == 1, row, err)
+							t.Fatalf("framework %v, config %d: %v", framework, i, err)
 						}
 						if err := l.read(); err != nil {
 							t.Fatal(err)
 						}
 					}
-					sent[i] = l.router.sets
+					return l.router.sets
 				}
-				if len(sent[0]) == 0 || !reflect.DeepEqual(sent[0], sent[1]) {
-					t.Errorf("sent %v, SDK %v", sent[1], sent[0])
+				in := lifeInput{Transport: transport}
+				for _, row := range []string{"a", "b"} {
+					config := map[string]cty.Value{selector: cty.StringVal(row)}
+					for attribute, s := range r.Schema {
+						if s.Required && attribute != selector {
+							config[attribute], _, _ = samples(s, s.AttributeType())
+						}
+					}
+					in.Configs = append(in.Configs, toRecord(newLife(t, name, transport, true).config(config)))
 				}
-				tested[resourceMenu(r)] = true
+				for _, c := range sdkCases(t, "other row "+transport, name, func(in lifeInput) []MikrotikItem { return life(in, false) },
+					func(run func(lifeInput) []MikrotikItem) { run(in) }) {
+					if sent := life(c.In, true); len(c.Out) == 0 || !reflect.DeepEqual(c.Out, sent) {
+						t.Errorf("sent %v, SDK %v", sent, c.Out)
+					}
+					tested[resourceMenu(r)] = true
+				}
 			})
 		}
 	}
-	if len(tested) != len(rowSelectors) {
+	if len(tested) != len(rowSelectors) && !sdkIsPart {
 		t.Errorf("tested only %v", tested)
 	}
 }

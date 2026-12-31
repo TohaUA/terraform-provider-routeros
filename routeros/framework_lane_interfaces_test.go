@@ -563,6 +563,9 @@ func TestEthernetRemovalsAreTheSame(t *testing.T) {
 		"routeros_interface_ethernet":     true,
 		"routeros_interface_ethernet_pon": false, // both arguments keep the value of the router
 	} {
+		if !sdkOnly.MatchString(name) {
+			continue
+		}
 		resource := NewProvider().ResourcesMap[name]
 		var all []string
 		for attribute, s := range resource.Schema {
@@ -577,54 +580,67 @@ func TestEthernetRemovalsAreTheSame(t *testing.T) {
 		}
 
 		// life sets the arguments, removes them and plans once more.
-		life := func(removed []string, sample int, transport string, framework, reset bool) (steps string, updated bool) {
-			l := newLife(t, name, transport, framework)
-			l.server.provider.SetMeta(resetTestClient{Client: l.server.provider.Meta().(Client), extra: &ExtraParams{ResetRemovedAttributes: reset}})
-			l.router.rows["*1"] = MikrotikItem{".id": "*1", "name": "7", "default-name": "7"}
-			arguments := map[string]cty.Value{}
-			for attribute, s := range resource.Schema {
-				first, second, _ := samples(s, s.AttributeType())
-				if s.Required {
-					arguments[attribute] = first
-				} else if slices.Contains(removed, attribute) {
-					arguments[attribute] = []cty.Value{first, second}[sample]
-				}
+		life := func(in lifeInput, framework bool) (steps []string, updated bool) {
+			l := newLife(t, name, in.Transport, framework)
+			if in.Reset {
+				l.resetRemoved()
 			}
-			for step := range 3 {
+			l.router.rows["*1"] = MikrotikItem{".id": "*1", "name": "7", "default-name": "7"}
+			for step, recorded := range in.Configs {
 				if err := l.read(); err != nil {
-					t.Fatalf("%s %s: %v", name, removed, err)
+					t.Fatalf("%s %v: %v", name, in.Configs[0], err)
 				}
-				config := l.config(arguments)
+				config := argumentsOf(t, l.r, recorded)
 				l.router.sets = nil
 				action, planned, private, err := l.plan(config)
 				if err == nil && action != "nothing" {
 					err = l.apply(planned, private, config)
 				}
 				if err != nil {
-					t.Fatalf("%s %s: %v", name, removed, err)
+					t.Fatalf("%s %v: %v", name, in.Configs[0], err)
 				}
 				updated = updated || step == 1 && len(l.router.sets) != 0
-				steps += fmt.Sprintln(action, l.router.sets, l.router.rows["*1"])
-				for _, attribute := range removed {
-					delete(arguments, attribute)
-				}
+				steps = append(steps, fmt.Sprint(action, l.router.sets, l.router.rows["*1"]))
 			}
 			return steps, updated
 		}
 
-		updated := map[bool]bool{}
-		for _, removed := range groups {
-			for sample := range 2 {
-				for _, transport := range testNames {
-					for _, reset := range []bool{false, true} {
-						sdk, _ := life(removed, sample, transport, false, reset)
-						framework, sent := life(removed, sample, transport, true, reset)
-						updated[reset] = updated[reset] || sent
-						if sdk != framework {
-							t.Errorf("%s without %s over %s, reset %t:\nSDKv2\n%sFramework\n%s", name, removed, transport, reset, sdk, framework)
+		cases := sdkCases(t, "ethernet removals", name, func(in lifeInput) []string {
+			steps, _ := life(in, false)
+			return steps
+		}, func(run func(lifeInput) []string) {
+			l := newLife(t, name, "REST", true)
+			for _, removed := range groups {
+				for sample := range 2 {
+					arguments := map[string]cty.Value{}
+					for attribute, s := range resource.Schema {
+						first, second, _ := samples(s, s.AttributeType())
+						if s.Required {
+							arguments[attribute] = first
+						} else if slices.Contains(removed, attribute) {
+							arguments[attribute] = []cty.Value{first, second}[sample]
+						}
+					}
+					with := toRecord(l.config(arguments))
+					for _, attribute := range removed {
+						delete(arguments, attribute)
+					}
+					without := toRecord(l.config(arguments))
+					for _, transport := range testNames {
+						for _, reset := range []bool{false, true} {
+							run(lifeInput{transport, reset, []recordedObject{with, without, without}})
 						}
 					}
 				}
+			}
+		})
+		updated := map[bool]bool{}
+		for _, c := range cases {
+			framework, sent := life(c.In, true)
+			updated[c.In.Reset] = updated[c.In.Reset] || sent
+			if !slices.Equal(c.Out, framework) {
+				t.Errorf("%s over %s, reset %t, first %v:\nSDKv2\n%s\nFramework\n%s", name, c.In.Transport, c.In.Reset, c.In.Configs[0],
+					strings.Join(c.Out, "\n"), strings.Join(framework, "\n"))
 			}
 		}
 		if updated[false] != updates || updated[true] != updates {

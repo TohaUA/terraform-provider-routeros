@@ -1116,87 +1116,105 @@ func TestCertificateRemovalsAreTheSame(t *testing.T) {
 		}
 		return cty.SetVal([]cty.Value{cty.ObjectVal(all)})
 	}
-	compared := 0
-	for attribute, s := range ResourceSystemCertificate().Schema {
-		if !s.Optional || strings.HasPrefix(attribute, "___") {
-			continue
+	type input struct {
+		Attribute string         `json:"attribute"`
+		Transport string         `json:"transport"`
+		Reset     bool           `json:"reset"`
+		Renamed   bool           `json:"renamed"` // an update sends the other attributes too
+		With      recordedObject `json:"with"`
+		Without   recordedObject `json:"without"`
+	}
+	const name = "routeros_system_certificate"
+	if !sdkOnly.MatchString(name) {
+		return
+	}
+	life := func(in input, framework bool) (got []string) {
+		l := newLife(t, name, in.Transport, framework)
+		if in.Reset {
+			l.resetRemoved()
 		}
-		for _, transport := range testNames {
-			for i := range 4 {
-				resets, renamed := i&1 != 0, i&2 != 0
-				t.Run(fmt.Sprintf("%s/%s/resets %t, renamed %t", attribute, transport, resets, renamed), func(t *testing.T) {
-					var got [2][]string
-					for i := range got {
-						l := newLife(t, "routeros_system_certificate", transport, i == 1)
-						if resets {
-							l.resetRemoved()
-						}
-						note := func(format string, arguments ...any) { got[i] = append(got[i], fmt.Sprintf(format, arguments...)) }
-						l.router.hook = func(command string, arguments map[string]string) (string, bool) {
-							if command == "print" {
-								return "", false
-							}
-							note("%s %v", command, arguments)
-							if command == "import" || command == "add-scep" {
-								l.router.rows["*9"] = MikrotikItem{".id": "*9", "name": "a", "common-name": "b"}
-							}
-							return "", command != "add" && command != "set" && command != "remove"
-						}
-						required := map[string]cty.Value{"name": text("a"), "common_name": text("b")}
-						with := maps.Clone(required)
-						switch value, ok := values[attribute]; {
-						case ok:
-							with[attribute] = value
-						case attribute == "sign":
-							with[attribute] = block(l.r, attribute, map[string]cty.Value{"ca": text("ca")})
-						case attribute == "sign_via_scep":
-							with[attribute] = block(l.r, attribute, map[string]cty.Value{"scep_url": text("http://192.0.2.1/scep")})
-						case attribute == "import":
-							with[attribute] = block(l.r, attribute, map[string]cty.Value{"cert_file_name": text("a.crt")})
-						default:
-							with[attribute], _, _ = samples(s, s.AttributeType())
-						}
-						_, planned, private, err := l.plan(l.config(with))
-						if err == nil {
-							err = l.apply(planned, private, l.config(with))
-						}
-						if err == nil {
-							err = l.read()
-						}
-						if err != nil {
-							t.Fatalf("framework %t: %v", i == 1, err)
-						}
-						note("removed")
-						if renamed { // an update sends the other attributes too
-							required["name"] = text("c")
-						}
-						action, planned, private, err := l.plan(l.config(required))
-						note("%s, error %v", action, err)
-						switch {
-						case err != nil || action == "nothing":
-							continue
-						case action == "replace": // Terraform plans the new object again
-							l.state = cty.NullVal(l.state.Type())
-							if _, planned, private, err = l.plan(l.config(required)); err != nil {
-								t.Fatal(err)
-							}
-						}
-						note("apply error %v", l.apply(planned, private, l.config(required)))
-						if err := l.read(); err != nil {
-							t.Fatal(err)
-						}
-						action, _, _, err = l.plan(l.config(required))
-						note("%s, error %v", action, err)
-					}
-					if !slices.Equal(got[0], got[1]) {
-						t.Errorf("Framework:\n%s\nSDK:\n%s", strings.Join(got[1], "\n"), strings.Join(got[0], "\n"))
-					}
-					compared++
-				})
+		note := func(format string, arguments ...any) { got = append(got, fmt.Sprintf(format, arguments...)) }
+		l.router.hook = func(command string, arguments map[string]string) (string, bool) {
+			if command == "print" {
+				return "", false
+			}
+			note("%s %v", command, arguments)
+			if command == "import" || command == "add-scep" {
+				l.router.rows["*9"] = MikrotikItem{".id": "*9", "name": "a", "common-name": "b"}
+			}
+			return "", command != "add" && command != "set" && command != "remove"
+		}
+		with, without := argumentsOf(t, l.r, in.With), argumentsOf(t, l.r, in.Without)
+		_, planned, private, err := l.plan(with)
+		if err == nil {
+			err = l.apply(planned, private, with)
+		}
+		if err == nil {
+			err = l.read()
+		}
+		if err != nil {
+			t.Fatalf("%s, framework %t: %v", in.Attribute, framework, err)
+		}
+		note("removed")
+		action, planned, private, err := l.plan(without)
+		note("%s, error %s", action, errorText(err))
+		switch {
+		case err != nil || action == "nothing":
+			return got
+		case action == "replace": // Terraform plans the new object again
+			l.state = cty.NullVal(l.state.Type())
+			if _, planned, private, err = l.plan(without); err != nil {
+				t.Fatal(err)
 			}
 		}
+		note("apply error %s", errorText(l.apply(planned, private, without)))
+		if err := l.read(); err != nil {
+			t.Fatal(err)
+		}
+		action, _, _, err = l.plan(without)
+		note("%s, error %s", action, errorText(err))
+		return got
 	}
-	if compared == 0 {
+	cases := sdkCases(t, "certificate removals", name, func(in input) []string { return life(in, false) }, func(run func(input) []string) {
+		l := newLife(t, name, "REST", true)
+		for _, attribute := range slices.Sorted(maps.Keys(l.r.Schema)) {
+			s := l.r.Schema[attribute]
+			if !s.Optional || strings.HasPrefix(attribute, "___") {
+				continue
+			}
+			required := map[string]cty.Value{"name": text("a"), "common_name": text("b")}
+			with := maps.Clone(required)
+			switch value, ok := values[attribute]; {
+			case ok:
+				with[attribute] = value
+			case attribute == "sign":
+				with[attribute] = block(l.r, attribute, map[string]cty.Value{"ca": text("ca")})
+			case attribute == "sign_via_scep":
+				with[attribute] = block(l.r, attribute, map[string]cty.Value{"scep_url": text("http://192.0.2.1/scep")})
+			case attribute == "import":
+				with[attribute] = block(l.r, attribute, map[string]cty.Value{"cert_file_name": text("a.crt")})
+			default:
+				with[attribute], _, _ = samples(s, s.AttributeType())
+			}
+			for _, transport := range testNames {
+				for i := range 4 {
+					in := input{Attribute: attribute, Transport: transport, Reset: i&1 != 0, Renamed: i&2 != 0, With: toRecord(l.config(with))}
+					if required["name"] = text("a"); in.Renamed {
+						required["name"] = text("c")
+					}
+					in.Without = toRecord(l.config(required))
+					run(in)
+				}
+			}
+		}
+	})
+	for _, c := range cases {
+		if got := life(c.In, true); !slices.Equal(got, c.Out) {
+			t.Errorf("%s over %s, reset %t, renamed %t\nFramework:\n%s\nSDK:\n%s", c.In.Attribute, c.In.Transport, c.In.Reset, c.In.Renamed,
+				strings.Join(got, "\n"), strings.Join(c.Out, "\n"))
+		}
+	}
+	if len(cases) == 0 {
 		t.Error("nothing compared")
 	}
 }

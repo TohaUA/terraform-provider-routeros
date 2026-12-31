@@ -99,7 +99,7 @@ A test that calls `Diff`, `Apply`, `Data` or `InternalValidate` of the SDK wraps
 
 ### The record of SDKv2
 
-The checks plans, lives, removals, failed updates, commands and read-only attributes compare the Framework with
+The checks plans, lives, removals, failed updates, commands and read-only attributes, and those of the `-run` below, compare the Framework with
 `routeros/testdata/sdkv2_record.json.gz`: each input, and what SDKv2 did with it. It comes from SDKv2 only. An intended difference
 is in a list beside its test, never in the record.
 
@@ -107,7 +107,7 @@ Each resource in the record names the commit that it was made from. For all of t
 
 ```sh
 SDK=record SDK_COMMIT=$(git rev-parse HEAD) go test ./routeros -timeout 40m \
-  -run 'Test(Plans|Lives|Removals|FailedUpdates)AreTheSame|TestCommandsSave|TestReadOnlyAttributesSettle'
+  -run 'AreTheSame$|TestCommandsSave|TestReadOnlyAttributesSettle|TestOtherRow|Moves?Offline$'
 ```
 
 - The commit must have the code that is recorded, so commit a change of the provider first.
