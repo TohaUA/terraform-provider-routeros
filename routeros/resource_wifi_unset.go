@@ -23,9 +23,13 @@ var unsetOnRemoval = map[string][]string{
 
 	// These are not marked there. They came later than their resources, so a router can have a value that no configuration
 	// knows, and the plan has to hide it. Most other attributes of these menus plan their removal themselves.
-	"/ipv6/firewall/mangle":          {"hop_limit", "jump_target", "new_hop_limit"},
-	"/ipv6/firewall/nat":             {"hop_limit"},
-	"/tool/netwatch":                 {"http_codes"},
+	"/ipv6/firewall/mangle": {"hop_limit", "jump_target", "new_hop_limit"},
+	"/ipv6/firewall/nat":    {"hop_limit"},
+	"/tool/netwatch":        {"http_codes"},
+	"/interface/ethernet": {"equipment_id", "hw_version", "loid", "omcc_version", "registration_id",
+		"serial_number", "sw_version", "vendor_id"},
+	"/interface/ethernet/pon": {"equipment_id", "hw_version", "loid", "omcc_version", "registration_id",
+		"serial_number", "sw_version", "vendor_id"},
 	"/interface/wifi/access-list":    {"days", "multi_passphrase_group"},
 	"/interface/wifi/network":        {"datapath_batman_adv"},
 	"/interface/wifi/radio/settings": {"default_country"},

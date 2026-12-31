@@ -21,6 +21,8 @@ resource "routeros_interface_ethernet" "test" {
 
 ### Optional
 
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
 - `advertise` (String) Advertised speed and duplex modes for Ethernet interfaces over twisted pair, 
 				only applies when auto-negotiation is enabled. Advertising higher speeds than 
 				the actual interface supported speed will have no effect, multiple options are allowed.
@@ -45,15 +47,23 @@ resource "routeros_interface_ethernet" "test" {
 - `disable_running_check` (Boolean) Disable running check. If this value is set to 'no', the router automatically detects whether the NIC is connected with a device in the network or not.
 			Default value is 'yes' because older NICs do not support it. (only applicable to x86)
 - `disabled` (Boolean)
+- `equipment_id` (String) Equipment ID, up to 20 characters. For a port with a PON module. Requires RouterOS 7.26 or later. Removing it from the configuration unsets it on the router, and the plan shows it. An imported value, or one that the router already had when you added it, can stay on the router: set `""` to unset it.
 - `fec_mode` (String) Changes Forward Error Correction (FEC) mode for SFP28, QSFP+ and QSFP28 interfaces. Same mode should be used on both link ends, otherwise FEC mismatch could result in non-working link or even false link-ups.
 - `full_duplex` (Boolean) Defines whether the transmission of data appears in two directions simultaneously, only applies when auto-negotiation is disabled.
+- `hw_version` (String) Hardware version, up to 14 characters. For a port with a PON module. Requires RouterOS 7.26 or later. Removing it from the configuration unsets it on the router, and the plan shows it. An imported value, or one that the router already had when you added it, can stay on the router: set `""` to unset it.
 - `l2mtu` (Number) Layer2 Maximum transmission unit. [See](https://manual.mikrotik.com/docs/hardware/mtu-in-routeros/).
+- `loid` (String) Logical ID (LOID), up to 24 characters. For a port with a PON module. Requires RouterOS 7.26 or later. Removing it from the configuration unsets it on the router, and the plan shows it. An imported value, or one that the router already had when you added it, can stay on the router: set `""` to unset it.
+- `loid_password` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Password of the logical ID, up to 12 characters. For a port with a PON module. Requires RouterOS 7.26 or later. This is a write-only attribute (not stored in plan or state); increment `loid_password_wo_version` to update it, or to unset it after you have removed it.
+- `loid_password_wo_version` (Number) Increment this value to update the write-only `loid_password` attribute on the router.
 - `loop_protect` (String)
 - `loop_protect_disable_time` (String)
 - `loop_protect_send_interval` (String)
 - `mac_address` (String) Media Access Control number of an interface.
 - `mdix_enable` (Boolean) Whether the MDI/X auto cross over cable correction feature is enabled for the port (Hardware specific, e.g. ether1 on RB500 can be set to yes/no. Fixed to 'yes' on other hardware.)
 - `mtu` (Number) Layer3 Maximum transmission unit
+- `omcc_version` (String) Version of the management channel (OMCC): `v1.0` to `v1.6`, or `v1.0-ext` to `v1.5-ext`. For a port with a PON module. Requires RouterOS 7.26 or later. Removing it from the configuration unsets it on the router, and the plan shows it. An imported value, or one that the router already had when you added it, can stay on the router: set `""` to unset it.
+- `ploam_password` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) PLOAM password, exactly 10 characters. For a port with a PON module. Requires RouterOS 7.26 or later. This is a write-only attribute (not stored in plan or state); increment `ploam_password_wo_version` to update it, or to unset it after you have removed it.
+- `ploam_password_wo_version` (Number) Increment this value to update the write-only `ploam_password` attribute on the router.
 - `poe_lldp_enabled` (Boolean) An option that enables LLDP for managing devices.
 - `poe_out` (String) PoE-Out mode of the port: `auto-on`, `forced-on` or `off`. [See docs](https://manual.mikrotik.com/docs/hardware/poe-out/#poe-out-modes).
 - `poe_priority` (Number) Importance of the port when the total PoE-Out limit is reached: the port with the lowest priority is powered off first. `0` is the highest priority, `99` is the lowest. [See docs](https://manual.mikrotik.com/docs/hardware/poe-out/#port-priorities).
@@ -62,15 +72,19 @@ resource "routeros_interface_ethernet" "test" {
 - `power_cycle_ping_address` (String) An address to monitor.
 - `power_cycle_ping_enabled` (Boolean) An option that enables ping watchdog of power cycles on the port if a host does not respond to ICMP or MAC-Telnet packets.
 - `power_cycle_ping_timeout` (String) If the host does not respond over the specified period, the PoE-Out port is switched off for 5s.
+- `registration_id` (String, Sensitive) Registration ID, up to 36 characters. The network can use it as a password, so it is sensitive. It is stored in the state. For a port with a PON module. Requires RouterOS 7.26 or later. Removing it from the configuration unsets it on the router, and the plan shows it. An imported value, or one that the router already had when you added it, can stay on the router: set `""` to unset it.
 - `rx_flow_control` (String) When set to on, the port will process received pause frames and suspend transmission if required.
 					auto is the same as on except when auto-negotiation=yes flow control status is resolved by taking into account what other end advertises.
+- `serial_number` (String) Serial number, exactly 8 characters. For a port with a PON module. Requires RouterOS 7.26 or later. Removing it from the configuration unsets it on the router, and the plan shows it. An imported value, or one that the router already had when you added it, can stay on the router: set `""` to unset it.
 - `sfp_ignore_rx_los` (Boolean) An option to ignore RX LOS (Loss of Signal) status of the SFP module.
 - `sfp_rate_select` (String) Allows to control rate select pin for SFP ports. Values: high | low
 - `sfp_shutdown_temperature` (Number) The temperature in Celsius at which the interface will be temporarily turned off due to too high detected SFP module temperature (introduced v6.48). The default value for SFP/SFP+/SFP28 interfaces is 95, and for QSFP+/QSFP28 interfaces 80 (introduced v7.6).
 - `speed` (String) Sets interface data transmission speed which takes effect only when ```auto_negotiation``` is disabled.
+- `sw_version` (String) Software version, up to 14 characters. For a port with a PON module. Requires RouterOS 7.26 or later. Removing it from the configuration unsets it on the router, and the plan shows it. An imported value, or one that the router already had when you added it, can stay on the router: set `""` to unset it.
 - `tx_flow_control` (String) When set to on, the port will generate pause frames to the upstream device to temporarily stop the packet transmission. 
 					Pause frames are only generated when some routers output interface is congested and packets cannot be transmitted anymore. 
 					Auto is the same as on except when auto-negotiation=yes flow control status is resolved by taking into account what other end advertises.
+- `vendor_id` (String) Vendor ID, exactly 4 characters. For a port with a PON module. Requires RouterOS 7.26 or later. Removing it from the configuration unsets it on the router, and the plan shows it. An imported value, or one that the router already had when you added it, can stay on the router: set `""` to unset it.
 
 ### Read-Only
 
