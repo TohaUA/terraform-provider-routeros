@@ -97,6 +97,21 @@ W72Rw0Y1ckvlt6sU0urkzGuj5wxVF/gSYA==
 -----END CERTIFICATE-----
 `
 
+const testCertificateWithNames = `-----BEGIN CERTIFICATE-----
+MIICCzCCAbGgAwIBAgIUaSxlh4KjTpuZQgqNhzWQnyz+654wCgYIKoZIzj0EAwIw
+NTELMAkGA1UEBhMCVUExDTALBgNVBAoMBFRlc3QxFzAVBgNVBAMMDnJvdXRlci5l
+eGFtcGxlMB4XDTI2MTIzMTEwMTIwNloXDTM2MTIyODEwMTIwNlowNTELMAkGA1UE
+BhMCVUExDTALBgNVBAoMBFRlc3QxFzAVBgNVBAMMDnJvdXRlci5leGFtcGxlMFkw
+EwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEfXZElOTEi3/g3cqkwubp5wu9GFvtIKfo
+aUDkQ1M3TRz1i3z5Q8jjXNv40rnDu5z3xAgwq5gmL67oIdRuspynoaOBnjCBmzAd
+BgNVHQ4EFgQUmYaZy97+HLt5U6AWlzAe+5mxFC0wDAYDVR0TAQH/BAIwADBsBgNV
+HREEZTBjgg5yb3V0ZXIuZXhhbXBsZYIQKi5yb3V0ZXIuZXhhbXBsZYcEwAACAYcQ
+IAENuAAAAAAAAAAAAAAAAYENYUBleGFtcGxlLmNvbYYYaHR0cHM6Ly9yb3V0ZXIu
+ZXhhbXBsZS9hMAoGCCqGSM49BAMCA0gAMEUCICuxyJ9KjvTiWKbOiAqzYM8918Gz
+H7dclMbgOk/FA8cgAiEAmaRjqqGeriS/MwxqTXIRcK+vO0wSEoRH6GTKckjJ810=
+-----END CERTIFICATE-----
+`
+
 // dataSourceInputs returns the same configurations with different entries in the menu, and an error of the router.
 func dataSourceInputs(name string, r *schema.Resource) (all []dataSourceInput) {
 	_, hasID := r.Schema["id"]
@@ -176,6 +191,20 @@ func dataSourceInputs(name string, r *schema.Resource) (all []dataSourceInput) {
 		a["eap_method"], b["eap_method"] = cty.StringVal("TTLS"), cty.StringVal("PWD")
 	}
 	configs := []map[string]cty.Value{null, a, b, zeros}
+	if name == "routeros_x509" {
+		for _, data := range []string{
+			testCertificateWithNames, testCertificate + testCertificateWithNames, "7" + testCertificateWithNames,
+			"-----BEGIN CERTIFICATE-----\nMTIz\n-----END CERTIFICATE-----\n",
+		} {
+			config := maps.Clone(null)
+			config["data"] = cty.StringVal(data)
+			configs = append(configs, config)
+		}
+	}
+	first := []map[string]cty.Value{null}
+	if name == "routeros_ip_firewall" || name == "routeros_ipv6_firewall" { // without a section they do not ask the router
+		first = append(first, a)
+	}
 	if s := r.Schema[KeyFilter]; s != nil {
 		for _, filter := range []map[string]cty.Value{{"disabled": cty.StringVal("true")}, {"comment": cty.StringVal(""), "disabled": cty.StringVal("false")}} {
 			filtered := maps.Clone(null)
@@ -184,13 +213,15 @@ func dataSourceInputs(name string, r *schema.Resource) (all []dataSourceInput) {
 		}
 	}
 	for _, transport := range testNames {
-		for _, menu := range menus {
-			all = append(all, dataSourceInput{Transport: transport, Rows: menu, Config: toRecord(cty.ObjectVal(null))})
+		for _, config := range first {
+			for _, menu := range menus {
+				all = append(all, dataSourceInput{Transport: transport, Rows: menu, Config: toRecord(cty.ObjectVal(config))})
+			}
+			all = append(all, dataSourceInput{Transport: transport, Trap: "failure: rejected by the test", Config: toRecord(cty.ObjectVal(config))})
 		}
 		for _, config := range configs[1:] {
 			all = append(all, dataSourceInput{Transport: transport, Rows: menus[0], Config: toRecord(cty.ObjectVal(config))})
 		}
-		all = append(all, dataSourceInput{Transport: transport, Trap: "failure: rejected by the test", Config: toRecord(cty.ObjectVal(null))})
 	}
 	return all
 }
@@ -366,7 +397,7 @@ func TestDataSourcesAreTheSame(t *testing.T) {
 			}
 		}
 	}
-	if len(recorded) < 33 || compared != 0 && compared/len(recorded) < 20 {
+	if len(recorded) < 33 || compared < 20*len(recorded) {
 		t.Errorf("only %d cases of %d data sources are compared", compared, len(recorded))
 	}
 	t.Logf("%d cases of %d data sources", compared, len(recorded))
