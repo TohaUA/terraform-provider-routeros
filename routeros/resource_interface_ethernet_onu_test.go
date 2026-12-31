@@ -321,3 +321,23 @@ resource "routeros_interface_ethernet_pon" "test" {
 		}}
 	}, nil)
 }
+
+// The state can have these from RouterOS 7.25. RouterOS 7.26 refuses them.
+func TestPonStatusOfTheRouterIsNotSent(t *testing.T) {
+	forEachOnuTransport(t, func(t *testing.T, core *unsetCore, base unsetConfig) {
+		core.router.hand(MikrotikItem{"status": "up", "olt-max-mtu": "1500"})
+		core.apply(base)
+		core.wantText("status", "up")
+		core.router.refuses("set", "status", "olt-max-mtu")
+		core.apply(withText(base, map[string]string{"vendor_id": "MTIK"}))
+		if got := core.router.row()["vendor-id"]; got != "MTIK" {
+			t.Errorf("the router has vendor-id=%q", got)
+		}
+
+		// A configured one still goes to the router, so nobody takes it for applied.
+		config := withText(base, map[string]string{"vendor_id": "MTIK", "status": "down"})
+		if _, err := core.tryApply(config); err == nil || !strings.Contains(err.Error(), "unknown parameter status") {
+			t.Errorf("error %v", err)
+		}
+	})
+}
