@@ -23,7 +23,8 @@ import (
 // staleIsFine are read-only attributes that change on their own, so a value from before the update is not wrong: "menu attribute".
 var staleIsFine = []string{
 	// The REST reply to a move without EUI-64 has ::/64 for an address from a pool now and then: in 22 of 48567 moves on 7.25.3 and
-	// 7.26rc4. The router keeps the address, so the plan is right. TestAccInterfaceIPv6AddressTest_eui64 has the updates that change it.
+	// 7.26rc4. Reads shortly after the move of a new address can have it too. An address that was there for longer was the same as
+	// before in each read after 28324 moves, so the plan keeps it. TestAccInterfaceIPv6AddressTest_eui64 has the updates that change it.
 	"/ipv6/address address",
 	"/interface/vlan running", "/interface/wireguard running", "/routing/bgp/vpn inactive", "/system/ntp/client status",
 	"/system/ntp/client freq_drift", "/system/ntp/client synced_server", "/system/ntp/client synced_stratum", "/system/ntp/client system_offset",
