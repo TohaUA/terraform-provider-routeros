@@ -165,6 +165,7 @@ transports. See the [pinning setup](docs/index.md#tls-certificate-pinning) and
 
 ## Operator guides
 
+- [Upgrade from v2.24.0: the move to terraform-plugin-framework](docs/guides/framework_upgrade.md)
 - [One state per router](docs/guides/one_state_per_router.md)
 - [Import existing RouterOS configuration](docs/guides/easy_import.md)
 - [Migrate and rotate write-only secrets](docs/guides/write_only_secrets.md)

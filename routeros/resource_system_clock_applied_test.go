@@ -6,15 +6,14 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
 )
 
 // A read writes the router's running clock into the resource data. What goes
 // into state afterwards has to be what was applied, or the next plan compares
 // the configuration against a clock that has moved on.
 func TestSystemClockKeepsTheAppliedDateAndTime(t *testing.T) {
-	d := ResourceSystemClock().Data(&terraform.InstanceState{
+	d := flatData(ResourceSystemClock(), &InstanceState{
 		ID: "system.clock",
 		Attributes: map[string]string{
 			"id":             "system.clock",
@@ -64,7 +63,7 @@ func TestSystemClockEmptyDateAndTime(t *testing.T) {
 		{"refresh", true, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			d := ResourceSystemClock().Data(&terraform.InstanceState{
+			d := flatData(ResourceSystemClock(), &InstanceState{
 				ID:         "system.clock",
 				Attributes: map[string]string{"id": "system.clock"},
 			})
@@ -117,44 +116,32 @@ func (f *fakeClockRouter) lastSet(t *testing.T) MikrotikItem {
 // planAndApply plans config against state the way Terraform does, after a
 // refresh, and applies the plan. It returns the state unchanged when nothing
 // was planned.
-func planAndApply(t *testing.T, state *terraform.InstanceState, config map[string]string,
-	router *fakeClockRouter) (*terraform.InstanceState, diag.Diagnostics, bool) {
+func planAndApply(t *testing.T, state *InstanceState, config map[string]string,
+	router *fakeClockRouter) (*InstanceState, diag.Diagnostics, bool) {
 	t.Helper()
 	ctx := context.Background()
 	r := ResourceSystemClock()
 
 	if state.ID != "" {
-		refreshed, diags := r.RefreshWithoutUpgrade(ctx, state, router)
+		refreshed, diags := flat(r).Refresh(ctx, state, router)
 		if diags.HasError() {
 			t.Fatalf("refresh: %v", diags)
 		}
 		state = refreshed
 	}
 
-	block := r.CoreConfigSchema()
-	attrs := map[string]cty.Value{}
-	for name, ty := range block.ImpliedType().AttributeTypes() {
-		attrs[name] = cty.NullVal(ty)
-	}
+	_, attrs := blockTestNullRawConfig(r)
 	for name, v := range config {
 		attrs[name] = cty.StringVal(v)
 	}
-	cfg := cty.ObjectVal(attrs)
-
-	// Terraform always sends the configuration as a value alongside its legacy
-	// form; the diff suppression functions read it from there.
-	rc := terraform.NewResourceConfigShimmed(cfg, block)
-	rc.CtyValue = cfg
-	diff, err := r.SimpleDiff(ctx, state, rc, router)
+	diff, err := flat(r).Diff(ctx, state, &ResourceConfig{CtyValue: cty.ObjectVal(attrs)}, router)
 	if err != nil {
 		t.Fatalf("plan: %v", err)
 	}
 	if diff == nil || diff.Empty() {
 		return state, nil, false
 	}
-	diff.RawConfig = cfg
-
-	applied, diags := r.Apply(ctx, state, diff, router)
+	applied, diags := flat(r).Apply(ctx, state, diff, router)
 	if diags.HasError() {
 		t.Fatalf("apply: %v", diags)
 	}
@@ -168,7 +155,7 @@ func planAndApply(t *testing.T, state *terraform.InstanceState, config map[strin
 func TestSystemClockLeavesAClockItNeverAppliedAlone(t *testing.T) {
 	r := ResourceSystemClock()
 	_ = r
-	state := &terraform.InstanceState{
+	state := &InstanceState{
 		ID:         "system.clock",
 		Attributes: map[string]string{"id": "system.clock", "time_zone_name": "UTC"},
 	}
@@ -222,7 +209,7 @@ func TestSystemClockLeavesAClockItNeverAppliedAlone(t *testing.T) {
 // Creating the resource with a date and time is asking for the clock to be set.
 func TestSystemClockCreateWritesTheConfiguredTime(t *testing.T) {
 	router := &fakeClockRouter{clock: MikrotikItem{"date": "2026-09-10", "time": "03:12:44", "time-zone-name": "UTC"}}
-	state, _, planned := planAndApply(t, &terraform.InstanceState{}, map[string]string{"time": "17:58:11"}, router)
+	state, _, planned := planAndApply(t, &InstanceState{}, map[string]string{"time": "17:58:11"}, router)
 	if !planned {
 		t.Fatal("creating the resource planned nothing")
 	}

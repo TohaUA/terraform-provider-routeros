@@ -3,8 +3,8 @@ package routeros
 import (
 	"regexp"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 /*
@@ -86,9 +86,10 @@ func ResourceIpv6Settings() *schema.Resource {
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"ipv6_fast_path_active": {
-			Type:        schema.TypeBool,
-			Computed:    true,
-			Description: "Indicates whether fast-path is active.",
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{"allow_fast_path"},
+			Description:  "Indicates whether fast-path is active.",
 		},
 		"ipv6_fasttrack_active": {
 			Type:        schema.TypeBool,

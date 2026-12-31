@@ -1,8 +1,8 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 /*
@@ -25,6 +25,7 @@ func ResourceWifiDatapath() *schema.Resource {
 		MetaResourcePath: PropResourcePath("/interface/wifi/datapath"),
 		MetaId:           PropId(Id),
 
+		"batman_adv": batmanAdv(),
 		"bridge": {
 			Type:        schema.TypeString,
 			Optional:    true,
@@ -63,7 +64,9 @@ func ResourceWifiDatapath() *schema.Resource {
 		KeyVlanId: PropVlanIdRw("Default VLAN ID to assign to client devices connecting to this interface.", false),
 	}
 
-	return unsetRemoved(&schema.Resource{
+	resSchema[MetaSetUnsetFields] = PropSetUnsetFields("batman_adv")
+
+	return unsetRemoved(protectWifi7Inputs(&schema.Resource{
 		Description: wifiDescription(wifiRemovedAttribute, "`disabled`"),
 
 		CreateContext: DefaultCreate(resSchema),
@@ -75,6 +78,8 @@ func ResourceWifiDatapath() *schema.Resource {
 			StateContext: ImportStateCustomContext(resSchema),
 		},
 
+		CustomizeDiff: require726CustomizeDiff("batman_adv"),
+
 		Schema: resSchema,
-	})
+	}, []string{"batman_adv"}))
 }

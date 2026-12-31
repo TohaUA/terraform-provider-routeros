@@ -1,5 +1,5 @@
 # routeros_user_manager_user_profile (Resource)
-
+Assigns a profile to a user of the User Manager. RouterOS cannot change such an entry, so a change of `profile` or `user` replaces it. This has consequences for the user: the time that was left is lost, because the `validity` of the profile starts again with the new entry (or, with `starts_when = "first-auth"`, with the next login). A new entry also gives an expired user access again. While `use_profiles` is on, a user without another valid profile cannot log in between the removal and the creation. In a test with a login to RouterOS, an open session stayed open. A new `name` of the profile or the user resource also replaces an entry that refers to it, although RouterOS itself keeps the entry. To avoid that, apply the new name alone first, with `-target`.
 
 ## Example Usage
 ```terraform

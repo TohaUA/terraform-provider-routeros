@@ -7,9 +7,8 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 func allFirewallResources() []struct {
@@ -103,7 +102,7 @@ func TestFirewallRemoveOptionalMatcherEmitsUnset(t *testing.T) {
 			attrs["action"] = cty.StringVal(tc.action)
 			attrs["protocol"] = cty.StringVal("tcp")
 
-			state := &terraform.InstanceState{
+			state := &InstanceState{
 				ID: "*1",
 				Attributes: map[string]string{
 					"id":         "*1",
@@ -181,7 +180,7 @@ func TestFirewallLogDefaultAndRemovalPlan(t *testing.T) {
 			attrs["chain"] = cty.StringVal(chain)
 			attrs["action"] = cty.StringVal(action)
 
-			stateTrue := &terraform.InstanceState{
+			stateTrue := &InstanceState{
 				ID: "*1",
 				Attributes: map[string]string{
 					"id":     "*1",
@@ -195,7 +194,7 @@ func TestFirewallLogDefaultAndRemovalPlan(t *testing.T) {
 				"chain":  chain,
 				"action": action,
 			}
-			diff, err := res.Diff(context.Background(), stateTrue, terraform.NewResourceConfigRaw(cfg), nil)
+			diff, err := flat(res).Diff(context.Background(), stateTrue, NewResourceConfigRaw(cfg), nil)
 			if err != nil {
 				t.Fatalf("diff (log=true -> omitted): %v", err)
 			}
@@ -215,7 +214,7 @@ func TestFirewallLogDefaultAndRemovalPlan(t *testing.T) {
 			}
 
 			// State log = false, config omits log -> no diff on log.
-			stateFalse := &terraform.InstanceState{
+			stateFalse := &InstanceState{
 				ID: "*1",
 				Attributes: map[string]string{
 					"id":     "*1",
@@ -225,7 +224,7 @@ func TestFirewallLogDefaultAndRemovalPlan(t *testing.T) {
 				},
 				RawConfig: cty.ObjectVal(attrs),
 			}
-			diffFalse, err := res.Diff(context.Background(), stateFalse, terraform.NewResourceConfigRaw(cfg), nil)
+			diffFalse, err := flat(res).Diff(context.Background(), stateFalse, NewResourceConfigRaw(cfg), nil)
 			if err != nil {
 				t.Fatalf("diff (log=false -> omitted): %v", err)
 			}
@@ -281,9 +280,9 @@ resource "routeros_ip_firewall_nat" "test" {
 						Check: resource.ComposeTestCheckFunc(
 							testResourcePrimaryInstanceId(resAddr),
 							resource.TestCheckResourceAttr(resAddr, "log", "false"),
-							resource.TestCheckResourceAttr(resAddr, "limit", ""),
-							resource.TestCheckResourceAttr(resAddr, "dst_port", ""),
-							resource.TestCheckResourceAttr(resAddr, "log_prefix", ""),
+							testCheckRemoved(resAddr, "limit", ""),
+							testCheckRemoved(resAddr, "dst_port", ""),
+							testCheckRemoved(resAddr, "log_prefix", ""),
 						),
 					},
 				},

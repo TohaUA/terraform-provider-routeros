@@ -3,7 +3,7 @@ package routeros
 import (
 	"strings"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 /*

@@ -3,9 +3,9 @@ package routeros
 import (
 	"context"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 /*
@@ -326,7 +326,7 @@ func ResourceToolSniffer() *schema.Resource {
 			Optional:    true,
 			Description: "Save in the memory only the packet's headers, not the whole packet.",
 		},
-		KeyRunning: PropRunningRo,
+		KeyRunning: computedWhen(PropRunningRo, KeyEnabled),
 		"streaming_enabled": {
 			Type:        schema.TypeBool,
 			Optional:    true,

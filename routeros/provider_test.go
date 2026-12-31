@@ -1,7 +1,6 @@
 package routeros
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,9 +10,9 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 var testAccProvider *schema.Provider
@@ -31,10 +30,10 @@ provider "routeros" {
 
 func init() {
 	testAccProvider = Provider()
-	// The mux wraps testAccProvider itself, so the checks below see the client Terraform configured.
+	// The server wraps testAccProvider itself, so the checks below see the client Terraform configured.
 	testAccProtoV6ProviderFactories = map[string]func() (tfprotov6.ProviderServer, error){
 		"routeros": func() (tfprotov6.ProviderServer, error) {
-			return NewMuxServer(context.Background(), testAccProvider)
+			return NewServer(testAccProvider), nil
 		},
 	}
 }

@@ -1,7 +1,7 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 /*
@@ -66,6 +66,8 @@ func ResourceIpCloud() *schema.Resource {
 				return TimeEqual(k, old, new, d)
 			},
 		},
+		// No ComputedWhen: the router registers or deletes the name some time after the update, and an unknown name in the plan
+		// would replace the certificate of routeros_system_certificate_acme.
 		"dns_name": {
 			Type:     schema.TypeString,
 			Computed: true,
@@ -85,8 +87,9 @@ func ResourceIpCloud() *schema.Resource {
 				"after at least one IP Cloud request was successfully completed.",
 		},
 		"status": {
-			Type:     schema.TypeString,
-			Computed: true,
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"ddns_enabled", "back_to_home_vpn"},
 			Description: "State of the last request to the cloud server, for example `updating...` (no reply yet), `updated` (the " +
 				"cloud server confirmed the request) or `failed to connect` (the cloud server did not answer).",
 		},

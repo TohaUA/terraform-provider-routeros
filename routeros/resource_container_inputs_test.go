@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 func textSet(values ...string) cty.Value {
@@ -37,8 +37,8 @@ func (c *unsetCore) upgradeState(state map[string]any) {
 	if err != nil {
 		c.t.Fatal(err)
 	}
-	resp, err := c.server.UpgradeResourceState(context.Background(), &tfprotov5.UpgradeResourceStateRequest{
-		TypeName: c.typeName, RawState: &tfprotov5.RawState{JSON: raw},
+	resp, err := c.server.UpgradeResourceState(context.Background(), &tfprotov6.UpgradeResourceStateRequest{
+		TypeName: c.typeName, RawState: &tfprotov6.RawState{JSON: raw},
 	})
 	if err == nil {
 		err = unsetErrors(resp.Diagnostics)
@@ -63,7 +63,7 @@ func (c *unsetCore) wantEmptyPlan(config unsetConfig) {
 func (c *unsetCore) mustDestroy() {
 	c.t.Helper()
 	null := c.pack(cty.NullVal(c.block))
-	resp, err := c.server.ApplyResourceChange(context.Background(), &tfprotov5.ApplyResourceChangeRequest{
+	resp, err := c.server.ApplyResourceChange(context.Background(), &tfprotov6.ApplyResourceChangeRequest{
 		TypeName: c.typeName, PriorState: c.pack(c.state), PlannedState: null, Config: null,
 	})
 	if err == nil {
@@ -186,7 +186,7 @@ func TestContainerMountsFormerState(t *testing.T) {
 		twin := maps.Clone(own)
 		twin[".id"] = "*C"
 		start(own, twin)
-		resp, err := core.server.ReadResource(context.Background(), &tfprotov5.ReadResourceRequest{TypeName: mountsType, CurrentState: core.pack(core.state)})
+		resp, err := core.server.ReadResource(context.Background(), &tfprotov6.ReadResourceRequest{TypeName: mountsType, CurrentState: core.pack(core.state)})
 		if err != nil || unsetErrors(resp.Diagnostics) == nil {
 			t.Errorf("two equal mounts gave no error: %v", err)
 		}
@@ -233,7 +233,7 @@ func TestContainerListImport(t *testing.T) {
 				if typeName != mountsType && strings.HasPrefix(id, "dst") {
 					id = "key=A"
 				}
-				resp, err := core.server.ImportResourceState(context.Background(), &tfprotov5.ImportResourceStateRequest{TypeName: typeName, ID: id})
+				resp, err := core.server.ImportResourceState(context.Background(), &tfprotov6.ImportResourceStateRequest{TypeName: typeName, ID: id})
 				if err == nil {
 					err = unsetErrors(resp.Diagnostics)
 				}
@@ -257,7 +257,10 @@ func containerRow(core *unsetCore, commands *[]string) {
 		}
 		switch command {
 		case "start", "stop":
-			setContainerState(router.rows[args["number"]], map[string]string{"start": "running", "stop": "stopped"}[command])
+			if _, ok := args["number"]; ok {
+				return "unknown parameter number", true
+			}
+			setContainerState(router.rows[args[".id"]], map[string]string{"start": "running", "stop": "stopped"}[command])
 			return "", true
 		case "add":
 			args["stopped"] = "true"
@@ -419,6 +422,7 @@ func TestContainerFormerNamesRemovedAfterImport(t *testing.T) {
 		core.wantEmptyPlan(config)
 		config["comment"] = cty.StringVal("new")
 		core.apply(config)
+		core.read()
 		core.wantText("envlist", "e,f")
 		core.wantNoChange(config)
 		core.apply(containerConfig(unsetConfig{"comment": cty.StringVal("new")}))
@@ -441,13 +445,42 @@ func TestContainerFormerNamesWithoutTriggers(t *testing.T) {
 	})
 }
 
+// SDKv2 leaves "" in the state when the configuration changes from the former name to the new one.
+func TestContainerFormerNameThatWasEmptied(t *testing.T) {
+	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
+		core.apply(containerConfig(unsetConfig{"envlists": textSet("e")}))
+		state := core.state.AsValueMap()
+		state["envlist"] = cty.StringVal("")
+		core.state = cty.ObjectVal(state)
+		core.apply(containerConfig(unsetConfig{"envlist": cty.StringVal("e"), "comment": cty.StringVal("new")}))
+		core.apply(containerConfig(unsetConfig{"comment": cty.StringVal("new")}))
+		if row := core.router.row(); row["envlists"] != "" {
+			t.Errorf("row after the removal = %v", row)
+		}
+	})
+}
+
+// The same if only the reset of another argument makes the update.
+func TestContainerFormerNamesWithReset(t *testing.T) {
+	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
+		p := core.server.provider
+		p.SetMeta(resetTestClient{Client: p.Meta().(Client), extra: &resetRemoved})
+		core.apply(containerConfig(unsetConfig{"mountlists": textSet("a"), "envlists": textSet("e"), "restart_policy": cty.StringVal("always")}))
+		core.apply(containerConfig(unsetConfig{"mounts": textSet("a"), "envlist": cty.StringVal("e")}))
+		core.apply(containerConfig(nil))
+		if row := core.router.row(); row["mountlists"] != "" || row["envlists"] != "" {
+			t.Errorf("row after the removal = %v", row)
+		}
+	})
+}
+
 func TestContainerFormerState(t *testing.T) {
 	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
 		// Somebody has set at the console what the former provider could not.
 		core.router.rows["*1"] = MikrotikItem{".id": "*1", "interface": "veth1", "running": "true", "stop-signal": "15-SIGTERM",
 			"envlists": "e", "cmd": "a b", "mountlists": "x", "env": "A=1", "memory-max": "64.0MiB", "restart-max-count": "",
 			"restart-policy": "always", "healthcheck-interval": "30s", "privileged": "true", "hosts": "h=192.0.2.1", "labels": "a=b",
-			"tmpfs": "64M@/tmp", "cpu-list": "0", "restart-count": "2", "image-id": "abc"}
+			"tmpfs": "/tmp:67108864:01777", "cpu-list": "0", "restart-count": "2", "image-id": "abc"}
 		core.upgradeState(map[string]any{"id": "*1", "___id___": 1, "___path___": "/container", "interface": "veth1",
 			"remote_image": "library/alpine:latest", "running": true, "stop_signal": "15-SIGTERM", "envlist": "e", "cmd": "a b"})
 		config := containerConfig(unsetConfig{"envlist": cty.StringVal("e"), "cmd": cty.StringVal("a b")})
@@ -742,9 +775,9 @@ func TestContainerRejectsAmbiguousValues(t *testing.T) {
 		"labels before 7.26": {"labels": stringMap(map[string]string{"a": "b"})},
 	} {
 		config = containerConfig(config)
-		validated, err := core.server.ValidateResourceTypeConfig(context.Background(), &tfprotov5.ValidateResourceTypeConfigRequest{
+		validated, err := core.server.ValidateResourceConfig(context.Background(), &tfprotov6.ValidateResourceConfigRequest{
 			TypeName: containerType, Config: core.pack(core.object(config)),
-			ClientCapabilities: &tfprotov5.ValidateResourceTypeConfigClientCapabilities{WriteOnlyAttributesAllowed: true}})
+			ClientCapabilities: &tfprotov6.ValidateResourceConfigClientCapabilities{WriteOnlyAttributesAllowed: true}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -767,20 +800,20 @@ func TestContainerRejectsAmbiguousValues(t *testing.T) {
 func TestContainerGeneratedConfigIsValid(t *testing.T) {
 	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
 		core.apply(containerConfig(unsetConfig{"mountlists": textSet("a"), "envlists": textSet("e"), "cmd": cty.StringVal("run it")}))
-		resp, err := core.server.ImportResourceState(context.Background(), &tfprotov5.ImportResourceStateRequest{TypeName: containerType, ID: "*1"})
+		resp, err := core.server.ImportResourceState(context.Background(), &tfprotov6.ImportResourceStateRequest{TypeName: containerType, ID: "*1"})
 		if err != nil || unsetErrors(resp.Diagnostics) != nil {
 			t.Fatal(err, resp.Diagnostics)
 		}
 		core.state = core.unpack(resp.ImportedResources[0].State)
 		core.read()
-		generated, err := core.server.GenerateResourceConfig(context.Background(), &tfprotov5.GenerateResourceConfigRequest{TypeName: containerType, State: core.pack(core.state)})
+		generated, err := core.server.GenerateResourceConfig(context.Background(), &tfprotov6.GenerateResourceConfigRequest{TypeName: containerType, State: core.pack(core.state)})
 		if err != nil {
 			t.Fatal(err)
 		}
 		// The image reference comes from the tag, which this router does not print.
 		config := unsetConfig(core.unpack(generated.Config).AsValueMap())
 		config["remote_image"] = cty.StringVal("library/alpine:latest")
-		validated, err := core.server.ValidateResourceTypeConfig(context.Background(), &tfprotov5.ValidateResourceTypeConfigRequest{
+		validated, err := core.server.ValidateResourceConfig(context.Background(), &tfprotov6.ValidateResourceConfigRequest{
 			TypeName: containerType, Config: core.pack(core.object(config))})
 		if err != nil || unsetErrors(validated.Diagnostics) != nil {
 			t.Errorf("generated configuration: %v %v", err, unsetErrors(validated.Diagnostics))
@@ -965,6 +998,63 @@ func TestContainerTimeouts(t *testing.T) {
 	})
 }
 
+// A container with running = false can change or go while its image is still on the way. Nothing runs then, and RouterOS takes a
+// stop, but the download goes on.
+func TestContainerChangesDuringTheDownload(t *testing.T) {
+	for name, tc := range map[string]struct {
+		end           string
+		update, destr []string
+		fails         bool
+	}{
+		"ends":               {end: "stopped", update: []string{"set"}, destr: []string{"remove"}},
+		"ends and it starts": {end: "running", update: []string{"stop", "set"}, destr: []string{"stop", "remove"}},
+		"fails":              {end: "download/extract failed", fails: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			forEachContainer(t, func(t *testing.T, core *unsetCore, commands *[]string) {
+				off := containerConfig(unsetConfig{"running": cty.False})
+				core.apply(off)
+				basic, reads := core.router.hook, 0
+				core.router.hook = func(command string, args map[string]string) (string, bool) {
+					switch {
+					case command == "stop" && reads < 5:
+						*commands = append(*commands, command)
+						return "", true
+					case command == "print":
+						if reads++; reads == 5 {
+							setContainerState(core.router.rows["*1"], tc.end)
+						}
+					}
+					return basic(command, args)
+				}
+				download := func() {
+					setContainerState(core.router.rows["*1"], "downloading/extracting")
+					*commands, reads = nil, 0
+				}
+				check := func(what string, err error, want []string) {
+					t.Helper()
+					if tc.fails {
+						if err == nil || !strings.Contains(err.Error(), "to be pulled") || !strings.Contains(err.Error(), tc.end) {
+							t.Errorf("%s: error = %v", what, err)
+						}
+					} else if err != nil {
+						t.Errorf("%s: %v", what, err)
+					}
+					if !slices.Equal(*commands, want) {
+						t.Errorf("%s sent %v, want %v", what, *commands, want)
+					}
+				}
+				download()
+				_, err := core.tryApply(containerConfig(unsetConfig{"running": cty.False, "hostname": cty.StringVal("new")}))
+				check("the update", err, tc.update)
+				download()
+				_, _, err = core.destroy()
+				check("the destroy", err, tc.destr)
+			})
+		})
+	}
+}
+
 func TestContainerRepullRetryAfterFailedDownload(t *testing.T) {
 	forEachContainer(t, func(t *testing.T, core *unsetCore, commands *[]string) {
 		core.apply(containerConfig(nil))
@@ -1038,4 +1128,173 @@ func (c *containerConfigClient) SendRequest(method crudMethod, _ *URL, item Mikr
 		c.sent = item
 	}
 	return nil
+}
+
+// RouterOS reports an image with its registry in `tag`. A router with 7.25.3 and 7.26rc4 has resolved the names below
+// so, except for the registries with a path: no image could be downloaded from one.
+func TestContainerImageNames(t *testing.T) {
+	const alpine, watchtower = "registry-1.docker.io/library/alpine:3.22", "ghcr.io/containrrr/watchtower:latest"
+	for name, tc := range map[string]struct {
+		registry, tag string // registry is empty for the default one
+		same, other   []string
+	}{
+		"default registry": {
+			tag:   alpine,
+			same:  []string{"library/alpine:3.22", "docker.io/library/alpine:3.22", alpine, "https://" + alpine},
+			other: []string{"library/alpine:3.21", "library/alpine", "library/busybox:3.22", "ghcr.io/library/alpine:3.22"},
+		},
+		"registry with a scheme": {registry: "https://registry-1.docker.io", tag: alpine, same: []string{"library/alpine:3.22", alpine}, other: []string{"ghcr.io/library/alpine:3.22"}},
+		"short registry":         {registry: "https://docker.io", tag: alpine, same: []string{"library/alpine:3.22", alpine}},
+		"other registry": {
+			registry: "https://ghcr.io", tag: watchtower,
+			same:  []string{"containrrr/watchtower:latest", "containrrr/watchtower", watchtower, "ghcr.io/containrrr/watchtower"},
+			other: []string{"docker.io/containrrr/watchtower:latest", "containrrr/watchtower:1.7.1"},
+		},
+		"registry with a path": {
+			registry: "https://ghcr.io/v2/", tag: watchtower,
+			same:  []string{"containrrr/watchtower:latest", "containrrr/watchtower", watchtower},
+			other: []string{"docker.io/containrrr/watchtower:latest", "containrrr/watchtower:1.7.1"},
+		},
+		"registry with a path in the image": {
+			registry: "https://ghcr.io/containrrr", tag: watchtower,
+			same:  []string{"watchtower:latest", watchtower},
+			other: []string{"containrrr/watchtower:1.7.1"},
+		},
+		"image of another registry": {registry: "https://ghcr.io", tag: alpine, same: []string{alpine, "docker.io/library/alpine:3.22"}, other: []string{"ghcr.io/library/alpine:3.22"}},
+		"no registry":               {registry: "-", tag: alpine, same: []string{alpine}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
+				report := MikrotikItem{"tag": tc.tag}
+				switch tc.registry { // the fake router has one row for each path, so it also answers for /container/config
+				case "":
+					report["assumed-registry-url"] = "docker.io"
+				case "-":
+					report["registry-url"] = ""
+				default:
+					report["registry-url"] = tc.registry
+				}
+				core.router.always = report
+				image := func(name string) unsetConfig {
+					return containerConfig(unsetConfig{"remote_image": cty.StringVal(name), "running": cty.False})
+				}
+				for _, same := range tc.same {
+					core.state = cty.NullVal(core.state.Type())
+					core.private = nil
+					core.router.rows = map[string]MikrotikItem{}
+					core.apply(image(same))
+					core.wantNoChange(image(same))
+					// The state never has the registry of /container/config.
+					if name := core.state.GetAttr("remote_image").AsString(); !hasRegistry(same) && name != same || hasRegistry(same) && !sameImage(name, tc.same[0]) {
+						t.Errorf("%q is %q in the state", same, name)
+					}
+					core.wantNoChange(image(tc.tag))
+					// v2.24.0 can have left the full name in the state.
+					core.setState("remote_image", tc.tag)
+					core.wantNoChange(image(same))
+					for _, other := range tc.other {
+						if !core.replaces(image(other)) {
+							t.Errorf("%q does not replace %q", other, same)
+						}
+					}
+				}
+			})
+		})
+	}
+}
+
+func (c *unsetCore) setState(name, value string) {
+	values := c.state.AsValueMap()
+	values[name] = cty.StringVal(value)
+	c.state = cty.ObjectVal(values)
+}
+
+// It is not known whether RouterOS reports the path of a registry URL. A path that is also the start of the name stays.
+func TestContainerImageStartsLikeThePathOfTheRegistry(t *testing.T) {
+	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
+		config := containerConfig(unsetConfig{"remote_image": cty.StringVal("library/alpine:3.22"), "running": cty.False})
+		core.router.always = MikrotikItem{"tag": "mirror.example/library/alpine:3.22", "registry-url": "https://mirror.example/library"}
+		core.apply(config)
+		core.wantNoChange(config)
+		core.wantText("remote_image", "library/alpine:3.22")
+	})
+}
+
+// replaces says that the plan replaces the resource.
+func (c *unsetCore) replaces(config unsetConfig) bool {
+	c.t.Helper()
+	c.read()
+	resp, err := c.server.PlanResourceChange(context.Background(), c.planRequest(config))
+	if err == nil {
+		err = unsetErrors(resp.Diagnostics)
+	}
+	if err != nil {
+		c.t.Fatalf("plan: %v", err)
+	}
+	return len(resp.RequiresReplace) != 0
+}
+
+// A name without a registry means another image when the registry of /container/config changes.
+func TestContainerImageOfAnotherRegistry(t *testing.T) {
+	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
+		const full = "registry-1.docker.io/library/alpine:3.22"
+		short := containerConfig(unsetConfig{"remote_image": cty.StringVal("library/alpine:3.22"), "running": cty.False})
+		core.router.always = MikrotikItem{"tag": full, "assumed-registry-url": "docker.io"}
+		core.apply(short)
+		core.wantNoChange(short)
+		core.router.always = MikrotikItem{"tag": full, "registry-url": "https://ghcr.io"}
+		if !core.replaces(short) {
+			t.Error("the new registry does not replace the container")
+		}
+		core.wantNoChange(containerConfig(unsetConfig{"remote_image": cty.StringVal(full), "running": cty.False}))
+	})
+}
+
+// RouterOS adds a slash at the start of a path and removes the one at the end.
+func TestContainerPaths(t *testing.T) {
+	text := cty.StringVal
+	for name, tc := range map[string]struct {
+		menu   string
+		config unsetConfig
+		paths  []string
+	}{
+		"mounts":    {"routeros_container_mounts", unsetConfig{"list": text("a")}, []string{"src", "dst"}},
+		"config":    {"routeros_container_config", unsetConfig{}, []string{"tmpdir", "layer_dir"}},
+		"container": {containerType, containerConfig(unsetConfig{"running": cty.False}), []string{"root_dir", "layer_dir"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			forEachUnsetTransport(t, tc.menu, func(t *testing.T, core *unsetCore) {
+				var commands []string
+				containerRow(core, &commands)
+				start := core.router.hook
+				core.router.hook = func(command string, args map[string]string) (string, bool) {
+					for _, path := range tc.paths {
+						if value, ok := args[SnakeToKebab(path)]; ok && value != "" {
+							args[SnakeToKebab(path)] = "/" + strings.Trim(value, "/")
+						}
+					}
+					return start(command, args)
+				}
+				config := func(path string) unsetConfig {
+					all := maps.Clone(tc.config)
+					for _, name := range tc.paths {
+						all[name] = text(path)
+					}
+					return all
+				}
+				if name == "config" { // RouterOS always has it
+					core.router.rows["*1"] = MikrotikItem{}
+				}
+				core.apply(config("disk/one"))
+				for _, same := range []string{"disk/one", "/disk/one", "disk/one/", "/disk/one/"} {
+					core.wantNoChange(config(same))
+				}
+				core.apply(config("disk/two"))
+				if row := core.router.row(); row[SnakeToKebab(tc.paths[0])] != "/disk/two" {
+					t.Errorf("row after a real change: %v", row)
+				}
+				core.wantNoChange(config("disk/two"))
+			})
+		})
+	}
 }

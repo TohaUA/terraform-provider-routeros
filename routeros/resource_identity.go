@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // listedResource is a resource with an identity (Terraform 1.12) and a list resource for `terraform query` (1.14).
@@ -19,7 +19,7 @@ type listedResource struct {
 
 // listedResources is the registry. A resource can be added if it has an importer and the generic read, DefaultRead or
 // DefaultSystemRead: a list converts the rows of the menu in the same way and does not call the read of the resource.
-// A collection also needs PropId(Id): a name can change, and the SDK rejects an identity that changes. It must not have
+// A collection also needs PropId(Id): a name can change, and the Framework rejects an identity that changes. It must not have
 // a MetaTransformSet, which the filter does not apply.
 var listedResources = []listedResource{
 	{typeName: "routeros_interface_bridge", display: []string{"name"}},
@@ -67,7 +67,7 @@ func (l listedResource) identityValue(d *schema.ResourceData, menu string) strin
 	return d.Id()
 }
 
-// setIdentity has no effect without an ID, when the object is gone or was never created: the SDK then returns no state.
+// setIdentity has no effect without an ID, when the object is gone or was never created: then there is no state.
 func (l listedResource) setIdentity(d *schema.ResourceData, menu string) error {
 	identity, err := d.Identity()
 	if err != nil {
@@ -88,7 +88,7 @@ func (l listedResource) addIdentity(r *schema.Resource) {
 	// identity only if the versions differ. There is none to upgrade.
 	r.Identity = &schema.ResourceIdentity{SchemaFunc: func() map[string]*schema.Schema {
 		return map[string]*schema.Schema{
-			l.identityAttribute(): {Type: schema.TypeString, RequiredForImport: true, Description: description},
+			l.identityAttribute(): {Type: schema.TypeString, Description: description},
 		}
 	}}
 

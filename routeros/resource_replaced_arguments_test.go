@@ -49,7 +49,7 @@ func replacedArguments() []replacedArgument {
 
 // bgpTemplateConfig has values in the output block.
 func bgpTemplateConfig(values unsetConfig) unsetConfig {
-	types := ResourceRoutingBgpTemplate().CoreConfigSchema().ImpliedType()
+	types := ResourceRoutingBgpTemplate().ImpliedType()
 	attrs := map[string]cty.Value{}
 	for name, attrType := range types.AttributeType("output").ElementType().AttributeTypes() {
 		attrs[name] = cty.NullVal(attrType)

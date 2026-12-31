@@ -1,8 +1,8 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 // ResourceInterfaceBridge https://manual.mikrotik.com/docs/bridging-and-switching/
@@ -11,7 +11,7 @@ func ResourceInterfaceBridge() *schema.Resource {
 		MetaResourcePath: PropResourcePath("/interface/bridge"),
 		MetaId:           PropId(Id),
 
-		KeyActualMtu: PropActualMtuRo,
+		KeyActualMtu: computedWhen(PropActualMtuRo, KeyMtu),
 		"add_dhcp_option82": {
 			Type:     schema.TypeBool,
 			Optional: true,
@@ -141,7 +141,7 @@ func ResourceInterfaceBridge() *schema.Resource {
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 			RequiredWith:     []string{"igmp_snooping"},
 		},
-		KeyMacAddress: PropMacAddressRo,
+		KeyMacAddress: computedWhen(PropMacAddressRo, "admin_mac", "auto_mac"),
 		"managed": {
 			Type:     schema.TypeBool,
 			Computed: true,

@@ -15,7 +15,6 @@ import (
 
 	"github.com/go-routeros/routeros/v3/proto"
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	testingterraform "github.com/hashicorp/terraform-plugin-testing/terraform"
@@ -247,19 +246,19 @@ func testBridgeHostTransports(t *testing.T, test func(t *testing.T, transport st
 }
 
 // testBridgeHostPlan returns the state together with the configuration, as Terraform sends it, and the difference.
-func testBridgeHostPlan(t *testing.T, state *terraform.InstanceState, config map[string]cty.Value) (*terraform.InstanceState, *terraform.InstanceDiff) {
+func testBridgeHostPlan(t *testing.T, state *InstanceState, config map[string]cty.Value) (*InstanceState, *InstanceDiff) {
 	t.Helper()
 	res := ResourceInterfaceBridgeHost()
 	_, attrs := blockTestNullRawConfig(res)
 	maps.Copy(attrs, config)
 
-	prior := &terraform.InstanceState{}
+	prior := &InstanceState{}
 	if state != nil {
-		prior = state.DeepCopy()
+		prior.ID, prior.Attributes = state.ID, state.Attributes
 	}
 	prior.RawConfig = cty.ObjectVal(attrs)
 
-	diff, err := res.Diff(context.Background(), prior, terraform.NewResourceConfigShimmed(prior.RawConfig, res.CoreConfigSchema()), nil)
+	diff, err := flat(res).Diff(context.Background(), prior, &ResourceConfig{}, nil)
 	if err != nil {
 		t.Fatalf("plan: %v", err)
 	}
@@ -267,7 +266,7 @@ func testBridgeHostPlan(t *testing.T, state *terraform.InstanceState, config map
 	return prior, diff
 }
 
-func testBridgeHostApply(t *testing.T, client Client, state *terraform.InstanceState, config map[string]cty.Value) *terraform.InstanceState {
+func testBridgeHostApply(t *testing.T, client Client, state *InstanceState, config map[string]cty.Value) *InstanceState {
 	t.Helper()
 	prior, diff := testBridgeHostPlan(t, state, config)
 	if diff.Empty() {
@@ -276,7 +275,7 @@ func testBridgeHostApply(t *testing.T, client Client, state *terraform.InstanceS
 	if state != nil && diff.RequiresNew() {
 		t.Fatalf("the plan replaces the entry: %v", diff.Attributes)
 	}
-	next, diags := ResourceInterfaceBridgeHost().Apply(context.Background(), prior, diff, client)
+	next, diags := flat(ResourceInterfaceBridgeHost()).Apply(context.Background(), prior, diff, client)
 	if len(diags) != 0 {
 		t.Fatalf("apply: %+v", diags)
 	}
@@ -284,9 +283,9 @@ func testBridgeHostApply(t *testing.T, client Client, state *terraform.InstanceS
 	return next
 }
 
-func testBridgeHostRefresh(t *testing.T, client Client, state *terraform.InstanceState) *terraform.InstanceState {
+func testBridgeHostRefresh(t *testing.T, client Client, state *InstanceState) *InstanceState {
 	t.Helper()
-	next, diags := ResourceInterfaceBridgeHost().RefreshWithoutUpgrade(context.Background(), state, client)
+	next, diags := flat(ResourceInterfaceBridgeHost()).Refresh(context.Background(), state, client)
 	if len(diags) != 0 {
 		t.Fatalf("refresh: %+v", diags)
 	}
@@ -294,7 +293,7 @@ func testBridgeHostRefresh(t *testing.T, client Client, state *terraform.Instanc
 	return next
 }
 
-func testBridgeHostAttributes(t *testing.T, state *terraform.InstanceState, want map[string]string) {
+func testBridgeHostAttributes(t *testing.T, state *InstanceState, want map[string]string) {
 	t.Helper()
 	if state == nil {
 		t.Fatal("the entry is not in the state")
@@ -352,10 +351,13 @@ func TestInterfaceBridgeHostLifecycle(t *testing.T) {
 		}
 		state = testBridgeHostApply(t, client, state, changed)
 		testBridgeHostAttributes(t, state, map[string]string{
-			"id": "*2", "bridge": "bridge2", "interface": "ether3", "mac_address": "02:00:5E:00:53:02", "comment": "",
+			"id": "*2", "bridge": "bridge2", "interface": "ether3", "mac_address": "0200.5e00.5302", "comment": "",
 			"disabled": "true",
 		})
-		if _, diff := testBridgeHostPlan(t, testBridgeHostRefresh(t, client, state), changed); !diff.Empty() {
+		// The state gets the notation of the router from the next refresh.
+		state = testBridgeHostRefresh(t, client, state)
+		testBridgeHostAttributes(t, state, map[string]string{"mac_address": "02:00:5E:00:53:02"})
+		if _, diff := testBridgeHostPlan(t, state, changed); !diff.Empty() {
 			t.Errorf("the plan after the change is not empty: %v", diff.Attributes)
 		}
 		row := table.row("*2")
@@ -364,7 +366,7 @@ func TestInterfaceBridgeHostLifecycle(t *testing.T) {
 			t.Errorf("the entry on the router = %v", row)
 		}
 
-		if _, diags := ResourceInterfaceBridgeHost().Apply(context.Background(), state, &terraform.InstanceDiff{Destroy: true}, client); len(diags) != 0 {
+		if _, diags := flat(ResourceInterfaceBridgeHost()).Apply(context.Background(), state, &InstanceDiff{Destroy: true}, client); len(diags) != 0 {
 			t.Fatalf("destroy: %+v", diags)
 		}
 		if want := []string{"add", "set *2", "remove *2"}; !slices.Equal(table.writes, want) {
@@ -381,7 +383,7 @@ func TestInterfaceBridgeHostCreateRejectsDynamicEntry(t *testing.T) {
 		table := &fakeBridgeHostTable{added: MikrotikItem{"dynamic": "true"}}
 		prior, diff := testBridgeHostPlan(t, nil, testBridgeHostConfig(nil))
 
-		state, diags := ResourceInterfaceBridgeHost().Apply(context.Background(), prior, diff, table.client(t, transport))
+		state, diags := flat(ResourceInterfaceBridgeHost()).Apply(context.Background(), prior, diff, table.client(t, transport))
 		assertDiagHasError(t, diags, "does not exist or is dynamic")
 		if state != nil {
 			t.Errorf("state = %v, want none", state)
@@ -443,10 +445,10 @@ func TestInterfaceBridgeHostLeavesOtherEntriesAlone(t *testing.T) {
 				}
 
 				prior, diff := testBridgeHostPlan(t, state, testBridgeHostConfig(map[string]cty.Value{"comment": cty.StringVal("new")}))
-				_, diags := ResourceInterfaceBridgeHost().Apply(context.Background(), prior, diff, client)
+				_, diags := flat(ResourceInterfaceBridgeHost()).Apply(context.Background(), prior, diff, client)
 				assertDiagHasError(t, diags, errorNoLongerExists.Error())
 
-				deleted, diags := ResourceInterfaceBridgeHost().Apply(context.Background(), state, &terraform.InstanceDiff{Destroy: true}, client)
+				deleted, diags := flat(ResourceInterfaceBridgeHost()).Apply(context.Background(), state, &InstanceDiff{Destroy: true}, client)
 				if diags.HasError() || deleted != nil {
 					t.Errorf("destroy: state %v, diagnostics %+v", deleted, diags)
 				}
@@ -468,13 +470,13 @@ func TestInterfaceBridgeHostImport(t *testing.T) {
 		res := ResourceInterfaceBridgeHost()
 
 		for _, id := range []string{"*2", "comment=printer"} {
-			d := res.Data(nil)
+			d := flatData(res, nil)
 			d.SetId(id)
 			imported, err := res.Importer.StateContext(context.Background(), d, client)
 			if err != nil || len(imported) != 1 {
 				t.Fatalf("import %s: %v, error %v", id, imported, err)
 			}
-			state := testBridgeHostRefresh(t, client, imported[0].State())
+			state := testBridgeHostRefresh(t, client, stateOf(imported[0]))
 			testBridgeHostAttributes(t, state, map[string]string{
 				"id": "*2", "bridge": "bridge1", "interface": "ether2", "mac_address": "02:00:5E:00:53:01",
 				"comment": "printer", "invalid": "false",
@@ -486,7 +488,7 @@ func TestInterfaceBridgeHostImport(t *testing.T) {
 		}
 
 		for _, id := range []string{"*1", "vid=10"} {
-			d := res.Data(nil)
+			d := flatData(res, nil)
 			d.SetId(id)
 			_, err := res.Importer.StateContext(context.Background(), d, client)
 			if err == nil || !strings.Contains(err.Error(), "*1") || !strings.Contains(err.Error(), "it is dynamic") {
@@ -494,13 +496,13 @@ func TestInterfaceBridgeHostImport(t *testing.T) {
 			}
 		}
 
-		d := res.Data(nil)
+		d := flatData(res, nil)
 		d.SetId("*9")
 		imported, err := res.Importer.StateContext(context.Background(), d, client)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if state := testBridgeHostRefresh(t, client, imported[0].State()); state != nil {
+		if state := testBridgeHostRefresh(t, client, stateOf(imported[0])); state != nil {
 			t.Errorf("import of a missing entry returned %v", state)
 		}
 	})
@@ -508,10 +510,10 @@ func TestInterfaceBridgeHostImport(t *testing.T) {
 
 func TestInterfaceBridgeHostVidRange(t *testing.T) {
 	for vid, valid := range map[int]bool{0: false, 1: true, 4094: true, 4095: false} {
-		config := terraform.NewResourceConfigRaw(map[string]interface{}{
+		config := NewResourceConfigRaw(map[string]interface{}{
 			"bridge": "bridge1", "interface": "ether2", "mac_address": "02:00:5E:00:53:01", "vid": vid,
 		})
-		if diags := ResourceInterfaceBridgeHost().Validate(config); diags.HasError() == valid {
+		if diags := flat(ResourceInterfaceBridgeHost()).Validate(config); diags.HasError() == valid {
 			t.Errorf("vid %d: diagnostics %+v, want valid = %v", vid, diags, valid)
 		}
 	}
@@ -526,6 +528,12 @@ func TestAccInterfaceBridgeHostTest_basic(t *testing.T) {
   mac_address = "02:00:5e:00:53:01"
   vid         = 10
   comment     = "static host"
+`)
+			changed := testAccInterfaceBridgeHostConfig(`
+  bridge      = routeros_interface_bridge.host2.name
+  interface   = routeros_interface_bridge_port.host2.interface
+  mac_address = "02:00:5e:00:53:02"
+  disabled    = true
 `)
 			var id string
 
@@ -547,12 +555,16 @@ func TestAccInterfaceBridgeHostTest_basic(t *testing.T) {
 							}),
 							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "bridge", "tf-acc-host1"),
 							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "interface", "ether3"),
-							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "mac_address", "02:00:5E:00:53:01"),
 							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "vid", "10"),
 							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "comment", "static host"),
 							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "disabled", "false"),
 							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "invalid", "false"),
 						),
+					},
+					// The state gets the notation of the router from the next refresh.
+					{
+						Config: created,
+						Check:  resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "mac_address", "02:00:5E:00:53:01"),
 					},
 					{
 						Config:   strings.Replace(created, "02:00:5e:00:53:01", "02:00:5E:00:53:01", 1),
@@ -571,12 +583,7 @@ func TestAccInterfaceBridgeHostTest_basic(t *testing.T) {
 					},
 					// Everything changes in place, and the entry no longer has a VLAN.
 					{
-						Config: testAccInterfaceBridgeHostConfig(`
-  bridge      = routeros_interface_bridge.host2.name
-  interface   = routeros_interface_bridge_port.host2.interface
-  mac_address = "02:00:5e:00:53:02"
-  disabled    = true
-`),
+						Config: changed,
 						ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
 							plancheck.ExpectResourceAction(testInterfaceBridgeHostAddress, plancheck.ResourceActionUpdate),
 						}},
@@ -584,16 +591,17 @@ func TestAccInterfaceBridgeHostTest_basic(t *testing.T) {
 							resource.TestCheckResourceAttrPtr(testInterfaceBridgeHostAddress, "id", &id),
 							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "bridge", "tf-acc-host2"),
 							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "interface", "ether4"),
-							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "mac_address", "02:00:5E:00:53:02"),
 							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "disabled", "true"),
 						),
 					},
-					// The state has "" and 0 for the two removed arguments, and an imported entry has no value for them.
 					{
-						ResourceName:            testInterfaceBridgeHostAddress,
-						ImportState:             true,
-						ImportStateVerify:       true,
-						ImportStateVerifyIgnore: []string{"comment", "vid"},
+						Config: changed,
+						Check:  resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "mac_address", "02:00:5E:00:53:02"),
+					},
+					{
+						ResourceName:      testInterfaceBridgeHostAddress,
+						ImportState:       true,
+						ImportStateVerify: true,
 					},
 				},
 			})

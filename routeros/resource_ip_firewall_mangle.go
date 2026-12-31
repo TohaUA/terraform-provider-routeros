@@ -4,9 +4,9 @@ import (
 	"context"
 	"regexp"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 /*
@@ -198,8 +198,9 @@ func ResourceIPFirewallMangle() *schema.Resource {
 			ValidateFunc: validation.IntBetween(0, 63),
 		},
 		"invalid": {
-			Type:     schema.TypeBool,
-			Computed: true,
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: firewallRuleInterfaces,
 		},
 		"ipsec_policy": {
 			Type:        schema.TypeString,
@@ -328,9 +329,10 @@ func ResourceIPFirewallMangle() *schema.Resource {
 			Description: "Matches packets of specified size or size range in bytes.",
 		},
 		"passthrough": {
-			Type:     schema.TypeBool,
-			Optional: true,
-			Computed: true,
+			Type:         schema.TypeBool,
+			Optional:     true,
+			Computed:     true,
+			ComputedWhen: []string{"action"},
 			Description: "Whether to let the packet to pass further (like action passthrough) into the " +
 				"firewall or not (property only valid some actions).",
 		},

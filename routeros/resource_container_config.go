@@ -3,8 +3,8 @@ package routeros
 import (
 	"context"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // https://help.mikrotik.com/docs/display/ROS/Container#Container-Containerconfiguration
@@ -51,14 +51,16 @@ func ResourceContainerConfig() *schema.Resource {
 			DiffSuppressFunc: containerBytesEqual,
 		},
 		"tmpdir": {
-			Type:        schema.TypeString,
-			Optional:    true,
-			Description: "Container extraction directory.",
+			Type:             schema.TypeString,
+			Optional:         true,
+			DiffSuppressFunc: pathEqual,
+			Description:      "Container extraction directory.",
 		},
 		"layer_dir": {
-			Type:        schema.TypeString,
-			Optional:    true,
-			Description: "Container layers directory.",
+			Type:             schema.TypeString,
+			Optional:         true,
+			DiffSuppressFunc: pathEqual,
+			Description:      "Container layers directory.",
 		},
 	}
 

@@ -5,16 +5,15 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
-// Populate the protocol's typed raw config as well as its legacy SDK view.
+// Populate the protocol's typed raw config as well as its map view.
 // Calling UpdateContext directly cannot catch a change suppressed by planning.
-func api725ActionConfig(r *schema.Resource, values map[string]cty.Value) *terraform.ResourceConfig {
+func api725ActionConfig(r *schema.Resource, values map[string]cty.Value) *ResourceConfig {
 	raw := map[string]cty.Value{}
 	legacy := map[string]interface{}{}
-	for name, typ := range r.CoreConfigSchema().ImpliedType().AttributeTypes() {
+	for name, typ := range r.ImpliedType().AttributeTypes() {
 		raw[name] = cty.NullVal(typ)
 	}
 	for name, value := range values {
@@ -35,7 +34,7 @@ func api725ActionConfig(r *schema.Resource, values map[string]cty.Value) *terraf
 			legacy[name] = m
 		}
 	}
-	c := terraform.NewResourceConfigRaw(legacy)
+	c := NewResourceConfigRaw(legacy)
 	c.CtyValue = cty.ObjectVal(raw)
 	return c
 }
@@ -61,11 +60,11 @@ func TestAPI725ActionArgumentPlanning(t *testing.T) {
 				values[tc.field] = tc.next
 			}
 			config := api725ActionConfig(r, values)
-			state := &terraform.InstanceState{ID: "test-action", Attributes: map[string]string{
+			state := &InstanceState{ID: "test-action", Attributes: map[string]string{
 				"id": "test-action", "address": "192.0.2.10", "user": "automation",
 				"command": "/system/identity/print", tc.field: tc.old,
 			}, RawConfig: config.CtyValue}
-			diff, err := r.Diff(context.Background(), state, config, nil)
+			diff, err := flat(r).Diff(context.Background(), state, config, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -73,7 +72,7 @@ func TestAPI725ActionArgumentPlanning(t *testing.T) {
 				t.Fatal("argument change was suppressed by Terraform planning")
 			}
 			client := &api725Recorder{}
-			_, diags := r.Apply(context.Background(), state, diff, client)
+			_, diags := flat(r).Apply(context.Background(), state, diff, client)
 			if diags.HasError() {
 				t.Fatal(diags)
 			}
@@ -99,11 +98,11 @@ func TestAPI725ActionTriggerPlanning(t *testing.T) {
 			"command":  cty.StringVal("/system/identity/print"),
 			"triggers": cty.MapVal(map[string]cty.Value{"request": cty.StringVal(next)}),
 		})
-		state := &terraform.InstanceState{ID: "test-action", Attributes: map[string]string{
+		state := &InstanceState{ID: "test-action", Attributes: map[string]string{
 			"id": "test-action", "address": "192.0.2.10", "user": "automation",
 			"command": "/system/identity/print", "triggers.%": "1", "triggers.request": "first",
 		}, RawConfig: config.CtyValue}
-		diff, err := r.Diff(context.Background(), state, config, nil)
+		diff, err := flat(r).Diff(context.Background(), state, config, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -117,7 +116,7 @@ func TestAPI725ActionTriggerPlanning(t *testing.T) {
 			t.Fatal("trigger change did not plan another execution")
 		}
 		client := &api725Recorder{}
-		if _, diags := r.Apply(context.Background(), state, diff, client); diags.HasError() {
+		if _, diags := flat(r).Apply(context.Background(), state, diff, client); diags.HasError() {
 			t.Fatal(diags)
 		}
 		if client.calls != 1 {

@@ -1,6 +1,6 @@
 package routeros
 
-import "github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+import "github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 
 // Exported accessors for the schema metadata parsers used by the serializer.
 // They exist so that tools inside this module (tools/schema-drift) apply exactly

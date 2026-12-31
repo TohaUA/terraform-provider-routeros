@@ -1,7 +1,7 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 func getIPv6FirewallMangleSchema() *schema.Schema {
@@ -100,11 +100,19 @@ func getIPv6FirewallMangleSchema() *schema.Schema {
 					Type:     schema.TypeString,
 					Computed: true,
 				},
+				"dst_prefix": {
+					Type:     schema.TypeString,
+					Computed: true,
+				},
 				KeyDynamic: {
 					Type:     schema.TypeBool,
 					Computed: true,
 				},
 				// no fragment, hotspot
+				"hop_limit": {
+					Type:     schema.TypeString,
+					Computed: true,
+				},
 				"icmp_options": {
 					Type:     schema.TypeString,
 					Computed: true,
@@ -160,6 +168,10 @@ func getIPv6FirewallMangleSchema() *schema.Schema {
 				},
 				"new_dscp": {
 					Type:     schema.TypeInt,
+					Computed: true,
+				},
+				"new_hop_limit": {
+					Type:     schema.TypeString,
 					Computed: true,
 				},
 				"new_mss": {
@@ -251,6 +263,10 @@ func getIPv6FirewallMangleSchema() *schema.Schema {
 					Computed: true,
 				},
 				"src_port": {
+					Type:     schema.TypeString,
+					Computed: true,
+				},
+				"src_prefix": {
 					Type:     schema.TypeString,
 					Computed: true,
 				},

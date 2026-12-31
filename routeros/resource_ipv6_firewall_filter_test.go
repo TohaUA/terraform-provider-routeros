@@ -7,9 +7,9 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 const testIPv6FirewallFilterAddress = "routeros_ipv6_firewall_filter.rule"
@@ -165,8 +165,8 @@ resource "routeros_ipv6_firewall_filter" "address_list" {
 }
 
 func TestIPv6FirewallFilterAddressList_SchemaAndValidation(t *testing.T) {
-	if err := Provider().InternalValidate(); err != nil {
-		t.Fatalf("Provider().InternalValidate() failed: %v", err)
+	if err := checkProviderDeclaration(Provider()); err != nil {
+		t.Fatalf("the declaration of the provider: %v", err)
 	}
 
 	res := ResourceIPv6FirewallFilter()

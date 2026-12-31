@@ -13,9 +13,9 @@ import (
 	"sync"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // This file puts attributes back to a default: that of the schema, or the `unset` or default MikroTik documents. It serves two provider settings, both
@@ -260,7 +260,7 @@ func planResets(r *schema.Resource, names, recorded []string, prior, planned, co
 			continue
 		}
 		after, hidden := heldKeys(planned, names)[key]
-		if hidden && !after.RawEquals(value) {
+		if hidden && after.IsKnown() && !after.RawEquals(value) { // ComputedWhen makes it unknown, and that is no removal
 			continue
 		}
 
@@ -357,8 +357,8 @@ func keepsSettingsWarning(menu string) (summary, detail string) {
 			"To restore the documented defaults, set `reset_settings_on_destroy = true` in the provider block."
 }
 
-func protoWarning(summary, detail string) *tfprotov5.Diagnostic {
-	return &tfprotov5.Diagnostic{Severity: tfprotov5.DiagnosticSeverityWarning, Summary: summary, Detail: detail}
+func protoWarning(summary, detail string) *tfprotov6.Diagnostic {
+	return &tfprotov6.Diagnostic{Severity: tfprotov6.DiagnosticSeverityWarning, Summary: summary, Detail: detail}
 }
 
 // The SDK does not hand the private data to a resource, so the context carries what an apply has to reset.
@@ -371,6 +371,9 @@ type (
 // withResets makes every update of the provider able to send the resets of its plan.
 func withResets(p *schema.Provider) *schema.Provider {
 	for _, r := range p.ResourcesMap {
+		if name, ok := rowSelectors[resourceMenu(r)]; ok {
+			r.OtherObjectWhen = []string{name}
+		}
 		update := r.UpdateContext
 		if update == nil {
 			continue
@@ -472,7 +475,7 @@ func hidesDestroyWarning(ctx context.Context, c Client) bool {
 // such plan for the destroy in a replacement, and then the apply has to warn.
 const destroyWarnedField = "routeros_destroy_warned"
 
-func (s *sdkServer) warnOfDestroy(r *schema.Resource, names []string, req *tfprotov5.PlanResourceChangeRequest, resp *tfprotov5.PlanResourceChangeResponse) error {
+func (s *routerServer) warnOfDestroy(r *schema.Resource, names []string, req *tfprotov6.PlanResourceChangeRequest, resp *tfprotov6.PlanResourceChangeResponse) error {
 	states, err := unpackStates(r, req.PriorState)
 	if err != nil {
 		return err
@@ -516,7 +519,7 @@ func (w *menuWrites) has(row string) bool {
 	return failed || ok
 }
 
-func (s *sdkServer) writesOf(menu string) *menuWrites {
+func (s *routerServer) writesOf(menu string) *menuWrites {
 	writes, _ := s.writes.LoadOrStore(menu, &menuWrites{})
 	return writes.(*menuWrites)
 }
@@ -533,17 +536,17 @@ func settingsRow(r *schema.Resource, state cty.Value) string {
 }
 
 // applyWrite runs a create or an update, and remembers the entry for a later destroy.
-func (s *sdkServer) applyWrite(ctx context.Context, r *schema.Resource, req *tfprotov5.ApplyResourceChangeRequest) (*tfprotov5.ApplyResourceChangeResponse, error) {
+func (s *routerServer) applyWrite(ctx context.Context, r *schema.Resource, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
 	menu := resourceMenu(r)
 	if _, ok := settingsMenus.Load(menu); !ok && settingsEntries[menu] == nil || !s.extraParams().ResetSettingsOnDestroy {
-		return s.ProviderServer.ApplyResourceChange(ctx, req)
+		return s.fullProviderServer.ApplyResourceChange(ctx, req)
 	}
 
 	writes := s.writesOf(menu)
 	writes.lock.RLock()
 	defer writes.lock.RUnlock()
 
-	resp, err := s.ProviderServer.ApplyResourceChange(ctx, req)
+	resp, err := s.fullProviderServer.ApplyResourceChange(ctx, req)
 	row := anyRow
 	if err == nil && resp.NewState != nil {
 		if states, err := unpackStates(r, resp.NewState); err == nil {
@@ -555,7 +558,7 @@ func (s *sdkServer) applyWrite(ctx context.Context, r *schema.Resource, req *tfp
 	return resp, err
 }
 
-func (s *sdkServer) applyDestroy(ctx context.Context, r *schema.Resource, names []string, prior cty.Value, req *tfprotov5.ApplyResourceChangeRequest) (*tfprotov5.ApplyResourceChangeResponse, error) {
+func (s *routerServer) applyDestroy(ctx context.Context, r *schema.Resource, names []string, prior cty.Value, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
 	if len(privateKeys(req.PlannedPrivate, destroyWarnedField)) != 0 {
 		ctx = context.WithValue(ctx, destroyWarnedKey{}, true)
 	}
@@ -571,5 +574,15 @@ func (s *sdkServer) applyDestroy(ctx context.Context, r *schema.Resource, names 
 		ctx = context.WithValue(ctx, destroyResetKey{}, plan)
 	}
 
-	return s.ProviderServer.ApplyResourceChange(ctx, req)
+	resp, err := s.fullProviderServer.ApplyResourceChange(ctx, req)
+	if err != nil || resp.NewState == nil {
+		return resp, err
+	}
+	// After a refused destroy the object stays, and so does the record of what its configuration has set.
+	states, err := unpackStates(r, resp.NewState)
+	if err == nil && !states[0].IsNull() {
+		resp.Private, err = recordKeys(resp.Private, recordedKeys(req.PlannedPrivate))
+	}
+
+	return resp, err
 }

@@ -1,7 +1,7 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // ResourceDhcpClient https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-client/option/
@@ -21,9 +21,10 @@ func ResourceIPv6DhcpClientOption() *schema.Resource {
 			Description: "The value of the DHCP client option.",
 		},
 		"raw_value": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "raw_value is computed from value.",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"value"},
+			Description:  "raw_value is computed from value.",
 		},
 	}
 	return &schema.Resource{

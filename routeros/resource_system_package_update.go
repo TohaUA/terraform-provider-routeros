@@ -1,8 +1,8 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 // The menu a router uses to decide which RouterOS release it compares itself against. `channel` is the only
@@ -43,8 +43,9 @@ func ResourceSystemPackageUpdate() *schema.Resource {
 			Description: "IP version the router reaches the update server over. Read-only here, see the resource note.",
 		},
 		"latest_version": {
-			Type:     schema.TypeString,
-			Computed: true,
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"channel"},
 			Description: "Version the last check found on the selected channel. It stays empty until the router has " +
 				"run a check.",
 		},
@@ -54,8 +55,9 @@ func ResourceSystemPackageUpdate() *schema.Resource {
 			Description: "Update mode the router reports. Read-only here, see the resource note.",
 		},
 		"status": {
-			Type:     schema.TypeString,
-			Computed: true,
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"channel"},
 			Description: "How the last check ended, in the router's own words. It stays empty until the router has " +
 				"run a check.",
 		},

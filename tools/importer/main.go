@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"github.com/hashicorp/hcl/v2/hclsyntax"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/sirupsen/logrus"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 	"github.com/terraform-routeros/terraform-provider-routeros/routeros"
 	"golang.org/x/term"
 )

@@ -3,8 +3,7 @@ package routeros
 import (
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // RouterOS reports a nested block's properties whether or not anything set them, so Read must not
@@ -65,7 +64,7 @@ func Test_mikrotikResourceDataToTerraform_BlockAtRouterDefaults(t *testing.T) {
 				attrs[k] = v
 			}
 			res := tc.res()
-			d := res.Data(&terraform.InstanceState{ID: tc.id, Attributes: attrs})
+			d := flatData(res, &InstanceState{ID: tc.id, Attributes: attrs})
 
 			if diags := MikrotikResourceDataToTerraform(tc.item, res.Schema, d); diags.HasError() {
 				t.Fatalf("read: %v", diags)

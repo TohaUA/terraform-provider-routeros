@@ -19,6 +19,7 @@ resource "routeros_wifi_datapath" "datapath1" {
 
 ### Optional
 
+- `batman_adv` (String) The batman-adv interface to add the WiFi interface to, or `none`. Requires RouterOS 7.26 or later. Removing it from the configuration unsets it on the router, and the plan shows it. An imported value, or one that the router already had when you added it, can stay on the router: set `""` to unset it.
 - `bridge` (String) Bridge interface to add the interface as a bridge port.
 - `bridge_cost` (String) Spanning tree protocol cost of the bridge port.
 - `bridge_horizon` (String) Bridge horizon to use when adding as a bridge port.

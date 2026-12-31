@@ -3,9 +3,9 @@ package routeros
 import (
 	"regexp"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 /*
@@ -122,8 +122,8 @@ func ResourceInterfaceVrrp() *schema.Resource {
 			Type:     schema.TypeBool,
 			Computed: true,
 		},
-		KeyMacAddress: PropMacAddressRo,
-		KeyMtu:        PropL2MtuRo,
+		KeyMacAddress: computedWhen(PropMacAddressRo, "vrid", "version", "v3_protocol"),
+		KeyMtu:        computedWhen(PropL2MtuRo, KeyInterface),
 		KeyName:       PropNameForceNewRw,
 		"on_fail": {
 			Type:        schema.TypeString,

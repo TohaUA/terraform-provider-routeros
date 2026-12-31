@@ -1,8 +1,8 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 /*
@@ -38,7 +38,7 @@ func ResourceRoutingOspfArea() *schema.Resource {
 			Description: "Default cost of injected LSAs into the area.",
 		},
 		KeyDisabled: PropDisabledRw,
-		KeyInactive: PropInactiveRo,
+		KeyInactive: computedWhen(PropInactiveRo, KeyDisabled),
 		"instance": {
 			Type:        schema.TypeString,
 			Required:    true,

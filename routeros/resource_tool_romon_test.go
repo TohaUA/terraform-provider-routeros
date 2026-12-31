@@ -299,7 +299,7 @@ func newRomonServer(t *testing.T, transport string) (*romonRouter, func(t *testi
 		hostURL = "api://" + listener.Addr().String()
 	}
 
-	server := testMuxServer(t, NewProvider())
+	server := NewServer(NewProvider())
 	diags := testConfigureServer(t, server, map[string]any{"hosturl": hostURL, "username": "admin", "password": "admin"})
 	if testHasErrorDiagnostic(diags) {
 		t.Fatalf("ConfigureProvider() returned an error: %+v", diags[0])
@@ -359,6 +359,7 @@ func (r *romonResource) plan(config map[string]any) *tfprotov6.PlanResourceChang
 	if err := r.state.As(&prior); err != nil {
 		r.t.Fatal(err)
 	}
+	proposed = maps.Clone(proposed) // As returns the map of the value itself
 	for _, attr := range r.schema.Block.Attributes {
 		if value, ok := prior[attr.Name]; ok && attr.Computed && proposed[attr.Name].IsNull() {
 			proposed[attr.Name] = value

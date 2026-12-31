@@ -17,7 +17,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
 )
 
-// testCallFunction calls a function the way Terraform does: through the mux, on a provider that was never configured.
+// testCallFunction calls a function the way Terraform does: through the server, on a provider that was never configured.
 func testCallFunction(t *testing.T, name string, argType, returnType tftypes.Type, arg any) (tftypes.Value, *tfprotov6.FunctionError) {
 	t.Helper()
 	testClearProviderEnv(t)
@@ -27,7 +27,7 @@ func testCallFunction(t *testing.T, name string, argType, returnType tftypes.Typ
 		t.Fatalf("failed to encode the argument: %v", err)
 	}
 
-	resp, err := testMuxServer(t, NewProvider()).CallFunction(context.Background(),
+	resp, err := NewServer(NewProvider()).CallFunction(context.Background(),
 		&tfprotov6.CallFunctionRequest{Name: name, Arguments: []*tfprotov6.DynamicValue{&value}})
 	if err != nil {
 		t.Fatalf("CallFunction() failed: %v", err)
@@ -322,7 +322,7 @@ func TestFunctionNormalizeMACErrors(t *testing.T) {
 func TestFunctionDefinitions(t *testing.T) {
 	testClearProviderEnv(t)
 
-	for name, f := range testProviderSchema(t, testMuxServer(t, NewProvider())).Functions {
+	for name, f := range testProviderSchema(t, NewServer(NewProvider())).Functions {
 		if len(f.Parameters) != 1 || f.VariadicParameter != nil {
 			t.Errorf("%s: parameters = %d, want 1", name, len(f.Parameters))
 			continue

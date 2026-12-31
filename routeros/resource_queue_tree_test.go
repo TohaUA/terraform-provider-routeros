@@ -28,8 +28,12 @@ func TestAccQueueTreeTest_basic(t *testing.T) {
 							resource.TestCheckResourceAttr(testQueueTree, "name", "qt-test"),
 							resource.TestCheckResourceAttr(testQueueTree, "parent", "global"),
 							resource.TestCheckResourceAttr(testQueueTree, "packet_mark.0", "pmark-test"),
-							resource.TestCheckResourceAttr(testQueueTree, "max_limit", "10000000"),
 						),
+					},
+					// The state gets the number of the router from the next refresh.
+					{
+						Config: testAccQueueTreeConfig(),
+						Check:  resource.TestCheckResourceAttr(testQueueTree, "max_limit", "10000000"),
 					},
 				},
 			})

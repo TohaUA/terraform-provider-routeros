@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 // All metadata fields must be present in each resource schema, and the field type must be string.
@@ -74,6 +74,13 @@ func PropResourcePath(p string) *schema.Schema {
 			return true
 		},
 	}
+}
+
+// computedWhen returns a copy of a read-only property that the router changes together with one of the attributes.
+func computedWhen(s *schema.Schema, attributes ...string) *schema.Schema {
+	c := *s
+	c.ComputedWhen = attributes
+	return &c
 }
 
 // PropId Resource ID property.
@@ -625,8 +632,8 @@ var (
 
 	// ValidationSecretLenBetween returns a SchemaValidateFunc which tests if the provided value is a string
 	// whose length is between minLen and maxLen (inclusive). Unlike validation.StringLenBetween, the error
-	// reports only the length and never the value, so it is safe to use on Sensitive fields: the SDK copies
-	// the validator's error text into the diagnostic shown by `terraform plan`.
+	// reports only the length and never the value, so it is safe to use on Sensitive fields: the validator's
+	// error text goes into the diagnostic shown by `terraform plan`.
 	ValidationSecretLenBetween = func(minLen, maxLen int) schema.SchemaValidateFunc {
 		return func(i interface{}, k string) (warnings []string, errors []error) {
 			v, ok := i.(string)

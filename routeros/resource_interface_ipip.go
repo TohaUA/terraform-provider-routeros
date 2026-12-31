@@ -1,8 +1,8 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // ResourceInterfaceIPIP https://manual.mikrotik.com/docs/virtual-private-networks/ipip/
@@ -11,7 +11,7 @@ func ResourceInterfaceIPIP() *schema.Resource {
 		MetaResourcePath: PropResourcePath("/interface/ipip"),
 		MetaId:           PropId(Id),
 
-		KeyActualMtu:     PropActualMtuRo,
+		KeyActualMtu:     computedWhen(PropActualMtuRo, KeyMtu),
 		KeyAllowFastPath: PropAllowFastPathRw,
 		KeyClampTcpMss:   PropClampTcpMssRw,
 		KeyComment:       PropCommentRw,

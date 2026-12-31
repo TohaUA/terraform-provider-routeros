@@ -26,8 +26,12 @@ func TestAccInterface6to4Test_basic(t *testing.T) {
 						Check: resource.ComposeTestCheckFunc(
 							testResourcePrimaryInstanceId(testInterface6to4),
 							resource.TestCheckResourceAttr(testInterface6to4, "name", "6to4-tunnel1"),
-							resource.TestCheckResourceAttr(testInterface6to4, "keepalive", "10s,10"),
 						),
+					},
+					// The router prints the interval with its unit, and the next refresh stores that.
+					{
+						Config: testAccInterface6to4Config(),
+						Check:  resource.TestCheckResourceAttr(testInterface6to4, "keepalive", "10s,10"),
 					},
 				},
 			})

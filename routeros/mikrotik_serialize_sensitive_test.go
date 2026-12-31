@@ -5,8 +5,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // No resource may write back an unchanged sensitive value that configuration does not declare. State cannot
@@ -42,11 +41,11 @@ func TestSensitiveValuesAreNotSentUnlessDeclared(t *testing.T) {
 				}()
 
 				vals := map[string]cty.Value{}
-				for attr, attrType := range res.CoreConfigSchema().ImpliedType().AttributeTypes() {
+				for attr, attrType := range res.ImpliedType().AttributeTypes() {
 					vals[attr] = cty.NullVal(attrType)
 				}
 
-				d := res.Data(&terraform.InstanceState{
+				d := flatData(res, &InstanceState{
 					ID:         "*1",
 					Attributes: map[string]string{"id": "*1", field: mask},
 					RawConfig:  cty.ObjectVal(vals),
@@ -100,7 +99,7 @@ func TestNestedListSensitiveValueNotSentUnlessDeclared(t *testing.T) {
 
 	serialize := func(configSecret cty.Value, stateSecret string) MikrotikItem {
 		vals := map[string]cty.Value{}
-		for attr, attrType := range res.CoreConfigSchema().ImpliedType().AttributeTypes() {
+		for attr, attrType := range res.ImpliedType().AttributeTypes() {
 			vals[attr] = cty.NullVal(attrType)
 		}
 		vals["block"] = cty.ListVal([]cty.Value{cty.ObjectVal(map[string]cty.Value{
@@ -108,7 +107,7 @@ func TestNestedListSensitiveValueNotSentUnlessDeclared(t *testing.T) {
 			"secret": configSecret,
 		})})
 
-		d := res.Data(&terraform.InstanceState{
+		d := flatData(res, &InstanceState{
 			ID: "*1",
 			Attributes: map[string]string{
 				"id":             "*1",

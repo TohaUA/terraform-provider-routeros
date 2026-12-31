@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 	"gopkg.in/yaml.v3"
 )
 
@@ -38,7 +38,8 @@ func ResourceApp() *schema.Resource {
 		},
 		"name": {
 			Type: schema.TypeString, Optional: true, Computed: true, ForceNew: true, ExactlyOneOf: source, ValidateFunc: validation.StringIsNotWhiteSpace,
-			Description: "Name of an existing catalog App to adopt. Terraform enables, disables and configures the App, but never creates or removes its entry. For a custom App the name comes from `yaml`, and this attribute is read-only.",
+			ComputedWhen: []string{"yaml"},
+			Description:  "Name of an existing catalog App to adopt. Terraform enables, disables and configures the App, but never creates or removes its entry. For a custom App the name comes from `yaml`, and this attribute is read-only.",
 		},
 		"cleanup_on_destroy": {
 			Type: schema.TypeBool, Optional: true,
@@ -67,6 +68,21 @@ func ResourceApp() *schema.Resource {
 	}
 	for _, name := range []string{"running", "custom", "from_app_store"} {
 		s[name] = api725Property(api725Field{Wire: SnakeToKebab(name), Kind: "bool", ReadOnly: true})
+	}
+	// Any setting can change what the router reports, and an update waits until a deployed App runs.
+	var settings []string
+	for name, field := range s {
+		if field.Optional && !slices.Contains([]string{MetaResourcePath, MetaId, "name", "cleanup_on_destroy", "wait_for_running"}, name) {
+			settings = append(settings, name)
+		}
+	}
+	for name, field := range s {
+		if field.Computed && !field.Optional && !slices.Contains([]string{"adopted", "app_store_url", "custom", "from_app_store"}, name) {
+			field.ComputedWhen = settings
+			if slices.Contains([]string{"category", "default_network", "description", "project_page"}, name) {
+				field.ComputedWhen = []string{"yaml"} // they come from the composition
+			}
+		}
 	}
 
 	// /app/add and /app/set accept none of these; name is still read back.
@@ -106,6 +122,19 @@ func ResourceApp() *schema.Resource {
 			diags = append(diags, diag.Diagnostic{Severity: diag.Warning, Summary: err.Error()})
 		}
 		return diags
+	}
+	// asConfigured leaves the settings that only the router has set out of a request. The router refuses some of its own values,
+	// such as those of firewall-redirects.
+	asConfigured := func(d *schema.ResourceData) map[string]*schema.Schema {
+		configured := maps.Clone(request)
+		for name, field := range request {
+			if field.Optional && field.Default == nil && rawConfigAttr(d.GetRawConfig(), name).IsNull() {
+				readOnly := *field
+				readOnly.Optional, readOnly.Computed = false, true
+				configured[name] = &readOnly
+			}
+		}
+		return configured
 	}
 	// settle reads the App after a write, which can also rename a custom App.
 	settle := func(ctx context.Context, d *schema.ResourceData, m interface{}, wait bool) diag.Diagnostics {
@@ -190,8 +219,15 @@ func ResourceApp() *schema.Resource {
 		}
 		d.SetId(row.GetID(Id))
 		wait := waitsForApp(d)
-		if ds := ResourceUpdate(ctx, request, d, m); ds.HasError() {
+		// RouterOS disables an App when its composition changes, also with disabled=no in the same command.
+		enable := d.HasChange("yaml") && !d.Get("disabled").(bool)
+		if ds := ResourceUpdate(ctx, asConfigured(d), d, m); ds.HasError() {
 			return ds
+		}
+		if enable {
+			if err := enableApp(ctx, d, m.(Client)); err != nil {
+				return diag.Errorf("the App has its new composition, but it could not be enabled again: %s", err)
+			}
 		}
 		return settle(ctx, d, m, wait)
 	}
@@ -372,20 +408,43 @@ func waitForApp(ctx context.Context, d *schema.ResourceData, c Client, goal stri
 	}
 }
 
-// cleanupApp runs /app/cleanup and waits for the state that the manual gives for
-// a cleaned App: disabled, with empty sizes. The sizes matter for an App that
-// was disabled before, because its flags do not change. Until then the entry
-// must stay, as nothing else leads to the data.
+// enableApp enables an App after a change of its composition. RouterOS stops a running App first, and refuses disabled=no until
+// it has disabled the App itself. An App that is still enabled after some reads was not stopped.
+func enableApp(ctx context.Context, d *schema.ResourceData, c Client) error {
+	reads := 0
+	row, err := waitForApp(ctx, d, c, "stop for its new composition", func(row MikrotikItem) bool {
+		reads++
+		return BoolFromMikrotikJSON(row["disabled"]) || reads > 5 && row["status"] != "stopping"
+	})
+	if err != nil || !BoolFromMikrotikJSON(row["disabled"]) {
+		return err
+	}
+	_, err = UpdateItem(&ItemId{Id, d.Id()}, "/app", MikrotikItem{"disabled": "no"}, c)
+	return err
+}
+
+// cleanupApp runs /app/cleanup and waits for its end. RouterOS 7.25.3 and 7.26rc4 show the status `stopping`, then `cleanup`,
+// and then none. The next list of files had no data of the App. The flags are not enough: a disabled App has the same ones,
+// but still has its containers. The sizes say nothing, as they keep their last value. Until the end the entry must stay, as
+// nothing else leads to the data. If an App has no containers before, a cleanup that the router accepts but ignores looks
+// like a finished one.
 func cleanupApp(ctx context.Context, d *schema.ResourceData, c Client) error {
 	var rows []MikrotikItem
 	if err := c.SendRequest(crudExecute, &URL{Path: "/app/cleanup"}, MikrotikItem{"numbers": d.Id()}, &rows); err != nil {
 		return err
 	}
-	empty := func(size string) bool { return size == "" || size == "0" }
 	_, err := waitForApp(ctx, d, c, "finish /app/cleanup", func(row MikrotikItem) bool {
-		return BoolFromMikrotikJSON(row["disabled"]) && !BoolFromMikrotikJSON(row["running"]) && empty(row["app-size"]) && empty(row["data-size"])
+		return BoolFromMikrotikJSON(row["disabled"]) && !BoolFromMikrotikJSON(row["running"]) && row["status"] == "" && !hasAppContainers(row)
 	})
 	return err
+}
+
+// hasAppContainers reads the list of `service:container:image`, where the container is `none` if the service has none.
+func hasAppContainers(row MikrotikItem) bool {
+	return slices.ContainsFunc(strings.Split(row["container-command-lines"], ","), func(service string) bool {
+		fields := strings.SplitN(service, ":", 3)
+		return len(fields) == 3 && fields[1] != "none"
+	})
 }
 
 // appSourceCustomizeDiff keeps an existing resource on the kind of App it has.
@@ -456,6 +515,12 @@ func ResourceAppSettings() *schema.Resource {
 	}
 	for _, name := range []string{"assumed_router_ip", "assumed_lan_bridge", "assumed_media_path", "assumed_download_path", "certificate_status", "certificate"} {
 		s[name] = api725Property(api725Field{Wire: SnakeToKebab(name), Kind: "string", ReadOnly: true})
+	}
+	for name, settings := range map[string][]string{
+		"assumed_router_ip": {"router_ip"}, "assumed_lan_bridge": {"lan_bridge"},
+		"assumed_media_path": {"disk", "media_path"}, "assumed_download_path": {"disk", "download_path", "media_path"},
+	} {
+		s[name].ComputedWhen = settings
 	}
 	return &schema.Resource{
 		Description: "Manage global App storage, networking, and registry settings on RouterOS 7.25.1 or later with the container package. Does not run the interactive setup wizard or format disks. Destroy leaves settings on the router. Import with any non-empty ID.",

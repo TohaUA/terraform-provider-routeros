@@ -1,7 +1,7 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 /*
@@ -49,7 +49,7 @@ func ResourceRoutingBgpInstance() *schema.Resource {
 			Optional:    true,
 			Description: "Whether to ignore the `AS_PATH` attribute in the BGP route selection algorithm. Works on input.",
 		},
-		KeyInactive: PropInactiveRo,
+		KeyInactive: computedWhen(PropInactiveRo, KeyDisabled),
 		KeyName:     PropName("Instance name."),
 		"router_id": {
 			Type:     schema.TypeString,

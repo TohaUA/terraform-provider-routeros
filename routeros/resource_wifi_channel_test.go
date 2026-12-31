@@ -3,7 +3,7 @@ package routeros
 import (
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // Band and width values documented for /interface/wifi/channel and

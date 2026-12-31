@@ -1,7 +1,7 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // ResourceDhcpRelay https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-relay/
@@ -36,7 +36,7 @@ func ResourceDhcpRelay() *schema.Resource {
 			Required:    true,
 			Description: "Interface name the DHCP relay will be working on.",
 		},
-		KeyInvalid: PropInvalidRo,
+		KeyInvalid: computedWhen(PropInvalidRo, KeyInterface, KeyDisabled),
 		"local_address": {
 			Type:     schema.TypeString,
 			Optional: true,

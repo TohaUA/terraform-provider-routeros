@@ -220,7 +220,7 @@ func TestActionWifiRadioProvisionValidates(t *testing.T) {
 	}
 
 	testClearProviderEnv(t)
-	s := &testActionServer{ProviderServer: testMuxServer(t, NewProvider()), t: t}
+	s := &testActionServer{ProviderServer: NewServer(NewProvider()), t: t}
 	for name, values := range map[string]map[string]any{
 		"unknown addresses":       {"radio_macs": tftypes.UnknownValue},
 		"unknown address":         {"radio_macs": testStringSet(tftypes.UnknownValue)},

@@ -1,9 +1,14 @@
 package routeros
 
-import "github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+import "github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 
 // ResourceWifiNetwork manages /interface/wifi/network on RouterOS 7.25.1+.
 // https://manual.mikrotik.com/docs/7.25/cli-reference/interface/wifi/network/
 func ResourceWifiNetwork() *schema.Resource {
-	return newAPI725Resource("/interface/wifi/network", "list")
+	r := newAPI725Resource("/interface/wifi/network", "list")
+	r.Schema["datapath_batman_adv"] = batmanAdv()
+	r.Schema[MetaSetUnsetFields] = PropSetUnsetFields("datapath_batman_adv")
+	addTransforms(r.Schema, "datapath_batman_adv:datapath.batman-adv")
+	r.CustomizeDiff = require726CustomizeDiff("datapath_batman_adv")
+	return unsetWifiInputs(r)
 }

@@ -7,9 +7,9 @@ import (
 
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/go-uuid"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 /*
@@ -628,13 +628,13 @@ func ResourceSystemCertificate() *schema.Resource {
 			Path: resSchema[MetaResourcePath].Default.(string),
 		}
 		var method crudMethod = crudRemove
-		if _, ok := d.State().Attributes["ca"]; ok {
+		if d.InState("ca") {
 			// Not Root CA.
 			method = crudRevoke
 		}
 
 		if m.(Client).GetTransport() == TransportREST {
-			if _, ok := d.State().Attributes["ca"]; ok {
+			if d.InState("ca") {
 				// Not Root CA.
 				resUrl.Path += "/issued-revoke"
 			} else {

@@ -14,25 +14,21 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
-	"github.com/hashicorp/terraform-plugin-mux/tf5to6server"
-	sdkdiag "github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+
+	routerdiag "github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/fwadapter"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
-// routerListResource lists the objects of any SDKv2 resource in listedResources for `terraform query`.
+// routerListResource lists the objects of any resource in listedResources for `terraform query`.
 type routerListResource struct {
 	listedResource
 	resource  *schema.Resource
 	getClient frameworkClientFunc
 }
 
-var (
-	_ list.ListResourceWithConfigure = (*routerListResource)(nil)
-	// Not the raw V5 schemas: a provider that serves protocol 6 never asks for them.
-	_ list.ListResourceWithRawV6Schemas = (*routerListResource)(nil)
-)
+var _ list.ListResourceWithConfigure = (*routerListResource)(nil)
 
 // unlistedFlags mark the objects that RouterOS makes itself, not the user.
 var unlistedFlags = []string{KeyDynamic, "builtin"}
@@ -53,27 +49,6 @@ func (l *routerListResource) Configure(_ context.Context, req resource.Configure
 		return
 	}
 	l.getClient = getClient
-}
-
-// RawV6Schemas returns the schemas the mux serves for the resource. They come from a provider with this resource only,
-// converted in the same way. Without them, the Framework itself reports an error.
-func (l *routerListResource) RawV6Schemas(ctx context.Context, _ list.RawV6SchemaRequest, resp *list.RawV6SchemaResponse) {
-	provider := &schema.Provider{ResourcesMap: map[string]*schema.Resource{l.typeName: l.resource}}
-	server, err := tf5to6server.UpgradeServer(ctx, provider.GRPCProvider)
-	if err != nil {
-		return
-	}
-	schemas, err := server.GetProviderSchema(ctx, &tfprotov6.GetProviderSchemaRequest{})
-	if err != nil {
-		return
-	}
-	identities, err := server.GetResourceIdentitySchemas(ctx, &tfprotov6.GetResourceIdentitySchemasRequest{})
-	if err != nil {
-		return
-	}
-
-	resp.ProtoV6Schema = schemas.ResourceSchemas[l.typeName]
-	resp.ProtoV6IdentitySchema = identities.IdentitySchemas[l.typeName]
 }
 
 func (l *routerListResource) ListResourceConfigSchema(_ context.Context, _ list.ListResourceSchemaRequest, resp *list.ListResourceSchemaResponse) {
@@ -115,7 +90,7 @@ func (l *routerListResource) List(ctx context.Context, req list.ListRequest, str
 
 	if l.singleton {
 		stream.Results = func(push func(list.ListResult) bool) {
-			d := l.resource.Data(nil)
+			d := l.resource.NewData(schema.Values{})
 			diags := l.resource.ReadContext(ctx, d, client)
 			push(l.result(ctx, req, d, diags, func(name string) string {
 				value, _ := d.Get(KebabToSnake(name)).(string)
@@ -165,14 +140,14 @@ func (l *routerListResource) List(ctx context.Context, req list.ListRequest, str
 				continue
 			}
 
-			d := l.resource.Data(nil)
+			d := l.resource.NewData(schema.Values{})
 			d.SetId(item.GetID(Id))
-			var diags sdkdiag.Diagnostics
+			var diags routerdiag.Diagnostics
 			if req.IncludeResource {
 				diags = MikrotikResourceDataToTerraform(item, l.resource.Schema, d)
 			}
 			if err := l.setIdentity(d, menu); err != nil {
-				diags = append(diags, sdkdiag.FromErr(err)...)
+				diags = append(diags, routerdiag.FromErr(err)...)
 			}
 			if !push(l.result(ctx, req, d, diags, func(name string) string { return item[name] })) {
 				return
@@ -199,7 +174,7 @@ func isUnlisted(item MikrotikItem, conditions map[string]any) bool {
 }
 
 // result converts one object. property returns the value of a RouterOS property for the display name.
-func (l *routerListResource) result(ctx context.Context, req list.ListRequest, d *schema.ResourceData, diags sdkdiag.Diagnostics, property func(name string) string) list.ListResult {
+func (l *routerListResource) result(ctx context.Context, req list.ListRequest, d *schema.ResourceData, diags routerdiag.Diagnostics, property func(name string) string) list.ListResult {
 	result := req.NewListResult(ctx)
 
 	var names []string
@@ -212,7 +187,7 @@ func (l *routerListResource) result(ctx context.Context, req list.ListRequest, d
 
 	for _, item := range diags {
 		detail := strings.TrimSpace(item.Detail + "\n\nFound in: " + l.typeName + " " + result.DisplayName)
-		if item.Severity == sdkdiag.Error {
+		if item.Severity == routerdiag.Error {
 			result.Diagnostics.AddError(item.Summary, detail)
 		} else {
 			result.Diagnostics.AddWarning(item.Summary, detail)
@@ -222,26 +197,20 @@ func (l *routerListResource) result(ctx context.Context, req list.ListRequest, d
 		return result
 	}
 
-	identity, err := d.TfTypeIdentityState()
-	if err != nil {
-		result.Diagnostics.AddError("Failed to convert the identity of "+result.DisplayName, err.Error())
-		return result
-	}
-	result.Identity.Raw = *identity
+	object := l.resource.State(d)
+	result.Identity.Raw = fwadapter.IdentityValue(object.Identity)
 	if !req.IncludeResource {
 		return result
 	}
 
-	state, err := d.TfTypeResourceState()
+	state, err := fwadapter.StateValue(object.State, req.ResourceSchema.Type().TerraformType(ctx))
 	if err != nil {
 		result.Diagnostics.AddError("Failed to convert "+result.DisplayName, err.Error())
 		return result
 	}
 	// `terraform query -json` prints the values as they are, also the sensitive ones.
-	result.Resource.Raw, err = tftypes.Transform(*state, func(path *tftypes.AttributePath, value tftypes.Value) (tftypes.Value, error) {
-		// The path of a block or of a list element is an error here. Only an attribute can be a secret.
-		attribute, err := req.ResourceSchema.AttributeAtTerraformPath(ctx, path)
-		if err == nil && (attribute.IsSensitive() || attribute.IsWriteOnly()) {
+	result.Resource.Raw, err = tftypes.Transform(state, func(path *tftypes.AttributePath, value tftypes.Value) (tftypes.Value, error) {
+		if isSecret(l.resource, path) {
 			return tftypes.NewValue(value.Type(), nil), nil
 		}
 
@@ -252,6 +221,26 @@ func (l *routerListResource) result(ctx context.Context, req list.ListRequest, d
 	}
 
 	return result
+}
+
+// isSecret looks at the declaration. In the schema of the Framework, a Computed block is one attribute, and what is in it has no flags.
+func isSecret(r *schema.Resource, path *tftypes.AttributePath) bool {
+	for _, step := range path.Steps() {
+		name, ok := step.(tftypes.AttributeName)
+		if !ok {
+			continue
+		}
+		if r == nil || r.Schema[string(name)] == nil {
+			return false
+		}
+		s := r.Schema[string(name)]
+		if s.Sensitive || s.WriteOnly {
+			return true
+		}
+		r, _ = s.Elem.(*schema.Resource)
+	}
+
+	return false
 }
 
 // filterValidator refuses what would silently list too much or nothing: a condition without a value, and a name that the

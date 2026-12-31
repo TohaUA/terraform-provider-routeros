@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
@@ -36,13 +35,13 @@ func TestWireguardPeerPublicKeyWhitespacePlanning(t *testing.T) {
 			if err := d.Set("allowed_address", []interface{}{"192.0.2.1/32"}); err != nil {
 				t.Fatal(err)
 			}
-			state := d.State()
+			state := stateOf(d)
 			values["public_key"] = cty.StringVal(tc.key)
-			config := terraform.NewResourceConfigRaw(map[string]interface{}{
+			config := NewResourceConfigRaw(map[string]interface{}{
 				"interface": "wg1", "allowed_address": []interface{}{"192.0.2.1/32"}, "public_key": tc.key,
 			})
 			config.CtyValue = resourceDataWithRawConfig(r, "*1", values).GetRawConfig()
-			diff, err := r.Diff(context.Background(), state, config, nil)
+			diff, err := flat(r).Diff(context.Background(), state, config, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -81,8 +80,11 @@ resource "routeros_interface_wireguard_peer" "whitespace" {
 				PreCheck: func() { testSetTransportEnv(t, transport) }, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				CheckDestroy: testCheckResourceDestroy("/interface/wireguard/peers", "routeros_interface_wireguard_peer"),
 				Steps: []resource.TestStep{
+					// The state has the key as it is configured until the next refresh.
+					{Config: config(" \t" + wireguard7252Key + "\n")},
 					{Config: config(" \t" + wireguard7252Key + "\n"), Check: resource.TestCheckResourceAttr(address, "public_key", wireguard7252Key)},
 					{Config: config(" \t" + wireguard7252Key + "\n"), PlanOnly: true, ExpectNonEmptyPlan: false},
+					{Config: config(" " + next + " ")},
 					{Config: config(" " + next + " "), Check: resource.TestCheckResourceAttr(address, "public_key", next)},
 					{Config: config(next), PlanOnly: true, ExpectNonEmptyPlan: false},
 					{ResourceName: address, ImportState: true, ImportStateVerify: true},

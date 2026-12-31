@@ -30,6 +30,8 @@ resource "routeros_wifi_configuration" "test" {
 						resource.TestCheckResourceAttr("routeros_wifi_configuration.test", "mode", "station-pseudobridge"),
 						resource.TestCheckResourceAttr("routeros_wifi_configuration.test", "hw_protection_mode", "rts-cts"),
 					)},
+					{Config: config("1.2345")},
+					// The form of the router is in the state after the next read.
 					{Config: config("1.2345"), Check: resource.TestCheckResourceAttr("routeros_wifi_configuration.test", "distance", "1.234")},
 					{Config: config("1.2345000"), PlanOnly: true, ExpectNonEmptyPlan: false},
 					{ResourceName: "routeros_wifi_configuration.test", ImportState: true, ImportStateVerify: true},

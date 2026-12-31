@@ -3,7 +3,7 @@ package routeros
 // Script generated from sampled device MikroTik 7.10 (stable) on CHR QEMU-x86_64
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 func DatasourceSystemResource() *schema.Resource {

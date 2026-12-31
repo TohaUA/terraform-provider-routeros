@@ -1,9 +1,11 @@
 package routeros
 
 import (
+	"context"
 	"strings"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/customdiff"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 /*
@@ -32,9 +34,10 @@ func ResourceIPv6Address() *schema.Resource {
 		MetaId:           PropId(Id),
 
 		"address": {
-			Type:     schema.TypeString,
-			Optional: true,
-			Computed: true,
+			Type:         schema.TypeString,
+			Optional:     true,
+			Computed:     true,
+			ComputedWhen: []string{"from_pool"}, // and see CustomizeDiff
 			Description: "IPv6 address. Using the eui_64 and from_pool options can transform the original address! " +
 				"[See docs](https://manual.mikrotik.com/docs/cli-reference/ipv6/address/)",
 			AtLeastOneOf: []string{"address", "from_pool"},
@@ -99,9 +102,10 @@ func ResourceIPv6Address() *schema.Resource {
 				"with prefix length 64.",
 		},
 		"actual_interface": { // RO
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "Name of the actual interface the logical one is bound to.",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{KeyInterface},
+			Description:  "Name of the actual interface the logical one is bound to.",
 		},
 		"auto_link_local": {
 			Type:     schema.TypeBool,
@@ -131,16 +135,18 @@ func ResourceIPv6Address() *schema.Resource {
 			AtLeastOneOf: []string{"address", "from_pool"},
 		},
 		"global": { // RO
-			Type:        schema.TypeBool,
-			Computed:    true,
-			Description: "Whether address is global.",
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{"address", "from_pool"},
+			Description:  "Whether address is global.",
 		},
 		KeyInterface: PropInterfaceRw,
-		KeyInvalid:   PropInvalidRo,
+		KeyInvalid:   computedWhen(PropInvalidRo, KeyInterface, KeyDisabled),
 		"link_local": { //RO
-			Type:        schema.TypeBool,
-			Computed:    true,
-			Description: "Whether address is link local.",
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{"address", "from_pool"},
+			Description:  "Whether address is link local.",
 		},
 		"no_dad": {
 			Type:     schema.TypeBool,
@@ -149,11 +155,12 @@ func ResourceIPv6Address() *schema.Resource {
 				"not be performed.",
 		},
 		"slave": {
-			Type:        schema.TypeBool,
-			Computed:    true,
-			Description: "Whether address belongs to an interface which is a slave port to some other master interface",
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{KeyInterface},
+			Description:  "Whether address belongs to an interface which is a slave port to some other master interface",
 		},
-		KeyVrf: PropVrfRo,
+		KeyVrf: computedWhen(PropVrfRo, KeyInterface),
 	}
 	return &schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
@@ -163,6 +170,16 @@ func ResourceIPv6Address() *schema.Resource {
 		Importer: &schema.ResourceImporter{
 			StateContext: ImportStateCustomContext(resSchema),
 		},
+
+		// With EUI-64 the address has the MAC address of the interface, so it can change when EUI-64 is turned on and when the
+		// interface changes. This is no ComputedWhen, because other resources refer to the address, and the router keeps it on a
+		// move without EUI-64 and when EUI-64 is turned off. A configured prefix keeps the old address in the state until the next
+		// refresh: Terraform accepts no unknown value for it.
+		CustomizeDiff: customdiff.ComputedIf("address", func(_ context.Context, d *schema.ResourceDiff, _ interface{}) bool {
+			changes := func(key string) bool { return d.HasChange(key) || !d.NewValueKnown(key) }
+			return d.Id() != "" && (changes(KeyInterface) || changes("eui_64")) &&
+				(d.Get("eui_64").(bool) || !d.NewValueKnown("eui_64")) && d.GetRawConfig().GetAttr("address").IsNull()
+		}),
 
 		Schema: resSchema,
 	}

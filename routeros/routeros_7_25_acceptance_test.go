@@ -90,7 +90,7 @@ func TestAccRouterOS725Fields(t *testing.T) {
 							Config: providerConfig + fmt.Sprintf("\nresource %q \"test_725\" {\n%s\n}\n", tc.resourceType, tc.base),
 							Check: resource.ComposeTestCheckFunc(
 								testResourcePrimaryInstanceId(address),
-								resource.TestCheckResourceAttr(address, tc.field, tc.unsetWant),
+								testCheckRemoved(address, tc.field, tc.unsetWant),
 							),
 						})
 					}

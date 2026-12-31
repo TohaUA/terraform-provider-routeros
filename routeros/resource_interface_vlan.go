@@ -1,8 +1,8 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 // ResourceInterfaceVlan https://manual.mikrotik.com/docs/bridging-and-switching/vlan/
@@ -24,12 +24,12 @@ func ResourceInterfaceVlan() *schema.Resource {
 		KeyComment:                 PropCommentRw,
 		KeyDisabled:                PropDisabledRw,
 		KeyInterface:               PropInterfaceRw,
-		KeyL2Mtu:                   PropL2MtuRo,
+		KeyL2Mtu:                   computedWhen(PropL2MtuRo, KeyInterface, KeyMtu),
 		KeyLoopProtect:             PropLoopProtectRw,
 		KeyLoopProtectDisableTime:  PropLoopProtectDisableTimeRw,
 		KeyLoopProtectSendInterval: PropLoopProtectSendIntervalRw,
 		KeyLoopProtectStatus:       PropLoopProtectStatusRo,
-		KeyMacAddress:              PropMacAddressRo,
+		KeyMacAddress:              computedWhen(PropMacAddressRo, KeyInterface, "forced_mac_address"),
 		KeyMtu:                     PropMtuRw(),
 		"mvrp": {
 			Type:     schema.TypeBool,

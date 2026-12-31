@@ -6,9 +6,9 @@ import (
 	"net"
 	"strings"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 // ResourceInterfaceBridgeHost manages the static entries of /interface/bridge/host.
@@ -40,8 +40,9 @@ func ResourceInterfaceBridgeHost() *schema.Resource {
 			Description: "The bridge port through which traffic for this MAC address is forwarded.",
 		},
 		KeyInvalid: {
-			Type:     schema.TypeBool,
-			Computed: true,
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{"bridge", KeyDisabled, KeyInterface, "vid"},
 			Description: "Whether RouterOS considers the entry invalid, for example because its interface has been " +
 				"removed or is not a member of the VLAN in `vid`.",
 		},

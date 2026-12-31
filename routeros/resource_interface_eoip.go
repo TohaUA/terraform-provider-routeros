@@ -1,8 +1,8 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // https://manual.mikrotik.com/docs/virtual-private-networks/eoip/
@@ -11,7 +11,7 @@ func ResourceInterfaceEoip() *schema.Resource {
 		MetaResourcePath: PropResourcePath("/interface/eoip"),
 		MetaId:           PropId(Id),
 
-		KeyActualMtu:               PropActualMtuRo,
+		KeyActualMtu:               computedWhen(PropActualMtuRo, KeyMtu),
 		KeyArp:                     PropArpRw,
 		KeyArpTimeout:              PropArpTimeoutRw,
 		KeyAllowFastPath:           PropAllowFastPathRw,
@@ -27,7 +27,7 @@ func ResourceInterfaceEoip() *schema.Resource {
 		KeyLoopProtect:             PropLoopProtectRw,
 		KeyLoopProtectDisableTime:  PropLoopProtectDisableTimeRw,
 		KeyLoopProtectSendInterval: PropLoopProtectSendIntervalRw,
-		KeyLoopProtectStatus:       PropLoopProtectStatusRo,
+		KeyLoopProtectStatus:       computedWhen(PropLoopProtectStatusRo, KeyLoopProtect),
 		KeyMacAddress:              PropMacAddressRo,
 		KeyMtu:                     PropMtuRw(),
 		KeyName:                    PropNameForceNewRw,

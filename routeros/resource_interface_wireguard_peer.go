@@ -3,7 +3,7 @@ package routeros
 import (
 	"strings"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // ResourceInterfaceWireguardPeer https://manual.mikrotik.com/docs/cli-reference/interface/wireguard/peers/
@@ -72,14 +72,16 @@ func ResourceInterfaceWireguardPeer() *schema.Resource {
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"current_endpoint_address": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "The most recent source IP address of correctly authenticated packets from the peer.",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"endpoint_address", "endpoint_port"},
+			Description:  "The most recent source IP address of correctly authenticated packets from the peer.",
 		},
 		"current_endpoint_port": {
-			Type:        schema.TypeInt,
-			Computed:    true,
-			Description: "The most recent source IP port of correctly authenticated packets from the peer.",
+			Type:         schema.TypeInt,
+			Computed:     true,
+			ComputedWhen: []string{"endpoint_address", "endpoint_port"},
+			Description:  "The most recent source IP port of correctly authenticated packets from the peer.",
 		},
 		KeyComment:  PropCommentRw,
 		KeyDisabled: PropDisabledRw,

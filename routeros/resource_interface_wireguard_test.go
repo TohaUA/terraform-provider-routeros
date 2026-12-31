@@ -137,7 +137,7 @@ func newTestWireguardServer(t *testing.T, client Client) *testWireguardServer {
 
 	sdkProvider := NewProvider()
 	sdkProvider.SetMeta(client)
-	server := testMuxServer(t, sdkProvider)
+	server := NewServer(sdkProvider)
 
 	return &testWireguardServer{server, t, testProviderSchema(t, server).ResourceSchemas["routeros_interface_wireguard"]}
 }

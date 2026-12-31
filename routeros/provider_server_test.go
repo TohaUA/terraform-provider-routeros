@@ -15,8 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
-	"github.com/hashicorp/terraform-plugin-mux/tf5to6server"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 func testClearProviderEnv(t *testing.T) {
@@ -35,17 +34,6 @@ func testClearProviderEnv(t *testing.T) {
 	} {
 		t.Setenv(env, "")
 	}
-}
-
-func testMuxServer(t *testing.T, sdkProvider *schema.Provider) tfprotov6.ProviderServer {
-	t.Helper()
-
-	server, err := NewMuxServer(context.Background(), sdkProvider)
-	if err != nil {
-		t.Fatalf("NewMuxServer() failed: %v", err)
-	}
-
-	return server
 }
 
 func testProviderSchema(t *testing.T, server tfprotov6.ProviderServer) *tfprotov6.GetProviderSchemaResponse {
@@ -123,9 +111,9 @@ func testRESTRouter(t *testing.T) (string, *atomic.Int32) {
 	return server.URL, &requests
 }
 
-// The SDK exports a Required attribute as Optional while its DefaultFunc returns a value, so the schema the Framework
-// provider has to match depends on the environment. No real attribute is Required, so the test adds one.
-func TestMuxServerProviderSchema(t *testing.T) {
+// A Required attribute is served as Optional while its DefaultFunc returns a value, as SDKv2 did, so the schema depends on the
+// environment. No real attribute is Required, so the test adds one.
+func TestServerProviderSchema(t *testing.T) {
 	for _, tc := range []struct {
 		name                            string
 		hosturl, username, testRequired string
@@ -142,13 +130,13 @@ func TestMuxServerProviderSchema(t *testing.T) {
 			t.Setenv("ROS_USERNAME", tc.username)
 			t.Setenv("ROS_TEST_REQUIRED", tc.testRequired)
 
-			sdkProvider := NewProvider()
-			sdkProvider.Schema["test_required"] = &schema.Schema{
+			p := NewProvider()
+			p.Schema["test_required"] = &schema.Schema{
 				Type:        schema.TypeString,
 				Required:    true,
 				DefaultFunc: schema.EnvDefaultFunc("ROS_TEST_REQUIRED", nil),
 			}
-			resp := testProviderSchema(t, testMuxServer(t, sdkProvider))
+			resp := testProviderSchema(t, NewServer(p))
 
 			required := map[string]bool{"test_required": tc.testRequired == ""}
 			var names []string
@@ -164,31 +152,56 @@ func TestMuxServerProviderSchema(t *testing.T) {
 			}
 
 			slices.Sort(names)
-			if want := slices.Sorted(maps.Keys(sdkProvider.Schema)); !slices.Equal(names, want) {
+			if want := slices.Sorted(maps.Keys(p.Schema)); !slices.Equal(names, want) {
 				t.Errorf("provider attributes = %v, want %v", names, want)
 			}
 		})
 	}
 }
 
-func TestMuxServerServesSDKResources(t *testing.T) {
+func TestServerServesEveryResource(t *testing.T) {
 	testClearProviderEnv(t)
 
-	sdkProvider := NewProvider()
-	resp := testProviderSchema(t, testMuxServer(t, sdkProvider))
+	p := NewProvider()
+	resp := testProviderSchema(t, NewServer(p))
 
-	if got, want := slices.Sorted(maps.Keys(resp.ResourceSchemas)), slices.Sorted(maps.Keys(sdkProvider.ResourcesMap)); !slices.Equal(got, want) {
-		t.Errorf("resources differ from the SDKv2 provider: got %d, want %d", len(got), len(want))
+	if got, want := slices.Sorted(maps.Keys(resp.ResourceSchemas)), slices.Sorted(maps.Keys(p.ResourcesMap)); !slices.Equal(got, want) {
+		t.Errorf("resources differ from the declared ones: got %d, want %d", len(got), len(want))
 	}
-	if got, want := slices.Sorted(maps.Keys(resp.DataSourceSchemas)), slices.Sorted(maps.Keys(sdkProvider.DataSourcesMap)); !slices.Equal(got, want) {
-		t.Errorf("data sources differ from the SDKv2 provider: got %d, want %d", len(got), len(want))
+	if got, want := slices.Sorted(maps.Keys(resp.DataSourceSchemas)), slices.Sorted(maps.Keys(p.DataSourcesMap)); !slices.Equal(got, want) {
+		t.Errorf("data sources differ from the declared ones: got %d, want %d", len(got), len(want))
 	}
 }
 
-func TestMuxServerServesFrameworkTypes(t *testing.T) {
+// Terraform decides by these whether it asks for the plan of a destroy and for a generated configuration, and whether it accepts
+// a provider_meta block. They are what the releases with SDKv2 announced.
+func TestServerAnnouncesTheReleasedCapabilities(t *testing.T) {
+	testClearProviderEnv(t)
+	server := NewServer(NewProvider())
+	want := tfprotov6.ServerCapabilities{
+		GetProviderSchemaOptional: true, PlanDestroy: true, MoveResourceState: true, GenerateResourceConfig: true,
+	}
+
+	schemas := testProviderSchema(t, server)
+	if got := schemas.ServerCapabilities; got == nil || *got != want {
+		t.Errorf("GetProviderSchema() announces %+v, want %+v", got, want)
+	}
+	if schemas.ProviderMeta == nil || schemas.ProviderMeta.Block == nil {
+		t.Error("a provider_meta block is refused")
+	}
+	metadata, err := server.GetMetadata(context.Background(), &tfprotov6.GetMetadataRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := metadata.ServerCapabilities; got == nil || *got != want {
+		t.Errorf("GetMetadata() announces %+v, want %+v", got, want)
+	}
+}
+
+func TestServerServesFrameworkTypes(t *testing.T) {
 	testClearProviderEnv(t)
 
-	resp := testProviderSchema(t, testMuxServer(t, NewProvider()))
+	resp := testProviderSchema(t, NewServer(NewProvider()))
 
 	if got, want := slices.Sorted(maps.Keys(resp.Functions)), []string{"format_duration", "normalize_mac", "parse_duration"}; !slices.Equal(got, want) {
 		t.Errorf("functions = %v, want %v", got, want)
@@ -224,58 +237,10 @@ func TestMuxServerServesFrameworkTypes(t *testing.T) {
 	}
 }
 
-// An attribute only this SDKv2 instance has makes the mux report a schema difference if the Framework provider wraps
-// another instance, one that is never configured and has no client to share.
-func TestMuxServerSharesSDKProvider(t *testing.T) {
-	testClearProviderEnv(t)
-
-	sdkProvider := NewProvider()
-	sdkProvider.Schema["test_marker"] = &schema.Schema{Type: schema.TypeString, Optional: true}
-
-	testProviderSchema(t, testMuxServer(t, sdkProvider))
-}
-
-// The SDKv2 provider already rejects a fractional number. The Framework side must not add an error of its own.
-func TestMuxServerValidateFractionalNumberMatchesSDK(t *testing.T) {
-	testClearProviderEnv(t)
-
-	validate := func(server tfprotov6.ProviderServer) []*tfprotov6.Diagnostic {
-		value := testProviderConfigValue(t, testProviderSchema(t, server).Provider,
-			map[string]any{"hosturl": "https://router.local", "username": "admin", "rest_timeout": 10.5})
-		config, err := tfprotov6.NewDynamicValue(value.Type(), value)
-		if err != nil {
-			t.Fatalf("failed to encode the provider configuration: %v", err)
-		}
-
-		resp, err := server.ValidateProviderConfig(context.Background(), &tfprotov6.ValidateProviderConfigRequest{Config: &config})
-		if err != nil {
-			t.Fatalf("ValidateProviderConfig() failed: %v", err)
-		}
-
-		return resp.Diagnostics
-	}
-
-	sdkServer, err := tf5to6server.UpgradeServer(context.Background(), NewProvider().GRPCProvider)
-	if err != nil {
-		t.Fatalf("UpgradeServer() failed: %v", err)
-	}
-	want := validate(sdkServer)
-	if !testHasErrorDiagnostic(want) {
-		t.Fatalf("the SDKv2 provider accepted a fractional rest_timeout: %+v", want)
-	}
-
-	if got := validate(testMuxServer(t, NewProvider())); !reflect.DeepEqual(got, want) {
-		for _, d := range got {
-			t.Logf("%s: %s: %s", d.Severity, d.Summary, d.Detail)
-		}
-		t.Errorf("mux returned %d diagnostics, want the SDKv2 provider's %d", len(got), len(want))
-	}
-}
-
-func testFrameworkConfigure(t *testing.T, sdkProvider *schema.Provider, values map[string]any) provider.ConfigureResponse {
+func testFrameworkConfigure(t *testing.T, declared *schema.Provider, values map[string]any) provider.ConfigureResponse {
 	t.Helper()
 
-	p := newFrameworkProvider(sdkProvider)
+	p := newFrameworkProvider(declared)
 
 	var schemaResp provider.SchemaResponse
 	p.Schema(context.Background(), provider.SchemaRequest{}, &schemaResp)
@@ -283,7 +248,7 @@ func testFrameworkConfigure(t *testing.T, sdkProvider *schema.Provider, values m
 		t.Fatalf("Schema() returned an error: %v", schemaResp.Diagnostics)
 	}
 
-	raw := testProviderConfigValue(t, testProviderSchema(t, testMuxServer(t, sdkProvider)).Provider, values)
+	raw := testProviderConfigValue(t, testProviderSchema(t, NewServer(declared)).Provider, values)
 
 	var resp provider.ConfigureResponse
 	p.Configure(context.Background(), provider.ConfigureRequest{
@@ -300,12 +265,12 @@ func TestFrameworkConfigureUnknownValues(t *testing.T) {
 			url, requests := testRESTRouter(t)
 
 			// A client left from an earlier configuration must not be handed out either.
-			sdkProvider := NewProvider()
-			sdkProvider.SetMeta(&RestClient{})
+			p := NewProvider()
+			p.SetMeta(&RestClient{})
 
 			values := map[string]any{"hosturl": url, "username": "admin", "password": "secret"}
 			values[name] = tftypes.UnknownValue
-			resp := testFrameworkConfigure(t, sdkProvider, values)
+			resp := testFrameworkConfigure(t, p, values)
 
 			if len(resp.Diagnostics) != 0 {
 				t.Fatalf("Configure() returned diagnostics: %v", resp.Diagnostics)
@@ -325,53 +290,50 @@ func TestFrameworkConfigureUnknownValues(t *testing.T) {
 	}
 }
 
-func TestFrameworkConfigureSharesSDKClient(t *testing.T) {
+func TestFrameworkConfigureSharesTheClient(t *testing.T) {
 	testClearProviderEnv(t)
-
-	sdkProvider := NewProvider()
-	resp := testFrameworkConfigure(t, sdkProvider, map[string]any{"hosturl": "https://router.local", "username": "admin"})
-	if len(resp.Diagnostics) != 0 {
-		t.Fatalf("Configure() returned diagnostics: %v", resp.Diagnostics)
+	url, _ := testRESTRouter(t)
+	p := NewProvider()
+	resp := testFrameworkConfigure(t, p, map[string]any{"hosturl": url, "username": "admin"})
+	if resp.Diagnostics.HasError() {
+		t.Fatalf("Configure() returned an error: %v", resp.Diagnostics)
 	}
+
 	getClient := resp.ResourceData.(frameworkClientFunc)
-
-	if client, err := getClient(); err == nil || client != nil {
-		t.Errorf("got client %v, error %v before the SDKv2 provider was configured", client, err)
-	}
-
-	// The client is looked up when it is used, so the order in which the mux configures the providers does not matter.
-	want := &RestClient{}
-	sdkProvider.SetMeta(want)
-
 	client, err := getClient()
 	if err != nil {
 		t.Fatalf("failed to get the client: %v", err)
 	}
-	if client != Client(want) {
-		t.Errorf("got client %p, want the SDKv2 provider's %p", client, want)
+	if _, ok := client.(*RestClient); !ok || client != p.Meta() {
+		t.Errorf("got client %T, want the one that the resources get, %T", client, p.Meta())
+	}
+
+	p.SetMeta(nil)
+	if client, err := getClient(); err == nil || client != nil {
+		t.Errorf("got client %v, error %v from a provider that is not configured", client, err)
 	}
 }
 
-func TestMuxServerConfigureOpensOneConnection(t *testing.T) {
+func TestServerConfigureOpensOneConnection(t *testing.T) {
 	testClearProviderEnv(t)
 	url, requests := testRESTRouter(t)
 
-	sdkProvider := NewProvider()
-	diags := testConfigureServer(t, testMuxServer(t, sdkProvider), map[string]any{"hosturl": url, "username": "admin"})
+	p := NewProvider()
+	diags := testConfigureServer(t, NewServer(p), map[string]any{"hosturl": url, "username": "admin"})
 	if testHasErrorDiagnostic(diags) {
 		t.Fatalf("ConfigureProvider() returned an error: %v", diags)
 	}
 
-	if _, ok := sdkProvider.Meta().(*RestClient); !ok {
-		t.Errorf("the wrapped SDKv2 provider was not configured: Meta() is %T", sdkProvider.Meta())
+	if _, ok := p.Meta().(*RestClient); !ok {
+		t.Errorf("the provider was not configured: Meta() is %T", p.Meta())
 	}
 	if got := requests.Load(); got != 1 {
-		t.Errorf("configuration sent %d requests to the router, want only the SDKv2 version check", got)
+		t.Errorf("configuration sent %d requests to the router, want only the version check", got)
 	}
 }
 
-// With unknown values the SDKv2 provider refuses every use of the router. The mux has to report exactly what the SDKv2 provider reports on its own.
-func TestMuxServerConfigureUnknownValuesMatchesSDK(t *testing.T) {
+// With unknown values the provider refuses every use of the router, with the message of the releases with SDKv2.
+func TestServerConfigureUnknownValues(t *testing.T) {
 	for _, name := range connectionSettings {
 		t.Run(name, func(t *testing.T) {
 			testClearProviderEnv(t)
@@ -380,29 +342,23 @@ func TestMuxServerConfigureUnknownValuesMatchesSDK(t *testing.T) {
 			values := map[string]any{"hosturl": url, "username": "admin", "password": "secret"}
 			values[name] = tftypes.UnknownValue
 
-			sdkServer, err := tf5to6server.UpgradeServer(context.Background(), NewProvider().GRPCProvider)
-			if err != nil {
-				t.Fatalf("UpgradeServer() failed: %v", err)
-			}
-			muxServer := testMuxServer(t, NewProvider())
-			want := testConfigureServer(t, sdkServer, values)
-			got := testConfigureServer(t, muxServer, values)
-			if !reflect.DeepEqual(got, want) {
-				t.Errorf("mux diagnostics = %+v, want %+v", got, want)
+			server := NewServer(NewProvider())
+			if got := testConfigureServer(t, server, values); len(got) != 0 {
+				t.Errorf("ConfigureProvider() returned %+v", got)
 			}
 
-			want, got = testUnknownSettingsUse(t, sdkServer)["read"], testUnknownSettingsUse(t, muxServer)["read"]
+			got := testUnknownSettingsUse(t, server)["read"]
+			want := []*tfprotov6.Diagnostic{{
+				Severity: tfprotov6.DiagnosticSeverityError,
+				Summary: "Provider settings are not known yet: " + name + ". The provider connects to the router only when all its connection settings " +
+					"are known. These values come from something that Terraform has not created or changed yet. Apply that part first, for example with " +
+					"terraform apply -target=ADDRESS, and then run Terraform again. You can also move it to a separate root module and apply that one first.",
+			}}
 			if !reflect.DeepEqual(got, want) {
-				t.Errorf("mux diagnostics = %+v, want %+v", got, want)
-			}
-			if !testHasErrorDiagnostic(got) {
-				t.Errorf("no error diagnostic for an unknown %s: %+v", name, got)
+				t.Errorf("diagnostics = %+v, want %+v", got, want)
 			}
 			if got := requests.Load(); got != 0 {
 				t.Errorf("the router got %d request(s), want none", got)
-			}
-			for _, d := range got {
-				t.Logf("%s: %s: %s", d.Severity, d.Summary, d.Detail)
 			}
 		})
 	}
@@ -410,9 +366,9 @@ func TestMuxServerConfigureUnknownValuesMatchesSDK(t *testing.T) {
 
 // Terraform writes this configuration for `terraform plan -generate-config-out`. It has to stay what Terraform derives on
 // its own for a provider without GenerateResourceConfig.
-func TestMuxServerGeneratedConfig(t *testing.T) {
+func TestServerGeneratedConfig(t *testing.T) {
 	testClearProviderEnv(t)
-	server := testMuxServer(t, NewProvider())
+	server := NewServer(NewProvider())
 	schemas := testProviderSchema(t, server).ResourceSchemas
 
 	text := func(value string) tftypes.Value { return tftypes.NewValue(tftypes.String, value) }

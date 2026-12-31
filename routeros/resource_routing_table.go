@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 /*
@@ -34,7 +34,7 @@ func ResourceRoutingTable() *schema.Resource {
 			ForceNew:    true,
 			Description: "fib parameter should be specified if the routing table is intended to push routes to the FIB.",
 		},
-		KeyInvalid: PropInvalidRo,
+		KeyInvalid: computedWhen(PropInvalidRo, KeyDisabled),
 		"name": {
 			Type:        schema.TypeString,
 			Optional:    true,
@@ -122,11 +122,13 @@ func ResourceRoutingTable() *schema.Resource {
 				}
 
 				res = (*r)[0]
-				if _, ok := res["fib"]; ok {
-					res["fib"] = "yes"
-				} else {
-					res["fib"] = "no"
-				}
+			}
+
+			// REST has the row in its reply to the create.
+			if _, ok := res["fib"]; ok {
+				res["fib"] = "yes"
+			} else {
+				res["fib"] = "no"
 			}
 
 			return MikrotikResourceDataToTerraform(res, resSchema, d)
@@ -157,11 +159,8 @@ func ResourceRoutingTable() *schema.Resource {
 				return diag.FromErr(err)
 			}
 
-			if _, ok := res["fib"]; ok {
-				res["fib"] = "yes"
-			} else {
-				res["fib"] = "no"
-			}
+			// An update never changes fib, which forces a replacement. The state keeps it, because the reply can lack it.
+			delete(res, "fib")
 
 			return MikrotikResourceDataToTerraform(res, resSchema, d)
 		},

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
@@ -143,7 +143,7 @@ func TestWifiSnifferCannotApplyOrImport(t *testing.T) {
 	})
 	t.Run("import", func(t *testing.T) {
 		forEachWifiSniffer(t, ExtraParams{}, func(t *testing.T, core *unsetCore) {
-			resp, err := core.server.ImportResourceState(context.Background(), &tfprotov5.ImportResourceStateRequest{TypeName: wifiSnifferType, ID: "x"})
+			resp, err := core.server.ImportResourceState(context.Background(), &tfprotov6.ImportResourceStateRequest{TypeName: wifiSnifferType, ID: "x"})
 			if err == nil {
 				err = unsetErrors(resp.Diagnostics)
 			}

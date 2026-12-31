@@ -27,8 +27,11 @@ func TestAccIpv6NdPrefixTest_basic(t *testing.T) {
 							testResourcePrimaryInstanceId(testIpv6NdPrefix),
 							resource.TestCheckResourceAttr(testIpv6NdPrefix, "interface", "ether1"),
 							resource.TestCheckResourceAttr(testIpv6NdPrefix, "prefix", "fd55::/64"),
-							resource.TestCheckResourceAttr(testIpv6NdPrefix, "preferred_lifetime", "1w"),
 						),
+					},
+					{ // the state has the form of the router after the next read
+						Config: testAccIpv6NdPrefixConfig(),
+						Check:  resource.TestCheckResourceAttr(testIpv6NdPrefix, "preferred_lifetime", "1w"),
 					},
 				},
 			})

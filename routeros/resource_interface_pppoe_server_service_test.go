@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -208,7 +208,7 @@ func TestInterfacePppoeServerReadsASessionWithoutWarnings(t *testing.T) {
 				"encoding": "", "interface": "ether2", "mru": "1492", "mtu": "1492", "remote-address": "00:00:5E:00:53:01",
 				"running": "true", "uptime": "12s", "vid": "100",
 			})
-			resp, err := core.server.ReadResource(context.Background(), &tfprotov5.ReadResourceRequest{
+			resp, err := core.server.ReadResource(context.Background(), &tfprotov6.ReadResourceRequest{
 				TypeName: core.typeName, CurrentState: core.pack(core.state), Private: core.private,
 			})
 			if err != nil {
@@ -283,6 +283,7 @@ func TestAccInterfacePPPoEServerService_basic(t *testing.T) {
 					resource.TestCheckResourceAttr(testPPPoEServerService, "authentication.#", "4"),
 				),
 			},
+			{Config: testAccPPPoEServerServiceConfig("")}, // reads what the router prints for the absent arguments
 			{ResourceName: testPPPoEServerService, ImportState: true, ImportStateVerify: true},
 			{
 				Config:           testAccPPPoEServerServiceConfig(full),

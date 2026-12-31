@@ -1,8 +1,8 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 /*
@@ -75,7 +75,7 @@ func ResourceIPv6NeighborDiscovery() *schema.Resource {
 			Description: "The interface on which to run neighbor discovery. `all` - run " +
 				"ND on all running interfaces.",
 		},
-		KeyInvalid: PropInvalidRo,
+		KeyInvalid: computedWhen(PropInvalidRo, KeyInterface, KeyDisabled),
 		"managed_address_configuration": {
 			Type:        schema.TypeBool,
 			Optional:    true,

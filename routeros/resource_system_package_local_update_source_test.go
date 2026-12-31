@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
@@ -79,13 +78,13 @@ func TestSystemPackageLocalUpdateSourceDoesNotSendAnUndeclaredPassword(t *testin
 	// The configuration names the address and the user and says nothing about the password. The state
 	// carries what the last read returned, which on such an account is a mask.
 	vals := map[string]cty.Value{}
-	for name, aType := range res.CoreConfigSchema().ImpliedType().AttributeTypes() {
+	for name, aType := range res.ImpliedType().AttributeTypes() {
 		vals[name] = cty.NullVal(aType)
 	}
 	vals["address"] = cty.StringVal("192.168.88.1")
 	vals["user"] = cty.StringVal("package-source-2")
 
-	d := res.Data(&terraform.InstanceState{
+	d := flatData(res, &InstanceState{
 		ID: "*1",
 		Attributes: map[string]string{
 			"id":       "*1",

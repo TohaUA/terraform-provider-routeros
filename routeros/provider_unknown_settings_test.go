@@ -23,7 +23,6 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
-	"github.com/hashicorp/terraform-plugin-mux/tf5to6server"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
@@ -167,7 +166,7 @@ func testUnknownSettingsUse(t *testing.T, server tfprotov6.ProviderServer) map[s
 	return answers
 }
 
-// The provider must not connect with only a part of its settings, neither on its own nor behind the mux. Every use of a
+// The provider must not connect with only a part of its settings. Every use of a
 // router fails and names the settings. Only the plan of a destroy works: Terraform can make it while a value is unknown that
 // it knows again when it destroys.
 func TestProviderRefusesUnknownSettings(t *testing.T) {
@@ -216,34 +215,25 @@ func TestProviderRefusesUnknownSettings(t *testing.T) {
 				values := map[string]any{"hosturl": r.url, "username": "admin", "password": "secret"}
 				maps.Copy(values, tc.values)
 
-				sdkOnly, err := tf5to6server.UpgradeServer(context.Background(), NewProvider().GRPCProvider)
-				if err != nil {
-					t.Fatalf("UpgradeServer() failed: %v", err)
+				server := NewServer(NewProvider())
+				if diags := testConfigureServer(t, server, values); len(diags) != 0 {
+					t.Errorf("ConfigureProvider() returned %s", testDiagnosticText(diags))
 				}
-				for name, server := range map[string]tfprotov6.ProviderServer{"SDK": sdkOnly, "mux": testMuxServer(t, NewProvider())} {
-					if diags := testConfigureServer(t, server, values); len(diags) != 0 {
-						t.Errorf("%s: ConfigureProvider() returned %s", name, testDiagnosticText(diags))
+				for use, diags := range testUnknownSettingsUse(t, server) {
+					if strings.HasSuffix(use, "plan of a destroy") {
+						if testHasErrorDiagnostic(diags) {
+							t.Errorf("%s: diagnostics = %s, want no error", use, testDiagnosticText(diags))
+						}
+						continue
 					}
-					for use, diags := range testUnknownSettingsUse(t, server) {
-						use := name + ", " + use
-						if strings.HasSuffix(use, "plan of a destroy") {
-							if testHasErrorDiagnostic(diags) {
-								t.Errorf("%s: diagnostics = %s, want no error", use, testDiagnosticText(diags))
-							}
-							continue
-						}
-						if name == "SDK" && strings.Contains(use, "plan of") {
-							continue // only the mux checks plans; the SDK never connects for one
-						}
-						if len(diags) != 1 || diags[0].Severity != tfprotov6.DiagnosticSeverityError {
-							t.Errorf("%s: diagnostics = %s, want one error", use, testDiagnosticText(diags))
-							continue
-						}
-						got := diags[0].Summary + ". " + diags[0].Detail
-						for _, want := range []string{"not known yet: " + strings.Join(tc.want, ", ") + ". ", "-target", "separate root module"} {
-							if !strings.Contains(got, want) {
-								t.Errorf("%s: error = %q, want it to contain %q", use, got, want)
-							}
+					if len(diags) != 1 || diags[0].Severity != tfprotov6.DiagnosticSeverityError {
+						t.Errorf("%s: diagnostics = %s, want one error", use, testDiagnosticText(diags))
+						continue
+					}
+					got := diags[0].Summary + ". " + diags[0].Detail
+					for _, want := range []string{"not known yet: " + strings.Join(tc.want, ", ") + ". ", "-target", "separate root module"} {
+						if !strings.Contains(got, want) {
+							t.Errorf("%s: error = %q, want it to contain %q", use, got, want)
 						}
 					}
 				}
@@ -267,7 +257,7 @@ func TestConnectionSettingsCoverTheSchema(t *testing.T) {
 
 func TestProviderValidatesUnknownSettings(t *testing.T) {
 	testClearProviderEnv(t)
-	server := testMuxServer(t, NewProvider())
+	server := NewServer(NewProvider())
 
 	values := map[string]any{}
 	for name := range Provider().Schema {
@@ -319,7 +309,7 @@ func TestProviderSettingsFromEnvironment(t *testing.T) {
 				tc.env(t, r)
 
 				sdkProvider := NewProvider()
-				diags := testConfigureServer(t, testMuxServer(t, sdkProvider), tc.values)
+				diags := testConfigureServer(t, NewServer(sdkProvider), tc.values)
 
 				if tc.want != "" {
 					if got := testDiagnosticText(diags); !testHasErrorDiagnostic(diags) || !strings.Contains(got, tc.want) {
@@ -402,7 +392,7 @@ resource "routeros_system_identity" "test" {
 			sdkProvider := NewProvider()
 			resource.UnitTest(t, resource.TestCase{
 				ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){
-					"routeros": func() (tfprotov6.ProviderServer, error) { return NewMuxServer(context.Background(), sdkProvider) },
+					"routeros": func() (tfprotov6.ProviderServer, error) { return NewServer(sdkProvider), nil },
 				},
 				Steps: []resource.TestStep{
 					refused("terraform_data.pin.output"),

@@ -3,15 +3,15 @@ package routeros
 import (
 	"context"
 	"fmt"
-	"net/url"
+	"slices"
 	"strings"
 	"time"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/customdiff"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/retry"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/customdiff"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/retry"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 /*
@@ -45,9 +45,10 @@ func ResourceContainer() *schema.Resource {
 			"mounts", "mountlists", "envlist", "envlists", "cmd_args", "entrypoint_args", "env", "env_wo", "env_wo_version", "hosts", "labels", "repull_triggers"),
 
 		"arch": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "The architecture of the container image",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"repull_triggers"},
+			Description:  "The architecture of the container image",
 		},
 		"auto_restart_interval": {
 			Type:             schema.TypeString,
@@ -63,9 +64,10 @@ func ResourceContainer() *schema.Resource {
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"check_update_result": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "Result of the last `/container/check-update`: `none`, `checking`, `up-to-date` or `update-available`. RouterOS reports it from version 7.26. The provider does not start the check.",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"repull_triggers"},
+			Description:  "Result of the last `/container/check-update`: `none`, `checking`, `up-to-date` or `update-available`. RouterOS reports it from version 7.26. The provider does not start the check.",
 		},
 		"cmd": {
 			Type:             schema.TypeString,
@@ -182,9 +184,10 @@ func ResourceContainer() *schema.Resource {
 			Description:      "The RouterOS setting `ignore-remote-image-change`, which the RouterOS manual does not explain.",
 		},
 		"image_id": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "Identifier of the image.",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"repull_triggers"},
+			Description:  "Identifier of the image.",
 		},
 		"interface": {
 			Type:        schema.TypeString,
@@ -195,7 +198,7 @@ func ResourceContainer() *schema.Resource {
 		"layer_dir": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+			DiffSuppressFunc: containerPathEqual,
 			Description:      "Directory for image layers that containers can share.",
 		},
 		"logging": {
@@ -249,9 +252,10 @@ func ResourceContainer() *schema.Resource {
 			Description: "Assign a name to the container",
 		},
 		"os": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "The OS of the container image",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"repull_triggers"},
+			Description:  "The OS of the container image",
 		},
 		"privileged": {
 			Type:             schema.TypeBool,
@@ -274,9 +278,14 @@ func ResourceContainer() *schema.Resource {
 					return true
 				}
 
-				// Checking the presence of a tag:
 				// ~ remote_image = "traefik/whoami:latest" -> "traefik/whoami" # forces replacement
-				return old == new || old == new+":latest"
+				if sameImage(old, new) {
+					return true
+				}
+
+				// The state has the image without its registry, and the configuration with it.
+				tag := d.Get("tag").(string)
+				return tag != "" && hasRegistry(new) && sameImage(new, tag)
 			},
 		},
 		"repull_triggers": {
@@ -319,7 +328,7 @@ func ResourceContainer() *schema.Resource {
 			Type:             schema.TypeString,
 			Optional:         true,
 			Description:      "Used to save container store outside main memory",
-			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+			DiffSuppressFunc: containerPathEqual,
 		},
 		"running": {
 			Type:        schema.TypeBool,
@@ -375,16 +384,17 @@ func ResourceContainer() *schema.Resource {
 			Description:      "Swap limit. If `routeros_container_config` also has a limit, the lower one applies. The router needs swap space.",
 		},
 		"tag": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "The tag of the container image",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"repull_triggers"},
+			Description:  "The tag of the container image",
 		},
 		"tmpfs": {
 			Type:             schema.TypeSet,
 			Optional:         true,
 			Elem:             &schema.Schema{Type: schema.TypeString},
 			DiffSuppressFunc: notConfigured,
-			Description:      "Temporary file systems in the container, as `size@directory`, for example `64M@/tmp`.",
+			Description:      "Temporary file systems in the container, as `directory:size:mode`, for example `/tmp:67108864:01777`. Write the value as RouterOS reports it: the directory with a slash at the start, the size in bytes, and the octal mode with a leading zero. RouterOS also accepts a short form such as `/tmp:64M`, but then every plan shows a change. Do not use `size@directory`: RouterOS takes all of it as the name of a directory without a size limit, and the container gets no temporary file system at the wanted one.",
 		},
 		"user": {
 			Type:        schema.TypeString,
@@ -397,6 +407,17 @@ func ResourceContainer() *schema.Resource {
 			Computed:    true,
 			Description: "The working directory for cmd entrypoint",
 		},
+	}
+
+	// Every update stops the container, and starts it again if it runs.
+	var settings []string
+	for name, field := range resSchema {
+		if (field.Optional || field.Required) && !field.WriteOnly && name != MetaId && name != MetaResourcePath {
+			settings = append(settings, name)
+		}
+	}
+	for _, name := range []string{"healthcheck_status", "memory_current", "restart_count", "status"} {
+		resSchema[name].ComputedWhen = settings
 	}
 
 	resRead := func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
@@ -416,6 +437,7 @@ func ResourceContainer() *schema.Resource {
 
 		item := (*res)[0]
 		d.SetId(item.GetID(metadata.IdType))
+		image := d.Get("remote_image").(string)
 
 		diags := MikrotikResourceDataToTerraform(item, resSchema, d)
 		if diags.HasError() {
@@ -427,10 +449,12 @@ func ResourceContainer() *schema.Resource {
 		// The `running` field is excluded from the default read (MetaSkipFields), so the state is
 		// synchronized here. RouterOS returns the container state in the `running` field ("true"/"false"),
 		// older versions returned a `status` field instead.
+		running := item["status"] == "running"
 		if v, ok := item["running"]; ok {
-			d.Set("running", BoolFromMikrotikJSON(v))
-		} else {
-			d.Set("running", item["status"] == "running")
+			running = BoolFromMikrotikJSON(v)
+		}
+		if err := d.Set("running", running || healthChecked(item) || BoolFromMikrotikJSON(item["starting-with-healthcheck"])); err != nil {
+			return diag.FromErr(err)
 		}
 
 		tag, ok := d.Get("tag").(string)
@@ -465,19 +489,15 @@ func ResourceContainer() *schema.Resource {
 				}
 			}
 
-			u, err := url.Parse(registryUrl)
-			if err != nil {
+			// A refresh stores the name without the registry of /container/config. A name of another registry stays complete, so
+			// that the plan shows a new registry. The name of the configuration stays if it means the same image.
+			withPath, name := localImage(tag, registryUrl)
+			if image == "" || !sameImage(image, name) && !sameImage(image, withPath) {
+				image = name
+			}
+			if err := d.Set("remote_image", image); err != nil {
 				return diag.FromErr(err)
 			}
-
-			// Remove http(s); host:port; path...
-			for _, item := range []string{u.Scheme, u.Host, u.Path} {
-				tag = strings.TrimPrefix(tag, item)
-			}
-			// Remove (:////)adguard/adguardhome:latest
-			tag = strings.TrimLeft(tag, ":/")
-
-			d.Set("remote_image", strings.TrimPrefix(tag, registryUrl))
 		}
 
 		return nil
@@ -527,7 +547,7 @@ func ResourceContainer() *schema.Resource {
 			}
 		}
 
-		if diags := stopContainer(ctx, resSchema, d, m); diags.HasError() {
+		if diags := stopContainer(ctx, resSchema, d, m, d.Timeout(schema.TimeoutUpdate)); diags.HasError() {
 			keepEnvPlanned(d, false)
 			return diags
 		}
@@ -560,7 +580,7 @@ func ResourceContainer() *schema.Resource {
 			// RouterOS can start the container by itself after a repull.
 			if state == "running" {
 				if !start {
-					if diags := stopContainer(ctx, resSchema, d, m); diags.HasError() {
+					if diags := stopContainer(ctx, resSchema, d, m, d.Timeout(schema.TimeoutUpdate)); diags.HasError() {
 						return diags
 					}
 				}
@@ -579,7 +599,7 @@ func ResourceContainer() *schema.Resource {
 
 	resDelete := func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 		// Stop container
-		if diags := stopContainer(ctx, resSchema, d, m); diags.HasError() {
+		if diags := stopContainer(ctx, resSchema, d, m, d.Timeout(schema.TimeoutDelete)); diags.HasError() {
 			return diags
 		}
 
@@ -609,6 +629,69 @@ func ResourceContainer() *schema.Resource {
 	}, containerAddedFields)
 }
 
+// samePath compares paths as RouterOS does here: it adds a missing slash at the start and removes one at the end.
+func samePath(a, b string) bool {
+	return strings.Trim(a, "/") == strings.Trim(b, "/")
+}
+
+func pathEqual(_, old, new string, _ *schema.ResourceData) bool {
+	return (old == "") == (new == "") && samePath(old, new)
+}
+
+func containerPathEqual(k, old, new string, d *schema.ResourceData) bool {
+	return AlwaysPresentNotUserProvided(k, old, new, d) || pathEqual(k, old, new, d)
+}
+
+func trimScheme(name string) string {
+	if _, rest, ok := strings.Cut(name, "://"); ok {
+		name = rest
+	}
+	return strings.TrimSuffix(name, "/")
+}
+
+// hasRegistry says that an image name starts with a registry, as in ghcr.io/user/image or 192.0.2.1:5000/image.
+func hasRegistry(image string) bool {
+	first, _, ok := strings.Cut(trimScheme(image), "/")
+	return ok && (strings.ContainsAny(first, ".:") || first == "localhost")
+}
+
+// dockerHub replaces the short name of the Docker Hub, for which RouterOS reports the full one.
+func dockerHub(image string) string {
+	if rest, ok := strings.CutPrefix(image, "docker.io/"); ok {
+		return "registry-1.docker.io/" + rest
+	}
+	return image
+}
+
+// sameImage compares two names. The default version of an image is `latest`.
+func sameImage(a, b string) bool {
+	complete := func(image string) string {
+		image = trimScheme(image)
+		if !strings.ContainsAny(image[strings.LastIndex(image, "/")+1:], ":@") {
+			image += ":latest"
+		}
+		return dockerHub(image)
+	}
+	return complete(a) == complete(b)
+}
+
+// localImage removes the registry of /container/config from the full name of an image. The second name is also without the
+// path in the URL of the registry. It is not known whether RouterOS reports that path.
+func localImage(tag, registry string) (withPath, name string) {
+	host, path, _ := strings.Cut(trimScheme(registry), "/")
+	tag = dockerHub(tag)
+	if name, ok := strings.CutPrefix(tag, dockerHub(host+"/")); ok {
+		return name, strings.TrimPrefix(name, path+"/")
+	}
+	return tag, tag
+}
+
+// healthChecked says that a container with a health check runs. RouterOS reports the result of the check instead of `running`.
+// An unhealthy container goes on running, unless stop_on_unhealthy is set. Then RouterOS reports it as stopped.
+func healthChecked(item MikrotikItem) bool {
+	return BoolFromMikrotikJSON(item["healthy"]) || BoolFromMikrotikJSON(item["unhealthy"])
+}
+
 func containerState(item MikrotikItem) string {
 	switch {
 	case BoolFromMikrotikJSON(item["download/extract failed"]):
@@ -625,7 +708,7 @@ func containerState(item MikrotikItem) string {
 		return "downloading/extracting"
 	case BoolFromMikrotikJSON(item["extracting"]):
 		return "extracting"
-	case BoolFromMikrotikJSON(item["running"]):
+	case BoolFromMikrotikJSON(item["running"]), healthChecked(item):
 		return "running"
 	case BoolFromMikrotikJSON(item["stopped"]):
 		return "stopped"
@@ -652,9 +735,12 @@ func containerStateRefresh(s map[string]*schema.Schema, d *schema.ResourceData, 
 	}
 }
 
+// containerPulling are the states of a container whose image is not there yet.
+var containerPulling = []string{"pulling", "extracting", "downloading/extracting"}
+
 func startContainer(ctx context.Context, s map[string]*schema.Schema, d *schema.ResourceData, m interface{}, timeout time.Duration) diag.Diagnostics {
 	pullStateConf := &retry.StateChangeConf{
-		Pending: []string{"pulling", "extracting", "downloading/extracting"},
+		Pending: containerPulling,
 		Target:  []string{"stopped"},
 		Refresh: containerStateRefresh(s, d, m),
 		Timeout: timeout,
@@ -665,7 +751,7 @@ func startContainer(ctx context.Context, s map[string]*schema.Schema, d *schema.
 		return diag.FromErr(err)
 	}
 
-	item := MikrotikItem{"number": d.Id()}
+	item := MikrotikItem{".id": d.Id()}
 
 	// Start container
 	var resUrl = &URL{
@@ -695,7 +781,8 @@ func startContainer(ctx context.Context, s map[string]*schema.Schema, d *schema.
 	return nil
 }
 
-func stopContainer(ctx context.Context, s map[string]*schema.Schema, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+// stopContainer first waits for a download that has not ended, at most for the time of pullTimeout. Nothing runs until then.
+func stopContainer(ctx context.Context, s map[string]*schema.Schema, d *schema.ResourceData, m interface{}, pullTimeout time.Duration) diag.Diagnostics {
 	metadata := GetMetadata(s)
 
 	res, err := ReadItems(&ItemId{metadata.IdType, d.Id()}, metadata.Path, m.(Client))
@@ -705,13 +792,27 @@ func stopContainer(ctx context.Context, s map[string]*schema.Schema, d *schema.R
 	if res == nil || len(*res) == 0 {
 		return nil
 	}
-	switch containerState((*res)[0]) {
+	state := containerState((*res)[0])
+	if slices.Contains(containerPulling, state) {
+		pullStateConf := &retry.StateChangeConf{
+			Pending: containerPulling,
+			Target:  []string{"stopped", "running", "starting", "starting-with-healthcheck", "stopping"},
+			Refresh: containerStateRefresh(s, d, m),
+			Timeout: pullTimeout,
+		}
+		pulled, err := pullStateConf.WaitForStateContext(ctx)
+		if err != nil {
+			return diag.FromErr(fmt.Errorf("error waiting for container instance (%s) to be pulled: %w", d.Id(), err))
+		}
+		state = containerState((*pulled.(*[]MikrotikItem))[0])
+	}
+	switch state {
 	// After a failed download nothing runs, and the container never gets the stopped state.
 	case "stopped", "download/extract failed":
 		return nil
 	}
 
-	item := MikrotikItem{"number": d.Id()}
+	item := MikrotikItem{".id": d.Id()}
 
 	var resUrl = &URL{
 		Path: s[MetaResourcePath].Default.(string),

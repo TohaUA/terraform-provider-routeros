@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 const (
@@ -44,6 +44,9 @@ func ResourceFile() *schema.Resource {
 			Optional:      true,
 			ConflictsWith: []string{keyFileContentsWo},
 			ValidateFunc:  validateFileContents,
+			// It suppresses nothing. A new file without contents gets them from the create function then: "" in state says
+			// that the file holds no secret, and null that it can hold one.
+			DiffSuppressFunc: func(_, _, _ string, _ *schema.ResourceData) bool { return false },
 			Description: "The actual content of the file, up to 61439 bytes. The value is stored in state; " +
 				"use `contents_wo` for a file that holds a secret.",
 		},
@@ -111,6 +114,9 @@ func ResourceFile() *schema.Resource {
 
 			secret := rawConfigAttr(d.GetRawConfig(), keyFileContentsWo)
 			if secret.IsNull() {
+				if err := fileWithoutContents(d); err != nil {
+					return diag.FromErr(err)
+				}
 				return ResourceCreate(ctx, resSchema, d, m)
 			}
 
@@ -171,6 +177,12 @@ func ResourceFile() *schema.Resource {
 				// State keeps the old version, so that the next plan writes the file again.
 				d.Partial(true)
 				return diags
+			}
+
+			if secret.IsNull() && !rawConfigAttr(d.GetRawState(), keyFileContents).IsNull() {
+				if err := fileWithoutContents(d); err != nil {
+					return diag.FromErr(err)
+				}
 			}
 
 			return fileReadAfterWrite(resSchema, d, m)
@@ -243,7 +255,19 @@ func ResourceFile() *schema.Resource {
 		},
 
 		Schema: resSchema,
+
+		// The ID of a file can contain its name.
+		OtherObjectWhen: []string{KeyName},
 	}
+}
+
+// fileWithoutContents saves that a file has no contents, if the configuration declares none.
+func fileWithoutContents(d *schema.ResourceData) error {
+	if !rawConfigAttr(d.GetRawConfig(), keyFileContents).IsNull() {
+		return nil
+	}
+
+	return d.Set(keyFileContents, "")
 }
 
 // fileReplace makes the change of a key replace the file. ForceNew refuses a value that is not known yet when the old one

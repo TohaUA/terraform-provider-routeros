@@ -1,8 +1,8 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 /*
@@ -38,9 +38,10 @@ func ResourceZerotier() *schema.Resource {
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"identity_public": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "The public identity of the ZeroTier instance.",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"identity"},
+			Description:  "The public identity of the ZeroTier instance.",
 		},
 		"interfaces": {
 			Type:             schema.TypeSet,

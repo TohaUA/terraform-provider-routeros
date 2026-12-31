@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 // routerOS726Records is the catalog consulted by the write and command checks.
@@ -310,6 +310,17 @@ func require726CustomizeDiff(attributes ...string) schema.CustomizeDiffFunc {
 		}
 		return nil
 	}
+}
+
+// before726 says that the router is known to be older than 7.26.
+func before726(m interface{}) bool {
+	vc, ok := m.(versionedClient)
+	if !ok {
+		return false
+	}
+	version, err := parseRouterOSVersion(vc.GetRouterOSVersion())
+	minimum, _ := parseRouterOSVersion(tlsVersions726Minimum)
+	return err == nil && version < minimum
 }
 
 // without726Inputs returns the schema to serialize a request with: on a router

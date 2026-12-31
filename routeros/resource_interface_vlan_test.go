@@ -2,13 +2,13 @@ package routeros
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 const testVlanAddress = "routeros_interface_vlan.vlan900"
@@ -39,6 +39,42 @@ func TestAccInterfaceVlanTest(t *testing.T) {
 	}
 }
 
+// The address follows the interface, and the state has the new one without another refresh.
+func TestAccInterfaceVlanFollowsTheInterface(t *testing.T) {
+	config := func(parent string) string {
+		return providerConfig + fmt.Sprintf(`
+resource "routeros_interface_bridge" "a" {
+  name      = "tf-vlan-a"
+  auto_mac  = false
+  admin_mac = "02:00:00:00:0A:01"
+}
+resource "routeros_interface_bridge" "b" {
+  name      = "tf-vlan-b"
+  auto_mac  = false
+  admin_mac = "02:00:00:00:0B:01"
+}
+resource "routeros_interface_vlan" "test" {
+  name      = "tf-vlan-moves"
+  vlan_id   = 904
+  interface = routeros_interface_bridge.%s.name
+}
+`, parent)
+	}
+	for _, name := range testNames {
+		t.Run(name, func(t *testing.T) {
+			resource.Test(t, resource.TestCase{
+				PreCheck:                 func() { testAccPreCheck(t); testSetTransportEnv(t, name) },
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				CheckDestroy:             testCheckResourceDestroy("/interface/vlan", "routeros_interface_vlan"),
+				Steps: []resource.TestStep{
+					{Config: config("a"), Check: resource.TestCheckResourceAttr("routeros_interface_vlan.test", "mac_address", "02:00:00:00:0A:01")},
+					{Config: config("b"), Check: resource.TestCheckResourceAttr("routeros_interface_vlan.test", "mac_address", "02:00:00:00:0B:01")},
+				},
+			})
+		})
+	}
+}
+
 func testAccInterfaceVlanConfig() string {
 	return providerConfig + `
 
@@ -58,7 +94,7 @@ func TestResourceInterfaceVlanForcedMacUnsetAndDiffSuppress(t *testing.T) {
 		attrs["name"] = cty.StringVal("vlan725")
 		attrs["interface"] = cty.StringVal("bridge")
 		attrs["vlan_id"] = cty.NumberIntVal(725)
-		state := &terraform.InstanceState{
+		state := &InstanceState{
 			ID: "*1",
 			Attributes: map[string]string{
 				"id":                 "*1",
@@ -69,7 +105,7 @@ func TestResourceInterfaceVlanForcedMacUnsetAndDiffSuppress(t *testing.T) {
 			},
 			RawConfig: cty.ObjectVal(attrs),
 		}
-		cfg := terraform.NewResourceConfigRaw(map[string]interface{}{
+		cfg := NewResourceConfigRaw(map[string]interface{}{
 			"name":      "vlan725",
 			"interface": "bridge",
 			"vlan_id":   725,
@@ -81,14 +117,15 @@ func TestResourceInterfaceVlanForcedMacUnsetAndDiffSuppress(t *testing.T) {
 			item, _ = TerraformResourceDataToMikrotik(res.Schema, d)
 			return nil
 		}
-		diff, err := res.Diff(context.Background(), state, cfg, nil)
+		res.ReadContext = schema.NoopContext // the MAC address changes too, so the update reads it
+		diff, err := flat(res).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff: %v", err)
 		}
 		if diff == nil || diff.Attributes["forced_mac_address"] == nil {
 			t.Fatalf("expected diff on forced_mac_address when removed, got %#v", diff)
 		}
-		if _, diags := res.Apply(context.Background(), state, diff, nil); diags.HasError() {
+		if _, diags := flat(res).Apply(context.Background(), state, diff, nil); diags.HasError() {
 			t.Fatalf("apply: %v", diags)
 		}
 		if got, ok := item["!forced-mac-address"]; !ok || got != "" {
@@ -101,7 +138,7 @@ func TestResourceInterfaceVlanForcedMacUnsetAndDiffSuppress(t *testing.T) {
 
 	t.Run("case_only_mac_diff_suppressed", func(t *testing.T) {
 		res := ResourceInterfaceVlan()
-		state := &terraform.InstanceState{
+		state := &InstanceState{
 			ID: "*1",
 			Attributes: map[string]string{
 				"id":                 "*1",
@@ -116,7 +153,7 @@ func TestResourceInterfaceVlanForcedMacUnsetAndDiffSuppress(t *testing.T) {
 		attrs["interface"] = cty.StringVal("bridge")
 		attrs["vlan_id"] = cty.NumberIntVal(725)
 		attrs["forced_mac_address"] = cty.StringVal("02:AA:BB:CC:DD:EE")
-		cfg := terraform.NewResourceConfigRaw(map[string]interface{}{
+		cfg := NewResourceConfigRaw(map[string]interface{}{
 			"name":               "vlan725",
 			"interface":          "bridge",
 			"vlan_id":            725,
@@ -124,7 +161,7 @@ func TestResourceInterfaceVlanForcedMacUnsetAndDiffSuppress(t *testing.T) {
 		})
 		cfg.CtyValue = cty.ObjectVal(attrs)
 
-		diff, err := res.Diff(context.Background(), state, cfg, nil)
+		diff, err := flat(res).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff: %v", err)
 		}
@@ -140,7 +177,7 @@ func TestResourceInterfaceVlanForcedMacUnsetAndDiffSuppress(t *testing.T) {
 		attrs["interface"] = cty.StringVal("bridge")
 		attrs["vlan_id"] = cty.NumberIntVal(725)
 		attrs["comment"] = cty.StringVal("new")
-		state := &terraform.InstanceState{
+		state := &InstanceState{
 			ID: "*1",
 			Attributes: map[string]string{
 				"id":        "*1",
@@ -151,7 +188,7 @@ func TestResourceInterfaceVlanForcedMacUnsetAndDiffSuppress(t *testing.T) {
 			},
 			RawConfig: cty.ObjectVal(attrs),
 		}
-		cfg := terraform.NewResourceConfigRaw(map[string]interface{}{
+		cfg := NewResourceConfigRaw(map[string]interface{}{
 			"name":      "vlan725",
 			"interface": "bridge",
 			"vlan_id":   725,
@@ -164,11 +201,11 @@ func TestResourceInterfaceVlanForcedMacUnsetAndDiffSuppress(t *testing.T) {
 			item, _ = TerraformResourceDataToMikrotik(res.Schema, d)
 			return nil
 		}
-		diff, err := res.Diff(context.Background(), state, cfg, nil)
+		diff, err := flat(res).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff: %v", err)
 		}
-		if _, diags := res.Apply(context.Background(), state, diff, nil); diags.HasError() {
+		if _, diags := flat(res).Apply(context.Background(), state, diff, nil); diags.HasError() {
 			t.Fatalf("apply: %v", diags)
 		}
 		if item["comment"] != "new" {

@@ -3,8 +3,8 @@ package routeros
 import (
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 const testIpDhcpServerAddress = "routeros_ip_dhcp_server.test_dhcp"

@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 // api725Field retains the distinction between configurable arguments and status
@@ -369,6 +369,22 @@ func newCatalogAction(path string, fields []api725Field) *schema.Resource {
 	return catalogAction(path, fields, true)
 }
 
+// resultOfEachRun lets the plan show the reply as unknown when the command runs again, which every change does. No read
+// ever corrects a reply that the plan has promised.
+func resultOfEachRun(s map[string]*schema.Schema) {
+	var arguments []string
+	for name, field := range s {
+		if !field.ReadOnly() && !strings.HasPrefix(name, "___") {
+			arguments = append(arguments, name)
+		}
+	}
+	for _, field := range s {
+		if field.ReadOnly() {
+			field.ComputedWhen = arguments
+		}
+	}
+}
+
 func catalogAction(path string, fields []api725Field, gate726 bool) *schema.Resource {
 	s := catalogSchema(path, fields)
 	for _, f := range fields {
@@ -383,6 +399,7 @@ func catalogAction(path string, fields []api725Field, gate726 bool) *schema.Reso
 	s["triggers"] = &schema.Schema{Type: schema.TypeMap, Optional: true, Elem: &schema.Schema{Type: schema.TypeString}, Description: "Changing this map explicitly runs the command again."}
 	s["result_json"] = &schema.Schema{Type: schema.TypeString, Computed: true, Sensitive: true, Description: "JSON array containing the command replies. Stored in Terraform state."}
 	s[MetaSkipFields] = PropSkipFields("arguments", "triggers")
+	resultOfEachRun(s)
 	execute := func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 		if diags := requireAPI725(m); diags.HasError() {
 			return diags

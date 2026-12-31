@@ -3,7 +3,7 @@ package routeros
 import (
 	"regexp"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 /*
@@ -57,7 +57,7 @@ func ResourceIPFirewallAddrList() *schema.Resource {
 			Description: "Rule creation time",
 		},
 		KeyDisabled: PropDisabledRw,
-		KeyDynamic:  PropDynamicRo,
+		KeyDynamic:  computedWhen(PropDynamicRo, "timeout"),
 		"list": {
 			Type:        schema.TypeString,
 			Required:    true,

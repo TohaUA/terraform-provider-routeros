@@ -1,7 +1,7 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 /*
@@ -36,15 +36,17 @@ func ResourceInterfaceBridgeVlan() *schema.Resource {
 		},
 		KeyComment: PropCommentRw,
 		"current_tagged": {
-			Type:     schema.TypeList,
-			Computed: true,
+			Type:         schema.TypeList,
+			Computed:     true,
+			ComputedWhen: []string{"bridge", KeyDisabled, "tagged", "untagged", "vlan_ids"},
 			Elem: &schema.Schema{
 				Type: schema.TypeString,
 			},
 		},
 		"current_untagged": {
-			Type:     schema.TypeList,
-			Computed: true,
+			Type:         schema.TypeList,
+			Computed:     true,
+			ComputedWhen: []string{"bridge", KeyDisabled, "tagged", "untagged", "vlan_ids"},
 			Elem: &schema.Schema{
 				Type: schema.TypeString,
 			},

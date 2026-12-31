@@ -1,7 +1,7 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 /*
@@ -60,7 +60,7 @@ func ResourceIpHotspotWalledGardenIp() *schema.Resource {
 			Optional:    true,
 			Description: "TCP port number, client sends request to.",
 		},
-		KeyInvalid: PropInvalidRo,
+		KeyInvalid: computedWhen(PropInvalidRo, KeyDisabled, "server"),
 		"protocol": {
 			Type:        schema.TypeString,
 			Optional:    true,

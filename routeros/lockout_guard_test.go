@@ -13,8 +13,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 type lockoutMockClient struct {
@@ -468,7 +467,7 @@ func TestCheckMacWinboxLockout(t *testing.T) {
 
 func ipServiceTestResourceData(res *schema.Resource, id string, set map[string]cty.Value, attrs map[string]string) *schema.ResourceData {
 	vals := map[string]cty.Value{}
-	for name, aType := range res.CoreConfigSchema().ImpliedType().AttributeTypes() {
+	for name, aType := range res.ImpliedType().AttributeTypes() {
 		if v, ok := set[name]; ok {
 			vals[name] = v
 		} else {
@@ -479,7 +478,7 @@ func ipServiceTestResourceData(res *schema.Resource, id string, set map[string]c
 	for k, v := range attrs {
 		stateAttrs[k] = v
 	}
-	return res.Data(&terraform.InstanceState{
+	return flatData(res, &InstanceState{
 		ID:         id,
 		Attributes: stateAttrs,
 		RawConfig:  cty.ObjectVal(vals),
@@ -571,7 +570,7 @@ func TestLockoutGuardResourceHandlers(t *testing.T) {
 		}
 
 		// Unrelated diff (e.g., removing lockout_ack when disabled/port/address/numbers unchanged) is allowed.
-		state := &terraform.InstanceState{
+		state := &InstanceState{
 			ID: "*6",
 			Attributes: map[string]string{
 				"numbers":     "www-ssl",
@@ -581,7 +580,7 @@ func TestLockoutGuardResourceHandlers(t *testing.T) {
 				KeyLockoutAck: "ip-service:www-ssl:disable",
 			},
 		}
-		cfgUnrelated := terraform.NewResourceConfigRaw(map[string]interface{}{
+		cfgUnrelated := NewResourceConfigRaw(map[string]interface{}{
 			"numbers":  "www-ssl",
 			"port":     443,
 			"disabled": true,
@@ -591,12 +590,12 @@ func TestLockoutGuardResourceHandlers(t *testing.T) {
 			"port":     cty.NumberIntVal(443),
 			"disabled": cty.True,
 		}, nil).GetRawConfig()
-		if _, err := res.Diff(ctx, state, cfgUnrelated, client); err != nil {
+		if _, err := flat(res).Diff(ctx, state, cfgUnrelated, client); err != nil {
 			t.Fatalf("expected unrelated diff to pass CustomizeDiff, got %v", err)
 		}
 
 		// Risky change in diff is blocked without ack.
-		cfgRisky := terraform.NewResourceConfigRaw(map[string]interface{}{
+		cfgRisky := NewResourceConfigRaw(map[string]interface{}{
 			"numbers":  "www-ssl",
 			"port":     8443,
 			"disabled": false,
@@ -606,7 +605,7 @@ func TestLockoutGuardResourceHandlers(t *testing.T) {
 			"port":     cty.NumberIntVal(8443),
 			"disabled": cty.False,
 		}, nil).GetRawConfig()
-		if _, err := res.Diff(ctx, state, cfgRisky, client); err == nil || !strings.Contains(err.Error(), "ip-service:www-ssl:port=8443") {
+		if _, err := flat(res).Diff(ctx, state, cfgRisky, client); err == nil || !strings.Contains(err.Error(), "ip-service:www-ssl:port=8443") {
 			t.Fatalf("expected CustomizeDiff to block port change, got %v", err)
 		}
 	})
@@ -660,28 +659,28 @@ func TestLockoutGuardResourceHandlers(t *testing.T) {
 		}
 
 		// Diff from LAN -> none without ack is blocked.
-		stateLAN := &terraform.InstanceState{
+		stateLAN := &InstanceState{
 			ID: "tool.mac-server.mac-winbox",
 			Attributes: map[string]string{
 				"allowed_interface_list": "LAN",
 			},
 		}
-		cfgNone := terraform.NewResourceConfigRaw(map[string]interface{}{
+		cfgNone := NewResourceConfigRaw(map[string]interface{}{
 			"allowed_interface_list": "none",
 		})
-		if _, err := res.Diff(ctx, stateLAN, cfgNone, client); err == nil || !strings.Contains(err.Error(), "mac-winbox:LAN->none") {
+		if _, err := flat(res).Diff(ctx, stateLAN, cfgNone, client); err == nil || !strings.Contains(err.Error(), "mac-winbox:LAN->none") {
 			t.Fatalf("expected Diff to block LAN->none, got %v", err)
 		}
 
 		// Diff when allowed_interface_list is unchanged ("none") is allowed.
-		stateNone := &terraform.InstanceState{
+		stateNone := &InstanceState{
 			ID: "tool.mac-server.mac-winbox",
 			Attributes: map[string]string{
 				"allowed_interface_list": "none",
 				KeyLockoutAck:            "mac-winbox:LAN->none",
 			},
 		}
-		if _, err := res.Diff(ctx, stateNone, cfgNone, client); err != nil {
+		if _, err := flat(res).Diff(ctx, stateNone, cfgNone, client); err != nil {
 			t.Fatalf("expected Diff with unchanged allowed_interface_list to pass, got %v", err)
 		}
 	})

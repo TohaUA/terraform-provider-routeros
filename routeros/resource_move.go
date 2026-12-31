@@ -6,9 +6,9 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 func ResourceMoveItems() *schema.Resource {
@@ -61,6 +61,8 @@ func ResourceMoveItems() *schema.Resource {
 			d.SetId("")
 			return nil
 		}
+		// v2.24.0 left the ID of the old path after a failed move to another one.
+		d.SetId(moveItemsID(path))
 
 		pos := moveItemsPositionMap(*res)
 		conf := make(map[string]struct{})
@@ -102,6 +104,9 @@ func ResourceMoveItems() *schema.Resource {
 	}
 
 	resCreateUpdate := func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+		if d.Id() != "" { // an update that fails saves the new path too
+			d.SetId(moveItemsID(moveItemsResourcePath(d)))
+		}
 		var list []string
 		for _, v := range d.Get("sequence").([]any) {
 			list = append(list, v.(string))
@@ -192,7 +197,7 @@ func ResourceMoveItems() *schema.Resource {
 			return append(diags, diag.Errorf("sequence %v was not in expected order in %s after move", list, path)...)
 		}
 
-		d.SetId(strings.ReplaceAll(strings.TrimLeft(path, "/"), "/", "."))
+		d.SetId(moveItemsID(path))
 
 		return resRead(ctx, d, m)
 	}
@@ -204,7 +209,14 @@ func ResourceMoveItems() *schema.Resource {
 		DeleteContext: DefaultSystemDelete(resSchema),
 
 		Schema: resSchema,
+
+		// The ID is the path.
+		OtherObjectWhen: []string{"resource_name", "resource_path"},
 	}
+}
+
+func moveItemsID(path string) string {
+	return strings.ReplaceAll(strings.TrimLeft(path, "/"), "/", ".")
 }
 
 func moveItemsResourcePath(d *schema.ResourceData) string {

@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 /*
@@ -41,9 +41,10 @@ func ResourceIpArp() *schema.Resource {
 		},
 		KeyComment: PropCommentRw,
 		"complete": {
-			Type:        schema.TypeBool,
-			Computed:    true,
-			Description: "Whether the ARP entry is complete.",
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{"address", KeyDisabled, KeyInterface, "mac_address"},
+			Description:  "Whether the ARP entry is complete.",
 		},
 		"dhcp": {
 			Type:        schema.TypeBool,
@@ -53,7 +54,7 @@ func ResourceIpArp() *schema.Resource {
 		KeyDisabled:  PropDisabledRw,
 		KeyDynamic:   PropDynamicRo,
 		KeyInterface: PropInterfaceRw,
-		KeyInvalid:   PropInvalidRo,
+		KeyInvalid:   computedWhen(PropInvalidRo, KeyInterface, KeyDisabled),
 		"mac_address": {
 			Type:             schema.TypeString,
 			Optional:         true,
@@ -70,9 +71,10 @@ func ResourceIpArp() *schema.Resource {
 			Description: "Static proxy-ARP entry for an individual IP address. When an ARP query is received for the specific IP address, the device will respond with its own MAC address.",
 		},
 		"status": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "Current ARP entry status reported by RouterOS (for example `permanent`, `reachable`, `stale`, or `failed`).",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"address", KeyDisabled, KeyInterface, "mac_address"},
+			Description:  "Current ARP entry status reported by RouterOS (for example `permanent`, `reachable`, `stale`, or `failed`).",
 		},
 	}
 

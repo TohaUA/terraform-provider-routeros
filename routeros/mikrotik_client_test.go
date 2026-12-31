@@ -17,8 +17,8 @@ import (
 	"time"
 
 	"github.com/go-routeros/routeros/v3/proto"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 func newClientTestResourceData(t *testing.T, overrides map[string]interface{}) *schema.ResourceData {

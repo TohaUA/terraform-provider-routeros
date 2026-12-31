@@ -9,7 +9,8 @@ import (
 const testCapsManChannelAddress = "routeros_capsman_channel.test_channel"
 
 func TestAccCapsManChannelTest_basic(t *testing.T) {
-	t.Skip("legacy wireless/CAPsMAN v1 requires the optional wireless package not installed on RouterOS 7.25 CHR")
+	testAccPreCheck(t)
+	skipWithoutWirelessPackage(t)
 
 	for _, name := range testNames {
 		t.Run(name, func(t *testing.T) {

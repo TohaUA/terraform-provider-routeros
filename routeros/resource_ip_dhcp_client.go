@@ -1,8 +1,8 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 // ResourceDhcpClient https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-client/
@@ -93,7 +93,7 @@ func ResourceDhcpClient() *schema.Resource {
 			Description: "The IP address of the gateway which is assigned by DHCP server.",
 		},
 		KeyInterface: PropInterfaceRw,
-		KeyInvalid:   PropInvalidRo,
+		KeyInvalid:   computedWhen(PropInvalidRo, KeyInterface, KeyDisabled),
 		"name": {
 			Type:     schema.TypeString,
 			Computed: true,
@@ -126,8 +126,9 @@ func ResourceDhcpClient() *schema.Resource {
 			Description: "The IP address of the secondary NTP server, assigned by the DHCP server.",
 		},
 		"status": {
-			Type:     schema.TypeString,
-			Computed: true,
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{KeyInterface, KeyDisabled, "add_default_route"},
 		},
 		"use_broadcast": {
 			Type:     schema.TypeString,

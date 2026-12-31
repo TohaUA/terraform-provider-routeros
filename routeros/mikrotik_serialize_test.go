@@ -6,9 +6,8 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 var (
@@ -238,7 +237,7 @@ func Test_terraformResourceDataToMikrotik_TypeIntSetUnsetFields(t *testing.T) {
 	t.Run("removed_int_attr_emits_unset", func(t *testing.T) {
 		res := makeResource()
 		_, attrs := blockTestNullRawConfig(res)
-		state := &terraform.InstanceState{
+		state := &InstanceState{
 			ID: "*1",
 			Attributes: map[string]string{
 				"id":         "*1",
@@ -246,7 +245,7 @@ func Test_terraformResourceDataToMikrotik_TypeIntSetUnsetFields(t *testing.T) {
 			},
 			RawConfig: cty.ObjectVal(attrs),
 		}
-		cfg := terraform.NewResourceConfigRaw(map[string]interface{}{})
+		cfg := NewResourceConfigRaw(map[string]interface{}{})
 		cfg.CtyValue = cty.ObjectVal(attrs)
 
 		var item MikrotikItem
@@ -254,14 +253,14 @@ func Test_terraformResourceDataToMikrotik_TypeIntSetUnsetFields(t *testing.T) {
 			item, _ = TerraformResourceDataToMikrotik(res.Schema, d)
 			return nil
 		}
-		diff, err := res.Diff(context.Background(), state, cfg, nil)
+		diff, err := flat(res).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff: %v", err)
 		}
 		if diff == nil || diff.Attributes["client_mtu"] == nil {
 			t.Fatalf("expected diff on client_mtu, got %#v", diff)
 		}
-		if _, diags := res.Apply(context.Background(), state, diff, nil); diags.HasError() {
+		if _, diags := flat(res).Apply(context.Background(), state, diff, nil); diags.HasError() {
 			t.Fatalf("apply: %v", diags)
 		}
 		if got, ok := item["!client-mtu"]; !ok || got != "" {
@@ -276,7 +275,7 @@ func Test_terraformResourceDataToMikrotik_TypeIntSetUnsetFields(t *testing.T) {
 		res := makeResource()
 		_, attrs := blockTestNullRawConfig(res)
 		attrs["client_mtu"] = cty.NumberIntVal(0)
-		state := &terraform.InstanceState{
+		state := &InstanceState{
 			ID: "*1",
 			Attributes: map[string]string{
 				"id":         "*1",
@@ -284,7 +283,7 @@ func Test_terraformResourceDataToMikrotik_TypeIntSetUnsetFields(t *testing.T) {
 			},
 			RawConfig: cty.ObjectVal(attrs),
 		}
-		cfg := terraform.NewResourceConfigRaw(map[string]interface{}{
+		cfg := NewResourceConfigRaw(map[string]interface{}{
 			"client_mtu": 0,
 		})
 		cfg.CtyValue = cty.ObjectVal(attrs)
@@ -294,14 +293,14 @@ func Test_terraformResourceDataToMikrotik_TypeIntSetUnsetFields(t *testing.T) {
 			item, _ = TerraformResourceDataToMikrotik(res.Schema, d)
 			return nil
 		}
-		diff, err := res.Diff(context.Background(), state, cfg, nil)
+		diff, err := flat(res).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff: %v", err)
 		}
 		if diff == nil || diff.Attributes["client_mtu"] == nil {
 			t.Fatalf("expected diff on client_mtu, got %#v", diff)
 		}
-		if _, diags := res.Apply(context.Background(), state, diff, nil); diags.HasError() {
+		if _, diags := flat(res).Apply(context.Background(), state, diff, nil); diags.HasError() {
 			t.Fatalf("apply: %v", diags)
 		}
 		if got, ok := item["client-mtu"]; !ok || got != "0" {
@@ -316,7 +315,7 @@ func Test_terraformResourceDataToMikrotik_TypeIntSetUnsetFields(t *testing.T) {
 		res := makeResource()
 		_, attrs := blockTestNullRawConfig(res)
 		attrs["comment"] = cty.StringVal("new")
-		state := &terraform.InstanceState{
+		state := &InstanceState{
 			ID: "*1",
 			Attributes: map[string]string{
 				"id":      "*1",
@@ -324,7 +323,7 @@ func Test_terraformResourceDataToMikrotik_TypeIntSetUnsetFields(t *testing.T) {
 			},
 			RawConfig: cty.ObjectVal(attrs),
 		}
-		cfg := terraform.NewResourceConfigRaw(map[string]interface{}{
+		cfg := NewResourceConfigRaw(map[string]interface{}{
 			"comment": "new",
 		})
 		cfg.CtyValue = cty.ObjectVal(attrs)
@@ -334,11 +333,11 @@ func Test_terraformResourceDataToMikrotik_TypeIntSetUnsetFields(t *testing.T) {
 			item, _ = TerraformResourceDataToMikrotik(res.Schema, d)
 			return nil
 		}
-		diff, err := res.Diff(context.Background(), state, cfg, nil)
+		diff, err := flat(res).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff: %v", err)
 		}
-		if _, diags := res.Apply(context.Background(), state, diff, nil); diags.HasError() {
+		if _, diags := flat(res).Apply(context.Background(), state, diff, nil); diags.HasError() {
 			t.Fatalf("apply: %v", diags)
 		}
 		if item["comment"] != "new" {

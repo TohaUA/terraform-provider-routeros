@@ -6,19 +6,18 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 func TestProviderInternalValidate(t *testing.T) {
-	if err := Provider().InternalValidate(); err != nil {
-		t.Fatalf("Provider().InternalValidate() failed: %v", err)
+	if err := checkProviderDeclaration(Provider()); err != nil {
+		t.Fatalf("the declaration of the provider: %v", err)
 	}
 }
 
-func testWriteOnlyResourceConfig(res *schema.Resource, attrs map[string]cty.Value) *terraform.ResourceConfig {
-	ty := res.CoreConfigSchema().ImpliedType()
+func testWriteOnlyResourceConfig(res *schema.Resource, attrs map[string]cty.Value) *ResourceConfig {
+	ty := res.ImpliedType()
 	vals := make(map[string]cty.Value, len(ty.AttributeTypes()))
 	legacy := make(map[string]interface{}, len(attrs))
 	for name, attrType := range ty.AttributeTypes() {
@@ -40,7 +39,7 @@ func testWriteOnlyResourceConfig(res *schema.Resource, attrs map[string]cty.Valu
 		}
 	}
 
-	rc := terraform.NewResourceConfigRaw(legacy)
+	rc := NewResourceConfigRaw(legacy)
 	rc.CtyValue = cty.ObjectVal(vals)
 	return rc
 }
@@ -76,7 +75,7 @@ func TestWriteOnlySerializer(t *testing.T) {
 	})
 
 	t.Run("update does not resend secret unless wo_version changes", func(t *testing.T) {
-		state := &terraform.InstanceState{
+		state := &InstanceState{
 			ID: "*1",
 			Attributes: map[string]string{
 				"id":                  "*1",
@@ -95,15 +94,12 @@ func TestWriteOnlySerializer(t *testing.T) {
 			"password":            cty.StringVal("s3cr3t"),
 			"password_wo_version": cty.NumberIntVal(1),
 		})
-		diffSame, err := res.Diff(context.Background(), state, rcSameVersion, nil)
+		diffSame, err := flat(res).Diff(context.Background(), state, rcSameVersion, nil)
 		if err != nil {
 			t.Fatalf("diff (same version): %v", err)
 		}
 		diffSame.RawConfig = rcSameVersion.CtyValue
-		dSame, err := schema.InternalMap(res.Schema).Data(state, diffSame)
-		if err != nil {
-			t.Fatalf("data (same version): %v", err)
-		}
+		dSame := dataOfDiff(t, res, state, diffSame)
 		itemSame, _ := TerraformResourceDataToMikrotik(res.Schema, dSame)
 		if _, ok := itemSame["password"]; ok {
 			t.Fatalf("expected password not to be sent when password_wo_version is unchanged, got item=%v", itemSame)
@@ -118,15 +114,12 @@ func TestWriteOnlySerializer(t *testing.T) {
 			"password":            cty.StringVal("rotated-secret"),
 			"password_wo_version": cty.NumberIntVal(2),
 		})
-		diffRotated, err := res.Diff(context.Background(), state, rcNewVersion, nil)
+		diffRotated, err := flat(res).Diff(context.Background(), state, rcNewVersion, nil)
 		if err != nil {
 			t.Fatalf("diff (rotated version): %v", err)
 		}
 		diffRotated.RawConfig = rcNewVersion.CtyValue
-		dRotated, err := schema.InternalMap(res.Schema).Data(state, diffRotated)
-		if err != nil {
-			t.Fatalf("data (rotated version): %v", err)
-		}
+		dRotated := dataOfDiff(t, res, state, diffRotated)
 		itemRotated, _ := TerraformResourceDataToMikrotik(res.Schema, dRotated)
 		if got := itemRotated["password"]; got != "rotated-secret" {
 			t.Fatalf("expected rotated password=%q, got %#v (item=%v)", "rotated-secret", got, itemRotated)
@@ -140,15 +133,12 @@ func TestWriteOnlySerializer(t *testing.T) {
 			KeyName:               cty.StringVal("alice"),
 			"password_wo_version": cty.NumberIntVal(3),
 		})
-		diffCleared, err := res.Diff(context.Background(), state, rcCleared, nil)
+		diffCleared, err := flat(res).Diff(context.Background(), state, rcCleared, nil)
 		if err != nil {
 			t.Fatalf("diff (cleared version): %v", err)
 		}
 		diffCleared.RawConfig = rcCleared.CtyValue
-		dCleared, err := schema.InternalMap(res.Schema).Data(state, diffCleared)
-		if err != nil {
-			t.Fatalf("data (cleared version): %v", err)
-		}
+		dCleared := dataOfDiff(t, res, state, diffCleared)
 		itemCleared, _ := TerraformResourceDataToMikrotik(res.Schema, dCleared)
 		if got, ok := itemCleared["password"]; !ok || got != "" {
 			t.Fatalf("expected cleared password=\"\", got ok=%t val=%#v (item=%v)", ok, got, itemCleared)
@@ -174,7 +164,7 @@ func TestWriteOnlySerializer(t *testing.T) {
 	})
 
 	t.Run("read does not preserve legacy plain password in state", func(t *testing.T) {
-		legacyState := &terraform.InstanceState{
+		legacyState := &InstanceState{
 			ID: "*1",
 			Attributes: map[string]string{
 				"id":       "*1",
@@ -182,7 +172,7 @@ func TestWriteOnlySerializer(t *testing.T) {
 				"password": "legacy-plain-secret",
 			},
 		}
-		d := res.Data(legacyState)
+		d := flatData(res, legacyState)
 		if diags := MikrotikResourceDataToTerraform(MikrotikItem{
 			".id":      "*1",
 			"name":     "alice",
@@ -191,7 +181,7 @@ func TestWriteOnlySerializer(t *testing.T) {
 			t.Fatalf("MikrotikResourceDataToTerraform error: %v", diags)
 		}
 
-		// Simulate SDKv2 Apply/Read state normalization clearing write-only attrs.
+		// A read clears write-only attributes in the state.
 		res.ReadContext = func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 			return MikrotikResourceDataToTerraform(MikrotikItem{
 				".id":      "*1",
@@ -199,9 +189,9 @@ func TestWriteOnlySerializer(t *testing.T) {
 				"password": "legacy-plain-secret",
 			}, res.Schema, d)
 		}
-		newState, diags := res.RefreshWithoutUpgrade(context.Background(), legacyState, nil)
+		newState, diags := flat(res).Refresh(context.Background(), legacyState, nil)
 		if diags.HasError() {
-			t.Fatalf("RefreshWithoutUpgrade error: %v", diags)
+			t.Fatalf("Refresh error: %v", diags)
 		}
 		if val, ok := newState.Attributes["password"]; ok && val != "" {
 			t.Fatalf("expected legacy plain password to be cleared from refreshed state, got %q", val)
@@ -238,7 +228,7 @@ func TestWriteOnlyNestedListSerializer(t *testing.T) {
 	}
 
 	vals := map[string]cty.Value{}
-	for attr, attrType := range res.CoreConfigSchema().ImpliedType().AttributeTypes() {
+	for attr, attrType := range res.ImpliedType().AttributeTypes() {
 		vals[attr] = cty.NullVal(attrType)
 	}
 	vals["block"] = cty.ListVal([]cty.Value{cty.ObjectVal(map[string]cty.Value{
@@ -246,7 +236,7 @@ func TestWriteOnlyNestedListSerializer(t *testing.T) {
 		"secret": cty.StringVal("nested-secret"),
 	})})
 
-	d := res.Data(&terraform.InstanceState{
+	d := flatData(res, &InstanceState{
 		ID: "",
 		Attributes: map[string]string{
 			"block.#":      "1",

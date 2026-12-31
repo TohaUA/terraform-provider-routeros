@@ -84,7 +84,7 @@ func testWireguardKeysConfig(t *testing.T, server tfprotov6.ProviderServer, numb
 // The provider is not configured here: generating keys needs no router.
 func TestEphemeralWireguardKeysOpen(t *testing.T) {
 	testClearProviderEnv(t)
-	server := testMuxServer(t, NewProvider())
+	server := NewServer(NewProvider())
 	seen := map[string]bool{}
 
 	for _, tc := range []struct {
@@ -152,7 +152,7 @@ func TestEphemeralWireguardKeysOpen(t *testing.T) {
 
 func TestEphemeralWireguardKeysValidate(t *testing.T) {
 	testClearProviderEnv(t)
-	server := testMuxServer(t, NewProvider())
+	server := NewServer(NewProvider())
 
 	for _, tc := range []struct {
 		name    string
@@ -195,7 +195,7 @@ func TestEphemeralWireguardKeysValidate(t *testing.T) {
 func TestEphemeralWireguardKeysSchema(t *testing.T) {
 	testClearProviderEnv(t)
 
-	resp := testProviderSchema(t, testMuxServer(t, NewProvider()))
+	resp := testProviderSchema(t, NewServer(NewProvider()))
 	ephemeral, ok := resp.EphemeralResourceSchemas[testWireguardKeysType]
 	if !ok {
 		t.Fatalf("the provider does not serve the ephemeral resource %s", testWireguardKeysType)

@@ -6,9 +6,9 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 var reRouterOSId = regexp.MustCompile(`^\*[0-9A-Fa-f]+$`)
@@ -23,9 +23,10 @@ func ResourceContainerMounts() *schema.Resource {
 
 		KeyDisabled: PropDisabledRw,
 		"dst": {
-			Type:        schema.TypeString,
-			Required:    true,
-			Description: "Specifies destination path of the mount, which points to defined location in container",
+			Type:             schema.TypeString,
+			Required:         true,
+			DiffSuppressFunc: pathEqual,
+			Description:      "Specifies destination path of the mount, which points to defined location in container",
 		},
 		"list": {
 			Type:         schema.TypeString,
@@ -53,9 +54,11 @@ func ResourceContainerMounts() *schema.Resource {
 			Description:  "Former name of `list`, with the same value.",
 		},
 		"src": {
-			Type:        schema.TypeString,
-			Required:    true,
-			Description: "Specifies source path of the mount, which points to a RouterOS location",
+			Type:     schema.TypeString,
+			Required: true,
+			// RouterOS takes an empty path for its root.
+			DiffSuppressFunc: func(_, old, new string, _ *schema.ResourceData) bool { return samePath(old, new) },
+			Description:      "Specifies source path of the mount, which points to a RouterOS location",
 		},
 	}
 
@@ -125,11 +128,11 @@ func mountListCustomizeDiff(_ context.Context, d *schema.ResourceDiff, _ interfa
 		from, to = to, from
 	}
 	switch {
+	case !d.NewValueKnown(from):
+		return d.SetNewComputed(to)
 	// A state from before the lists has no list. The next read adds it, which is not a change.
 	case d.Id() != "" && !d.HasChange(from):
 		return nil
-	case !d.NewValueKnown(from):
-		return d.SetNewComputed(to)
 	default:
 		return d.SetNew(to, d.Get(from))
 	}
@@ -144,7 +147,7 @@ func refuseMountTwice(d *schema.ResourceData, m interface{}) diag.Diagnostics {
 		return diag.FromErr(err)
 	}
 	for _, mount := range *res {
-		if mount["dst"] == dst {
+		if samePath(mount["dst"], dst) {
 			return diag.Errorf("the list %q already has a mount for %q. If no resource manages it, use the name of this "+
 				"resource in: terraform import routeros_container_mounts.<name> %q. Do not import it if this apply is about to "+
 				"delete it: for a replacement, remove create_before_destroy, and for a renamed resource, add a moved block",
@@ -177,7 +180,7 @@ func resolveMountId(d *schema.ResourceData, m interface{}) diag.Diagnostics {
 	// Somebody can have added other mounts to the list since, or have changed one part of this one.
 	var similar, mounts []MikrotikItem
 	for _, mount := range *res {
-		src, dst := mount["src"] == prior("src"), mount["dst"] == prior("dst")
+		src, dst := samePath(mount["src"], prior("src")), samePath(mount["dst"], prior("dst"))
 		if src || dst {
 			similar = append(similar, mount)
 		}

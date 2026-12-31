@@ -1,7 +1,7 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 /*
@@ -55,7 +55,7 @@ func ResourceIpHotspot() *schema.Resource {
 			Required:    true,
 			Description: "Interface to run HotSpot on.",
 		},
-		KeyInvalid: PropInvalidRo,
+		KeyInvalid: computedWhen(PropInvalidRo, KeyInterface, KeyDisabled),
 		"keepalive_timeout": {
 			Type:     schema.TypeString,
 			Optional: true,

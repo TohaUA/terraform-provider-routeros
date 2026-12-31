@@ -1,8 +1,8 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 // ResourceInterfaceMacVlan https://manual.mikrotik.com/docs/bridging-and-switching/macvlan/
@@ -40,7 +40,7 @@ func ResourceInterfaceMacVlan() *schema.Resource {
 			`Static MAC address of the interface. A randomly generated MAC address will be assigned when not specified.`,
 			false,
 		),
-		KeyL2Mtu: PropL2MtuRo,
+		KeyL2Mtu: computedWhen(PropL2MtuRo, KeyInterface),
 		KeyName:  PropNameForceNewRw,
 	}
 

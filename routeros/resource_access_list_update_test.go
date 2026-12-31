@@ -10,9 +10,8 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // stubClient satisfies Client without touching a device: every request fails,
@@ -34,7 +33,7 @@ func (stubClient) SendRequest(method crudMethod, url *URL, item MikrotikItem, re
 // inside cty GetAttr, which would mask the very panic these tests guard.
 func resourceDataWithRawConfig(res *schema.Resource, id string, set map[string]cty.Value) *schema.ResourceData {
 	vals := map[string]cty.Value{}
-	for name, aType := range res.CoreConfigSchema().ImpliedType().AttributeTypes() {
+	for name, aType := range res.ImpliedType().AttributeTypes() {
 		if v, ok := set[name]; ok {
 			vals[name] = v
 		} else {
@@ -49,7 +48,7 @@ func resourceDataWithRawConfig(res *schema.Resource, id string, set map[string]c
 		}
 	}
 
-	return res.Data(&terraform.InstanceState{ID: id, Attributes: attrs, RawConfig: cty.ObjectVal(vals)})
+	return flatData(res, &InstanceState{ID: id, Attributes: attrs, RawConfig: cty.ObjectVal(vals)})
 }
 
 // TestAccessListUpdateDoesNotPanic is the regression test for the access-list

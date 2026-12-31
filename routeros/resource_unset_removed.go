@@ -10,10 +10,10 @@ import (
 
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/go-cty/cty/msgpack"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/fwadapter"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // This file records what a configuration sets, for every resource, and unsets what it no longer sets, for the menus of
@@ -37,6 +37,10 @@ const configuredKeysField = "routeros_configured"
 
 // resetKeysField is the field of the planned private data that tells the apply which keys to reset.
 const resetKeysField = "routeros_reset"
+
+// emptyKeysField is the same for the keys that the configuration sets to an empty value where the plan has null. The apply
+// cannot find them out: there the configuration also has what ignore_changes hides from the plan.
+const emptyKeysField = "routeros_empty"
 
 // sentMark stands before a recorded key that a failed update has sent. The router can have it all the same, if only the
 // reply got lost. The next read compares the values and decides; until then the key does not count as configured.
@@ -125,15 +129,15 @@ func droppedKeys(prior, planned, config cty.Value, names []string) []string {
 
 // appliedKeys returns the keys that an apply has set from the configuration. The plan has another value than the
 // configuration where ignore_changes keeps the one of the router, or where the suppression takes both for the same, as
-// for 1h and 60m.
-func appliedKeys(r *schema.Resource, planned, config cty.Value, names []string) []string {
+// for 1h and 60m. empty are the keys of emptyKeysField.
+func appliedKeys(r *schema.Resource, empty []string, planned, config cty.Value, names []string) []string {
 	d := resourceDataOf(r, config)
 	plannedKeys := setKeys(planned, names)
 
 	var applied []string
 	for key, value := range setKeys(config, names) {
 		plannedValue, ok := plannedKeys[key]
-		if ok && (!plannedValue.IsKnown() || isBlockValue(value) || sameValue(r, d, key, plannedValue, value)) {
+		if !ok && slices.Contains(empty, key) || ok && (!plannedValue.IsKnown() || isBlockValue(value) || sameValue(r, d, key, plannedValue, value)) {
 			applied = append(applied, key)
 		}
 	}
@@ -143,7 +147,7 @@ func appliedKeys(r *schema.Resource, planned, config cty.Value, names []string) 
 
 // resourceDataOf returns what a suppression needs to compare values: object takes the place of the configuration.
 func resourceDataOf(r *schema.Resource, object cty.Value) *schema.ResourceData {
-	return r.Data(&terraform.InstanceState{RawConfig: object})
+	return r.NewData(schema.Values{Config: object})
 }
 
 // sameValue also takes two values for the same if the suppression of the attribute does.
@@ -265,12 +269,14 @@ func privateKeys(private []byte, field string) []string {
 
 func recordedKeys(private []byte) []string { return privateKeys(private, configuredKeysField) }
 
-// recordKeys replaces the record and keeps the other private data, which belongs to the SDK. The resets of a plan end with
+// recordKeys replaces the record and keeps the other private data, which an SDKv2 release left there. The resets of a plan end with
 // its apply.
 func recordKeys(private []byte, keys []string) ([]byte, error) {
-	private, err := setPrivateKeys(private, resetKeysField, nil)
-	if err != nil {
-		return nil, err
+	for _, field := range []string{resetKeysField, emptyKeysField} {
+		var err error
+		if private, err = setPrivateKeys(private, field, nil); err != nil {
+			return nil, err
+		}
 	}
 
 	return setPrivateKeys(private, configuredKeysField, keys)
@@ -302,7 +308,7 @@ func setPrivateKeys(private []byte, field string, keys []string) ([]byte, error)
 
 // recordedNames returns the attributes that the record is about. A write-only value never reaches the state, so nothing
 // can be found out about it. A resource without a menu, or one that runs a command, has no names.
-func (s *sdkServer) recordedNames(typeName string) (*schema.Resource, []string) {
+func (s *routerServer) recordedNames(typeName string) (*schema.Resource, []string) {
 	r := s.provider.ResourcesMap[typeName]
 	if r == nil || r.Schema[MetaResourcePath] == nil || isCommand(r) {
 		return nil, nil
@@ -325,7 +331,7 @@ func (s *sdkServer) recordedNames(typeName string) (*schema.Resource, []string) 
 	return r, names
 }
 
-func (s *sdkServer) extraParams() *ExtraParams {
+func (s *routerServer) extraParams() *ExtraParams {
 	if client, ok := s.provider.Meta().(Client); ok {
 		if extra := client.GetExtraParams(); extra != nil {
 			return extra
@@ -334,8 +340,8 @@ func (s *sdkServer) extraParams() *ExtraParams {
 	return &ExtraParams{}
 }
 
-func unpackStates(r *schema.Resource, packed ...*tfprotov5.DynamicValue) ([]cty.Value, error) {
-	blockType := r.CoreConfigSchema().ImpliedType()
+func unpackStates(r *schema.Resource, packed ...*tfprotov6.DynamicValue) ([]cty.Value, error) {
+	blockType := r.ImpliedType()
 
 	states := make([]cty.Value, len(packed))
 	for i, value := range packed {
@@ -349,23 +355,23 @@ func unpackStates(r *schema.Resource, packed ...*tfprotov5.DynamicValue) ([]cty.
 	return states, nil
 }
 
-func packState(r *schema.Resource, state cty.Value) (*tfprotov5.DynamicValue, error) {
-	packed, err := msgpack.Marshal(state, r.CoreConfigSchema().ImpliedType())
+func packState(r *schema.Resource, state cty.Value) (*tfprotov6.DynamicValue, error) {
+	packed, err := msgpack.Marshal(state, r.ImpliedType())
 	if err != nil {
 		return nil, err
 	}
 
-	return &tfprotov5.DynamicValue{MsgPack: packed}, nil
+	return &tfprotov6.DynamicValue{MsgPack: packed}, nil
 }
 
 // ReadResource finds out which keys of a failed update the router has. It also forgets a recorded key that the new state
 // has no more. That is not every key the router lost: a read keeps the old value of most attributes that the router does not
 // print, and then the key stays recorded.
-func (s *sdkServer) ReadResource(ctx context.Context, req *tfprotov5.ReadResourceRequest) (*tfprotov5.ReadResourceResponse, error) {
+func (s *routerServer) ReadResource(ctx context.Context, req *tfprotov6.ReadResourceRequest) (*tfprotov6.ReadResourceResponse, error) {
 	r, names := s.recordedNames(req.TypeName)
 	recorded := recordedKeys(req.Private)
 	if r == nil || len(recorded) == 0 {
-		return s.ProviderServer.ReadResource(ctx, req)
+		return s.fullProviderServer.ReadResource(ctx, req)
 	}
 
 	states, err := unpackStates(r, req.CurrentState)
@@ -374,7 +380,7 @@ func (s *sdkServer) ReadResource(ctx context.Context, req *tfprotov5.ReadResourc
 	}
 	before := states[0]
 	if before.IsNull() {
-		return s.ProviderServer.ReadResource(ctx, req)
+		return s.fullProviderServer.ReadResource(ctx, req)
 	}
 
 	// A read keeps the old value of an attribute that the router does not print. After a failed update that is the value
@@ -405,7 +411,7 @@ func (s *sdkServer) ReadResource(ctx context.Context, req *tfprotov5.ReadResourc
 		req = &withoutSent
 	}
 
-	resp, err := s.ProviderServer.ReadResource(ctx, req)
+	resp, err := s.fullProviderServer.ReadResource(ctx, req)
 	if err != nil || resp.NewState == nil {
 		return resp, err
 	}
@@ -420,24 +426,48 @@ func (s *sdkServer) ReadResource(ctx context.Context, req *tfprotov5.ReadResourc
 	return resp, err
 }
 
-// PlanResourceChange plans the removal of the recorded keys that the configuration does not set any more. CustomizeDiff
-// cannot do it: it neither sees the private data nor changes an attribute that is not Computed.
-func (s *sdkServer) PlanResourceChange(ctx context.Context, req *tfprotov5.PlanResourceChangeRequest) (*tfprotov5.PlanResourceChangeResponse, error) {
+func (s *routerServer) PlanResourceChange(ctx context.Context, req *tfprotov6.PlanResourceChangeRequest) (*tfprotov6.PlanResourceChangeResponse, error) {
+	var unchanged bool
+	resp, changed, err := s.planRemovals(fwadapter.WithUnchanged(ctx, &unchanged), req)
+	if err != nil || resp.PlannedState == nil {
+		return resp, err
+	}
+	if unchanged && !changed {
+		resp.PlannedState = req.PriorState
+	}
+	r := s.provider.ResourcesMap[req.TypeName]
+	states, err := unpackStates(r, req.PriorState, req.Config, resp.PlannedState)
+	if err != nil {
+		return nil, err
+	}
+	if prior, config, planned := states[0], states[1], states[2]; !prior.IsNull() && !planned.IsNull() && !r.IsStrict(prior, config, planned) {
+		resp.UnsafeToUseLegacyTypeSystem = true //nolint:staticcheck // see "Values that mean the same" in tools/framework-parity/README.md
+	}
+
+	return resp, nil
+}
+
+// planRemovals plans the removal of the recorded keys that the configuration does not set any more, and says if there are
+// any. CustomizeDiff cannot do it: it neither sees the private data nor changes an attribute that is not Computed.
+func (s *routerServer) planRemovals(ctx context.Context, req *tfprotov6.PlanResourceChangeRequest) (_ *tfprotov6.PlanResourceChangeResponse, changed bool, _ error) {
 	resp, err := s.planWithHostURL(ctx, req)
 	r, names := s.recordedNames(req.TypeName)
 	if err != nil || r == nil || resp.PlannedState == nil {
-		return resp, err
+		return resp, false, err
 	}
 	if isDestroy, err := resp.PlannedState.IsNull(); err != nil || isDestroy {
+		if recorded := recordedKeys(req.PriorPrivate); err == nil && len(recorded) != 0 {
+			resp.PlannedPrivate, err = recordKeys(resp.PlannedPrivate, recorded) // the Framework has dropped it
+		}
 		if err == nil {
 			err = s.warnOfDestroy(r, names, req, resp)
 		}
-		return resp, err
+		return resp, false, err
 	}
 
 	states, err := unpackStates(r, req.PriorState, req.Config, resp.PlannedState)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	prior, config, planned := states[0], states[1], states[2]
 	if prior.IsNull() {
@@ -445,7 +475,7 @@ func (s *sdkServer) PlanResourceChange(ctx context.Context, req *tfprotov5.PlanR
 		if recorded := recordedKeys(req.PriorPrivate); len(recorded) != 0 {
 			resp.PlannedPrivate, err = recordKeys(resp.PlannedPrivate, recorded)
 		}
-		return resp, err
+		return resp, false, err
 	}
 
 	recorded, extra, menu := recordedKeys(req.PriorPrivate), s.extraParams(), resourceMenu(r)
@@ -468,29 +498,46 @@ func (s *sdkServer) PlanResourceChange(ctx context.Context, req *tfprotov5.PlanR
 					req.TypeName, prior.GetAttr("id").AsString(), strings.Join(kept, ", "), noReset)))
 		}
 	}
-	if !planned.RawEquals(states[2]) {
+	final := planned
+	planned = r.PlanUnknown(planned, config, func(name string) bool {
+		value := final.GetAttr(name)
+		return !value.RawEquals(states[2].GetAttr(name)) && !value.RawEquals(prior.GetAttr(name))
+	})
+	if changed = !planned.RawEquals(states[2]); changed {
 		if resp.PlannedState, err = packState(r, planned); err != nil {
-			return nil, err
+			return nil, false, err
 		}
 	}
-	if len(recorded) != 0 { // the SDK has dropped it
+	if len(recorded) != 0 { // the Framework has dropped it
 		if resp.PlannedPrivate, err = recordKeys(resp.PlannedPrivate, recorded); err != nil {
-			return nil, err
+			return nil, false, err
 		}
 	}
 	if len(resets) != 0 {
-		resp.PlannedPrivate, err = setPrivateKeys(resp.PlannedPrivate, resetKeysField, resets)
+		if resp.PlannedPrivate, err = setPrivateKeys(resp.PlannedPrivate, resetKeysField, resets); err != nil {
+			return nil, false, err
+		}
+	}
+	var empty []string
+	plannedKeys := setKeys(planned, names)
+	for key, value := range setKeys(config, names) {
+		if schema.IsZero(value) && !plannedKeys.has(key) {
+			empty = append(empty, key)
+		}
+	}
+	if len(empty) != 0 {
+		resp.PlannedPrivate, err = setPrivateKeys(resp.PlannedPrivate, emptyKeysField, empty)
 	}
 
-	return resp, err
+	return resp, changed, err
 }
 
 // ApplyResourceChange records what the configuration has set. The plan cannot do it: Terraform plans with the values that
 // ignore_changes keeps, and it does not save the private data of an empty plan.
-func (s *sdkServer) ApplyResourceChange(ctx context.Context, req *tfprotov5.ApplyResourceChangeRequest) (*tfprotov5.ApplyResourceChangeResponse, error) {
+func (s *routerServer) ApplyResourceChange(ctx context.Context, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
 	r, names := s.recordedNames(req.TypeName)
 	if r == nil {
-		return s.ProviderServer.ApplyResourceChange(ctx, req)
+		return s.fullProviderServer.ApplyResourceChange(ctx, req)
 	}
 	states, err := unpackStates(r, req.PriorState, req.PlannedState, req.Config)
 	if err != nil {
@@ -517,21 +564,26 @@ func (s *sdkServer) ApplyResourceChange(ctx context.Context, req *tfprotov5.Appl
 		ctx = context.WithValue(ctx, updateResetKey{}, words)
 	}
 
+	if !prior.IsNull() {
+		removed := removedKeys(prior, config, unsetOnRemoval[resourceMenu(r)], recordedKeys(req.PlannedPrivate))
+		ctx = fwadapter.WithRemoved(ctx, append(removed, resets...))
+	}
+
 	resp, err := s.applyWrite(ctx, r, req)
 	if err != nil {
 		return resp, err
 	}
 	if err := recordApply(r, names, resets, prior, planned, config, req, resp); err != nil {
 		// The router has changed, so the new state must not get lost.
-		resp.Diagnostics = append(resp.Diagnostics, &tfprotov5.Diagnostic{
-			Severity: tfprotov5.DiagnosticSeverityError, Summary: "Failed to record the configured attributes", Detail: err.Error(),
+		resp.Diagnostics = append(resp.Diagnostics, &tfprotov6.Diagnostic{
+			Severity: tfprotov6.DiagnosticSeverityError, Summary: "Failed to record the configured attributes", Detail: err.Error(),
 		})
 	}
 
 	return resp, nil
 }
 
-func recordApply(r *schema.Resource, names, resets []string, prior, planned, config cty.Value, req *tfprotov5.ApplyResourceChangeRequest, resp *tfprotov5.ApplyResourceChangeResponse) error {
+func recordApply(r *schema.Resource, names, resets []string, prior, planned, config cty.Value, req *tfprotov6.ApplyResourceChangeRequest, resp *tfprotov6.ApplyResourceChangeResponse) error {
 	if resp.NewState == nil {
 		return nil
 	}
@@ -552,16 +604,19 @@ func recordApply(r *schema.Resource, names, resets []string, prior, planned, con
 		return before.has(key) == after.has(key) && (!before.has(key) || before[key].RawEquals(after[key]))
 	}
 
-	recorded, applied := recordedKeys(req.PlannedPrivate), appliedKeys(r, planned, config, names)
-	if prior.IsNull() || selectsOtherRow(r, prior, planned) {
+	recorded, applied := recordedKeys(req.PlannedPrivate), appliedKeys(r, privateKeys(req.PlannedPrivate, emptyKeysField), planned, config, names)
+	failed := slices.ContainsFunc(resp.Diagnostics, func(d *tfprotov6.Diagnostic) bool { return d.Severity == tfprotov6.DiagnosticSeverityError })
+	otherRow := !prior.IsNull() && selectsOtherRow(r, prior, planned)
+	// A state with the name of one entry and the ID of another would hide the change from a plan without a refresh.
+	if failed && (otherRow || !prior.IsNull() && setsRefused(r, prior, planned, config)) {
+		resp.NewState = req.PriorState
+		resp.Private, err = recordKeys(resp.Private, recorded)
+		return err
+	}
+	if prior.IsNull() || otherRow {
 		recorded = nil // the planned private data can still have the record of the old object
 	}
-	if slices.ContainsFunc(resp.Diagnostics, func(d *tfprotov5.Diagnostic) bool { return d.Severity == tfprotov5.DiagnosticSeverityError }) {
-		if !prior.IsNull() && setsRefused(r, prior, planned, config) {
-			resp.NewState = req.PriorState
-			resp.Private, err = recordKeys(resp.Private, recorded)
-			return err
-		}
+	if failed {
 		// The next plan tries the resets again. Only a key that this plan changes gets the mark: any other value was on the
 		// router before, and nothing shows who set it.
 		for _, key := range applied {
@@ -586,9 +641,14 @@ func recordApply(r *schema.Resource, names, resets []string, prior, planned, con
 	}
 
 	configured := setKeys(config, names)
+	// A change of its ComputedWhen makes a removed value unknown. The router can still have it.
+	unknown := func(key string) bool {
+		name, _, _ := strings.Cut(key, ".")
+		return !planned.GetAttr(name).IsKnown()
+	}
 	recorded = slices.DeleteFunc(recorded, func(key string) bool {
 		return strings.HasPrefix(key, sentMark) || !configured.has(key) &&
-			(!same(key) || configuresProperty(r, config, configured, key)) && !slices.Contains(resets, key)
+			(!same(key) && !unknown(key) || configuresProperty(r, config, configured, key)) && !slices.Contains(resets, key)
 	})
 
 	// The suppression also works during an apply, and there it restores the old value. The next update would send it.
@@ -625,7 +685,13 @@ func recordApply(r *schema.Resource, names, resets []string, prior, planned, con
 func unsetRemoved(r *schema.Resource) *schema.Resource {
 	update := r.UpdateContext
 	r.UpdateContext = func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
-		if wires := droppedWires(r.Schema, d); len(wires) != 0 {
+		wires := droppedWires(r.Schema, d)
+		if before726(m) {
+			for _, name := range unsetNeeds726[r.Schema[MetaResourcePath].Default.(string)] {
+				wires = slices.DeleteFunc(wires, func(wire string) bool { return wire == wireName(r.Schema, name) })
+			}
+		}
+		if len(wires) != 0 {
 			m = unsetClient{Client: m.(Client), wires: wires}
 		}
 		return update(ctx, d, m)
@@ -670,7 +736,7 @@ func (c unsetClient) GetRouterOSBuild() string {
 }
 
 func (c unsetClient) SendRequest(method crudMethod, url *URL, item MikrotikItem, result interface{}) error {
-	if method == crudUpdate {
+	if method == crudUpdate || method == crudPost { // the settings of a menu without rows are set with a POST
 		item = maps.Clone(item)
 		for _, wire := range c.wires {
 			delete(item, wire)

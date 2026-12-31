@@ -1,8 +1,8 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 /*
@@ -49,7 +49,7 @@ func ResourceRoutingBfdConfiguration() *schema.Resource {
 			Optional:    true,
 			Description: "Whether the BFD sessions that match this entry are forbidden.",
 		},
-		KeyInactive: PropInactiveRo,
+		KeyInactive: computedWhen(PropInactiveRo, KeyDisabled),
 		"interfaces": {
 			Type:        schema.TypeSet,
 			Optional:    true,

@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 /*
@@ -95,7 +95,7 @@ func ResourceIpService() *schema.Resource {
 		},
 		KeyDisabled:   PropDisabledRw,
 		KeyDynamic:    PropDynamicRo,
-		KeyInvalid:    PropInvalidRo,
+		KeyInvalid:    computedWhen(PropInvalidRo, KeyDisabled, "port", KeyVrf),
 		KeyLockoutAck: PropLockoutAck,
 		"max_sessions": {
 			Type:             schema.TypeInt,

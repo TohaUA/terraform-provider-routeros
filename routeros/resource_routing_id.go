@@ -1,8 +1,8 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 /*
@@ -31,11 +31,12 @@ func ResourceRoutingId() *schema.Resource {
 		KeyDisabled: PropDisabledRw,
 		KeyDynamic:  PropDynamicRo,
 		"dynamic_id": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "Currently selected ID.",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"router_id", "select_dynamic_id", "select_from_vrf"},
+			Description:  "Currently selected ID.",
 		},
-		KeyInactive: PropInactiveRo,
+		KeyInactive: computedWhen(PropInactiveRo, KeyDisabled, "router_id", "select_dynamic_id", "select_from_vrf"),
 		KeyName:     PropName("Reference name."),
 		"router_id": {
 			Type:         schema.TypeString,

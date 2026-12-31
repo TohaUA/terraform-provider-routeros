@@ -233,6 +233,9 @@ func TestAccValueTypes_hotspotUser(t *testing.T) {
 		)
 	}
 	testAccValueTypes(t, "/ip/hotspot/user", "routeros_ip_hotspot_user",
+		resource.TestStep{ // the refresh of the next step stores the form of the router
+			Config: testAccValueTypesHotspotUser("limit_uptime = 3600\n  mac_address = \"11-22-33-44-55-aa\"\n  address = \"192.168.1.5\""),
+		},
 		resource.TestStep{
 			Config: testAccValueTypesHotspotUser("limit_uptime = 3600\n  mac_address = \"11-22-33-44-55-aa\"\n  address = \"192.168.1.5\""),
 			Check:  check("1h", "11:22:33:44:55:AA", "192.168.1.5"),

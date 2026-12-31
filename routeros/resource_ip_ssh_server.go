@@ -1,8 +1,8 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 /*
@@ -95,6 +95,7 @@ func ResourceIpSSHServer() *schema.Resource {
 	}
 
 	addAPI725Fields(resSchema)
+	resSchema["host_key_fingerprint"] = computedWhen(resSchema["host_key_fingerprint"], "host_key_type")
 	return &schema.Resource{
 		CreateContext: DefaultSystemCreate(resSchema),
 		ReadContext:   DefaultSystemRead(resSchema),

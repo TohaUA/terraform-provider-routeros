@@ -2,8 +2,6 @@ package routeros
 
 import (
 	"testing"
-
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 )
 
 func TestIpsecModeConfigSplitDNSValidation(t *testing.T) {
@@ -30,7 +28,7 @@ func TestIpsecModeConfigSplitDNSValidation(t *testing.T) {
 			if tt.include != nil {
 				config["split_include"] = tt.include
 			}
-			diagnostics := ResourceIpIpsecModeConfig().Validate(terraform.NewResourceConfigRaw(config))
+			diagnostics := flat(ResourceIpIpsecModeConfig()).Validate(NewResourceConfigRaw(config))
 			if diagnostics.HasError() != tt.wantError {
 				t.Errorf("validation errors = %t, want %t: %v", diagnostics.HasError(), tt.wantError, diagnostics)
 			}

@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 var reMetadataFields = regexp.MustCompile(`^___\S+___$`)
@@ -522,6 +522,7 @@ func unsetRemovedBlock(item MikrotikItem, mikrotikKebabName, terraformSnakeName 
 // MikrotikResourceDataToTerraform Unmarshal Mikrotik resource (incoming data: JSON, etc.) to TF resource schema.
 func MikrotikResourceDataToTerraform(item MikrotikItem, s map[string]*schema.Schema, d *schema.ResourceData) diag.Diagnostics {
 	item = normalizeRouteBlackholeRead(item, s)
+	item = normalizeUserGroupRead(item, s)
 	var diags diag.Diagnostics
 	var err error
 	var transformSet map[string]string
@@ -727,9 +728,17 @@ func MikrotikResourceDataToTerraform(item MikrotikItem, s map[string]*schema.Sch
 					case schema.TypeBool:
 						v = BoolFromMikrotikJSON(mikrotikValue)
 					case schema.TypeSet:
-						var nl []interface{} // Nested list.
+						nl := []interface{}{} // Nested list.
+						values := strings.Split(mikrotikValue, ",")
+						if mikrotikValue == "" {
+							// An empty list, as above. A configuration can also have [""] for it, which stays.
+							old, _ := d.Get(terraformSnakeName + ".0." + subFieldSnakeName).(*schema.Set)
+							if old == nil || !old.Contains("") {
+								values = nil
+							}
+						}
 
-						for _, v := range strings.Split(mikrotikValue, ",") {
+						for _, v := range values {
 							switch s[terraformSnakeName].Elem.(*schema.Resource).Schema[subFieldSnakeName].Elem.(*schema.Schema).Type {
 							case schema.TypeFloat:
 								f, err := strconv.ParseFloat(v, 64)

@@ -1,7 +1,7 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 /*
@@ -74,8 +74,8 @@ func ResourceZerotierInterface() *schema.Resource {
 			Required:    true,
 			Description: "The ZeroTier instance name.",
 		},
-		KeyMacAddress: PropMacAddressRo,
-		KeyMtu:        PropL2MtuRo,
+		KeyMacAddress: computedWhen(PropMacAddressRo, "instance", "network"),
+		KeyMtu:        computedWhen(PropL2MtuRo, "network"),
 		KeyName:       PropName("Name of the ZeroTier interface."),
 		"network": {
 			Type:        schema.TypeString,
@@ -83,20 +83,23 @@ func ResourceZerotierInterface() *schema.Resource {
 			Description: "The ZeroTier network identifier.",
 		},
 		"network_name": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "The ZeroTier network name.",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"network"},
+			Description:  "The ZeroTier network name.",
 		},
 		KeyRunning: PropRunningRo,
 		"status": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "The status of the ZeroTier connection.",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"instance", "network"},
+			Description:  "The status of the ZeroTier connection.",
 		},
 		"type": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "The ZeroTier network type.",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"network"},
+			Description:  "The ZeroTier network type.",
 		},
 	}
 

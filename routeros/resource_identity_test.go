@@ -3,12 +3,16 @@ package routeros
 import (
 	"context"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 )
 
 // testInstance is what Terraform keeps in the state for one resource.
@@ -183,19 +187,94 @@ func TestResourceIdentityIsAddedToOldState(t *testing.T) {
 	})
 }
 
+// A state from before v2.21.0 has no identity, and Terraform before v1.12 never sends one.
 func TestResourceIdentityOfAMissingObject(t *testing.T) {
 	testTransports(t, func(t *testing.T, transport string) {
 		const typeName = "routeros_ip_pool"
 		tf := newTestTerraform(t, transport, NewProvider(), testMenus)
 		imported, _ := tf.importState(typeName, "*1", nil)
 		read := tf.read(typeName, imported.State, imported.Identity, imported.Private)
+		missing, _ := tf.importState(typeName, "*99", nil)
 
 		tf.router.clear("/ip/pool")
-		read = tf.read(typeName, read.NewState, read.NewIdentity, read.Private)
-		if state := tf.attributes(read.NewState, tf.stateType(typeName)); len(state) != 0 {
-			t.Errorf("the state still has the object: %v", state)
+		for name, instance := range map[string]testInstance{
+			"with an identity":    {read.NewState, read.NewIdentity, read.Private},
+			"without an identity": {read.NewState, nil, read.Private},
+			"a null identity": {read.NewState, &tfprotov6.ResourceIdentityData{
+				IdentityData: tf.encode(tftypes.NewValue(tf.identities[typeName].ValueType(), nil))}, read.Private},
+			"imported":                     {missing.State, missing.Identity, missing.Private},
+			"imported without an identity": {missing.State, nil, missing.Private},
+		} {
+			gone := tf.read(typeName, instance.state, instance.identity, instance.private)
+			if state := tf.attributes(gone.NewState, tf.stateType(typeName)); len(state) != 0 {
+				t.Errorf("%s: the state still has the object: %v", name, state)
+			}
 		}
 	})
+}
+
+func TestReadOfAMissingObject(t *testing.T) {
+	testClearProviderEnv(t)
+	for _, listed := range listedResources {
+		if listed.identityAttribute() != "id" {
+			continue // a menu without entries is always there
+		}
+		for _, transport := range testNames {
+			l := newLife(t, listed.typeName, transport)
+			arguments := map[string]cty.Value{}
+			for name, s := range l.r.Schema {
+				if s.Required {
+					arguments[name], _, _ = samples(s, s.AttributeType())
+				}
+			}
+			l.router.rows = map[string]MikrotikItem{}
+			if err := l.step(l.failedConfig(arguments)); err != nil {
+				t.Fatalf("%s: %v", listed.typeName, err)
+			}
+			l.router.rows = map[string]MikrotikItem{}
+			if err := l.read(); err != nil || !l.state.IsNull() {
+				t.Errorf("%s over %s: the object is gone, error %v, null state %t", listed.typeName, transport, err, l.state.IsNull())
+			}
+		}
+	}
+}
+
+// CI runs it also with the oldest Terraform, which knows no identities.
+func TestAccObjectIsGone(t *testing.T) {
+	const name, menu = "tf-acc-gone", "/ip/pool"
+	config := providerConfig + `
+resource "routeros_ip_pool" "test" {
+  name   = "` + name + `"
+  ranges = ["192.0.2.10-192.0.2.20"]
+}
+`
+	testAccResetCase(t, func(string) []resource.TestStep {
+		return []resource.TestStep{
+			{Config: config},
+			{
+				PreConfig: func() {
+					client := testAccProvider.Meta().(Client)
+					pools, err := ReadItemsFiltered([]string{"name=" + name}, menu, client)
+					if err != nil || len(*pools) != 1 {
+						t.Fatalf("the pool is not there: %v", err)
+					}
+					if err := DeleteItem(&ItemId{Id, (*pools)[0][".id"]}, menu, client); err != nil {
+						t.Fatal(err)
+					}
+				},
+				Config: config,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply:             []plancheck.PlanCheck{plancheck.ExpectResourceAction("routeros_ip_pool.test", plancheck.ResourceActionCreate)},
+					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+				Check: testAccMenuHas(menu, []string{"name=" + name}, MikrotikItem{KeyName: name}),
+			},
+			{
+				ResourceName: "routeros_ip_pool.test", ImportState: true, ImportStateId: "*FFFFFF",
+				ExpectError: regexp.MustCompile(`Cannot\s+import\s+non-existent\s+remote\s+object`),
+			},
+		}
+	}, nil)
 }
 
 // The object exists although the create fails. Terraform keeps it in the state as tainted and has to know what it is.
@@ -268,7 +347,7 @@ func TestResourceIdentityImport(t *testing.T) {
 // Only the resources of the registry have an identity. #113 builds on the names of the attributes.
 func TestResourceIdentitySchemas(t *testing.T) {
 	testClearProviderEnv(t)
-	resp, err := testMuxServer(t, NewProvider()).GetResourceIdentitySchemas(context.Background(), &tfprotov6.GetResourceIdentitySchemasRequest{})
+	resp, err := NewServer(NewProvider()).GetResourceIdentitySchemas(context.Background(), &tfprotov6.GetResourceIdentitySchemasRequest{})
 	if err != nil || len(resp.Diagnostics) != 0 {
 		t.Fatalf("GetResourceIdentitySchemas() returned %v: %s", err, testDiagnosticText(resp.Diagnostics))
 	}

@@ -11,14 +11,14 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/macboot"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 func TestDatasourceMNDPNeighborsSchemaAndRead(t *testing.T) {
-	if err := Provider().InternalValidate(); err != nil {
-		t.Fatalf("Provider().InternalValidate() failed: %v", err)
+	if err := checkProviderDeclaration(Provider()); err != nil {
+		t.Fatalf("the declaration of the provider: %v", err)
 	}
 
 	ds := DatasourceMNDPNeighbors()
@@ -100,7 +100,7 @@ func TestDatasourceMNDPNeighborsWithoutHostURL(t *testing.T) {
 		return nil, nil
 	}
 
-	server := testMuxServer(t, NewProvider())
+	server := NewServer(NewProvider())
 	if diags := testConfigureServer(t, server, nil); len(diags) != 0 {
 		t.Fatalf("ConfigureProvider() returned diagnostics: %+v", diags[0])
 	}

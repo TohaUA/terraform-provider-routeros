@@ -1,8 +1,8 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 /*
@@ -33,9 +33,10 @@ func ResourceUser() *schema.Resource {
 		KeyComment:  PropCommentRw,
 		KeyDisabled: PropDisabledRw,
 		"expired": {
-			Type:        schema.TypeBool,
-			Computed:    true,
-			Description: "Password expired.",
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{"password_wo_version"},
+			Description:  "Password expired.",
 		},
 		"group": {
 			Type:        schema.TypeString,

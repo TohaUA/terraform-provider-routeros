@@ -1,8 +1,8 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 // ResourceDhcpServer https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/
@@ -130,7 +130,7 @@ func ResourceDhcpServer() *schema.Resource {
 			Description: "Specify where to place dynamic simple queue entries for static DHCP leases with rate-limit parameter set.",
 		},
 		KeyInterface: PropInterfaceRw,
-		KeyInvalid:   PropInvalidRo,
+		KeyInvalid:   computedWhen(PropInvalidRo, KeyInterface, KeyDisabled),
 		"lease_script": {
 			Type:        schema.TypeString,
 			Optional:    true,

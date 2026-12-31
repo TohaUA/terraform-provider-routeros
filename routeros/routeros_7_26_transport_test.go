@@ -17,9 +17,8 @@ import (
 
 	"github.com/go-routeros/routeros/v3/proto"
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 const build726 = "7.26rc4 (testing)"
@@ -135,14 +134,20 @@ func legacyValue726(v cty.Value) interface{} {
 	}
 }
 
-// apply726 plans and applies configuration through the SDK, so that HasChange,
-// the raw configuration and the saved state are the real ones. An empty state
-// is a create.
-func apply726(t *testing.T, r *schema.Resource, prior map[string]string, values map[string]cty.Value, m interface{}) (*terraform.InstanceState, diag.Diagnostics) {
+// apply726 plans and applies configuration, so that HasChange, the raw
+// configuration and the saved state are the real ones. An empty state is a
+// create.
+func apply726(t *testing.T, r *schema.Resource, prior map[string]string, values map[string]cty.Value, m interface{}) (*InstanceState, diag.Diagnostics) {
+	t.Helper()
+	state, diff := plan726(t, r, prior, values, m)
+	return flat(r).Apply(context.Background(), state, diff, m)
+}
+
+func plan726(t *testing.T, r *schema.Resource, prior map[string]string, values map[string]cty.Value, m interface{}) (*InstanceState, *InstanceDiff) {
 	t.Helper()
 	raw := map[string]cty.Value{}
 	legacy := map[string]interface{}{}
-	for name, typ := range r.CoreConfigSchema().ImpliedType().AttributeTypes() {
+	for name, typ := range r.ImpliedType().AttributeTypes() {
 		raw[name] = cty.NullVal(typ)
 		if typ.IsListType() && typ.ElementType().IsObjectType() {
 			raw[name] = cty.ListValEmpty(typ.ElementType())
@@ -152,23 +157,22 @@ func apply726(t *testing.T, r *schema.Resource, prior map[string]string, values 
 		raw[name] = value
 		legacy[name] = legacyValue726(value)
 	}
-	config := terraform.NewResourceConfigRaw(legacy)
+	config := NewResourceConfigRaw(legacy)
 	config.CtyValue = cty.ObjectVal(raw)
-	state := &terraform.InstanceState{Attributes: map[string]string{}, RawConfig: config.CtyValue}
+	state := &InstanceState{Attributes: map[string]string{}, RawConfig: config.CtyValue}
 	if prior != nil {
 		state.ID = "*1"
 		state.Attributes = maps.Clone(prior)
 		state.Attributes["id"] = "*1"
 	}
-	diff, err := r.Diff(context.Background(), state, config, m)
+	diff, err := flat(r).Diff(context.Background(), state, config, m)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if diff == nil {
 		t.Fatal("nothing was planned")
 	}
-	diff.RawConfig = config.CtyValue
-	return r.Apply(context.Background(), state, diff, m)
+	return state, diff
 }
 
 func optionalComputed726(t schema.ValueType) *schema.Schema {
@@ -317,16 +321,37 @@ func TestRouterOS726WriteFields(t *testing.T) {
 		c := device726()
 		c.reported = MikrotikItem{"new-option": "router", "bad-option": "router-bad", "datapath.bridge": "br", "datapath.batman-adv": "x"}
 		prior := map[string]string{"comment": "old", "datapath.%": "1", "datapath.batman-adv": "stale"}
-		after, diags := apply726(t, r, prior, map[string]cty.Value{"comment": str("new")}, c)
+		// The state of an apply keeps the planned values until the next read, so look at what the update itself reports.
+		state, diff := plan726(t, r, prior, map[string]cty.Value{"comment": str("new")}, c)
+		d := dataOfDiff(t, r, state, diff)
+		if diags := r.UpdateContext(context.Background(), d, c); diags.HasError() {
+			t.Fatal(diags)
+		}
+		after := stateOf(d)
+		absent(t, c.writes[0], "new-option", "bad-option", "datapath.batman-adv", "datapath.bridge")
+		read := func(after *InstanceState) {
+			t.Helper()
+			for key, want := range map[string]string{"new_option": "router", "bad_option": "router-bad", "datapath.bridge": "br", "datapath.batman_adv": "x"} {
+				if got := after.Attributes[key]; got != want {
+					t.Fatalf("state %s = %q, want %q from the router: %v", key, got, want, after.Attributes)
+				}
+			}
+		}
+		read(after)
+
+		// The router has the values only after the apply here: the STALE check of TestMain refuses an apply that hides them.
+		later := device726()
+		after, diags := apply726(t, r, prior, map[string]cty.Value{"comment": str("new")}, later)
 		if diags.HasError() {
 			t.Fatal(diags)
 		}
-		absent(t, c.writes[0], "new-option", "bad-option", "datapath.batman-adv", "datapath.bridge")
-		for key, want := range map[string]string{"new_option": "router", "bad_option": "router-bad", "datapath.bridge": "br", "datapath.batman_adv": "x"} {
-			if got := after.Attributes[key]; got != want {
-				t.Fatalf("state %s = %q, want %q from the router: %v", key, got, want, after.Attributes)
-			}
+		later.reported = c.reported
+		readable := *r
+		readable.ReadContext = DefaultRead(s)
+		if after, diags = flat(&readable).Refresh(context.Background(), after, later); diags.HasError() {
+			t.Fatal(diags)
 		}
+		read(after)
 	})
 	t.Run("supported removal is sent as a clear", func(t *testing.T) {
 		item := sent(t, device726(), map[string]string{"cleared_option": "old"}, map[string]cty.Value{"comment": str("x")})
@@ -610,7 +635,7 @@ func TestRouterOS726ActionArguments(t *testing.T) {
 	menu := fixtureMenu726([]string{"new-flag", "new-option", "extra"}, []string{"bad-option", "hidden"}, "run")
 	useCatalog726(t, path, menu)
 	r := newCatalogAction(path, fields)
-	if err := r.InternalValidate(nil, true); err != nil {
+	if err := checkResourceDeclaration(r); err != nil {
 		t.Fatal(err)
 	}
 	if r.Schema["private_key"] != nil {
@@ -625,7 +650,7 @@ func TestRouterOS726ActionArguments(t *testing.T) {
 		return cty.MapVal(m)
 	}
 	prior := map[string]string{"target": "old", "new_flag": "true", "new_option": "stale", "bad_option": "stale"}
-	run := func(t *testing.T, c *recorder726, prior map[string]string, values map[string]cty.Value) (*terraform.InstanceState, MikrotikItem) {
+	run := func(t *testing.T, c *recorder726, prior map[string]string, values map[string]cty.Value) (*InstanceState, MikrotikItem) {
 		t.Helper()
 		state, diags := apply726(t, r, prior, values, c)
 		if diags.HasError() {
@@ -732,7 +757,7 @@ func TestRouterOS726ActionArguments(t *testing.T) {
 		}
 		// Selector-free actions carry no App selector rule.
 		free := newCatalogAction("/app/settings/remove-certificate", nil)
-		if err := free.InternalValidate(nil, true); err != nil {
+		if err := checkResourceDeclaration(free); err != nil {
 			t.Fatal(err)
 		}
 		if _, diags := apply726(t, free, nil, map[string]cty.Value{}, c); diags.HasError() || len(c.writes) != 1 {

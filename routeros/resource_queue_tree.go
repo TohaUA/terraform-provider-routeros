@@ -1,7 +1,7 @@
 package routeros
 
 import (
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 /*
@@ -71,7 +71,7 @@ func ResourceQueueTree() *schema.Resource {
 		KeyComment:  PropCommentRw,
 		KeyDisabled: PropDisabledRw,
 		KeyDynamic:  PropDynamicRo,
-		KeyInvalid:  PropInvalidRo,
+		KeyInvalid:  computedWhen(PropInvalidRo, "parent"),
 		"limit_at": {
 			Type:             schema.TypeString,
 			Optional:         true,

@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
@@ -134,7 +133,7 @@ func TestResourceUserSshKeysInfoForceNewAndDiffSuppress(t *testing.T) {
 	const sampleKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample"
 
 	t.Run("change_info_requires_new", func(t *testing.T) {
-		state := &terraform.InstanceState{
+		state := &InstanceState{
 			ID: "*1",
 			Attributes: map[string]string{
 				"id":   "*1",
@@ -143,7 +142,7 @@ func TestResourceUserSshKeysInfoForceNewAndDiffSuppress(t *testing.T) {
 				"info": "old-label",
 			},
 		}
-		cfg := terraform.NewResourceConfigRaw(map[string]interface{}{
+		cfg := NewResourceConfigRaw(map[string]interface{}{
 			"user": "admin",
 			"key":  sampleKey,
 			"info": "new-label",
@@ -154,7 +153,7 @@ func TestResourceUserSshKeysInfoForceNewAndDiffSuppress(t *testing.T) {
 			"info": cty.StringVal("new-label"),
 		}).GetRawConfig()
 
-		diff, err := res.Diff(context.Background(), state, cfg, nil)
+		diff, err := flat(res).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff failed: %v", err)
 		}
@@ -164,7 +163,7 @@ func TestResourceUserSshKeysInfoForceNewAndDiffSuppress(t *testing.T) {
 	})
 
 	t.Run("add_info_requires_new", func(t *testing.T) {
-		state := &terraform.InstanceState{
+		state := &InstanceState{
 			ID: "*1",
 			Attributes: map[string]string{
 				"id":   "*1",
@@ -172,7 +171,7 @@ func TestResourceUserSshKeysInfoForceNewAndDiffSuppress(t *testing.T) {
 				"key":  sampleKey,
 			},
 		}
-		cfg := terraform.NewResourceConfigRaw(map[string]interface{}{
+		cfg := NewResourceConfigRaw(map[string]interface{}{
 			"user": "admin",
 			"key":  sampleKey,
 			"info": "laptop",
@@ -183,7 +182,7 @@ func TestResourceUserSshKeysInfoForceNewAndDiffSuppress(t *testing.T) {
 			"info": cty.StringVal("laptop"),
 		}).GetRawConfig()
 
-		diff, err := res.Diff(context.Background(), state, cfg, nil)
+		diff, err := flat(res).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff failed: %v", err)
 		}
@@ -193,7 +192,7 @@ func TestResourceUserSshKeysInfoForceNewAndDiffSuppress(t *testing.T) {
 	})
 
 	t.Run("omitted_info_suppressed", func(t *testing.T) {
-		state := &terraform.InstanceState{
+		state := &InstanceState{
 			ID: "*1",
 			Attributes: map[string]string{
 				"id":   "*1",
@@ -202,7 +201,7 @@ func TestResourceUserSshKeysInfoForceNewAndDiffSuppress(t *testing.T) {
 				"info": "from-key-comment",
 			},
 		}
-		cfg := terraform.NewResourceConfigRaw(map[string]interface{}{
+		cfg := NewResourceConfigRaw(map[string]interface{}{
 			"user": "admin",
 			"key":  sampleKey,
 		})
@@ -211,7 +210,7 @@ func TestResourceUserSshKeysInfoForceNewAndDiffSuppress(t *testing.T) {
 			"key":  cty.StringVal(sampleKey),
 		}).GetRawConfig()
 
-		diff, err := res.Diff(context.Background(), state, cfg, nil)
+		diff, err := flat(res).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff failed: %v", err)
 		}

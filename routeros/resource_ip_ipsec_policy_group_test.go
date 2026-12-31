@@ -6,11 +6,10 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	sdkterraform "github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 const testIpIpsecPolicyGroup = "routeros_ip_ipsec_policy_group.test"
@@ -78,7 +77,7 @@ func TestResourceIpIpsecPolicyGroupInterfaceUnset(t *testing.T) {
 		r := ResourceIpIpsecPolicyGroup()
 		_, attrs := blockTestNullRawConfig(r)
 		attrs["name"] = cty.StringVal("test-group")
-		state := &sdkterraform.InstanceState{
+		state := &InstanceState{
 			ID: "*1",
 			Attributes: map[string]string{
 				"id":        "*1",
@@ -87,7 +86,7 @@ func TestResourceIpIpsecPolicyGroupInterfaceUnset(t *testing.T) {
 			},
 			RawConfig: cty.ObjectVal(attrs),
 		}
-		cfg := sdkterraform.NewResourceConfigRaw(map[string]interface{}{
+		cfg := NewResourceConfigRaw(map[string]interface{}{
 			"name": "test-group",
 		})
 		cfg.CtyValue = cty.ObjectVal(attrs)
@@ -97,14 +96,14 @@ func TestResourceIpIpsecPolicyGroupInterfaceUnset(t *testing.T) {
 			item, _ = TerraformResourceDataToMikrotik(r.Schema, d)
 			return nil
 		}
-		diff, err := r.Diff(context.Background(), state, cfg, nil)
+		diff, err := flat(r).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff: %v", err)
 		}
 		if diff == nil || diff.Attributes["interface"] == nil {
 			t.Fatalf("expected diff on interface when removed, got %#v", diff)
 		}
-		if _, diags := r.Apply(context.Background(), state, diff, nil); diags.HasError() {
+		if _, diags := flat(r).Apply(context.Background(), state, diff, nil); diags.HasError() {
 			t.Fatalf("apply: %v", diags)
 		}
 		if got, ok := item["!interface"]; !ok || got != "" {
@@ -120,7 +119,7 @@ func TestResourceIpIpsecPolicyGroupInterfaceUnset(t *testing.T) {
 		_, attrs := blockTestNullRawConfig(r)
 		attrs["name"] = cty.StringVal("test-group")
 		attrs["comment"] = cty.StringVal("new")
-		state := &sdkterraform.InstanceState{
+		state := &InstanceState{
 			ID: "*1",
 			Attributes: map[string]string{
 				"id":      "*1",
@@ -129,7 +128,7 @@ func TestResourceIpIpsecPolicyGroupInterfaceUnset(t *testing.T) {
 			},
 			RawConfig: cty.ObjectVal(attrs),
 		}
-		cfg := sdkterraform.NewResourceConfigRaw(map[string]interface{}{
+		cfg := NewResourceConfigRaw(map[string]interface{}{
 			"name":    "test-group",
 			"comment": "new",
 		})
@@ -140,11 +139,11 @@ func TestResourceIpIpsecPolicyGroupInterfaceUnset(t *testing.T) {
 			item, _ = TerraformResourceDataToMikrotik(r.Schema, d)
 			return nil
 		}
-		diff, err := r.Diff(context.Background(), state, cfg, nil)
+		diff, err := flat(r).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff: %v", err)
 		}
-		if _, diags := r.Apply(context.Background(), state, diff, nil); diags.HasError() {
+		if _, diags := flat(r).Apply(context.Background(), state, diff, nil); diags.HasError() {
 			t.Fatalf("apply: %v", diags)
 		}
 		if item["comment"] != "new" {

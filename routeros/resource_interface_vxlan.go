@@ -3,8 +3,8 @@ package routeros
 import (
 	"net"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
 /*
@@ -109,14 +109,14 @@ func ResourceInterfaceVxlan() *schema.Resource {
 			Optional:         true,
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
-		KeyHwOffloaded: PropHwOffloadedRo,
+		KeyHwOffloaded: computedWhen(PropHwOffloadedRo, "hw"),
 		"interface": {
 			Type:     schema.TypeString,
 			Optional: true,
 			Description: "Interface name used for multicast forwarding. This property requires specifying the group " +
 				"setting.",
 		},
-		KeyL2Mtu: PropL2MtuRo,
+		KeyL2Mtu: computedWhen(PropL2MtuRo, KeyInterface),
 		"learning": {
 			Type:     schema.TypeBool,
 			Optional: true,
@@ -135,7 +135,7 @@ func ResourceInterfaceVxlan() *schema.Resource {
 		KeyLoopProtect:             PropLoopProtectRw,
 		KeyLoopProtectDisableTime:  PropLoopProtectDisableTimeRw,
 		KeyLoopProtectSendInterval: PropLoopProtectSendIntervalRw,
-		KeyLoopProtectStatus:       PropLoopProtectStatusRo,
+		KeyLoopProtectStatus:       computedWhen(PropLoopProtectStatusRo, KeyLoopProtect),
 		KeyMacAddress:              PropMacAddressRw("Static MAC address of the interface. A randomly generated MAC address will be assigned when not specified.", false),
 		"max_fdb_size": {
 			Type:     schema.TypeInt,

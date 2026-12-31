@@ -22,8 +22,8 @@ func forEachBGPKeepalive(t *testing.T, test func(t *testing.T, core *unsetCore, 
 				forEachResetTransport(t, typeName, ExtraParams{ResetRemovedAttributes: reset}, nil, func(t *testing.T, core *unsetCore, _ *ExtraParams) {
 					test(t, core, func(more unsetConfig) unsetConfig {
 						c := unsetConfig{"name": cty.StringVal("bgp1"), "as": cty.StringVal("65550")}
-						for block := range core.resource.CoreConfigSchema().BlockTypes {
-							c[block] = cty.ListValEmpty(core.block.AttributeType(block).ElementType())
+						for _, block := range core.announced().BlockTypes {
+							c[block.TypeName] = cty.ListValEmpty(core.block.AttributeType(block.TypeName).ElementType())
 						}
 						maps.Copy(c, more)
 						return c
