@@ -288,7 +288,7 @@ var dataSourceDiffers = map[string]string{
 
 // emptyAsOnSDK is for an entry that the router prints without any property, not even an ID. SDKv2 has null for each
 // attribute of it, unless the data source sets them itself, and the Framework the zero value, as both have it for a property
-// that is missing from another entry.
+// that is missing from another entry. This is a known difference. Nobody has seen such an entry from RouterOS.
 func emptyAsOnSDK(state, onSDK recordedObject) recordedObject {
 	result := maps.Clone(state)
 	for name, value := range state {
