@@ -48,7 +48,19 @@ func refusedPlan(announced *tfprotov6.SchemaBlock, prior, config, planned cty.Va
 	}
 	for _, b := range announced.BlockTypes {
 		configured, plan := config.GetAttr(b.TypeName), planned.GetAttr(b.TypeName)
-		if !configured.IsKnown() || configured.IsNull() || !configured.CanIterateElements() || configured.Type().IsObjectType() {
+		if configured.Type().IsObjectType() { // timeouts
+			switch {
+			case plan.RawEquals(configured):
+			case plan.IsNull() || configured.IsNull() || !plan.IsKnown() || !configured.IsKnown():
+				refused = append(refused, fmt.Sprintf("%s: planned %#v for %#v", b.TypeName, plan, configured))
+			default:
+				for _, inside := range refusedPlan(b.Block, at(prior, b.TypeName), configured, plan) {
+					refused = append(refused, b.TypeName+"."+inside)
+				}
+			}
+			continue
+		}
+		if !configured.IsKnown() || configured.IsNull() || !configured.CanIterateElements() {
 			continue
 		}
 		if !plan.IsKnown() || plan.IsNull() || plan.LengthInt() != configured.LengthInt() {

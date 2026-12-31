@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/go-cty/cty/msgpack"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
@@ -407,32 +408,60 @@ func TestIgnoredMapElementIsNotSent(t *testing.T) {
 	}
 }
 
+// Terraform compares the block with the configuration, although a change of it alone plans nothing. An imported object has none
+// in the state.
 func TestTimeoutsAreNoChange(t *testing.T) {
-	for _, name := range []string{"routeros_container", "routeros_app", "routeros_system_certificate_acme"} {
-		l := newLife(t, name, "REST", true)
-		arguments, prior := map[string]cty.Value{}, map[string]cty.Value{"id": cty.StringVal("*1")}
-		for attribute, s := range l.r.Schema {
-			if s.Default != nil && !strings.HasPrefix(attribute, "___") {
-				prior[attribute] = defaultOf(s, s.AttributeType())
+	provider, found := NewProvider(), 0
+	for _, name := range slices.Sorted(maps.Keys(provider.ResourcesMap)) {
+		if !provider.ResourcesMap[name].ImpliedType().HasAttribute("timeouts") {
+			continue
+		}
+		found++
+		for _, framework := range []bool{false, true} {
+			l := newLife(t, name, "REST", framework)
+			arguments, prior := map[string]cty.Value{}, map[string]cty.Value{"id": cty.StringVal("*1")}
+			for attribute, s := range l.r.Schema {
+				if s.Default != nil && !strings.HasPrefix(attribute, "___") {
+					prior[attribute] = defaultOf(s, s.AttributeType())
+				}
+				if s.Required {
+					arguments[attribute], _, _ = samples(s, s.AttributeType())
+					prior[attribute] = arguments[attribute]
+				}
 			}
-			if s.Required {
-				arguments[attribute], _, _ = samples(s, s.AttributeType())
-				prior[attribute] = arguments[attribute]
+			timeouts := func(first, others cty.Value) cty.Value {
+				values := map[string]cty.Value{}
+				for i, operation := range slices.Sorted(maps.Keys(l.r.ImpliedType().AttributeType("timeouts").AttributeTypes())) {
+					values[operation] = others
+					if i == 0 {
+						values[operation] = first
+					}
+				}
+				return cty.ObjectVal(values)
+			}
+			null, a, b := cty.NullVal(cty.String), cty.StringVal("7m"), cty.StringVal("8m")
+			none := cty.NullVal(l.r.ImpliedType().AttributeType("timeouts"))
+			for change, tc := range map[string]struct{ before, configured cty.Value }{
+				"none":                 {none, none},
+				"same":                 {timeouts(a, a), timeouts(a, a)},
+				"added, or imported":   {none, timeouts(a, a)},
+				"changed":              {timeouts(a, a), timeouts(b, b)},
+				"removed":              {timeouts(a, a), none},
+				"one added":            {timeouts(null, a), timeouts(a, a)},
+				"one changed":          {timeouts(a, a), timeouts(b, a)},
+				"one removed":          {timeouts(a, a), timeouts(null, a)},
+				"an empty block added": {none, timeouts(null, null)},
+			} {
+				prior["timeouts"], arguments["timeouts"] = tc.before, tc.configured
+				l.state = l.config(prior)
+				if action, _, _, err := l.plan(l.config(arguments)); err != nil || action != "nothing" {
+					t.Errorf("%s, framework=%t, timeouts %s: %s, %v", name, framework, change, action, err)
+				}
 			}
 		}
-		l.state = l.config(prior)
-		timeouts := map[string]cty.Value{}
-		for operation := range l.r.ImpliedType().AttributeType("timeouts").AttributeTypes() {
-			timeouts[operation] = cty.StringVal("7m")
-		}
-		before, _, _, err := l.plan(l.config(arguments))
-		if err != nil {
-			t.Fatal(err)
-		}
-		arguments["timeouts"] = cty.ObjectVal(timeouts)
-		if after, _, _, err := l.plan(l.config(arguments)); err != nil || before != "nothing" || after != "nothing" {
-			t.Errorf("%s: %s without timeouts, %s with them, error %v", name, before, after, err)
-		}
+	}
+	if found == 0 {
+		t.Error("no resource has timeouts")
 	}
 }
 
@@ -724,6 +753,89 @@ func TestIgnoredEmptyValueIsNotRecorded(t *testing.T) {
 				}
 				if got := slices.Contains(recordedKeys(l.private), "http_codes"); got == ignored {
 					t.Errorf("recorded: %t, the record is %v", got, recordedKeys(l.private))
+				}
+			})
+		}
+	}
+}
+
+// The record keeps a removed argument that a change of its ComputedWhen makes unknown, so that a later
+// reset_removed_attributes = true resets it.
+func TestUnknownArgumentStaysInTheRecord(t *testing.T) {
+	for _, transport := range testNames {
+		for _, framework := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/framework=%t", transport, framework), func(t *testing.T) {
+				l := newLife(t, "routeros_interface_bridge_port", transport, framework)
+				hw := *l.r.Schema["hw"]
+				hw.ComputedWhen = []string{"disabled"}
+				l.r.Schema["hw"] = &hw
+				step := func(arguments map[string]cty.Value) {
+					t.Helper()
+					maps.Copy(arguments, map[string]cty.Value{"bridge": cty.StringVal("b"), "interface": cty.StringVal("e")})
+					l.router.sets = nil
+					if err := l.step(l.config(arguments)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				step(map[string]cty.Value{"hw": cty.False, "disabled": cty.True})
+				step(map[string]cty.Value{"disabled": cty.False})
+				if !slices.Contains(recordedKeys(l.private), "hw") {
+					t.Errorf("the record is %v, want hw in it", recordedKeys(l.private))
+				}
+				l.resetRemoved()
+				step(map[string]cty.Value{"disabled": cty.False})
+				if len(l.router.sets) != 1 || l.router.sets[0]["hw"] != "yes" {
+					t.Errorf("sent %v, want the default hw=yes", l.router.sets)
+				}
+				if slices.Contains(recordedKeys(l.private), "hw") {
+					t.Errorf("the record is %v after the reset", recordedKeys(l.private))
+				}
+			})
+		}
+	}
+}
+
+// A DiffSuppressFunc can say that an empty value is not the same as none. Then an update has to save the empty value, as with
+// SDKv2, but on its own it is no change.
+func TestEmptyValueThatDiffersFromNoneIsSaved(t *testing.T) {
+	for _, transport := range testNames {
+		for _, framework := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/framework=%t", transport, framework), func(t *testing.T) {
+				l := newLife(t, "routeros_interface_bridge_port", transport, framework)
+				comment := *l.r.Schema["comment"]
+				comment.DiffSuppressFunc = func(_, _, _ string, _ *schema.ResourceData) bool { return false }
+				l.r.Schema["comment"] = &comment
+				// Like the contents of a file, it is read only if the state has it.
+				read := l.r.ReadContext
+				l.r.ReadContext = func(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
+					diags := read(ctx, d, m)
+					if rawConfigAttr(d.GetRawState(), "comment").IsNull() {
+						diags = append(diags, diag.FromErr(d.Set("comment", nil))...)
+					}
+					return diags
+				}
+				arguments := map[string]cty.Value{"bridge": cty.StringVal("b"), "interface": cty.StringVal("e"), "disabled": cty.True}
+				if err := l.step(l.config(arguments)); err != nil {
+					t.Fatal(err)
+				}
+				state := l.state.AsValueMap()
+				state["comment"] = cty.NullVal(cty.String) // as after an import
+				l.state = cty.ObjectVal(state)
+
+				arguments["comment"] = cty.StringVal("")
+				if action, _, _, err := l.plan(l.config(arguments)); err != nil || action != "nothing" {
+					t.Errorf("the empty value alone: %s, %v", action, err)
+				}
+				arguments["disabled"] = cty.False
+				_, planned, private, err := l.plan(l.config(arguments))
+				if err == nil {
+					err = l.apply(planned, private, l.config(arguments))
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := l.state.GetAttr("comment"); !got.RawEquals(cty.StringVal("")) {
+					t.Errorf("comment = %#v after the update, want an empty text", got)
 				}
 			})
 		}

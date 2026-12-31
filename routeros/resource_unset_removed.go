@@ -640,9 +640,14 @@ func recordApply(r *schema.Resource, names, resets []string, prior, planned, con
 	}
 
 	configured := setKeys(config, names)
+	// A change of its ComputedWhen makes a removed value unknown. The router can still have it.
+	unknown := func(key string) bool {
+		name, _, _ := strings.Cut(key, ".")
+		return !planned.GetAttr(name).IsKnown()
+	}
 	recorded = slices.DeleteFunc(recorded, func(key string) bool {
 		return strings.HasPrefix(key, sentMark) || !configured.has(key) &&
-			(!same(key) || configuresProperty(r, config, configured, key)) && !slices.Contains(resets, key)
+			(!same(key) && !unknown(key) || configuresProperty(r, config, configured, key)) && !slices.Contains(resets, key)
 	})
 
 	// The suppression also works during an apply, and there it restores the old value. The next update would send it.
