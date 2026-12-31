@@ -98,6 +98,8 @@ func ResourceWifiCap() *schema.Resource {
 	}
 
 	addWifi7Fields(resSchema)
+	// RouterOS ignores an empty value of the datapaths.
+	resSchema[MetaSetUnsetFields] = PropSetUnsetFields("mld_datapath", "slaves_datapath")
 	return protectAddedWifi7Inputs(&schema.Resource{
 		CreateContext: DefaultSystemCreate(resSchema),
 		ReadContext:   DefaultSystemRead(resSchema),

@@ -36,6 +36,8 @@ var sinceRecord = map[string]changeSinceRecord{
 		was: func(s *schema.Schema) { s.ForceNew = false }},
 	"routeros_system_user_sshkeys user": {kind: isChanged, reason: "RouterOS cannot change a key",
 		was: func(s *schema.Schema) { s.ForceNew = false }},
+	"routeros_wifi_cap ___unset___": {kind: isChanged, reason: "RouterOS ignores an empty slaves-datapath",
+		was: func(s *schema.Schema) { *s = *PropSetUnsetFields("mld_datapath") }},
 }
 
 type changeSinceRecord struct {
