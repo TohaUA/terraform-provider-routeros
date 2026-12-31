@@ -268,6 +268,24 @@ func TestIPv6AddressLeavesThe64(t *testing.T) {
 	}
 }
 
+// RouterOS 7.25.3 and 7.26rc4 take 64 for an address without a prefix length, and advertise it.
+func TestIPv6AddressWithoutLengthStaysAdvertised(t *testing.T) {
+	for _, transport := range testNames {
+		l := newLife(t, "routeros_ipv6_address", transport)
+		config := l.config(map[string]cty.Value{"interface": cty.StringVal("bridge"), "address": cty.StringVal("2001:db8::1")})
+		if err := l.step(config); err != nil {
+			t.Fatal(err)
+		}
+		maps.Copy(l.router.rows[entryOf(l)], MikrotikItem{"address": "2001:db8::1/64", "advertise": "true"})
+		if err := l.read(); err != nil {
+			t.Fatal(err)
+		}
+		if _, planned, _, err := l.plan(config); err != nil || !planned.GetAttr("advertise").RawEquals(cty.True) {
+			t.Errorf("over %s: advertise is %#v in the plan, error %v", transport, planned.GetAttr("advertise"), err)
+		}
+	}
+}
+
 // Every update without ddns_enabled sent an empty value, which RouterOS refuses.
 func TestIpCloudWithoutDDNS(t *testing.T) {
 	for _, transport := range testNames {

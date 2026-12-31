@@ -189,11 +189,12 @@ func ResourceIPv6Address() *schema.Resource {
 }
 
 // leaves64 is true if the configured address has another prefix length than 64. RouterOS refuses such a change as long as it
-// advertises the address, which it does on its own for a new /64. A pool can also give the prefix length.
+// advertises the address, which it does on its own for a new /64. Without a length it takes 64, also with a pool of /60.
 func leaves64(d *schema.ResourceData) bool {
 	address := rawConfigAttr(d.GetRawConfig(), "address")
-	if address.IsNull() || !address.IsKnown() || strings.HasSuffix(address.AsString(), "/64") {
+	if address.IsNull() || !address.IsKnown() {
 		return false
 	}
-	return strings.Contains(address.AsString(), "/") || !isConfigured(d, "from_pool")
+	_, length, ok := strings.Cut(address.AsString(), "/")
+	return ok && length != "64"
 }
