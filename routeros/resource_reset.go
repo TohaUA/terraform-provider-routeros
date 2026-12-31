@@ -260,7 +260,7 @@ func planResets(r *schema.Resource, names, recorded []string, prior, planned, co
 			continue
 		}
 		after, hidden := heldKeys(planned, names)[key]
-		if hidden && !after.RawEquals(value) {
+		if hidden && after.IsKnown() && !after.RawEquals(value) { // ComputedWhen makes it unknown, and that is no removal
 			continue
 		}
 
