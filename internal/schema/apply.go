@@ -44,7 +44,7 @@ func (r *Resource) Read(ctx context.Context, v Values, meta any) Result {
 		if prior == cty.NilVal || value.RawEquals(prior) {
 			continue
 		}
-		emptied := value.Type().IsCollectionType() && value.IsNull() && isZero(prior)
+		emptied := value.Type().IsCollectionType() && value.IsNull() && IsZero(prior)
 		if emptied || s.DiffSuppressOnRefresh && !prior.IsNull() && !value.IsNull() &&
 			(&planner{d: r.NewData(Values{State: v.State})}).suppressed(s, name, value, prior) {
 			state = withAttr(state, name, prior)
