@@ -132,7 +132,7 @@ func (r *Resource) IsStrict(prior, config, planned cty.Value) bool {
 		before, configured, value := attribute(prior, name), config.GetAttr(name), planned.GetAttr(name)
 		block, isBlock := s.Block()
 		switch {
-		case value.RawEquals(configured), !isBlock && configured.IsNull() && !s.WriteOnly,
+		case value.RawEquals(configured), s.WriteOnly && value.IsNull(), !isBlock && configured.IsNull() && !s.WriteOnly,
 			!isBlock && before != cty.NilVal && !before.IsNull() && value.RawEquals(before):
 			continue
 		case !isBlock || !value.IsKnown() || !configured.IsKnown() || value.IsNull() || configured.IsNull() || value.LengthInt() != configured.LengthInt():
@@ -144,14 +144,12 @@ func (r *Resource) IsStrict(prior, config, planned cty.Value) bool {
 		}
 		elements := configured.AsValueSlice()
 		for i, element := range value.AsValueSlice() {
-			strict := func(config cty.Value) bool {
-				old := cty.NilVal
-				if i < len(olds) {
-					old = olds[i]
-				}
-				return block.IsStrict(old, config, element)
+			old := cty.NilVal
+			if i < len(olds) {
+				old = olds[i]
 			}
-			if s.Type == TypeList && !strict(elements[i]) || s.Type == TypeSet && !slices.ContainsFunc(elements, strict) {
+			// Terraform cannot tell which element of a set is which, so it does not compare them.
+			if !element.IsKnown() || s.Type == TypeList && !block.IsStrict(old, elements[i], element) {
 				return false
 			}
 		}
@@ -257,7 +255,10 @@ func (p *planner) plan(s *Schema, key string, prior, config cty.Value, isNew boo
 	if block, ok := s.Elem.(*Resource); ok && s.Type == TypeList && !IsZero(config) {
 		return p.merge(s, block, key, prior, config)
 	}
-	if s.Type == TypeMap && !prior.RawEquals(config) {
+	if s.Type == TypeMap {
+		if maps.EqualFunc(elementsOf(prior, nil), elementsOf(config, nil), cty.Value.RawEquals) {
+			return prior
+		}
 		return p.mergeMaps(s, key, prior, config, nil)
 	}
 	if !config.IsWhollyKnown() {
@@ -392,7 +393,6 @@ func (p *planner) mergeMaps(s *Schema, key string, prior, config cty.Value, remo
 			elements[name] = old
 		}
 	}
-	maps.DeleteFunc(elements, func(_ string, element cty.Value) bool { return element.IsNull() }) // null is absent
 	if len(elements) == 0 {
 		return cty.MapValEmpty(config.Type().ElementType())
 	}

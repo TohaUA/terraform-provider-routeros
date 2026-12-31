@@ -93,8 +93,8 @@ A test that calls `Diff`, `Apply`, `Data` or `InternalValidate` of the SDK wraps
 | removals | `TestRemovalsAreTheSame` | the removal of an attribute, also in a block, leaves the same on the router with both libraries. A difference needs a reason in `removalDiffers` |
 | commands | `TestCommandsSaveTheResultOfEachRun` | every command saves the result of each run, keeps the last one after a failed run, and shows an unknown result only if the command runs |
 | read-only attributes | `TestReadOnlyAttributesSettle` | if the router reports other values after an update, both libraries have the same ones in the state after the next read |
-| the plan during the apply | `TestKnownValuesStayInTheFinalPlan` | whatever an unknown argument turns out to be, the values that were known in the first plan stay the same, and the action does not change |
-| Terraform's rules | `refusedPlan`, `refusedResult`, `lostInPlan` | no plan or result that Terraform refuses, and no lost change where it does not look |
+| the plan during the apply | `TestKnownValuesStayInTheFinalPlan` | whatever an unknown argument turns out to be, the values that were known in the first plan stay the same, and the action does not change. The check does not reach two known exceptions, see the known differences |
+| Terraform's rules | `refusedPlan`, `refusedResult`, `flagged` | no plan or result that Terraform refuses. The flag stands only on a plan that needs it, never on a result, and no change is lost where Terraform does not look |
 | upgrade, live | `TestAccUpgrade<Lane>` | an object of v2.24.0 from the registry has an empty plan with the new code, also after an import by v2.24.0. The pilots also start from v2.23.0 |
 
 `routeros/testdata/schema_v2.24.0.json.gz` is a record of the release. Do not generate it anew.
@@ -139,6 +139,13 @@ Known differences, found with more random configurations than the tests run:
 | an update leads to another row, and the read after it fails | read-only attributes keep the values of the old row | they are null until the next refresh. The old ones could stay for ever if the new row does not print them |
 | a command whose reply lacks a text such as `status` | `""` | null |
 
+An unknown argument that decides about a replacement can turn the update of the first plan into a replacement during the apply,
+which Terraform refuses: `interface` of `routeros_tool_romon_port` if it becomes `all`, and `expected_tls_fingerprint` of
+`routeros_mac_bootstrap` if it does not match. The decision is in their `CustomizeDiff`, which both libraries run.
+
+A set of blocks finds the prior block by its configured values, so with an unknown one in it the final plan can differ. The only
+such blocks are `sign` and `sign_via_scep` of `routeros_system_certificate`, which always replace.
+
 ## How it works
 
 **One declaration, two adapters.** `internal/schema` has our own `Schema`, `Resource`, `ResourceData`, `ResourceDiff` and
@@ -169,6 +176,8 @@ A known planned value must come back unchanged from the apply.
    `DiffSuppressFunc` looks at another argument that is still unknown, and the answer matters, the value is unknown too. So is
    a map with an unknown element, as with SDKv2.
 
+A null element of a map is none, also in a state that has one.
+
 **Values that mean the same.** After an import by v2.24.0 the state has no comment, and the configuration has `comment = ""`.
 SDKv2 plans nothing for it, but Terraform refuses the null of the state in a plan of the Framework. It is the same for a list
 of objects or a map where the plan has some values from the state and others from the configuration. For such a plan
@@ -176,7 +185,7 @@ of objects or a map where the plan has some values from the state and others fro
 
 - Only an update has it, or a plan that changes nothing, and only if Terraform would refuse the plan without it
   (`Resource.IsStrict`).
-- The flag hides that a planned value is not the configured one. So the tests look themselves: `lostInPlan` accepts an empty
+- The flag hides that a planned value is not the configured one. So the tests look themselves: `flagged` accepts an empty
   value for none, and a value that `DiffSuppressFunc` or `StateFunc` takes for the same. Any other difference fails.
 - The answer to an apply never has the flag. Terraform still refuses a result that differs from a known planned value.
 

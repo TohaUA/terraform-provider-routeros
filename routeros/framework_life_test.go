@@ -145,8 +145,8 @@ func (l *life) plan(config cty.Value) (action string, planned cty.Value, private
 			l.t.Errorf("Terraform refuses the plan of %s: %s", l.name, refused)
 		}
 	} else if l.server.framework[l.name] {
-		for _, lost := range lostInPlan(l.r.Schema, l.state, config, planned) {
-			l.t.Errorf("the plan of %s misses a change: %s", l.name, lost)
+		for _, lost := range flagged(l.r, l.announced, l.state, config, planned) {
+			l.t.Errorf("the plan of %s: %s", l.name, lost)
 		}
 	}
 	switch {
@@ -177,6 +177,8 @@ func (l *life) apply(planned cty.Value, private []byte, config cty.Value) error 
 		for _, refused := range refusedResult("", planned, l.state) {
 			l.t.Errorf("Terraform refuses the result of %s: %s", l.name, refused)
 		}
+	} else if l.server.framework[l.name] {
+		l.t.Errorf("the result of %s has UnsafeToUseLegacyTypeSystem, so Terraform does not check it", l.name)
 	}
 	return nil
 }
@@ -694,32 +696,33 @@ func TestEmptyListInBlockSettles(t *testing.T) {
 	}
 }
 
-// A removed argument is reset although a change of its ComputedWhen makes it unknown in the same plan.
-func TestResetOfAnUnknownArgument(t *testing.T) {
-	for _, transport := range testNames {
+// The record of what a configuration has set must not get an empty value that ignore_changes hides: its removal would unset
+// what somebody else has set.
+func TestIgnoredEmptyValueIsNotRecorded(t *testing.T) {
+	for _, ignored := range []bool{true, false} {
 		for _, framework := range []bool{false, true} {
-			t.Run(fmt.Sprintf("%s/framework=%t", transport, framework), func(t *testing.T) {
-				l := newLife(t, "routeros_interface_bridge_port", transport, framework)
-				l.resetRemoved()
-				hw := *l.r.Schema["hw"]
-				hw.ComputedWhen = []string{"disabled"}
-				l.r.Schema["hw"] = &hw
-				arguments := map[string]cty.Value{"bridge": cty.StringVal("b"), "interface": cty.StringVal("e"), "hw": cty.False, "disabled": cty.True}
-				for _, disabled := range []cty.Value{cty.True, cty.False} {
-					arguments["disabled"] = disabled
-					l.router.sets = nil
-					config := l.config(arguments)
-					_, planned, private, err := l.plan(config)
-					if err == nil {
-						err = l.apply(planned, private, config)
-					}
-					if err != nil {
-						t.Fatal(err)
-					}
-					delete(arguments, "hw")
+			t.Run(fmt.Sprintf("ignored=%t/framework=%t", ignored, framework), func(t *testing.T) {
+				l := newLife(t, "routeros_tool_netwatch", "REST", framework)
+				arguments := map[string]cty.Value{"host": cty.StringVal("192.0.2.1"), "type": cty.StringVal("http-get")}
+				if err := l.step(l.config(arguments)); err != nil {
+					t.Fatal(err)
 				}
-				if len(l.router.sets) != 1 || l.router.sets[0]["hw"] != "yes" {
-					t.Errorf("sent %v, want the default hw=yes", l.router.sets)
+				arguments["comment"] = cty.StringVal("a")
+				seen := l.config(arguments) // Terraform plans with the value of the state
+				arguments["http_codes"] = cty.StringVal("")
+				config := l.config(arguments)
+				if !ignored {
+					seen = config
+				}
+				_, planned, private, err := l.plan(seen)
+				if err == nil {
+					err = l.apply(planned, private, config)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := slices.Contains(recordedKeys(l.private), "http_codes"); got == ignored {
+					t.Errorf("recorded: %t, the record is %v", got, recordedKeys(l.private))
 				}
 			})
 		}

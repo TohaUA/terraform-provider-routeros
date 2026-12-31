@@ -191,6 +191,9 @@ func TestRemovalsAreTheSame(t *testing.T) {
 			t.Errorf("%s is in removalDiffers, but the libraries do the same", at)
 		}
 	}
+	if !reached["routeros_interface_bridge_port hw with disabled"] {
+		t.Error("no removal together with a change that makes the value unknown is compared")
+	}
 	notReached, used := map[string]bool{}, map[string]bool{}
 	for at, ok := range reached {
 		if !ok {
@@ -216,6 +219,13 @@ func compareRemovals(t *testing.T, name, transport string, reset bool, report fu
 	if reset {
 		lives[0].resetRemoved()
 		lives[1].resetRemoved()
+	}
+	if name == "routeros_interface_bridge_port" { // an attribute that both libraries can reset, so the loop below has a case
+		for _, l := range lives {
+			hw := *l.r.Schema["hw"]
+			hw.ComputedWhen = []string{"disabled"}
+			l.r.Schema["hw"] = &hw
+		}
 	}
 	selector := rowSelectors[resourceMenu(lives[0].r)]
 	rows := []string{""}

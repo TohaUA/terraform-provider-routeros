@@ -508,7 +508,6 @@ jobs:
       # failed download does not fail a job, and the tests take the copy. Terraform checks the signature and the checksum of
       # the registry here. A version that is not in this list makes `terraform init` fail.
       - name: Fetch the released provider
-        if: matrix.part != 'tests' || github.event.inputs.run != ''
         run: |
           mirror="$RUNNER_TEMP/released"
           mkdir -p "$mirror" "$RUNNER_TEMP/fetch"

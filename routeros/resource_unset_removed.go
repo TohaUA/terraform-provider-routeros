@@ -38,6 +38,10 @@ const configuredKeysField = "routeros_configured"
 // resetKeysField is the field of the planned private data that tells the apply which keys to reset.
 const resetKeysField = "routeros_reset"
 
+// emptyKeysField is the same for the keys that the configuration sets to an empty value where the plan has null. The apply
+// cannot find them out: there the configuration also has what ignore_changes hides from the plan.
+const emptyKeysField = "routeros_empty"
+
 // sentMark stands before a recorded key that a failed update has sent. The router can have it all the same, if only the
 // reply got lost. The next read compares the values and decides; until then the key does not count as configured.
 const sentMark = "?"
@@ -125,15 +129,15 @@ func droppedKeys(prior, planned, config cty.Value, names []string) []string {
 
 // appliedKeys returns the keys that an apply has set from the configuration. The plan has another value than the
 // configuration where ignore_changes keeps the one of the router, or where the suppression takes both for the same, as
-// for 1h and 60m. The plan of the Framework has null for an empty value if the state had none.
-func appliedKeys(r *schema.Resource, framework bool, planned, config cty.Value, names []string) []string {
+// for 1h and 60m. empty are the keys of emptyKeysField.
+func appliedKeys(r *schema.Resource, empty []string, planned, config cty.Value, names []string) []string {
 	d := resourceDataOf(r, config)
 	plannedKeys := setKeys(planned, names)
 
 	var applied []string
 	for key, value := range setKeys(config, names) {
 		plannedValue, ok := plannedKeys[key]
-		if !ok && framework && schema.IsZero(value) || ok && (!plannedValue.IsKnown() || isBlockValue(value) || sameValue(r, d, key, plannedValue, value)) {
+		if !ok && slices.Contains(empty, key) || ok && (!plannedValue.IsKnown() || isBlockValue(value) || sameValue(r, d, key, plannedValue, value)) {
 			applied = append(applied, key)
 		}
 	}
@@ -268,9 +272,11 @@ func recordedKeys(private []byte) []string { return privateKeys(private, configu
 // recordKeys replaces the record and keeps the other private data, which belongs to the SDK. The resets of a plan end with
 // its apply.
 func recordKeys(private []byte, keys []string) ([]byte, error) {
-	private, err := setPrivateKeys(private, resetKeysField, nil)
-	if err != nil {
-		return nil, err
+	for _, field := range []string{resetKeysField, emptyKeysField} {
+		var err error
+		if private, err = setPrivateKeys(private, field, nil); err != nil {
+			return nil, err
+		}
 	}
 
 	return setPrivateKeys(private, configuredKeysField, keys)
@@ -510,7 +516,19 @@ func (s *routerServer) planRemovals(ctx context.Context, req *tfprotov6.PlanReso
 		}
 	}
 	if len(resets) != 0 {
-		resp.PlannedPrivate, err = setPrivateKeys(resp.PlannedPrivate, resetKeysField, resets)
+		if resp.PlannedPrivate, err = setPrivateKeys(resp.PlannedPrivate, resetKeysField, resets); err != nil {
+			return nil, false, err
+		}
+	}
+	var empty []string
+	plannedKeys := setKeys(planned, names)
+	for key, value := range setKeys(config, names) {
+		if schema.IsZero(value) && !plannedKeys.has(key) {
+			empty = append(empty, key)
+		}
+	}
+	if len(empty) != 0 {
+		resp.PlannedPrivate, err = setPrivateKeys(resp.PlannedPrivate, emptyKeysField, empty)
 	}
 
 	return resp, changed, err
@@ -557,7 +575,7 @@ func (s *routerServer) ApplyResourceChange(ctx context.Context, req *tfprotov6.A
 	if err != nil {
 		return resp, err
 	}
-	if err := recordApply(r, s.framework[req.TypeName], names, resets, prior, planned, config, req, resp); err != nil {
+	if err := recordApply(r, names, resets, prior, planned, config, req, resp); err != nil {
 		// The router has changed, so the new state must not get lost.
 		resp.Diagnostics = append(resp.Diagnostics, &tfprotov6.Diagnostic{
 			Severity: tfprotov6.DiagnosticSeverityError, Summary: "Failed to record the configured attributes", Detail: err.Error(),
@@ -567,7 +585,7 @@ func (s *routerServer) ApplyResourceChange(ctx context.Context, req *tfprotov6.A
 	return resp, nil
 }
 
-func recordApply(r *schema.Resource, framework bool, names, resets []string, prior, planned, config cty.Value, req *tfprotov6.ApplyResourceChangeRequest, resp *tfprotov6.ApplyResourceChangeResponse) error {
+func recordApply(r *schema.Resource, names, resets []string, prior, planned, config cty.Value, req *tfprotov6.ApplyResourceChangeRequest, resp *tfprotov6.ApplyResourceChangeResponse) error {
 	if resp.NewState == nil {
 		return nil
 	}
@@ -588,7 +606,7 @@ func recordApply(r *schema.Resource, framework bool, names, resets []string, pri
 		return before.has(key) == after.has(key) && (!before.has(key) || before[key].RawEquals(after[key]))
 	}
 
-	recorded, applied := recordedKeys(req.PlannedPrivate), appliedKeys(r, framework, planned, config, names)
+	recorded, applied := recordedKeys(req.PlannedPrivate), appliedKeys(r, privateKeys(req.PlannedPrivate, emptyKeysField), planned, config, names)
 	if prior.IsNull() || selectsOtherRow(r, prior, planned) {
 		recorded = nil // the planned private data can still have the record of the old object
 	}

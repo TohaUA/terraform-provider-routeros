@@ -326,6 +326,9 @@ func IsZero(value cty.Value) bool {
 	if !value.IsKnown() {
 		return false
 	}
+	if value.Type().IsMapType() {
+		return len(elementsOf(value, nil)) == 0
+	}
 	if value.Type().IsCollectionType() {
 		return value.LengthInt() == 0
 	}
