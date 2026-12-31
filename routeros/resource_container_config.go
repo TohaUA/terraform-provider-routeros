@@ -51,14 +51,16 @@ func ResourceContainerConfig() *schema.Resource {
 			DiffSuppressFunc: containerBytesEqual,
 		},
 		"tmpdir": {
-			Type:        schema.TypeString,
-			Optional:    true,
-			Description: "Container extraction directory.",
+			Type:             schema.TypeString,
+			Optional:         true,
+			DiffSuppressFunc: pathEqual,
+			Description:      "Container extraction directory.",
 		},
 		"layer_dir": {
-			Type:        schema.TypeString,
-			Optional:    true,
-			Description: "Container layers directory.",
+			Type:             schema.TypeString,
+			Optional:         true,
+			DiffSuppressFunc: pathEqual,
+			Description:      "Container layers directory.",
 		},
 	}
 

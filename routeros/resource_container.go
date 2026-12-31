@@ -197,7 +197,7 @@ func ResourceContainer() *schema.Resource {
 		"layer_dir": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+			DiffSuppressFunc: containerPathEqual,
 			Description:      "Directory for image layers that containers can share.",
 		},
 		"logging": {
@@ -327,7 +327,7 @@ func ResourceContainer() *schema.Resource {
 			Type:             schema.TypeString,
 			Optional:         true,
 			Description:      "Used to save container store outside main memory",
-			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+			DiffSuppressFunc: containerPathEqual,
 		},
 		"running": {
 			Type:        schema.TypeBool,
@@ -621,6 +621,19 @@ func ResourceContainer() *schema.Resource {
 			Delete: schema.DefaultTimeout(1 * time.Minute),
 		},
 	}, containerAddedFields)
+}
+
+// samePath compares paths as RouterOS does here: it adds a missing slash at the start and removes one at the end.
+func samePath(a, b string) bool {
+	return strings.Trim(a, "/") == strings.Trim(b, "/")
+}
+
+func pathEqual(_, old, new string, _ *schema.ResourceData) bool {
+	return old != "" && new != "" && samePath(old, new)
+}
+
+func containerPathEqual(k, old, new string, d *schema.ResourceData) bool {
+	return AlwaysPresentNotUserProvided(k, old, new, d) || pathEqual(k, old, new, d)
 }
 
 func trimScheme(name string) string {

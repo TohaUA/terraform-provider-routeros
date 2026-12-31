@@ -1133,3 +1133,51 @@ func TestContainerImageOfAnotherRegistry(t *testing.T) {
 	})
 }
 
+// RouterOS adds a slash at the start of a path and removes the one at the end.
+func TestContainerPaths(t *testing.T) {
+	text := cty.StringVal
+	for name, tc := range map[string]struct {
+		menu   string
+		config unsetConfig
+		paths  []string
+	}{
+		"mounts":    {"routeros_container_mounts", unsetConfig{"list": text("a")}, []string{"src", "dst"}},
+		"config":    {"routeros_container_config", unsetConfig{}, []string{"tmpdir", "layer_dir"}},
+		"container": {containerType, containerConfig(nil), []string{"root_dir", "layer_dir"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			forEachUnsetTransport(t, tc.menu, func(t *testing.T, core *unsetCore) {
+				var commands []string
+				containerRow(core, &commands)
+				start := core.router.hook
+				core.router.hook = func(command string, args map[string]string) (string, bool) {
+					for _, path := range tc.paths {
+						if value, ok := args[SnakeToKebab(path)]; ok && value != "" {
+							args[SnakeToKebab(path)] = "/" + strings.Trim(value, "/")
+						}
+					}
+					return start(command, args)
+				}
+				config := func(path string) unsetConfig {
+					all := maps.Clone(tc.config)
+					for _, name := range tc.paths {
+						all[name] = text(path)
+					}
+					return all
+				}
+				if name == "config" { // RouterOS always has it
+					core.router.rows["*1"] = MikrotikItem{}
+				}
+				core.apply(config("disk/one"))
+				for _, same := range []string{"disk/one", "/disk/one", "disk/one/", "/disk/one/"} {
+					core.wantNoChange(config(same))
+				}
+				core.apply(config("disk/two"))
+				if row := core.router.row(); row[SnakeToKebab(tc.paths[0])] != "/disk/two" {
+					t.Errorf("row after a real change: %v", row)
+				}
+				core.wantNoChange(config("disk/two"))
+			})
+		})
+	}
+}
