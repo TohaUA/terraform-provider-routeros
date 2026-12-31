@@ -86,6 +86,7 @@ func TestSwitchThatIsOnByDefaultStaysOn(t *testing.T) {
 		"routeros_ip_dns_forwarders":         {"verify_doh_cert"},
 		"routeros_ip_hotspot_user_profile":   {"add_mac_cookie"},
 		"routeros_ip_upnp":                   {"show_dummy_rule"},
+		"routeros_ipv6_address":              {"advertise"}, // with a /64
 		"routeros_ipv6_dhcp_client":          {"rapid_commit"},
 		"routeros_ipv6_dhcp_server":          {"allow_dual_stack_queue"},
 		"routeros_queue_type":                {"fq_codel_ecn"},
@@ -122,7 +123,7 @@ func TestSwitchThatIsOnByDefaultStaysOn(t *testing.T) {
 					if got := steps(cty.True, none, none); got != "true" {
 						t.Errorf("%s %s over %s, reset %t: after the removal of true the router has %q", name, attribute, transport, reset, got)
 					}
-					want := map[bool]string{false: "false", true: "true"}[reset]
+					want := map[bool]string{false: "false", true: "true"}[reset && attribute != "advertise"] // it has no documented default
 					if got := steps(cty.False, none, none); got != want {
 						t.Errorf("%s %s over %s, reset %t: after the removal of false the router has %q, want %q", name, attribute, transport, reset, got, want)
 					}
@@ -200,6 +201,35 @@ func TestHotspotMacCookieStaysOff(t *testing.T) {
 			}
 			if last := tc.configs[len(tc.configs)-1]; !maps.Equal(timeouts, map[string]string{}) && last["mac_cookie_timeout"] != cty.NilVal && timeouts["last"] != "2d" {
 				t.Errorf("%s over %s: the last timeout is %v", what, transport, timeouts)
+			}
+		}
+	}
+}
+
+// RouterOS advertises a new /64 on its own, and refuses another prefix length as long as it does.
+func TestIPv6AddressLeavesThe64(t *testing.T) {
+	for _, transport := range testNames {
+		l := newLife(t, "routeros_ipv6_address", transport)
+		l.router.hook = func(command string, args map[string]string) (string, bool) {
+			is64, advertise := strings.HasSuffix(args["address"], "/64"), args["advertise"]
+			if command == "add" && advertise == "" {
+				args["advertise"] = map[bool]string{false: "no", true: "yes"}[is64]
+			}
+			if command == "set" && advertise == "" {
+				advertise = l.router.rows[entryOf(l)]["advertise"]
+			}
+			if command == "set" && !is64 && advertise != "no" && advertise != "false" {
+				return "failure: cannot advertise address with prefix length not equal to 64 (use advertise=no)", true
+			}
+			return "", false
+		}
+		address := func(s string) map[string]cty.Value {
+			return map[string]cty.Value{"interface": cty.StringVal("bridge"), "address": cty.StringVal(s)}
+		}
+		entries := entriesAfter(t, l, address("2001:db8::1/64"), address("2001:db8::2/64"), address("2001:db8::2/48"), address("2001:db8::2/64"))
+		for i, want := range []string{"true", "true", "false", "false"} {
+			if entries[i]["advertise"] != want {
+				t.Errorf("over %s, step %d: the router has %v, want advertise = %s", transport, i, entries[i], want)
 			}
 		}
 	}
@@ -328,4 +358,12 @@ func TestAccHotspotMacCookieStaysOff(t *testing.T) {
 		accStep{name + off + timeout, MikrotikItem{"add-mac-cookie": "false"}, ""},
 		accStep{name + "\nrate_limit = \"1M\"", MikrotikItem{"add-mac-cookie": "false", "rate-limit": "1M"}, ""},
 		accStep{name + timeout, MikrotikItem{"add-mac-cookie": "true", "mac-cookie-timeout": "2d"}, ""})
+}
+
+func TestAccIPv6AddressLeavesThe64(t *testing.T) {
+	address := func(s string) string { return "comment = \"leaves\"\ninterface = \"bridge\"\naddress = \"" + s + "\"" }
+	testAccSteps(t, providerConfig, "routeros_ipv6_address", "/ipv6/address", "comment=leaves",
+		accStep{address("2001:db8:77::1/64"), MikrotikItem{"advertise": "true"}, ""},
+		accStep{address("2001:db8:77::2/64"), MikrotikItem{"advertise": "true"}, ""},
+		accStep{address("2001:db8:77::2/48"), MikrotikItem{"advertise": "false"}, ""})
 }

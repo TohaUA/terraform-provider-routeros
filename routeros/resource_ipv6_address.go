@@ -100,6 +100,9 @@ func ResourceIPv6Address() *schema.Resource {
 			Description: "Whether to enable stateless address configuration. The prefix of that address is " +
 				"automatically advertised to hosts using ICMPv6 protocol. The option is set by default for addresses " +
 				"with prefix length 64.",
+			DiffSuppressFunc: func(k, old, new string, d *schema.ResourceData) bool {
+				return AlwaysPresentNotUserProvided(k, old, new, d) && !leaves64(d)
+			},
 		},
 		"actual_interface": { // RO
 			Type:         schema.TypeString,
@@ -183,4 +186,14 @@ func ResourceIPv6Address() *schema.Resource {
 
 		Schema: resSchema,
 	}
+}
+
+// leaves64 is true if the configured address has another prefix length than 64. RouterOS refuses such a change as long as it
+// advertises the address, which it does on its own for a new /64. A pool can also give the prefix length.
+func leaves64(d *schema.ResourceData) bool {
+	address := rawConfigAttr(d.GetRawConfig(), "address")
+	if address.IsNull() || !address.IsKnown() || strings.HasSuffix(address.AsString(), "/64") {
+		return false
+	}
+	return strings.Contains(address.AsString(), "/") || !isConfigured(d, "from_pool")
 }

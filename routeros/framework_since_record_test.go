@@ -54,6 +54,7 @@ var sinceRecord = map[string]changeSinceRecord{
 		kind: isChanged, reason: "RouterOS adds /32 or /128", test: "TestOtherFormIsNoChange", was: suppressedBy(nil),
 	},
 	"routeros_ip_upnp show_dummy_rule":                 onByDefault,
+	"routeros_ipv6_address advertise":                  onByDefault,
 	"routeros_ipv6_dhcp_client rapid_commit":           onByDefault,
 	"routeros_ipv6_dhcp_server allow_dual_stack_queue": onByDefault,
 	"routeros_queue_type fq_codel_ecn":                 onByDefault,
