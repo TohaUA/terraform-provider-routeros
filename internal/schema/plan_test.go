@@ -308,7 +308,7 @@ func TestApplyReadsWhatTheUpdateDidNotSet(t *testing.T) {
 			if tc.warnings != 0 && (len(result.Diagnostics) == 0 || result.Diagnostics[0].Detail != "no answer") {
 				t.Errorf("the warning is %v", result.Diagnostics)
 			}
-			if name == "warning" && result.Diagnostics[0].Summary != "note" {
+			if name == "warning" && (len(result.Diagnostics) == 0 || result.Diagnostics[0].Summary != "note") {
 				t.Errorf("the warning of a read that worked is %v", result.Diagnostics)
 			}
 			if result.Diagnostics.HasError() || len(result.Diagnostics) != tc.warnings || reads != tc.reads {
