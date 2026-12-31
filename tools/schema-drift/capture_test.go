@@ -394,7 +394,19 @@ func TestCaptureRefusesUselessAnswers(t *testing.T) {
 
 // Properties that CHR 7.25.3 or 7.26rc4 has and no resource of the menu supports yet, in the form of
 // fixtures/known-missing.txt. That file is only for captures of hardware.
+// The properties of /interface/ethernet are in routeros_interface_ethernet_pon only. Three of them are sensitive, and with its
+// first sensitive attribute each output with a whole routeros_interface_ethernet would fail.
 const chrMissing = `
+/interface/ethernet equipment-id
+/interface/ethernet hw-version
+/interface/ethernet loid
+/interface/ethernet loid-password
+/interface/ethernet omcc-version
+/interface/ethernet ploam-password
+/interface/ethernet registration-id
+/interface/ethernet serial-number
+/interface/ethernet sw-version
+/interface/ethernet vendor-id
 /interface/wifi/interworking 3gpp-info-raw
 `
 

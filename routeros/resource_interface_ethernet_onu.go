@@ -12,9 +12,9 @@ import (
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
 
-// The properties with which a port with a PON module identifies itself to the provider's OLT. They are new in RouterOS 7.26, for
-// /interface/ethernet and for /interface/ethernet/pon. A router without such a module accepts and checks them, but does not
-// print them.
+// The properties with which a port with a PON module identifies itself to the provider's OLT. They are new in RouterOS 7.26.
+// /interface/ethernet has them too, but routeros_interface_ethernet does not: they would be its first sensitive attributes, and
+// each output with the whole object would fail.
 const onuNote = " For a port with a PON module. Requires RouterOS 7.26 or later."
 
 func onuSchema() map[string]*schema.Schema {
