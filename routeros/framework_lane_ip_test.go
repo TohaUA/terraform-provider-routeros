@@ -877,6 +877,18 @@ resource "routeros_ip_address" "point" {
 		change: [2]string{"253.2", "253.3"},
 	},
 	{
+		// The router can show other values for an address that gets enabled.
+		name: "routeros_ip_address",
+		config: `
+resource "routeros_ip_address" "enabled" {
+  interface = "bridge"
+  address   = "172.16.250.1/24"
+  disabled  = true
+}
+`,
+		change: [2]string{"= true", "= false"},
+	},
+	{
 		name: "routeros_ip_arp",
 		config: `
 resource "routeros_ip_arp" "test" {
@@ -938,6 +950,24 @@ resource "routeros_ip_route" "minimal" {
 `,
 		importOf: "routeros_ip_route.minimal", importID: "dst_address=203.0.113.0/24",
 		change: [2]string{`"bridge"`, `"ether4"`},
+	},
+	{
+		// The gateway is in a connected network, so the router resolves it when the route gets enabled.
+		name: "routeros_ip_route",
+		config: `
+resource "routeros_ip_address" "of_route" {
+  interface = "bridge"
+  address   = "172.16.249.1/24"
+}
+
+resource "routeros_ip_route" "enabled" {
+  depends_on  = [routeros_ip_address.of_route]
+  dst_address = "203.0.113.128/25"
+  gateway     = "172.16.249.2"
+  disabled    = true
+}
+`,
+		change: [2]string{"= true", "= false"},
 	},
 	{
 		// Telnet, because the tests need the API and REST.
@@ -1103,6 +1133,17 @@ resource "routeros_ip_ipsec_peer" "minimal" {
 }
 `,
 		importOf: "routeros_ip_ipsec_peer.minimal", importID: "name=peer-upgrade-min",
+	},
+	{
+		name: "routeros_ip_ipsec_peer",
+		config: `
+resource "routeros_ip_ipsec_peer" "enabled" {
+  name     = "peer-upgrade-enabled"
+  address  = "192.0.2.3/32"
+  disabled = true
+}
+`,
+		change: [2]string{"= true", "= false"},
 	},
 	{
 		name: "routeros_ip_ipsec_policy",
