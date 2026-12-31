@@ -53,19 +53,25 @@ func TestAccUserManagerUserProfile_replaced(t *testing.T) {
 		t.Run(transport, func(t *testing.T) {
 			config := func(profile, user string) string {
 				return fmt.Sprintf(`%s
-resource "routeros_user_manager_profile" "test" {
-  for_each = toset(["a", "b"])
-  name     = "tf-acc-${each.key}"
+resource "routeros_user_manager_profile" "a" {
+  name = "tf-acc-a"
 }
 
-resource "routeros_user_manager_user" "test" {
-  for_each = toset(["a", "b"])
-  name     = "tf-acc-${each.key}"
+resource "routeros_user_manager_profile" "b" {
+  name = "tf-acc-b"
+}
+
+resource "routeros_user_manager_user" "a" {
+  name = "tf-acc-a"
+}
+
+resource "routeros_user_manager_user" "b" {
+  name = "tf-acc-b"
 }
 
 resource "routeros_user_manager_user_profile" "test" {
-  profile = routeros_user_manager_profile.test[%q].name
-  user    = routeros_user_manager_user.test[%q].name
+  profile = routeros_user_manager_profile.%s.name
+  user    = routeros_user_manager_user.%s.name
 }
 `, providerConfig, profile, user)
 			}

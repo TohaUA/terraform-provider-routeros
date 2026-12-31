@@ -255,10 +255,11 @@ var notInLifeTest = []string{
 	"routeros_app", "routeros_container", "routeros_container_mounts", "routeros_ip_ipsec_key", "routeros_mac_bootstrap", "routeros_wireguard_keys",
 }
 
-// The router of the tests refuses every update of these, so only their plans are compared.
+// The router of the tests refuses every update of these, so only their plans are compared. RouterOS cannot change a
+// routeros_user_manager_user_profile, so a change replaces it.
 var noUpdateInLifeTest = []string{
 	"routeros_interface_ethernet", "routeros_interface_ethernet_pon", "routeros_ip_ssh_known_hosts",
-	"routeros_system_certificate_acme",
+	"routeros_system_certificate_acme", "routeros_user_manager_user_profile",
 }
 
 // clearedByFramework are properties that only the Framework clears for an explicit [] in a block without another value. The SDK
