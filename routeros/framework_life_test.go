@@ -102,15 +102,10 @@ func newComparedLife(t *testing.T, name, transport string, framework bool) *life
 func newLifeOf(t *testing.T, p *schema.Provider, name, transport string, framework bool) *life {
 	router := &unsetRouter{rows: map[string]MikrotikItem{"*1": {".id": "*1", "name": "7"}}}
 	p.SetMeta(router.client(t, transport))
-	served := servedNames{}
 	if framework {
-		served.resources = []string{name}
 		p.ResourcesMap[name] = reportsPlanOrRouter(p.ResourcesMap[name])
 	}
-	server, err := newRouterServer(context.Background(), p, served)
-	if err != nil {
-		t.Fatal(err)
-	}
+	server := serverOf(t, p, framework)
 	resp, err := server.GetProviderSchema(context.Background(), &tfprotov6.GetProviderSchemaRequest{})
 	if err == nil {
 		err = unsetErrors(resp.Diagnostics)
@@ -198,7 +193,7 @@ func (l *life) plan(config cty.Value) (action string, planned cty.Value, private
 		for _, refused := range refusedPlan(l.announced, l.state, config, planned) {
 			l.t.Errorf("Terraform refuses the plan of %s: %s", l.name, refused)
 		}
-	} else if l.server.framework[l.name] {
+	} else if !l.server.onSDK {
 		for _, lost := range flagged(l.r, l.announced, l.state, config, planned) {
 			l.t.Errorf("the plan of %s: %s", l.name, lost)
 		}
@@ -232,7 +227,7 @@ func (l *life) apply(planned cty.Value, private []byte, config cty.Value) error 
 		for _, refused := range refusedResult("", planned, l.state) {
 			l.t.Errorf("Terraform refuses the result of %s: %s", l.name, refused)
 		}
-	} else if l.server.framework[l.name] {
+	} else if !l.server.onSDK {
 		l.t.Errorf("the result of %s has UnsafeToUseLegacyTypeSystem, so Terraform does not check it", l.name)
 	}
 	return nil

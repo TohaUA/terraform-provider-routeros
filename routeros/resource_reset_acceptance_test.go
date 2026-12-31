@@ -232,10 +232,7 @@ func (s destroyWarningServer) PlanResourceChange(ctx context.Context, req *tfpro
 func (w *destroyWarnings) factories() map[string]func() (tfprotov6.ProviderServer, error) {
 	return map[string]func() (tfprotov6.ProviderServer, error){
 		"routeros": func() (tfprotov6.ProviderServer, error) {
-			server, err := NewMuxServer(context.Background(), testAccProvider)
-			if err != nil {
-				return nil, err
-			}
+			server := NewServer(testAccProvider)
 			return destroyWarningServer{fullProviderServer: server.(fullProviderServer), warnings: w}, nil
 		},
 	}

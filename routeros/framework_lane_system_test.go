@@ -853,7 +853,7 @@ func TestImportedClockKeepsItsTimeAfterAnUpdate(t *testing.T) {
 				written = append(written, value)
 			}
 		}
-		if framework := core.server.framework["routeros_system_clock"]; framework && len(written) != 0 || !framework && !slices.Equal(written, []string{"12:00:00"}) {
+		if framework := !core.server.onSDK; framework && len(written) != 0 || !framework && !slices.Equal(written, []string{"12:00:00"}) {
 			t.Errorf("Framework %t: the times %v were written", framework, written)
 		}
 		core.wantText("time", "12:00:00")
@@ -887,10 +887,7 @@ func systemLife(t *testing.T, name string, client any) *life {
 	testClearProviderEnv(t)
 	p := NewProvider()
 	p.SetMeta(client)
-	server, err := newRouterServer(context.Background(), p, servedNames{resources: []string{name}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	server := newRouterServer(p)
 	resp, err := server.GetProviderSchema(context.Background(), &tfprotov6.GetProviderSchemaRequest{})
 	if err != nil {
 		t.Fatal(err)

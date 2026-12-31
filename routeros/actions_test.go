@@ -297,8 +297,12 @@ func TestActionsNeedAConfiguredProvider(t *testing.T) {
 	testConfigureServer(t, s, values)
 	invokeAll("not known yet: password")
 
-	// On its own, the Framework provider has to refuse as well. It needs no resource for that, and routerServer has to stand around some.
-	s.ProviderServer = providerserver.NewProtocol6(newFrameworkProvider(NewProvider(), servedNames{}))()
+	// On its own, the Framework provider has to refuse as well. It needs only the resources that it lists: routerServer has to stand around some others.
+	p := NewProvider()
+	maps.DeleteFunc(p.ResourcesMap, func(name string, _ *schema.Resource) bool {
+		return !slices.ContainsFunc(listedResources, func(listed listedResource) bool { return listed.typeName == name })
+	})
+	s.ProviderServer = providerserver.NewProtocol6(newFrameworkProvider(p))()
 	testConfigureServer(t, s, values)
 	invokeAll("not known yet: password")
 	if got := requests.Load(); got != 0 {

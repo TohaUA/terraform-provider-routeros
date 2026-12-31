@@ -28,10 +28,7 @@ func TestKnownValuesStayInTheFinalPlan(t *testing.T) {
 	testClearProviderEnv(t)
 	p := NewProvider()
 	names := everything(p)
-	server, err := newRouterServer(context.Background(), p, names)
-	if err != nil {
-		t.Fatal(err)
-	}
+	server := newRouterServer(p)
 	resp, err := server.GetProviderSchema(context.Background(), &tfprotov6.GetProviderSchemaRequest{})
 	if err != nil {
 		t.Fatal(err)
@@ -264,15 +261,12 @@ func TestUnknownValueInOutputKeepsTheOthers(t *testing.T) {
 				p := NewProvider()
 				client := router.client(t, "REST")
 				p.ConfigureContextFunc = func(context.Context, *schema.ResourceData) (any, diag.Diagnostics) { return client, nil }
-				with := func(served servedNames) map[string]func() (tfprotov6.ProviderServer, error) {
+				with := func(framework bool) map[string]func() (tfprotov6.ProviderServer, error) {
 					return map[string]func() (tfprotov6.ProviderServer, error){
-						"routeros": func() (tfprotov6.ProviderServer, error) { return newMuxServer(context.Background(), p, served) },
+						"routeros": func() (tfprotov6.ProviderServer, error) { return newStoppableServer(serverOf(t, p, framework)), nil },
 					}
 				}
-				old, now := with(servedNames{}), with(servedNames{})
-				if fw {
-					now = with(servedNames{resources: []string{name}})
-				}
+				old, now := with(false), with(fw)
 				config := func(trigger string) string {
 					return fmt.Sprintf(`
 provider "routeros" {

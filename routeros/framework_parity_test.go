@@ -123,14 +123,10 @@ func everything(p *schema.Provider) servedNames {
 	return servedNames{slices.Sorted(maps.Keys(p.ResourcesMap)), slices.Sorted(maps.Keys(p.DataSourcesMap))}
 }
 
-func announcedSchema(t *testing.T, served func(*schema.Provider) servedNames) schemaSnapshot {
+func announcedSchema(t *testing.T, framework bool) schemaSnapshot {
 	t.Helper()
 	p := NewProvider()
-	server, err := newRouterServer(context.Background(), p, served(p))
-	if err != nil {
-		t.Fatal(err)
-	}
-	snapshot, err := snapshotOf(context.Background(), server)
+	snapshot, err := snapshotOf(context.Background(), serverOf(t, p, framework))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,12 +274,9 @@ func union[V any](a, b map[string]V) map[string]V {
 func TestSchemaIsTheReleasedOne(t *testing.T) {
 	testClearProviderEnv(t)
 	released := releasedSchema(t)
-	for library, served := range map[string]func(*schema.Provider) servedNames{
-		"SDK":       func(*schema.Provider) servedNames { return servedNames{} },
-		"Framework": everything,
-	} {
+	for library, framework := range map[string]bool{"SDK": false, "Framework": true} {
 		t.Run(library, func(t *testing.T) {
-			got := announcedSchema(t, served)
+			got := announcedSchema(t, framework)
 			for name := range union(got.Identities, released.Identities) {
 				if kind := sinceRecord[name].kind; kind == isNew || kind == isRemoved {
 					delete(got.Identities, name)

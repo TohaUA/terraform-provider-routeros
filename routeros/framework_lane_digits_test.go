@@ -177,9 +177,7 @@ func TestDigitNamesThatAreRefused(t *testing.T) {
 		"only the name with a _":   {map[string]*schema.Schema{"_3x": text}, `"_3x" cannot be told from "3x"`, ""},
 		"a name with a _ as usual": {map[string]*schema.Schema{"_x3": text}, "", ""},
 	} {
-		for kind, served := range map[string]servedNames{
-			"resource": {resources: []string{"routeros_ip_pool"}}, "data source": {dataSources: []string{"routeros_ip_addresses"}}, "SDK": {},
-		} {
+		for _, kind := range []string{"resource", "data source", "SDK"} {
 			t.Run(name+"/"+kind, func(t *testing.T) {
 				p := NewProvider()
 				attributes, want := p.ResourcesMap["routeros_ip_pool"].Schema, tc.want
@@ -190,11 +188,12 @@ func TestDigitNamesThatAreRefused(t *testing.T) {
 					want = ""
 				}
 				maps.Copy(attributes, tc.added)
-				server, err := newRouterServer(context.Background(), p, served)
-				if err != nil {
-					t.Fatal(err)
+				server := serverOf(t, p, kind != "SDK")
+				get := server.GetProviderSchema
+				if kind == "SDK" {
+					get = server.fullProviderServer.GetProviderSchema // routerServer puts the digits back, which is for the Framework
 				}
-				resp, err := server.GetProviderSchema(context.Background(), &tfprotov6.GetProviderSchemaRequest{})
+				resp, err := get(context.Background(), &tfprotov6.GetProviderSchemaRequest{})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -222,10 +221,7 @@ func TestDigitNamesThatAreRefused(t *testing.T) {
 // A read would hide a value that the upgrade of the state loses, so this looks at the upgraded state itself.
 func TestUpgradeKeepsEveryValue(t *testing.T) {
 	p := NewProvider()
-	server, err := newRouterServer(context.Background(), p, everything(p))
-	if err != nil {
-		t.Fatal(err)
-	}
+	server := newRouterServer(p)
 	for name, r := range p.ResourcesMap {
 		values := map[string]cty.Value{}
 		for attribute, attributeType := range r.ImpliedType().AttributeTypes() {

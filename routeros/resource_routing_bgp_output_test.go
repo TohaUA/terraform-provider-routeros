@@ -32,10 +32,6 @@ func TestBGPOutputKeepsTheBlockSyntax(t *testing.T) {
 				router := &unsetRouter{rows: map[string]MikrotikItem{}, always: MikrotikItem{"output.default-prepend": "0", "output.filter-chain": ""}}
 				p, client := NewProvider(), router.client(t, "REST")
 				p.ConfigureContextFunc = func(context.Context, *schema.ResourceData) (any, diag.Diagnostics) { return client, nil }
-				served := servedNames{}
-				if framework {
-					served.resources = []string{name}
-				}
 				config := func(output, value string) string {
 					return fmt.Sprintf(`
 provider "routeros" {
@@ -64,7 +60,7 @@ output "value" {
 				empty := resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}}
 				resource.UnitTest(t, resource.TestCase{
 					ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){
-						"routeros": func() (tfprotov6.ProviderServer, error) { return newMuxServer(context.Background(), p, served) },
+						"routeros": func() (tfprotov6.ProviderServer, error) { return newStoppableServer(serverOf(t, p, framework)), nil },
 					},
 					Steps: []resource.TestStep{
 						{Config: config(static, "OUTPUT[0].network"), Check: network("nets")},

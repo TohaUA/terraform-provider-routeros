@@ -1,12 +1,13 @@
 package main
 
 import (
-	"context"
 	"flag"
 	"log"
 
+	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/plugin"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6/tf6server"
+
 	"github.com/terraform-routeros/terraform-provider-routeros/routeros"
 )
 
@@ -25,14 +26,17 @@ func main() {
 	flag.BoolVar(&debug, "debug", false, "set to true to run the provider with support for debuggers like delve")
 	flag.Parse()
 
-	server, err := routeros.NewMuxServer(context.Background(), routeros.NewProvider())
-	if err != nil {
-		log.Fatal(err)
-	}
+	// Terraform filters the lines by the level that they begin with, such as [WARN].
+	logger := hclog.New(&hclog.LoggerOptions{Level: hclog.Trace, JSONFormat: true})
+	log.SetOutput(logger.StandardWriter(&hclog.StandardLoggerOptions{InferLevels: true}))
 
-	plugin.Serve(&plugin.ServeOpts{
-		ProviderAddr:       "registry.terraform.io/TohaUA/routeros",
-		GRPCProviderV6Func: func() tfprotov6.ProviderServer { return server },
-		Debug:              debug,
-	})
+	var options []tf6server.ServeOpt
+	if debug {
+		options = append(options, tf6server.WithManagedDebug())
+	}
+	server := routeros.NewServer(routeros.NewProvider())
+	err := tf6server.Serve("registry.terraform.io/TohaUA/routeros", func() tfprotov6.ProviderServer { return server }, options...)
+	if err != nil {
+		log.Printf("[ERROR] Error starting provider: %s", err)
+	}
 }

@@ -40,12 +40,7 @@ func testClearProviderEnv(t *testing.T) {
 func testMuxServer(t *testing.T, sdkProvider *schema.Provider) tfprotov6.ProviderServer {
 	t.Helper()
 
-	server, err := NewMuxServer(context.Background(), sdkProvider)
-	if err != nil {
-		t.Fatalf("NewMuxServer() failed: %v", err)
-	}
-
-	return server
+	return NewServer(sdkProvider)
 }
 
 func testProviderSchema(t *testing.T, server tfprotov6.ProviderServer) *tfprotov6.GetProviderSchemaResponse {
@@ -185,6 +180,31 @@ func TestMuxServerServesSDKResources(t *testing.T) {
 	}
 }
 
+// Terraform decides by these whether it asks for the plan of a destroy and for a generated configuration, and whether it accepts
+// a provider_meta block. They are what the releases with SDKv2 announced.
+func TestServerAnnouncesTheReleasedCapabilities(t *testing.T) {
+	testClearProviderEnv(t)
+	server := testMuxServer(t, NewProvider())
+	want := tfprotov6.ServerCapabilities{
+		GetProviderSchemaOptional: true, PlanDestroy: true, MoveResourceState: true, GenerateResourceConfig: true,
+	}
+
+	schemas := testProviderSchema(t, server)
+	if got := schemas.ServerCapabilities; got == nil || *got != want {
+		t.Errorf("GetProviderSchema() announces %+v, want %+v", got, want)
+	}
+	if schemas.ProviderMeta == nil || schemas.ProviderMeta.Block == nil {
+		t.Error("a provider_meta block is refused")
+	}
+	metadata, err := server.GetMetadata(context.Background(), &tfprotov6.GetMetadataRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := metadata.ServerCapabilities; got == nil || *got != want {
+		t.Errorf("GetMetadata() announces %+v, want %+v", got, want)
+	}
+}
+
 func TestMuxServerServesFrameworkTypes(t *testing.T) {
 	testClearProviderEnv(t)
 
@@ -222,17 +242,6 @@ func TestMuxServerServesFrameworkTypes(t *testing.T) {
 	}; !slices.Equal(got, want) {
 		t.Errorf("list resources = %v, want %v", got, want)
 	}
-}
-
-// An attribute only this SDKv2 instance has makes the mux report a schema difference if the Framework provider wraps
-// another instance, one that is never configured and has no client to share.
-func TestMuxServerSharesSDKProvider(t *testing.T) {
-	testClearProviderEnv(t)
-
-	sdkProvider := NewProvider()
-	sdkProvider.Schema["test_marker"] = &schema.Schema{Type: schema.TypeString, Optional: true}
-
-	testProviderSchema(t, testMuxServer(t, sdkProvider))
 }
 
 // The SDKv2 provider already rejects a fractional number. The Framework side must not add an error of its own.
@@ -275,7 +284,7 @@ func TestMuxServerValidateFractionalNumberMatchesSDK(t *testing.T) {
 func testFrameworkConfigure(t *testing.T, sdkProvider *schema.Provider, values map[string]any) provider.ConfigureResponse {
 	t.Helper()
 
-	p := newFrameworkProvider(sdkProvider, frameworkNames())
+	p := newFrameworkProvider(sdkProvider)
 
 	var schemaResp provider.SchemaResponse
 	p.Schema(context.Background(), provider.SchemaRequest{}, &schemaResp)
@@ -325,30 +334,27 @@ func TestFrameworkConfigureUnknownValues(t *testing.T) {
 	}
 }
 
-func TestFrameworkConfigureSharesSDKClient(t *testing.T) {
+func TestFrameworkConfigureSharesTheClient(t *testing.T) {
 	testClearProviderEnv(t)
-
-	sdkProvider := NewProvider()
-	resp := testFrameworkConfigure(t, sdkProvider, map[string]any{"hosturl": "https://router.local", "username": "admin"})
-	if len(resp.Diagnostics) != 0 {
-		t.Fatalf("Configure() returned diagnostics: %v", resp.Diagnostics)
+	url, _ := testRESTRouter(t)
+	p := NewProvider()
+	resp := testFrameworkConfigure(t, p, map[string]any{"hosturl": url, "username": "admin"})
+	if resp.Diagnostics.HasError() {
+		t.Fatalf("Configure() returned an error: %v", resp.Diagnostics)
 	}
+
 	getClient := resp.ResourceData.(frameworkClientFunc)
-
-	if client, err := getClient(); err == nil || client != nil {
-		t.Errorf("got client %v, error %v before the SDKv2 provider was configured", client, err)
-	}
-
-	// The client is looked up when it is used, so the order in which the mux configures the providers does not matter.
-	want := &RestClient{}
-	sdkProvider.SetMeta(want)
-
 	client, err := getClient()
 	if err != nil {
 		t.Fatalf("failed to get the client: %v", err)
 	}
-	if client != Client(want) {
-		t.Errorf("got client %p, want the SDKv2 provider's %p", client, want)
+	if _, ok := client.(*RestClient); !ok || client != p.Meta() {
+		t.Errorf("got client %T, want the one that the resources get, %T", client, p.Meta())
+	}
+
+	p.SetMeta(nil)
+	if client, err := getClient(); err == nil || client != nil {
+		t.Errorf("got client %v, error %v from a provider that is not configured", client, err)
 	}
 }
 
@@ -363,10 +369,10 @@ func TestMuxServerConfigureOpensOneConnection(t *testing.T) {
 	}
 
 	if _, ok := sdkProvider.Meta().(*RestClient); !ok {
-		t.Errorf("the wrapped SDKv2 provider was not configured: Meta() is %T", sdkProvider.Meta())
+		t.Errorf("the provider was not configured: Meta() is %T", sdkProvider.Meta())
 	}
 	if got := requests.Load(); got != 1 {
-		t.Errorf("configuration sent %d requests to the router, want only the SDKv2 version check", got)
+		t.Errorf("configuration sent %d requests to the router, want only the version check", got)
 	}
 }
 

@@ -95,7 +95,7 @@ func providerBlocks() map[string]providerBlock {
 	return blocks
 }
 
-func configureBlock(t *testing.T, block providerBlock, served servedNames) (out providerAnswer) {
+func configureBlock(t *testing.T, block providerBlock, framework bool) (out providerAnswer) {
 	t.Helper()
 	isolateClientGlobals(t)
 	testClearProviderEnv(t)
@@ -129,10 +129,7 @@ func configureBlock(t *testing.T, block providerBlock, served servedNames) (out 
 	}
 
 	p := NewProvider()
-	server, err := newMuxServer(context.Background(), p, served)
-	if err != nil {
-		t.Fatal(err)
-	}
+	server := newStoppableServer(serverOf(t, p, framework))
 	value := testProviderConfigValue(t, testProviderSchema(t, server).Provider, values)
 	config, err := tfprotov6.NewDynamicValue(value.Type(), value)
 	if err != nil {
@@ -178,7 +175,7 @@ func TestProviderBlocksAreTheSame(t *testing.T) {
 		recorded = map[string]providerAnswer{}
 		for name, block := range blocks {
 			t.Run("SDK "+name, func(t *testing.T) {
-				recorded[name] = asRecorded(t, configureBlock(t, block, servedNames{}))
+				recorded[name] = asRecorded(t, configureBlock(t, block, false))
 			})
 		}
 	}
@@ -190,7 +187,7 @@ func TestProviderBlocksAreTheSame(t *testing.T) {
 	}
 	for name, block := range blocks {
 		t.Run(name, func(t *testing.T) {
-			if got := asRecorded(t, configureBlock(t, block, frameworkNames())); !reflect.DeepEqual(got, recorded[name]) {
+			if got := asRecorded(t, configureBlock(t, block, true)); !reflect.DeepEqual(got, recorded[name]) {
 				t.Errorf("got  %s\nSDK  %s", inShort(got), inShort(recorded[name]))
 			}
 		})

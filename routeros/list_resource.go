@@ -14,29 +14,21 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
-	"github.com/hashicorp/terraform-plugin-mux/tf5to6server"
 
 	routerdiag "github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/fwadapter"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
-	"github.com/terraform-routeros/terraform-provider-routeros/internal/sdkadapter"
 )
 
 // routerListResource lists the objects of any resource in listedResources for `terraform query`.
 type routerListResource struct {
 	listedResource
 	resource  *schema.Resource
-	framework bool // the Framework serves the resource too
 	getClient frameworkClientFunc
 }
 
-var (
-	_ list.ListResourceWithConfigure = (*routerListResource)(nil)
-	// Not the raw V5 schemas: a provider that serves protocol 6 never asks for them.
-	_ list.ListResourceWithRawV6Schemas = (*routerListResource)(nil)
-)
+var _ list.ListResourceWithConfigure = (*routerListResource)(nil)
 
 // unlistedFlags mark the objects that RouterOS makes itself, not the user.
 var unlistedFlags = []string{KeyDynamic, "builtin"}
@@ -57,31 +49,6 @@ func (l *routerListResource) Configure(_ context.Context, req resource.Configure
 		return
 	}
 	l.getClient = getClient
-}
-
-// RawV6Schemas returns the schemas the mux serves for a resource of SDKv2. They come from a provider with this resource
-// only, converted in the same way. Without them, the Framework itself reports an error. It knows the schemas of its own
-// resources.
-func (l *routerListResource) RawV6Schemas(ctx context.Context, _ list.RawV6SchemaRequest, resp *list.RawV6SchemaResponse) {
-	if l.framework {
-		return
-	}
-	provider := &schema.Provider{ResourcesMap: map[string]*schema.Resource{l.typeName: l.resource}}
-	server, err := tf5to6server.UpgradeServer(ctx, sdkadapter.Provider(provider, provider.Meta).GRPCProvider)
-	if err != nil {
-		return
-	}
-	schemas, err := server.GetProviderSchema(ctx, &tfprotov6.GetProviderSchemaRequest{})
-	if err != nil {
-		return
-	}
-	identities, err := server.GetResourceIdentitySchemas(ctx, &tfprotov6.GetResourceIdentitySchemasRequest{})
-	if err != nil {
-		return
-	}
-
-	resp.ProtoV6Schema = schemas.ResourceSchemas[l.typeName]
-	resp.ProtoV6IdentitySchema = identities.IdentitySchemas[l.typeName]
 }
 
 func (l *routerListResource) ListResourceConfigSchema(_ context.Context, _ list.ListResourceSchemaRequest, resp *list.ListResourceSchemaResponse) {
@@ -243,9 +210,7 @@ func (l *routerListResource) result(ctx context.Context, req list.ListRequest, d
 	}
 	// `terraform query -json` prints the values as they are, also the sensitive ones.
 	result.Resource.Raw, err = tftypes.Transform(state, func(path *tftypes.AttributePath, value tftypes.Value) (tftypes.Value, error) {
-		// The path of a block or of a list element is an error here. Only an attribute can be a secret.
-		attribute, err := req.ResourceSchema.AttributeAtTerraformPath(ctx, path)
-		if err == nil && (attribute.IsSensitive() || attribute.IsWriteOnly()) {
+		if isSecret(l.resource, path) {
 			return tftypes.NewValue(value.Type(), nil), nil
 		}
 
@@ -256,6 +221,26 @@ func (l *routerListResource) result(ctx context.Context, req list.ListRequest, d
 	}
 
 	return result
+}
+
+// isSecret looks at the declaration. In the schema of the Framework, a Computed block is one attribute, and what is in it has no flags.
+func isSecret(r *schema.Resource, path *tftypes.AttributePath) bool {
+	for _, step := range path.Steps() {
+		name, ok := step.(tftypes.AttributeName)
+		if !ok {
+			continue
+		}
+		if r == nil || r.Schema[string(name)] == nil {
+			return false
+		}
+		s := r.Schema[string(name)]
+		if s.Sensitive || s.WriteOnly {
+			return true
+		}
+		r, _ = s.Elem.(*schema.Resource)
+	}
+
+	return false
 }
 
 // filterValidator refuses what would silently list too much or nothing: a condition without a value, and a name that the

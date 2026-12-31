@@ -402,7 +402,7 @@ resource "routeros_system_identity" "test" {
 			sdkProvider := NewProvider()
 			resource.UnitTest(t, resource.TestCase{
 				ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){
-					"routeros": func() (tfprotov6.ProviderServer, error) { return NewMuxServer(context.Background(), sdkProvider) },
+					"routeros": func() (tfprotov6.ProviderServer, error) { return NewServer(sdkProvider), nil },
 				},
 				Steps: []resource.TestStep{
 					refused("terraform_data.pin.output"),

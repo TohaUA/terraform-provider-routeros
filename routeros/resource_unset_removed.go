@@ -429,7 +429,7 @@ func (s *routerServer) ReadResource(ctx context.Context, req *tfprotov6.ReadReso
 func (s *routerServer) PlanResourceChange(ctx context.Context, req *tfprotov6.PlanResourceChangeRequest) (*tfprotov6.PlanResourceChangeResponse, error) {
 	var unchanged bool
 	resp, changed, err := s.planRemovals(fwadapter.WithUnchanged(ctx, &unchanged), req)
-	if err != nil || !s.framework[req.TypeName] || resp.PlannedState == nil {
+	if err != nil || s.onSDK || resp.PlannedState == nil {
 		return resp, err
 	}
 	if unchanged && !changed {
@@ -498,7 +498,7 @@ func (s *routerServer) planRemovals(ctx context.Context, req *tfprotov6.PlanReso
 					req.TypeName, prior.GetAttr("id").AsString(), strings.Join(kept, ", "), noReset)))
 		}
 	}
-	if s.framework[req.TypeName] {
+	if !s.onSDK {
 		final := planned
 		planned = r.PlanUnknown(planned, config, func(name string) bool {
 			value := final.GetAttr(name)

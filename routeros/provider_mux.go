@@ -12,72 +12,24 @@ import (
 
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
-	"github.com/hashicorp/terraform-plugin-mux/tf5to6server"
-	"github.com/hashicorp/terraform-plugin-mux/tf6muxserver"
 
-	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/fwadapter"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
-	"github.com/terraform-routeros/terraform-provider-routeros/internal/sdkadapter"
 )
 
-// NewMuxServer serves everything that p declares as one Protocol v6 provider: the names in frameworkResources and
-// frameworkDataSources with the Framework, and the others with SDKv2.
-func NewMuxServer(ctx context.Context, p *schema.Provider) (tfprotov6.ProviderServer, error) {
-	return newMuxServer(ctx, p, frameworkNames())
+// NewServer serves everything that p declares as one Protocol v6 provider.
+func NewServer(p *schema.Provider) tfprotov6.ProviderServer {
+	return newStoppableServer(newRouterServer(p))
 }
 
-func newMuxServer(ctx context.Context, p *schema.Provider, served servedNames) (tfprotov6.ProviderServer, error) {
-	server, err := newRouterServer(ctx, p, served)
-	if err != nil {
-		return nil, err
-	}
+func newRouterServer(p *schema.Provider) *routerServer {
+	server := providerserver.NewProtocol6(newFrameworkProvider(p))().(fullProviderServer)
 
-	return newStoppableServer(server), nil
+	return &routerServer{fullProviderServer: privateFilter{server}, provider: p}
 }
 
-func newRouterServer(ctx context.Context, p *schema.Provider, served servedNames) (*routerServer, error) {
-	sdkProvider := sdkadapter.Provider(&schema.Provider{
-		Schema:         p.Schema,
-		ResourcesMap:   without(p.ResourcesMap, served.resources),
-		DataSourcesMap: without(p.DataSourcesMap, served.dataSources),
-		ConfigureContextFunc: func(ctx context.Context, d *schema.ResourceData) (any, diag.Diagnostics) {
-			meta, diags := p.ConfigureContextFunc(ctx, d)
-			p.SetMeta(meta)
-			return meta, diags
-		},
-	}, p.Meta)
-	upgradedServer, err := tf5to6server.UpgradeServer(ctx, func() tfprotov5.ProviderServer {
-		return destroyPlanner{sdkProvider.GRPCProvider()}
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	muxServer, err := tf6muxserver.NewMuxServer(ctx,
-		func() tfprotov6.ProviderServer { return upgradedServer },
-		providerserver.NewProtocol6(newFrameworkProvider(p, served)),
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	server, ok := muxServer.ProviderServer().(fullProviderServer)
-	if !ok {
-		return nil, fmt.Errorf("the mux server %T lacks a part of the protocol", muxServer.ProviderServer())
-	}
-
-	framework := map[string]bool{}
-	for _, name := range served.resources {
-		framework[name] = true
-	}
-
-	return &routerServer{fullProviderServer: privateFilter{server, framework}, provider: p, framework: framework}, nil
-}
-
-// fullProviderServer is everything the mux server implements. terraform-plugin-go looks for the optional parts with type
+// fullProviderServer is everything the Framework implements. terraform-plugin-go looks for the optional parts with type
 // assertions, so a wrapper has to keep them.
 type fullProviderServer interface {
 	tfprotov6.ProviderServer
@@ -173,58 +125,23 @@ func (s *stoppableServer) StopProvider(ctx context.Context, req *tfprotov6.StopP
 	return resp, err
 }
 
-// destroyPlanner announces PlanDestroy, which the SDK does not. Without it the mux server answers the plan of a destroy
-// itself, and the warning of a destroy would never be seen.
-type destroyPlanner struct{ tfprotov5.ProviderServer }
-
-func (s destroyPlanner) GetMetadata(ctx context.Context, req *tfprotov5.GetMetadataRequest) (*tfprotov5.GetMetadataResponse, error) {
-	resp, err := s.ProviderServer.GetMetadata(ctx, req)
-	if err == nil {
-		resp.ServerCapabilities = withPlanDestroy(resp.ServerCapabilities)
-	}
-	return resp, err
-}
-
-func (s destroyPlanner) GetProviderSchema(ctx context.Context, req *tfprotov5.GetProviderSchemaRequest) (*tfprotov5.GetProviderSchemaResponse, error) {
-	resp, err := s.ProviderServer.GetProviderSchema(ctx, req)
-	if err == nil {
-		resp.ServerCapabilities = withPlanDestroy(resp.ServerCapabilities)
-	}
-	return resp, err
-}
-
-func withPlanDestroy(announced *tfprotov5.ServerCapabilities) *tfprotov5.ServerCapabilities {
-	capabilities := tfprotov5.ServerCapabilities{}
-	if announced != nil {
-		capabilities = *announced
-	}
-	capabilities.PlanDestroy = true
-	return &capabilities
-}
-
-// routerServer adds what this provider does for every resource, whichever plugin library serves it: the record of what a
+// routerServer adds what this provider does for every resource around the Framework: the record of what a
 // configuration sets, the resets, the check for a hosturl, and the generated configuration.
 //
 // It alone reads and writes its keys in the private data, see privateFilter.
 type routerServer struct {
 	fullProviderServer
-	provider  *schema.Provider
-	framework map[string]bool // the resources that the Framework serves
+	provider *schema.Provider
+	onSDK    bool // only in a test that compares with terraform-plugin-sdk
 
 	writes sync.Map // the *menuWrites of each menu
 }
 
-// privateFilter hides the private data of SDKv2 and of routerServer from the Framework, which cannot decode it. The keys of
+// privateFilter hides the private data of an SDKv2 release and of routerServer from the Framework, which cannot decode it. The keys of
 // the Framework begin with a dot. A Framework resource of this provider has none of its own.
-type privateFilter struct {
-	fullProviderServer
-	framework map[string]bool
-}
+type privateFilter struct{ fullProviderServer }
 
-func (s privateFilter) private(typeName string, private []byte) []byte {
-	if !s.framework[typeName] {
-		return private
-	}
+func (s privateFilter) private(private []byte) []byte {
 	data := map[string]json.RawMessage{}
 	if json.Unmarshal(private, &data) != nil {
 		return nil
@@ -240,20 +157,38 @@ func (s privateFilter) private(typeName string, private []byte) []byte {
 
 func (s privateFilter) ReadResource(ctx context.Context, req *tfprotov6.ReadResourceRequest) (*tfprotov6.ReadResourceResponse, error) {
 	filtered := *req
-	filtered.Private = s.private(req.TypeName, req.Private)
+	filtered.Private = s.private(req.Private)
 	return s.fullProviderServer.ReadResource(ctx, &filtered)
 }
 
 func (s privateFilter) PlanResourceChange(ctx context.Context, req *tfprotov6.PlanResourceChangeRequest) (*tfprotov6.PlanResourceChangeResponse, error) {
 	filtered := *req
-	filtered.PriorPrivate = s.private(req.TypeName, req.PriorPrivate)
+	filtered.PriorPrivate = s.private(req.PriorPrivate)
 	return s.fullProviderServer.PlanResourceChange(ctx, &filtered)
 }
 
 func (s privateFilter) ApplyResourceChange(ctx context.Context, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
 	filtered := *req
-	filtered.PlannedPrivate = s.private(req.TypeName, req.PlannedPrivate)
+	filtered.PlannedPrivate = s.private(req.PlannedPrivate)
 	return s.fullProviderServer.ApplyResourceChange(ctx, &filtered)
+}
+
+func (s *routerServer) GetMetadata(ctx context.Context, req *tfprotov6.GetMetadataRequest) (*tfprotov6.GetMetadataResponse, error) {
+	resp, err := s.fullProviderServer.GetMetadata(ctx, req)
+	if err == nil {
+		resp.ServerCapabilities = withGeneratedConfig(resp.ServerCapabilities)
+	}
+	return resp, err
+}
+
+// withGeneratedConfig announces GenerateResourceConfig. terraform-plugin-framework v1.19.0 serves the call but does not announce it.
+func withGeneratedConfig(announced *tfprotov6.ServerCapabilities) *tfprotov6.ServerCapabilities {
+	capabilities := tfprotov6.ServerCapabilities{}
+	if announced != nil {
+		capabilities = *announced
+	}
+	capabilities.GenerateResourceConfig = true
+	return &capabilities
 }
 
 // GetProviderSchema puts back what the Framework does not announce: the limits of a block, and a name that begins with a digit.
@@ -262,10 +197,9 @@ func (s *routerServer) GetProviderSchema(ctx context.Context, req *tfprotov6.Get
 	if err != nil {
 		return resp, err
 	}
+	resp.ServerCapabilities = withGeneratedConfig(resp.ServerCapabilities)
 	for name, announced := range resp.ResourceSchemas {
-		if s.framework[name] {
-			fwadapter.RestoreDigitNames(announced.Block)
-		}
+		fwadapter.RestoreDigitNames(announced.Block)
 		if r := s.provider.ResourcesMap[name]; r != nil {
 			setBlockLimits(announced.Block, r)
 		}
@@ -293,8 +227,8 @@ func setBlockLimits(announced *tfprotov6.SchemaBlock, r *schema.Resource) {
 
 // GenerateResourceConfig follows the rules Terraform applies when a provider does not generate the configuration itself:
 // https://github.com/hashicorp/terraform/blob/v1.17.3/internal/genconfig/generate_config.go (ExtractLegacyConfigFromState).
-// The mux server always announces this call, so leaving it to Terraform is not possible. The SDK generates the implicit
-// "id", which Terraform then rejects, and it can drop the setting in use when two attributes conflict.
+// The Framework generates the implicit "id", which Terraform then rejects, and it can drop the setting in use when two
+// attributes conflict.
 func (s *routerServer) GenerateResourceConfig(ctx context.Context, req *tfprotov6.GenerateResourceConfigRequest) (*tfprotov6.GenerateResourceConfigResponse, error) {
 	r := s.provider.ResourcesMap[req.TypeName]
 	if r == nil || req.State == nil || len(req.State.MsgPack) == 0 {

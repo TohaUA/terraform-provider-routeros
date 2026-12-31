@@ -213,7 +213,7 @@ func configurable(s *schema.Schema, t cty.Type) (a, b, zero cty.Value) {
 	return clean(a), clean(b), zero
 }
 
-func readDataSource(t *testing.T, name string, in dataSourceInput, served func(*schema.Provider) servedNames) (out dataSourceAnswer) {
+func readDataSource(t *testing.T, name string, in dataSourceInput, framework bool) (out dataSourceAnswer) {
 	t.Helper()
 	ctx, p := context.Background(), NewProvider()
 	router := &unsetRouter{rows: in.Rows, printsAlways: true}
@@ -221,10 +221,7 @@ func readDataSource(t *testing.T, name string, in dataSourceInput, served func(*
 		router.hook = func(string, map[string]string) (string, bool) { return in.Trap, true }
 	}
 	p.SetMeta(router.client(t, in.Transport))
-	server, err := newRouterServer(ctx, p, served(p))
-	if err != nil {
-		t.Fatal(err)
-	}
+	server := serverOf(t, p, framework)
 	r := p.DataSourcesMap[name]
 	packed, err := msgpack.Marshal(argumentsOfDataSource(t, r, in.Config), r.ImpliedType())
 	if err != nil {
@@ -305,7 +302,7 @@ func TestDataSourcesAreTheSame(t *testing.T) {
 		for name, r := range p.DataSourcesMap {
 			for _, in := range dataSourceInputs(name, r) {
 				c := asRecorded(t, sdkCase[dataSourceInput, dataSourceAnswer]{In: in})
-				c.Out = readDataSource(t, name, c.In, func(*schema.Provider) servedNames { return servedNames{} })
+				c.Out = readDataSource(t, name, c.In, false)
 				recorded[name] = append(recorded[name], asRecorded(t, c))
 			}
 		}
@@ -321,7 +318,7 @@ func TestDataSourcesAreTheSame(t *testing.T) {
 			continue
 		}
 		for i, c := range cases {
-			got := asRecorded(t, readDataSource(t, name, c.In, everything))
+			got := asRecorded(t, readDataSource(t, name, c.In, true))
 			if slices.ContainsFunc(got.Read, func(line string) bool { return strings.HasPrefix(line, "ERROR") }) {
 				got.State, c.Out.State = nil, nil // Terraform does not look at it
 			}

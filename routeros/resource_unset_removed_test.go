@@ -332,11 +332,7 @@ func testRouterServer(t *testing.T, p *schema.Provider) *routerServer {
 	for name, r := range p.ResourcesMap {
 		p.ResourcesMap[name] = reportsPlanOrRouter(r)
 	}
-	server, err := newRouterServer(context.Background(), p, frameworkNames())
-	if err != nil {
-		t.Fatal(err)
-	}
-	return server
+	return newRouterServer(p)
 }
 
 // announced returns the schema that Terraform gets, from the library that serves the resource.
@@ -524,7 +520,7 @@ func stringMap(values map[string]string) cty.Value {
 func forEachUnsetTransport(t *testing.T, typeName string, test func(t *testing.T, core *unsetCore)) {
 	t.Helper()
 	for _, transport := range testNames {
-		for library, served := range map[string]servedNames{"SDK": {}, "Framework": {resources: []string{typeName}}} {
+		for library, framework := range map[string]bool{"SDK": false, "Framework": true} {
 			t.Run(transport+"/"+library, func(t *testing.T) {
 				// RouterOS prints this one for every configuration profile and interface.
 				router := &unsetRouter{always: MikrotikItem{"security.connect-priority": "0"}}
@@ -532,10 +528,7 @@ func forEachUnsetTransport(t *testing.T, typeName string, test func(t *testing.T
 					router.always = nil
 				}
 				core := newUnsetCore(t, transport, typeName, router)
-				var err error
-				if core.server, err = newRouterServer(context.Background(), core.server.provider, served); err != nil {
-					t.Fatal(err)
-				}
+				core.server = serverOf(t, core.server.provider, framework)
 				test(t, core)
 			})
 		}

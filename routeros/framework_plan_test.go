@@ -54,7 +54,7 @@ func planOf(t *testing.T, server tfprotov6.ProviderServer, announced *tfprotov6.
 		for _, refused := range refusedPlan(announced, prior, config, planned) {
 			t.Errorf("Terraform refuses the plan of %s: %s", name, refused)
 		}
-	} else if s, ok := server.(*routerServer); ok && s.framework[name] {
+	} else if s, ok := server.(*routerServer); ok && !s.onSDK {
 		for _, lost := range flagged(r, announced, prior, config, planned) {
 			t.Errorf("the plan of %s: %s", name, lost)
 		}
@@ -203,20 +203,17 @@ var planDifferences = map[string]string{
 func TestPlansAreTheSame(t *testing.T) {
 	testClearProviderEnv(t)
 	p := comparedProvider()
-	serve := func(served servedNames) (tfprotov6.ProviderServer, map[string]*tfprotov6.Schema) {
-		server, err := newRouterServer(context.Background(), p, served)
-		if err != nil {
-			t.Fatal(err)
-		}
+	serve := func(framework bool) (tfprotov6.ProviderServer, map[string]*tfprotov6.Schema) {
+		server := serverOf(t, p, framework)
 		resp, err := server.GetProviderSchema(context.Background(), &tfprotov6.GetProviderSchemaRequest{})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return server, resp.ResourceSchemas
 	}
-	framework, ofFramework := serve(everything(p))
+	framework, ofFramework := serve(true)
 	onSDK := sync.OnceValue(func() func(name string, prior, config cty.Value) (string, cty.Value) {
-		server, announced := serve(servedNames{})
+		server, announced := serve(false)
 		return func(name string, prior, config cty.Value) (string, cty.Value) {
 			return planOf(t, server, announced[name].Block, name, p.ResourcesMap[name], prior, config)
 		}

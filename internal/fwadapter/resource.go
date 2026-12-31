@@ -242,12 +242,30 @@ func (d *dataSource) Read(ctx context.Context, req datasource.ReadRequest, resp 
 	}
 }
 
+// ValidateProvider checks the provider block.
+func ValidateProvider(ctx context.Context, p *schema.Provider, block tfsdk.Config, diags *fwdiag.Diagnostics) {
+	if config, ok := converted(block.Raw, p.Type(), diags); ok {
+		addDiagnostics(diags, p.Validate(ctx, config))
+	}
+}
+
+// ConfigureProvider makes the client of p.
+func ConfigureProvider(ctx context.Context, p *schema.Provider, block tfsdk.Config, diags *fwdiag.Diagnostics) {
+	if config, ok := converted(block.Raw, p.Type(), diags); ok {
+		addDiagnostics(diags, p.Configure(ctx, config))
+	}
+}
+
 // own converts a value of the framework to one of internal/schema. Both are the same bytes in the protocol.
 func own(r *schema.Resource, value tftypes.Value, diags *fwdiag.Diagnostics) (cty.Value, bool) {
+	return converted(value, r.ImpliedType(), diags)
+}
+
+func converted(value tftypes.Value, t cty.Type, diags *fwdiag.Diagnostics) (cty.Value, bool) {
 	packed, err := tfprotov6.NewDynamicValue(value.Type(), value)
 	if err == nil {
 		var result cty.Value
-		if result, err = msgpack.Unmarshal(packed.MsgPack, r.ImpliedType()); err == nil {
+		if result, err = msgpack.Unmarshal(packed.MsgPack, t); err == nil {
 			return result, true
 		}
 	}
