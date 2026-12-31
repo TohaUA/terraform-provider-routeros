@@ -141,7 +141,8 @@ Known differences, found with more random configurations than the tests run:
 
 An unknown argument that decides about a replacement can turn the update of the first plan into a replacement during the apply,
 which Terraform refuses: `interface` of `routeros_tool_romon_port` if it becomes `all`, and `expected_tls_fingerprint` of
-`routeros_mac_bootstrap` if it does not match. The decision is in their `CustomizeDiff`, which both libraries run.
+`routeros_mac_bootstrap` if it does not match. The decision is in their `CustomizeDiff`, which both libraries run:
+v2.24.0 plans the same.
 
 A set of blocks finds the prior block by its configured values, so with an unknown one in it the final plan can differ. The only
 such blocks are `sign` and `sign_via_scep` of `routeros_system_certificate`, which always replace.

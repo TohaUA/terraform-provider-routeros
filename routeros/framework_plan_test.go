@@ -369,6 +369,8 @@ func nothingSet(value cty.Value) bool {
 		return value.Equals(cty.Zero).True()
 	case value.Type().IsObjectType():
 		return false
+	case value.Type().IsMapType():
+		return !slices.ContainsFunc(slices.Collect(maps.Values(value.AsValueMap())), func(element cty.Value) bool { return !element.IsNull() })
 	}
 	return value.LengthInt() == 0
 }

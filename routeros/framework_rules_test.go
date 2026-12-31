@@ -100,8 +100,11 @@ func lostInPlan(d *schema.ResourceData, path string, attributes map[string]*sche
 		block, isBlock := s.Elem.(*schema.Resource)
 		switch {
 		case s.Type == schema.TypeMap && !plan.IsKnown() && !configured.IsWhollyKnown():
-		case s.Type == schema.TypeMap && plan.IsKnown() && !plan.IsNull():
-			elements, wanted, old := plan.AsValueMap(), configured.AsValueMap(), map[string]cty.Value{}
+		case s.Type == schema.TypeMap && plan.IsKnown():
+			elements, wanted, old := map[string]cty.Value{}, configured.AsValueMap(), map[string]cty.Value{}
+			if !plan.IsNull() {
+				elements = plan.AsValueMap()
+			}
 			if !before.IsNull() {
 				old = before.AsValueMap()
 			}

@@ -132,10 +132,10 @@ func (r *Resource) IsStrict(prior, config, planned cty.Value) bool {
 		before, configured, value := attribute(prior, name), config.GetAttr(name), planned.GetAttr(name)
 		block, isBlock := s.Block()
 		switch {
-		case value.RawEquals(configured), s.WriteOnly && value.IsNull(), !isBlock && configured.IsNull() && !s.WriteOnly,
+		case value.RawEquals(configured), s.WriteOnly && value.IsNull(), configured.IsNull() && !s.WriteOnly,
 			!isBlock && before != cty.NilVal && !before.IsNull() && value.RawEquals(before):
 			continue
-		case !isBlock || !value.IsKnown() || !configured.IsKnown() || value.IsNull() || configured.IsNull() || value.LengthInt() != configured.LengthInt():
+		case !isBlock || !value.IsKnown() || !configured.IsKnown() || value.IsNull() || value.LengthInt() != configured.LengthInt():
 			return false
 		}
 		var olds []cty.Value
