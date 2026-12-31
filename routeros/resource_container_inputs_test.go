@@ -1063,7 +1063,8 @@ func (c *containerConfigClient) SendRequest(method crudMethod, _ *URL, item Mikr
 func TestContainerImageNames(t *testing.T) {
 	const alpine, watchtower = "registry-1.docker.io/library/alpine:3.22", "ghcr.io/containrrr/watchtower:latest"
 	for name, tc := range map[string]struct {
-		registry, tag string // tag is empty for the default registry
+		registry, tag string // registry is empty for the default one
+		stored        string // the state of a name with a registry, same[0] if empty
 		same, other   []string
 	}{
 		"default registry": {
@@ -1077,6 +1078,16 @@ func TestContainerImageNames(t *testing.T) {
 			registry: "https://ghcr.io", tag: watchtower,
 			same:  []string{"containrrr/watchtower:latest", "containrrr/watchtower", watchtower, "ghcr.io/containrrr/watchtower"},
 			other: []string{"docker.io/containrrr/watchtower:latest", "containrrr/watchtower:1.7.1"},
+		},
+		"registry with a path": {
+			registry: "https://ghcr.io/v2/", tag: watchtower,
+			same:  []string{"containrrr/watchtower:latest", "containrrr/watchtower", watchtower},
+			other: []string{"docker.io/containrrr/watchtower:latest", "containrrr/watchtower:1.7.1"},
+		},
+		"registry with a path in the image": {
+			registry: "https://ghcr.io/containrrr", tag: watchtower,
+			same:  []string{"watchtower:latest", watchtower},
+			other: []string{"containrrr/watchtower:1.7.1"},
 		},
 		"image of another registry": {registry: "https://ghcr.io", tag: alpine, same: []string{alpine, "docker.io/library/alpine:3.22"}, other: []string{"ghcr.io/library/alpine:3.22"}},
 		"no registry":               {registry: "-", tag: alpine, same: []string{alpine}},
@@ -1096,16 +1107,24 @@ func TestContainerImageNames(t *testing.T) {
 				image := func(name string) unsetConfig {
 					return containerConfig(unsetConfig{"remote_image": cty.StringVal(name), "running": cty.False})
 				}
+				stored := tc.stored
+				if stored == "" {
+					stored = tc.same[0]
+				}
 				for _, same := range tc.same {
 					core.state = cty.NullVal(core.state.Type())
 					core.private = nil
 					core.router.rows = map[string]MikrotikItem{}
 					core.apply(image(same))
 					core.wantNoChange(image(same))
-					core.wantText("remote_image", same)
-					if full := tc.tag; full != same {
-						core.wantNoChange(image(full))
+					// The state never has the registry of /container/config.
+					if name := core.state.GetAttr("remote_image").AsString(); !hasRegistry(same) && name != same || hasRegistry(same) && !sameImage(name, stored) {
+						t.Errorf("%q is %q in the state", same, name)
 					}
+					core.wantNoChange(image(tc.tag))
+					// v2.24.0 can have left the full name in the state.
+					core.setState("remote_image", tc.tag)
+					core.wantNoChange(image(same))
 					for _, other := range tc.other {
 						if !core.replaces(image(other)) {
 							t.Errorf("%q does not replace %q", other, same)
@@ -1115,6 +1134,12 @@ func TestContainerImageNames(t *testing.T) {
 			})
 		})
 	}
+}
+
+func (c *unsetCore) setState(name, value string) {
+	values := c.state.AsValueMap()
+	values[name] = cty.StringVal(value)
+	c.state = cty.ObjectVal(values)
 }
 
 // replaces says that the plan replaces the resource.

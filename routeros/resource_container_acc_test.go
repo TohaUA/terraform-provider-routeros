@@ -261,6 +261,7 @@ func testAccContainerIsUnhealthy(s *terraform.State) error {
 // v2.24.0 plans a change of these objects again and again. With the new code the plan is empty.
 func TestAccUpgradeContainerNames(t *testing.T) {
 	testAccContainerRunPreCheck(t)
+	released := map[string]resource.ExternalProvider{"routeros": {Source: "TohaUA/routeros", VersionConstraint: releasedVersion}}
 	config := providerConfig + fmt.Sprintf(testAccContainerStates, "library/alpine:3.22", "running = false")
 	for _, name := range testNames {
 		t.Run(name, func(t *testing.T) {
@@ -268,13 +269,39 @@ func TestAccUpgradeContainerNames(t *testing.T) {
 			resource.Test(t, resource.TestCase{
 				PreCheck: func() { testSetTransportEnv(t, name) },
 				Steps: []resource.TestStep{
+					{ExternalProviders: released, Config: config, ExpectNonEmptyPlan: true},
 					{
-						ExternalProviders: map[string]resource.ExternalProvider{"routeros": {Source: "TohaUA/routeros", VersionConstraint: releasedVersion}},
-						Config:            config, ExpectNonEmptyPlan: true,
+						// RouterOS reports the image after the download. From then on v2.24.0 has the full name in the state.
+						PreConfig:         func() { testAccWaitForImage(t) },
+						ExternalProviders: released, RefreshState: true, ExpectNonEmptyPlan: true,
+						Check: resource.TestCheckResourceAttr(containerType+".test", "remote_image", "registry-1.docker.io/library/alpine:3.22"),
 					},
 					{ProtoV6ProviderFactories: testAccProtoV6ProviderFactories, Config: config, ConfigPlanChecks: emptyPlan},
 				},
 			})
 		})
 	}
+}
+
+func testAccWaitForImage(t *testing.T) {
+	t.Helper()
+	// The provider of this process is not configured yet: v2.24.0 runs in its own.
+	host := reHost.FindStringSubmatch(os.Getenv("ROS_HOSTURL"))[1]
+	client, err := newApiClient(context.Background(), host+":8728", os.Getenv("ROS_USERNAME"), os.Getenv("ROS_PASSWORD"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 60 {
+		rows, err := ReadItems(nil, "/container", client)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, row := range *rows {
+			if row["interface"] == "veth-tf-acc" && row["tag"] != "" && containerState(row) == "stopped" {
+				return
+			}
+		}
+		time.Sleep(2 * time.Second)
+	}
+	t.Fatal("the image was not downloaded")
 }
