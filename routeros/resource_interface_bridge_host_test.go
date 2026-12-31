@@ -527,6 +527,12 @@ func TestAccInterfaceBridgeHostTest_basic(t *testing.T) {
   vid         = 10
   comment     = "static host"
 `)
+			changed := testAccInterfaceBridgeHostConfig(`
+  bridge      = routeros_interface_bridge.host2.name
+  interface   = routeros_interface_bridge_port.host2.interface
+  mac_address = "02:00:5e:00:53:02"
+  disabled    = true
+`)
 			var id string
 
 			resource.Test(t, resource.TestCase{
@@ -547,12 +553,16 @@ func TestAccInterfaceBridgeHostTest_basic(t *testing.T) {
 							}),
 							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "bridge", "tf-acc-host1"),
 							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "interface", "ether3"),
-							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "mac_address", "02:00:5E:00:53:01"),
 							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "vid", "10"),
 							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "comment", "static host"),
 							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "disabled", "false"),
 							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "invalid", "false"),
 						),
+					},
+					// The state gets the notation of the router from the next refresh.
+					{
+						Config: created,
+						Check:  resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "mac_address", "02:00:5E:00:53:01"),
 					},
 					{
 						Config:   strings.Replace(created, "02:00:5e:00:53:01", "02:00:5E:00:53:01", 1),
@@ -571,12 +581,7 @@ func TestAccInterfaceBridgeHostTest_basic(t *testing.T) {
 					},
 					// Everything changes in place, and the entry no longer has a VLAN.
 					{
-						Config: testAccInterfaceBridgeHostConfig(`
-  bridge      = routeros_interface_bridge.host2.name
-  interface   = routeros_interface_bridge_port.host2.interface
-  mac_address = "02:00:5e:00:53:02"
-  disabled    = true
-`),
+						Config: changed,
 						ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
 							plancheck.ExpectResourceAction(testInterfaceBridgeHostAddress, plancheck.ResourceActionUpdate),
 						}},
@@ -584,16 +589,17 @@ func TestAccInterfaceBridgeHostTest_basic(t *testing.T) {
 							resource.TestCheckResourceAttrPtr(testInterfaceBridgeHostAddress, "id", &id),
 							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "bridge", "tf-acc-host2"),
 							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "interface", "ether4"),
-							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "mac_address", "02:00:5E:00:53:02"),
 							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "disabled", "true"),
 						),
 					},
-					// The state has "" and 0 for the two removed arguments, and an imported entry has no value for them.
 					{
-						ResourceName:            testInterfaceBridgeHostAddress,
-						ImportState:             true,
-						ImportStateVerify:       true,
-						ImportStateVerifyIgnore: []string{"comment", "vid"},
+						Config: changed,
+						Check:  resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "mac_address", "02:00:5E:00:53:02"),
+					},
+					{
+						ResourceName:      testInterfaceBridgeHostAddress,
+						ImportState:       true,
+						ImportStateVerify: true,
 					},
 				},
 			})

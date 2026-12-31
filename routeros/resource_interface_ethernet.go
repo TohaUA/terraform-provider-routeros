@@ -149,7 +149,7 @@ func ResourceInterfaceEthernet() *schema.Resource {
 		KeyLoopProtect:             PropLoopProtectRw,
 		KeyLoopProtectDisableTime:  PropLoopProtectDisableTimeRw,
 		KeyLoopProtectSendInterval: PropLoopProtectSendIntervalRw,
-		KeyLoopProtectStatus:       PropLoopProtectStatusRo,
+		KeyLoopProtectStatus:       computedWhen(PropLoopProtectStatusRo, KeyLoopProtect),
 		"mac_address": {
 			Type:             schema.TypeString,
 			Optional:         true,
@@ -231,9 +231,10 @@ func ResourceInterfaceEthernet() *schema.Resource {
 			},
 		},
 		"running": {
-			Type:        schema.TypeBool,
-			Computed:    true,
-			Description: "Whether interface is running. Note that some interface does not have running check and they are always reported as \"running\"",
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{KeyDisabled, "disable_running_check"},
+			Description:  "Whether interface is running. Note that some interface does not have running check and they are always reported as \"running\"",
 		},
 		"rx_flow_control": {
 			Type:     schema.TypeString,

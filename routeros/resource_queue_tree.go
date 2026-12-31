@@ -71,7 +71,7 @@ func ResourceQueueTree() *schema.Resource {
 		KeyComment:  PropCommentRw,
 		KeyDisabled: PropDisabledRw,
 		KeyDynamic:  PropDynamicRo,
-		KeyInvalid:  PropInvalidRo,
+		KeyInvalid:  computedWhen(PropInvalidRo, "parent"),
 		"limit_at": {
 			Type:             schema.TypeString,
 			Optional:         true,

@@ -1,6 +1,9 @@
 package routeros
 
 import (
+	"context"
+
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
@@ -18,7 +21,9 @@ func ResourceInterfaceEthernetSwitchRule() *schema.Resource {
 		KeyComment:  PropCommentRw,
 		KeyDisabled: PropDisabledRw,
 		KeyDynamic:  PropDynamicRo,
-		KeyInvalid:  PropInvalidRo,
+		// The rule did not fit into the switch chip, where a rule with more conditions takes more space.
+		KeyInvalid: computedWhen(PropInvalidRo, KeyDisabled, "switch", "dst_address", "dst_address6", "dst_mac_address", "dst_port", "dscp", "flow_label", "mac_protocol", "ports", "protocol",
+			"src_address", "src_address6", "src_mac_address", "src_port", "traffic_class", "vlan_header", KeyVlanId, "vlan_priority"),
 
 		"copy_to_cpu": {
 			Type:     schema.TypeBool,
@@ -186,7 +191,19 @@ func ResourceInterfaceEthernetSwitchRule() *schema.Resource {
 	return &schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: DefaultUpdate(resSchema),
+		UpdateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+			// A rule with an empty new-dst-ports drops the packets, and what an empty mirror-ports does is not known. So only a
+			// configured [] sends it. The router keeps the value of a removed argument, and the next plan shows the removal of ports again.
+			// With ignore_changes, the configuration can have ports although the plan has none.
+			var skipped []string
+			for _, name := range []string{"mirror_ports", "new_dst_ports"} {
+				config := rawConfigAttr(d.GetRawConfig(), name)
+				if config.IsNull() || !config.IsKnown() || config.LengthInt() != 0 && d.Get(name).(*schema.Set).Len() == 0 {
+					skipped = append(skipped, name)
+				}
+			}
+			return ResourceUpdate(ctx, schemaWithSkipFields(resSchema, skipped...), d, m)
+		},
 		DeleteContext: DefaultDelete(resSchema),
 
 		Importer: &schema.ResourceImporter{

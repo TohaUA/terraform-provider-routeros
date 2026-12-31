@@ -13,7 +13,8 @@ type servedNames struct{ resources, dataSources []string }
 // frameworkLanes has the names of each lane, in the file of the lane: framework_lane_<lane>.go. A move adds a name there and
 // nowhere else, so two lanes never change the same file. See tools/framework-parity/README.md.
 var frameworkLanes = map[string]servedNames{
-	"pilot": frameworkLanePilot,
+	"interfaces": frameworkLaneInterfaces,
+	"pilot":      frameworkLanePilot,
 }
 
 func frameworkNames() servedNames {
