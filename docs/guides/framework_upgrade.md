@@ -114,7 +114,8 @@ reference.
    in the first plan of this release.
 3. Change the provider version and run `terraform init -upgrade`.
 4. Run `terraform plan` with the normal refresh, not with `-refresh=false`. The refresh repairs values that v2.24.0 could store
-   wrongly, such as the ID of `routeros_move_items` after a failed move to another table.
+   wrongly, such as the ID of `routeros_move_items` after a failed move to another table. Without it, the first plan can also
+   **replace** a `routeros_container` whose image v2.24.0 stored with the name of the registry.
 5. If the plan is not empty, compare it with the next section before you apply it.
 
 A configuration that showed a change in every plan with v2.24.0 can still do so. Not every such case is fixed.
@@ -146,6 +147,12 @@ A configuration that showed a change in every plan with v2.24.0 can still do so.
 | `routeros_routing_bgp_vpn` | A block with only `route_targets = []` now clears the list on the router, and `filter_chain = ""` in a block is now sent as an empty value. v2.24.0 sent nothing for either. |
 | `routeros_routing_bgp_vpn`, `routeros_routing_bgp_evpn` | An empty list of route targets no longer shows a change in every plan. |
 | `routeros_routing_table` | The state no longer gets a wrong `fib = false` after a create over REST or an update over the native API. The table on the router was always right. |
+| `routeros_container` | Containers now start and stop on RouterOS 7.25 and later, where v2.24.0 failed. `running = true` is the default, so if a container is stopped on the router, **the first plan can show `running` as a change, and the apply starts the container**. Set `running = false` to keep it stopped. An update or a destroy now waits for a running download of the image. |
+| `routeros_container` | An image name with and without the registry of `routeros_container_config` now means the same image and no longer plans a replacement. If the URL of the registry has a path, an **imported** container can still show one. Check the first plan after such an import. |
+| `routeros_container`, `routeros_container_config`, `routeros_container_mounts` | A path with and without a slash at the start or the end is now the same path. It no longer shows a change in every plan. |
+| `routeros_container` | The documentation of `tmpfs` was wrong. The form is `directory:size:mode`, for example `/tmp:67108864:01777`. With `size@directory` the container has no temporary file system at the wanted directory. |
+| `routeros_app` | After a change of `yaml`, the App is enabled again. RouterOS disables it for the change, and v2.24.0 left it like that. An update no longer sends settings that only the router has set, which RouterOS could refuse. |
+| `routeros_app` | With `cleanup_on_destroy = true`, a destroy now ends when the router has finished the cleanup. In v2.24.0 it could fail after 5 minutes and keep the App. **The destroy deletes the data of the App.** |
 | `routeros_interface_ipip` | With an `ipsec_secret` and `reset_removed_attributes`, removing `allow_fast_path = false` now stops with an error before anything is sent. In v2.24.0 the router refused the same apply. Keep `allow_fast_path = false`. |
 | `routeros_interface_ethernet_switch` | A `name` that does not exist on the router is now an error. v2.24.0 reported success and stored nothing. |
 | `routeros_interface_vrrp` | With `group_master = "none"` or `group_authority = "none"`, that argument shows "(known after apply)" in every update. The router gets the same values as before, and without another change the plan is empty. |
@@ -308,7 +315,8 @@ Check the first plan with extra care if you use them:
   `routeros_ip_cloud_back_to_home_file_settings_remove_certificate`
 
 The upgrade of these was not tested on a router either: `routeros_mac_bootstrap`, which has its own live test, and a
-`routeros_container` that runs. Containers were tested with `running = false`.
+`routeros_container` that runs, because v2.24.0 cannot start one on these versions. The new code itself was tested with running
+containers.
 
 If your first plan is not empty and this page does not explain it, do not apply it. Please
 [open an issue](https://github.com/TohaUA/terraform-provider-routeros/issues) with the resource, its configuration without secrets,

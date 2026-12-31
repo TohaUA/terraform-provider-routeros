@@ -43,16 +43,7 @@ type knownFailure struct {
 }
 
 // Released bugs that wait for their fix. A test that passes fails the run while it is in this list, so the fix removes it.
-var knownFailures = []knownFailure{
-	{test: "TestAccContainerRun", issue: 234, message: "unknown parameter number"},
-	{test: "TestAccContainerLists", issue: 236, message: `src = "/tf-acc-a" -> "tf-acc-a"`},
-	{test: "TestAccApp7251Deployment/API", issue: 237, message: stoppedApp, limit: 2 * time.Minute},
-	{test: "TestAccApp7251Deployment/REST", issue: 237, message: stoppedApp, limit: 2 * time.Minute},
-	{test: "TestAccAppCatalog", issue: 238, message: "Step 2/3 error: Error running apply: exit status 1 Error: RouterOS command /app"},
-}
-
-// The last state that the test logs before its limit, and where the provider still waits then.
-const stoppedApp = `running="false" status="" disabled="true" app-size="" data-size="" panic: test timed out .*routeros\.waitForApp\(`
+var knownFailures = []knownFailure{}
 
 var (
 	skipMessage = regexp.MustCompile(`package|installed`)
