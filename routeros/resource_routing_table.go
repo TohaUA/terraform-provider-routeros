@@ -159,14 +159,8 @@ func ResourceRoutingTable() *schema.Resource {
 				return diag.FromErr(err)
 			}
 
-			// The API answers an update without the row, which says nothing about fib.
-			if m.(Client).GetTransport() == TransportREST {
-				if _, ok := res["fib"]; ok {
-					res["fib"] = "yes"
-				} else {
-					res["fib"] = "no"
-				}
-			}
+			// An update never changes fib, which forces a replacement. The state keeps it, because the reply can lack it.
+			delete(res, "fib")
 
 			return MikrotikResourceDataToTerraform(res, resSchema, d)
 		},
