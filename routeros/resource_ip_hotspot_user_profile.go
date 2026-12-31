@@ -234,7 +234,8 @@ func ResourceIpHotspotUserProfile() *schema.Resource {
 	withoutTimeout := schemaWithSkipFields(resSchema, "mac_cookie_timeout")
 	sent := func(d *schema.ResourceData) map[string]*schema.Schema {
 		cookie := rawConfigAttr(d.GetRawPlan(), "add_mac_cookie")
-		if cookie.RawEquals(cty.False) && (isConfigured(d, "add_mac_cookie") || !d.HasChange("mac_cookie_timeout")) {
+		newTimeout := isConfigured(d, "mac_cookie_timeout") && d.HasChange("mac_cookie_timeout")
+		if cookie.RawEquals(cty.False) && (isConfigured(d, "add_mac_cookie") || !newTimeout) {
 			return withoutTimeout
 		}
 		return resSchema

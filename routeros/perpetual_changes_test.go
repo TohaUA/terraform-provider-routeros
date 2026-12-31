@@ -225,6 +225,16 @@ func TestHotspotMacCookieStaysOffAfterAReset(t *testing.T) {
 			if got := entries[1]["add-mac-cookie"]; got != "false" {
 				t.Errorf("over %s, from %#v: the router has %q", transport, before, got)
 			}
+
+			// Nobody configures the cookie, it is off on the router, and the timeout is removed.
+			entriesAfter(t, l, map[string]cty.Value{"name": name, "mac_cookie_timeout": days})
+			l.router.rows[entryOf(l)]["add-mac-cookie"] = "false"
+			if err := l.read(); err != nil {
+				t.Fatal(err)
+			}
+			if got := entriesAfter(t, l, map[string]cty.Value{"name": name})[0]["add-mac-cookie"]; got != "false" {
+				t.Errorf("over %s: after the removal of the timeout the router has %q", transport, got)
+			}
 		}
 	}
 }
@@ -332,7 +342,7 @@ func TestAccOtherFormIsNoChange(t *testing.T) {
 			accStep{"update_time = \"no\"\nddns_enabled = \"auto\"", MikrotikItem{"update-time": "false", "ddns-enabled": "auto"}, ""},
 			accStep{`update_time = "yes"`, MikrotikItem{"update-time": "true"}, ""},
 			accStep{"update_time = \"yes\"\nddns_update_interval = \"10m\"", MikrotikItem{"ddns-update-interval": "10m"}, ""},
-			accStep{"", MikrotikItem{"ddns-enabled": "auto", "update-time": "true"}, ""})
+			accStep{"", MikrotikItem{"ddns-enabled": "auto", "update-time": "true", "ddns-update-interval": "none"}, ""})
 	})
 	t.Run("ipsec_peer", func(t *testing.T) {
 		testAccSteps(t, providerConfig, "routeros_ip_ipsec_peer", "/ip/ipsec/peer", "name=other-form",
