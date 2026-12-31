@@ -25,7 +25,7 @@ Vendored from [vaerh/docker-routeros](https://github.com/vaerh/docker-routeros) 
 project's, kept verbatim, and the maintainer attribution in the `Dockerfile` is untouched.
 `scripts/` is an unmodified copy.
 
-Three things differ from upstream:
+Four things differ from upstream:
 
 1. `ROUTEROS_VERSION` is a build argument, defaulting to `7.25.3`, and `ROUTEROS_SHA256` pins the
    archive: the build verifies the digest before extracting.
@@ -40,14 +40,15 @@ Three things differ from upstream:
    finished booting before CI gave up waiting. The list has to go through `-machine`, since `-accel` takes a
    single accelerator and rejects `kvm:tcg`; both are preferred over `-enable-kvm`, which aborts on
    a host without `/dev/kvm` instead of degrading to emulation.
+4. The same script takes `MAC_BASE` from the environment, so a restarted container keeps the interfaces of the router.
 
 Everything else is byte-identical, so re-syncing stays a diff against upstream rather than a merge
 of divergent trees. Items 2 and 3 are worth offering upstream.
 
 ## Changing the RouterOS version
 
-The CI matrix runs the full suite on 7.25.3 and only the 7.26 tests on the 7.26 release
-candidate. Each job passes the same version as the Docker build argument `ROUTEROS_VERSION`
+The CI matrix runs the full suite on 7.25.3. On the 7.26 release candidate it runs the 7.26
+tests, the upgrades and the tests that need an extra package. Each job passes the same version as the Docker build argument `ROUTEROS_VERSION`
 and the test environment variable `ROS_VERSION`, together with that version's
 `ROUTEROS_SHA256`, so the downloaded CHR image and the tests agree. The Dockerfile defaults
 also select `7.25.3` for local builds. Change a version and its digest together. Earlier RouterOS versions are outside the support scope.
@@ -78,3 +79,19 @@ The CI setup script (`.github/scripts/setup_routeros.go`) prepares a disposable 
 enables TLS API/REST, creates the shared test fixtures, and releases `serial0` from
 the console for port acceptance tests. Run it before the suite; no manual serial
 console changes are needed. Do not run this fixture setup against a production router.
+
+## Tests that need an extra package
+
+CHR has no container, user-manager or wireless package, so the normal jobs skip the tests that need one. The job
+`RouterOS <version> packages` installs them (`.github/scripts/install_packages.sh`) and runs only these tests
+(`.github/scripts/packagetests`). It fails if one of them is skipped.
+
+- **A new test** is found by its code: a skip message with the word "package" or "installed", or a switch with a name such
+  as `ROS_CONTAINER_TESTS`. The unit job fails for a skip whose reason it does not know. A new switch also has to be set in
+  the workflow, and a new image added to `install_packages.sh`. Without that this job fails.
+- **A new RouterOS version** needs the checksums of its packages in `.github/scripts/packages.sha256`.
+- **A known failure** is in `knownFailures` in `packagetests/main.go` with its issue. The job fails when the test passes, so
+  the fix has to remove the entry.
+
+To run it without the other router tests: `gh workflow run module_testing.yml --ref BRANCH -f packages=true`, with `-f run=REGEX` for some of
+its tests.
