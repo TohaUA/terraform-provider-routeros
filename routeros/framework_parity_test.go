@@ -139,7 +139,15 @@ func announcedSchema(t *testing.T, served func(*schema.Provider) servedNames) sc
 
 // newSinceRelease are the paths that v2.24.0 did not have, or had with another value. An entry needs a reason: each is
 // something that an existing configuration or state can notice.
-var newSinceRelease = map[string]string{}
+var newSinceRelease = map[string]string{
+	"routeros_ipv6_firewall_mangle.src_prefix": "for snpt and dnpt",
+	"routeros_ipv6_firewall_mangle.dst_prefix": "for snpt and dnpt",
+
+	"routeros_ipv6_firewall.mangle.src_prefix":    "the resource has it",
+	"routeros_ipv6_firewall.mangle.dst_prefix":    "the resource has it",
+	"routeros_ipv6_firewall.mangle.hop_limit":     "the resource has it",
+	"routeros_ipv6_firewall.mangle.new_hop_limit": "the resource has it",
+}
 
 // A block that is Optional and Computed cannot be a block in the Framework, see tools/framework-parity/README.md.
 var blocksAsAttributes = map[string]bool{

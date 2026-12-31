@@ -1131,7 +1131,7 @@ func TestUnsetOnRemovalCoversSchema(t *testing.T) {
 	}
 	// The plan hides the removal of these. All other attributes of the menu show it without unsetOnRemoval.
 	hidden := map[string][]string{
-		"/ipv6/firewall/mangle": {"disabled"},
+		"/ipv6/firewall/mangle": {"disabled", "dst_prefix", "src_prefix"}, // RouterOS ignores the unset of a prefix
 		"/ipv6/firewall/nat":    {"address_list_timeout", "disabled", "randomise_ports"},
 		"/tool/netwatch": {"accept_icmp_time_exceeded", "disabled", "dns_server", "http_code_max", "http_code_min", "interval",
 			"packet_count", "packet_interval", "packet_size", "port", "record_type", "start_delay", "startup_delay", "thr_avg",

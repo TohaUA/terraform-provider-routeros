@@ -109,6 +109,24 @@ func TestDatasourceIPv6FirewallNegatedNumbers(t *testing.T) {
 	})
 }
 
+func TestDatasourceIPv6FirewallManglePrefixAndHopLimit(t *testing.T) {
+	row := MikrotikItem{".id": "*1", "src-prefix": "fd00:1::/48", "dst-prefix": "2001:db8:1::/48", "hop-limit": "less-than:64", "new-hop-limit": "set:64"}
+	testTransports(t, func(t *testing.T, transport string) {
+		provider := NewProvider()
+		newTestTerraform(t, transport, provider, map[string][]MikrotikItem{"/ipv6/firewall/mangle": {row}})
+
+		d := schema.TestResourceDataRaw(t, DatasourceIPv6Firewall().Schema, map[string]any{"mangle": []any{map[string]any{}}})
+		if diags := datasourceIPv6FirewallFilterRead(context.Background(), d, provider.Meta()); len(diags) > 0 {
+			t.Fatalf("the read returned %v", diags)
+		}
+		for _, property := range []string{"src-prefix", "dst-prefix", "hop-limit", "new-hop-limit"} {
+			if got := d.Get("mangle.0." + KebabToSnake(property)); got != row[property] {
+				t.Errorf("%s = %v, want %s", property, got, row[property])
+			}
+		}
+	})
+}
+
 func TestDatasourceIPv6FirewallNeedsABlock(t *testing.T) {
 	d := schema.TestResourceDataRaw(t, DatasourceIPv6Firewall().Schema, nil)
 	if diags := datasourceIPv6FirewallFilterRead(context.Background(), d, nil); !diags.HasError() {
@@ -127,6 +145,24 @@ resource "routeros_ipv6_firewall_mangle" "test" {
   disabled        = true
 }
 
+resource "routeros_ipv6_firewall_mangle" "npt" {
+  chain      = "postrouting"
+  action     = "snpt"
+  src_prefix = "fd00:1::/48"
+  dst_prefix = "2001:db8:1::/48"
+  comment    = "tf-acc-v6-npt"
+  disabled   = true
+}
+
+resource "routeros_ipv6_firewall_mangle" "hop_limit" {
+  chain         = "postrouting"
+  action        = "change-hop-limit"
+  hop_limit     = "less-than:64"
+  new_hop_limit = "set:64"
+  comment       = "tf-acc-v6-hop-limit"
+  disabled      = true
+}
+
 resource "routeros_ipv6_firewall_nat" "test" {
   chain    = "srcnat"
   action   = "masquerade"
@@ -138,6 +174,12 @@ resource "routeros_ipv6_firewall_nat" "test" {
   mangle {
     filter = { comment = routeros_ipv6_firewall_mangle.test.comment }
   }
+  mangle {
+    filter = { comment = routeros_ipv6_firewall_mangle.npt.comment }
+  }
+  mangle {
+    filter = { comment = routeros_ipv6_firewall_mangle.hop_limit.comment }
+  }
 `
 	const nat = `
   nat {
@@ -148,10 +190,14 @@ resource "routeros_ipv6_firewall_nat" "test" {
 		return providerConfig + rules + `data "routeros_ipv6_firewall" "fw" {` + blocks + "}\n"
 	}
 	hasMangle := resource.ComposeTestCheckFunc(
-		resource.TestCheckResourceAttr(testDatasourceIPv6Firewall, "mangle.#", "1"),
+		resource.TestCheckResourceAttr(testDatasourceIPv6Firewall, "mangle.#", "3"),
 		resource.TestCheckResourceAttrPair(testDatasourceIPv6Firewall, "mangle.0.id", "routeros_ipv6_firewall_mangle.test", "id"),
 		resource.TestCheckResourceAttr(testDatasourceIPv6Firewall, "mangle.0.new_packet_mark", "tf-acc-v6"),
 		resource.TestCheckResourceAttr(testDatasourceIPv6Firewall, "mangle.0.disabled", "true"),
+		resource.TestCheckResourceAttr(testDatasourceIPv6Firewall, "mangle.1.src_prefix", "fd00:1::/48"),
+		resource.TestCheckResourceAttr(testDatasourceIPv6Firewall, "mangle.1.dst_prefix", "2001:db8:1::/48"),
+		resource.TestCheckResourceAttr(testDatasourceIPv6Firewall, "mangle.2.hop_limit", "less-than:64"),
+		resource.TestCheckResourceAttr(testDatasourceIPv6Firewall, "mangle.2.new_hop_limit", "set:64"),
 	)
 	hasNat := resource.ComposeTestCheckFunc(
 		resource.TestCheckResourceAttr(testDatasourceIPv6Firewall, "nat.#", "1"),
