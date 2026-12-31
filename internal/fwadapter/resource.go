@@ -71,6 +71,7 @@ func (m *managed) Metadata(_ context.Context, _ resource.MetadataRequest, resp *
 func (m *managed) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = resourceSchema(m.r)
 	hideDigitNames(ctx, resp.Schema.Attributes, &resp.Diagnostics)
+	refuseDigitNamesInBlocks(ctx, m.r.Schema, path.Empty(), &resp.Diagnostics)
 }
 
 func (m *managed) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
@@ -218,8 +219,9 @@ func (d *dataSource) Metadata(_ context.Context, _ datasource.MetadataRequest, r
 	resp.TypeName = d.name
 }
 
-func (d *dataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
+func (d *dataSource) Schema(ctx context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = dataSourceSchema(d.r)
+	refuseDigitNamesInBlocks(ctx, d.r.Schema, path.Empty(), &resp.Diagnostics)
 }
 
 func (d *dataSource) ValidateConfig(ctx context.Context, req datasource.ValidateConfigRequest, resp *datasource.ValidateConfigResponse) {

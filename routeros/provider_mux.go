@@ -263,7 +263,9 @@ func (s *routerServer) GetProviderSchema(ctx context.Context, req *tfprotov6.Get
 		return resp, err
 	}
 	for name, announced := range resp.ResourceSchemas {
-		fwadapter.RestoreDigitNames(announced.Block)
+		if s.framework[name] {
+			fwadapter.RestoreDigitNames(announced.Block)
+		}
 		if r := s.provider.ResourcesMap[name]; r != nil {
 			setBlockLimits(announced.Block, r)
 		}

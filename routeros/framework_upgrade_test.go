@@ -103,7 +103,7 @@ func testUpgradesFrom(t *testing.T, version string, cases []upgradeCase) {
 						if name == "created" && i == 2 {
 							override = strings.Replace(override, tc.change[0], tc.change[1], 1)
 						}
-						steps[i] = withOverride(t, steps[i], version, override)
+						steps[i] = withOverride(t, steps[i], tc.name, version, override)
 					}
 					t.Run(name, func(t *testing.T) {
 						if name == "imported" {
@@ -113,7 +113,7 @@ func testUpgradesFrom(t *testing.T, version string, cases []upgradeCase) {
 								if t.Failed() && forgotten {
 									resource.Test(t, resource.TestCase{Steps: []resource.TestStep{withOverride(t, resource.TestStep{
 										ProtoV6ProviderFactories: testAccProtoV6ProviderFactories, Config: importing(config, tc),
-									}, version, tc.jsonOverride)}})
+									}, tc.name, version, tc.jsonOverride)}})
 								}
 							})
 						}
@@ -133,9 +133,9 @@ func testUpgradesFrom(t *testing.T, version string, cases []upgradeCase) {
 
 // withOverride adds an override file to a step that has the resource. Such a step has a directory instead of a text, and there
 // the released provider can only stand in the configuration itself.
-func withOverride(t *testing.T, step resource.TestStep, version, override string) resource.TestStep {
+func withOverride(t *testing.T, step resource.TestStep, name, version, override string) resource.TestStep {
 	t.Helper()
-	if override == "" || !strings.Contains(step.Config, "\nresource ") {
+	if override == "" || !strings.Contains(step.Config, fmt.Sprintf("resource %q", name)) {
 		return step
 	}
 	provider := `source = "tohaua/routeros"`

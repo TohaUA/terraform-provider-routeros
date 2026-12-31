@@ -10,6 +10,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	rschema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 // The Framework refuses an attribute name that begins with a digit, such as 3gpp_raw. Terraform does not.
@@ -27,7 +29,24 @@ func WithDigitNames(ctx context.Context) context.Context {
 
 func hasDigit(name string) bool { return name != "" && name[0] >= '0' && name[0] <= '9' }
 
-// hideDigitNames changes only the attributes of the resource itself, so the Framework still refuses such a name in a block.
+// refuseDigitNamesInBlocks is for blocks that become an attribute: the Framework does not check the names in the type of one.
+func refuseDigitNamesInBlocks(ctx context.Context, attributes map[string]*schema.Schema, at path.Path, diags *fwdiag.Diagnostics) {
+	if ctx.Value(digitNamesKey{}) == nil {
+		return
+	}
+	for name, s := range attributes {
+		if block, ok := s.Elem.(*schema.Resource); ok {
+			for nested := range block.Schema {
+				if hasDigit(nested) {
+					diags.AddError("Invalid attribute name", fmt.Sprintf("%q begins with a digit, which only an attribute of the resource itself can do.", at.AtName(name).AtName(nested)))
+				}
+			}
+			refuseDigitNamesInBlocks(ctx, block.Schema, at.AtName(name), diags)
+		}
+	}
+}
+
+// hideDigitNames changes only the attributes of the resource itself.
 func hideDigitNames(ctx context.Context, attributes map[string]rschema.Attribute, diags *fwdiag.Diagnostics) {
 	if ctx.Value(digitNamesKey{}) == nil {
 		return
@@ -46,7 +65,7 @@ func hideDigitNames(ctx context.Context, attributes map[string]rschema.Attribute
 	maps.Copy(attributes, hidden)
 }
 
-// RestoreDigitNames gives Terraform the real names of a resource.
+// RestoreDigitNames gives Terraform the real names of a resource that the Framework serves.
 func RestoreDigitNames(announced *tfprotov6.SchemaBlock) {
 	for _, attribute := range announced.Attributes {
 		if rest, ok := strings.CutPrefix(attribute.Name, "_"); ok && hasDigit(rest) {
