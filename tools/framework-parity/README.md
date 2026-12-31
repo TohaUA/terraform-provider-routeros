@@ -115,7 +115,7 @@ What no check covers:
   report the new value.
 - `SetNewComputed` in a `CustomizeDiff`: the function gets a zero value for such an attribute, as with SDKv2. No
   general check covers it, only the tests of the resources: `routeros_file`, `routeros_container_mounts`,
-  `routeros_system_certificate_acme`, `routeros_interface_wireguard` and `routeros_tool_romon`.
+  `routeros_system_certificate_acme`, `routeros_interface_wireguard`, `routeros_ipv6_address` and `routeros_tool_romon`.
 - A read-only attribute in a block that already exists: `ComputedWhen` and `STALE` do not work there, so it is old until the
   next refresh.
 - A `CustomizeDiff` that looks at a removed attribute runs before its reset, with both libraries.
@@ -129,12 +129,12 @@ Known differences, found with more random configurations than the tests run:
 
 | resource | SDKv2 | Framework |
 |---|---|---|
-| `routeros_interface_ethernet_switch_rule`, `mirror_ports` or `new_dst_ports` removed | plans the removal, but sends the old value | sends an empty value. **For `new_dst_ports` RouterOS takes that as "drop the packet"**, so the resource has to leave the property out of the update when it moves. This row goes away when `removalDiffers` is empty |
 | `routeros_interface_ipip`, `allow_fast_path` removed with an `ipsec_secret` and a reset | sends both, although they exclude each other | error before the update |
 | `routeros_routing_bgp_vpn`, `filter_chain = ""` in a block | sends nothing | sends the empty value |
 | `routeros_interface_ethernet_switch` for a switch that does not exist | no error, and no object in the state | "the object is gone after the create" |
 | an update leads to another row, and the read after it fails | read-only attributes keep the values of the old row | they are null until the next refresh. The old ones could stay for ever if the new row does not print them |
 | a command whose reply lacks a text such as `status` | `""` | null |
+| `routeros_system_clock`, the first `time` or `date` after an import and an update of another argument | writes it to the router, because that update stored the clock of the router as the applied value | records it with a warning and does not write it |
 
 An unknown argument that decides about a replacement can turn the update of the first plan into a replacement during the apply,
 which Terraform refuses: `interface` of `routeros_tool_romon_port` if it becomes `all`, and `expected_tls_fingerprint` of
