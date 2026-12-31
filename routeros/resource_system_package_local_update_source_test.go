@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
@@ -85,7 +84,7 @@ func TestSystemPackageLocalUpdateSourceDoesNotSendAnUndeclaredPassword(t *testin
 	vals["address"] = cty.StringVal("192.168.88.1")
 	vals["user"] = cty.StringVal("package-source-2")
 
-	d := dataOnSDK(res, &terraform.InstanceState{
+	d := flatData(res, &InstanceState{
 		ID: "*1",
 		Attributes: map[string]string{
 			"id":       "*1",

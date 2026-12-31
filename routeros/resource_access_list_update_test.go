@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
@@ -49,7 +48,7 @@ func resourceDataWithRawConfig(res *schema.Resource, id string, set map[string]c
 		}
 	}
 
-	return dataOnSDK(res, &terraform.InstanceState{ID: id, Attributes: attrs, RawConfig: cty.ObjectVal(vals)})
+	return flatData(res, &InstanceState{ID: id, Attributes: attrs, RawConfig: cty.ObjectVal(vals)})
 }
 
 // TestAccessListUpdateDoesNotPanic is the regression test for the access-list

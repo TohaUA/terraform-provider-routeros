@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
@@ -18,7 +17,7 @@ type refusingClient struct{ recordingClient }
 func (*refusingClient) GetTransport() TransportType { return TransportAPI }
 
 // applyVersion applies one new secret version, which has to fail. Without an ID it is a create.
-func applyVersion(t *testing.T, res *schema.Resource, id, version string, client Client) *terraform.InstanceState {
+func applyVersion(t *testing.T, res *schema.Resource, id, version string, client Client) *InstanceState {
 	t.Helper()
 
 	attrs := map[string]cty.Value{}
@@ -26,17 +25,15 @@ func applyVersion(t *testing.T, res *schema.Resource, id, version string, client
 		attrs[name] = cty.NullVal(attrType)
 	}
 	attrs[version] = cty.NumberIntVal(2)
+	config := cty.ObjectVal(attrs)
 
-	state := &terraform.InstanceState{ID: id, Attributes: map[string]string{}}
-	change := &terraform.ResourceAttrDiff{New: "2"}
+	state := &InstanceState{ID: id, Attributes: map[string]string{}}
+	attrs["id"] = cty.UnknownVal(cty.String)
 	if id != "" {
-		state.Attributes = map[string]string{"id": id, version: "1"}
-		change.Old = "1"
+		state.Attributes[version] = "1"
+		attrs["id"] = cty.StringVal(id)
 	}
-	after, diags := onSDK(res).Apply(context.Background(), state, &terraform.InstanceDiff{
-		Attributes: map[string]*terraform.ResourceAttrDiff{version: change},
-		RawConfig:  cty.ObjectVal(attrs),
-	}, client)
+	after, diags := flat(res).Apply(context.Background(), state, &InstanceDiff{Planned: cty.ObjectVal(attrs), RawConfig: config}, client)
 	if !diags.HasError() || after == nil {
 		t.Fatalf("state %v, diagnostics %v, want a state and an error", after, diags)
 	}

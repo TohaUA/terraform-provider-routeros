@@ -15,7 +15,6 @@ import (
 	"github.com/go-routeros/routeros/v3/proto"
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-log/tflogtest"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
@@ -108,11 +107,12 @@ func TestAppLifecycle(t *testing.T) {
 		t.Fatalf("create = %v, id=%s", c.writes, d.Id())
 	}
 	next := strings.ReplaceAll(appTestYAML, "privileged: true", "privileged: false")
-	update := resourceDataWithRawConfig(r, "*A", map[string]cty.Value{"yaml": cty.StringVal(next)})
-	// Terraform plans the default. Without it the App counts as enabled, and the update waits.
-	if err := update.Set("disabled", true); err != nil {
+	created := stateOf(d)
+	diff, err := flat(r).Diff(context.Background(), created, NewResourceConfigRaw(map[string]any{"yaml": next}), c)
+	if err != nil {
 		t.Fatal(err)
 	}
+	update := dataOfDiff(t, r, created, diff)
 	if ds := r.UpdateContext(context.Background(), update, c); ds.HasError() {
 		t.Fatal(ds)
 	}
@@ -281,8 +281,8 @@ func TestAppActionPlanning(t *testing.T) {
 		r := newAPI725Action("/app/" + action)
 		for _, next := range []string{"*A", "*B"} {
 			config := api725ActionConfig(r, map[string]cty.Value{"numbers": cty.StringVal(next)})
-			state := &terraform.InstanceState{ID: "app-action", Attributes: map[string]string{"id": "app-action", "numbers": "*A"}, RawConfig: config.CtyValue}
-			diff, err := onSDK(r).Diff(context.Background(), state, config, nil)
+			state := &InstanceState{ID: "app-action", Attributes: map[string]string{"id": "app-action", "numbers": "*A"}, RawConfig: config.CtyValue}
+			diff, err := flat(r).Diff(context.Background(), state, config, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -296,7 +296,7 @@ func TestAppActionPlanning(t *testing.T) {
 				t.Fatal("selector change suppressed")
 			}
 			c := &api725Recorder{}
-			if _, ds := onSDK(r).Apply(context.Background(), state, diff, c); ds.HasError() {
+			if _, ds := flat(r).Apply(context.Background(), state, diff, c); ds.HasError() {
 				t.Fatal(ds)
 			}
 			if c.calls != 1 || c.body["numbers"] != "*B" {

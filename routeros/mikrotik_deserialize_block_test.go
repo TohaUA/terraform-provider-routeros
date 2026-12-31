@@ -3,7 +3,6 @@ package routeros
 import (
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
@@ -65,7 +64,7 @@ func Test_mikrotikResourceDataToTerraform_BlockAtRouterDefaults(t *testing.T) {
 				attrs[k] = v
 			}
 			res := tc.res()
-			d := dataOnSDK(res, &terraform.InstanceState{ID: tc.id, Attributes: attrs})
+			d := flatData(res, &InstanceState{ID: tc.id, Attributes: attrs})
 
 			if diags := MikrotikResourceDataToTerraform(tc.item, res.Schema, d); diags.HasError() {
 				t.Fatalf("read: %v", diags)

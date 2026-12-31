@@ -6,12 +6,11 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
-// These tests drive the real SDK Diff -> Apply path with a Create/UpdateContext that only
+// These tests drive the real Diff -> Apply path with a Create/UpdateContext that only
 // serializes the resource data, so no RouterOS connection is needed. They guard the
 // `case *schema.Resource` branch of TerraformResourceDataToMikrotik against an
 // Optional+Computed block (`output` on the BGP resources) that Read materialized in the
@@ -27,7 +26,7 @@ func blockTestNullRawConfig(res *schema.Resource) (cty.Type, map[string]cty.Valu
 	return ty, attrs
 }
 
-func blockTestApplyUpdate(t *testing.T, res *schema.Resource, state *terraform.InstanceState,
+func blockTestApplyUpdate(t *testing.T, res *schema.Resource, state *InstanceState,
 	cfg map[string]interface{}) (item MikrotikItem, recovered any) {
 	t.Helper()
 
@@ -38,14 +37,14 @@ func blockTestApplyUpdate(t *testing.T, res *schema.Resource, state *terraform.I
 		}()
 		return nil
 	}
-	diff, err := onSDK(res).Diff(context.Background(), state, terraform.NewResourceConfigRaw(cfg), nil)
+	diff, err := flat(res).Diff(context.Background(), state, NewResourceConfigRaw(cfg), nil)
 	if err != nil {
 		t.Fatalf("diff: %v", err)
 	}
 	if diff == nil {
 		t.Fatalf("expected a diff")
 	}
-	if _, diags := onSDK(res).Apply(context.Background(), state, diff, nil); diags.HasError() {
+	if _, diags := flat(res).Apply(context.Background(), state, diff, nil); diags.HasError() {
 		t.Fatalf("apply: %v", diags)
 	}
 	return
@@ -71,7 +70,7 @@ func Test_terraformResourceDataToMikrotik_ComputedBlockAbsentFromConfig(t *testi
 				// Terraform core sends an absent nested block as an empty list.
 				attrs["output"] = cty.ListValEmpty(ty.AttributeType("output").ElementType())
 			}
-			state := &terraform.InstanceState{
+			state := &InstanceState{
 				ID: "*1",
 				Attributes: map[string]string{
 					"id": "*1", "name": "peer1", "as": "65000", "comment": "old",
@@ -112,7 +111,7 @@ func Test_terraformResourceDataToMikrotik_ComputedBlockDeclaredInConfig(t *testi
 	}
 	outAttrs["filter_chain"] = cty.StringVal("x")
 	attrs["output"] = cty.ListVal([]cty.Value{cty.ObjectVal(outAttrs)})
-	state := &terraform.InstanceState{
+	state := &InstanceState{
 		ID: "*1",
 		Attributes: map[string]string{
 			"id": "*1", "name": "peer1", "as": "65000", "comment": "old",
@@ -171,7 +170,7 @@ func Test_terraformResourceDataToMikrotik_RemovedBlockIsUnset(t *testing.T) {
 					attrs[block] = cty.ListValEmpty(ty.AttributeType(block).ElementType())
 				}
 			}
-			state := &terraform.InstanceState{ID: "*1", Attributes: stateAttrs, RawConfig: cty.ObjectVal(attrs)}
+			state := &InstanceState{ID: "*1", Attributes: stateAttrs, RawConfig: cty.ObjectVal(attrs)}
 
 			item, recovered := blockTestApplyUpdate(t, res, state, map[string]interface{}{
 				"name": "peer1", "as": "65000",
@@ -222,14 +221,14 @@ func Test_terraformResourceDataToMikrotik_ComputedBlockAbsentOnCreate(t *testing
 		d.SetId("*1")
 		return nil
 	}
-	diff, err := onSDK(res).Diff(context.Background(), nil, terraform.NewResourceConfigRaw(map[string]interface{}{
+	diff, err := flat(res).Diff(context.Background(), nil, NewResourceConfigRaw(map[string]interface{}{
 		"name": "peer1", "as": "65000",
 	}), nil)
 	if err != nil {
 		t.Fatalf("diff: %v", err)
 	}
 	diff.RawConfig = cty.ObjectVal(attrs)
-	if _, diags := onSDK(res).Apply(context.Background(), nil, diff, nil); diags.HasError() {
+	if _, diags := flat(res).Apply(context.Background(), nil, diff, nil); diags.HasError() {
 		t.Fatalf("apply: %v", diags)
 	}
 	if recovered != nil {

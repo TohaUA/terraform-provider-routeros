@@ -3,7 +3,6 @@ package routeros
 import (
 	"context"
 	"fmt"
-	sdk "github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -36,11 +35,7 @@ var populatedDeviceModeFields = map[string]string{
 
 func decodeDeviceModeState(t *testing.T, res *schema.Resource, d *schema.ResourceData) cty.Value {
 	t.Helper()
-	stateVal, err := sdk.StateValueFromInstanceState(stateOf(d), res.ImpliedType())
-	if err != nil {
-		t.Fatalf("StateValueFromInstanceState failed: %v", err)
-	}
-	return stateVal
+	return res.State(d).State
 }
 
 func assertPopulatedDeviceModeState(t *testing.T, res *schema.Resource, d *schema.ResourceData) {
@@ -220,7 +215,7 @@ func TestDatasourceSystemDeviceModeUnit(t *testing.T) {
 		"empty":   `{"mode":"advanced","allowed-versions":""}`,
 	} {
 		t.Run("REST/allowed_versions_"+name, func(t *testing.T) {
-			d := dataOnSDK(res, nil)
+			d := flatData(res, nil)
 			client := newMockRESTDeviceModeClient(t, http.StatusOK, body)
 			if diags := res.ReadContext(context.Background(), d, client); diags.HasError() {
 				t.Fatalf("read device mode: %v", diags)
@@ -245,7 +240,7 @@ func TestDatasourceSystemDeviceModeUnit(t *testing.T) {
 	for shape, payload := range restPayloads {
 		t.Run("REST/"+shape, func(t *testing.T) {
 			client := newMockRESTDeviceModeClient(t, http.StatusOK, payload)
-			d := dataOnSDK(res, nil)
+			d := flatData(res, nil)
 			diags := res.ReadContext(context.Background(), d, client)
 			if len(diags) != 0 {
 				t.Fatalf("expected zero diagnostics, got %+v", diags)
@@ -272,7 +267,7 @@ func TestDatasourceSystemDeviceModeUnit(t *testing.T) {
 			w.WriteWord("!done")
 			_ = w.EndSentence()
 		})
-		d := dataOnSDK(res, nil)
+		d := flatData(res, nil)
 		diags := res.ReadContext(context.Background(), d, client)
 		if len(diags) != 0 {
 			t.Fatalf("expected zero diagnostics, got %+v", diags)
@@ -282,7 +277,7 @@ func TestDatasourceSystemDeviceModeUnit(t *testing.T) {
 
 	t.Run("REST/http_error", func(t *testing.T) {
 		client := newMockRESTDeviceModeClient(t, http.StatusInternalServerError, `{"error":500,"message":"Internal Server Error","detail":"device-mode unavailable"}`)
-		d := dataOnSDK(res, nil)
+		d := flatData(res, nil)
 		diags := res.ReadContext(context.Background(), d, client)
 		assertDiagHasErrorSubstring(t, diags, "/system/device-mode")
 	})
@@ -297,7 +292,7 @@ func TestDatasourceSystemDeviceModeUnit(t *testing.T) {
 			w.WriteWord("!done")
 			_ = w.EndSentence()
 		})
-		d := dataOnSDK(res, nil)
+		d := flatData(res, nil)
 		diags := res.ReadContext(context.Background(), d, client)
 		assertDiagHasErrorSubstring(t, diags, "not allowed")
 	})
@@ -311,7 +306,7 @@ func TestDatasourceSystemDeviceModeUnit(t *testing.T) {
 	} {
 		t.Run("REST/"+emptyCase.name, func(t *testing.T) {
 			client := newMockRESTDeviceModeClient(t, http.StatusOK, emptyCase.body)
-			d := dataOnSDK(res, nil)
+			d := flatData(res, nil)
 			diags := res.ReadContext(context.Background(), d, client)
 			assertDiagHasErrorSubstring(t, diags, "no device-mode data")
 		})
@@ -323,21 +318,21 @@ func TestDatasourceSystemDeviceModeUnit(t *testing.T) {
 			w.WriteWord("!done")
 			_ = w.EndSentence()
 		})
-		d := dataOnSDK(res, nil)
+		d := flatData(res, nil)
 		diags := res.ReadContext(context.Background(), d, client)
 		assertDiagHasErrorSubstring(t, diags, "no device-mode data")
 	})
 
 	t.Run("REST/malformed_bool", func(t *testing.T) {
 		client := newMockRESTDeviceModeClient(t, http.StatusOK, `{"mode":"advanced","scheduler":"maybe"}`)
-		d := dataOnSDK(res, nil)
+		d := flatData(res, nil)
 		diags := res.ReadContext(context.Background(), d, client)
 		assertDiagHasErrorSubstring(t, diags, "expected boolean")
 	})
 
 	t.Run("REST/malformed_attempt_count", func(t *testing.T) {
 		client := newMockRESTDeviceModeClient(t, http.StatusOK, `{"mode":"advanced","attempt-count":"abc"}`)
-		d := dataOnSDK(res, nil)
+		d := flatData(res, nil)
 		diags := res.ReadContext(context.Background(), d, client)
 		assertDiagHasErrorSubstring(t, diags, "expected integer")
 	})

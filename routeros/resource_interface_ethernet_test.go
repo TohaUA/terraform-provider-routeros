@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	sdkterraform "github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
@@ -171,8 +170,8 @@ func TestResourceInterfaceEthernetPowerCyclePingAddressDiffSuppress(t *testing.T
 		t.Error("expected MAC removal diff not to be suppressed")
 	}
 
-	// Drive full SDK Diff: case-only MAC change is a no-op, while removal plans an update.
-	state := &sdkterraform.InstanceState{
+	// Drive a full Diff: case-only MAC change is a no-op, while removal plans an update.
+	state := &InstanceState{
 		ID: "*1",
 		Attributes: map[string]string{
 			"id":                       "*1",
@@ -183,7 +182,7 @@ func TestResourceInterfaceEthernetPowerCyclePingAddressDiffSuppress(t *testing.T
 		},
 	}
 
-	cfgSame := sdkterraform.NewResourceConfigRaw(map[string]interface{}{
+	cfgSame := NewResourceConfigRaw(map[string]interface{}{
 		"factory_name":             "ether1",
 		"name":                     "ether1",
 		"power_cycle_ping_enabled": true,
@@ -195,7 +194,7 @@ func TestResourceInterfaceEthernetPowerCyclePingAddressDiffSuppress(t *testing.T
 		"power_cycle_ping_enabled": cty.True,
 		"power_cycle_ping_address": cty.StringVal("AA:BB:CC:DD:EE:FF"),
 	}).GetRawConfig()
-	diff, err := onSDK(res).Diff(context.Background(), state, cfgSame, nil)
+	diff, err := flat(res).Diff(context.Background(), state, cfgSame, nil)
 	if err != nil {
 		t.Fatalf("diff same MAC: %v", err)
 	}
@@ -203,7 +202,7 @@ func TestResourceInterfaceEthernetPowerCyclePingAddressDiffSuppress(t *testing.T
 		t.Fatalf("expected empty diff for case-only MAC change, got %#v", diff.Attributes)
 	}
 
-	cfgRemoved := sdkterraform.NewResourceConfigRaw(map[string]interface{}{
+	cfgRemoved := NewResourceConfigRaw(map[string]interface{}{
 		"factory_name":             "ether1",
 		"name":                     "ether1",
 		"power_cycle_ping_enabled": true,
@@ -213,7 +212,7 @@ func TestResourceInterfaceEthernetPowerCyclePingAddressDiffSuppress(t *testing.T
 		"name":                     cty.StringVal("ether1"),
 		"power_cycle_ping_enabled": cty.True,
 	}).GetRawConfig()
-	diff, err = onSDK(res).Diff(context.Background(), state, cfgRemoved, nil)
+	diff, err = flat(res).Diff(context.Background(), state, cfgRemoved, nil)
 	if err != nil {
 		t.Fatalf("diff removed MAC: %v", err)
 	}

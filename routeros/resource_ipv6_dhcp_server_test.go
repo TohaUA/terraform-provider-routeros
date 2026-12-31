@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
@@ -86,7 +85,7 @@ func TestResourceIpv6DhcpServerPoolDiffSuppress(t *testing.T) {
 	}
 
 	t.Run("omitted_prefix_pool_in_config_preserved", func(t *testing.T) {
-		state := &terraform.InstanceState{
+		state := &InstanceState{
 			ID: "*1",
 			Attributes: map[string]string{
 				"id":           "*1",
@@ -96,7 +95,7 @@ func TestResourceIpv6DhcpServerPoolDiffSuppress(t *testing.T) {
 				"prefix_pool":  "static-only",
 			},
 		}
-		cfg := terraform.NewResourceConfigRaw(map[string]interface{}{
+		cfg := NewResourceConfigRaw(map[string]interface{}{
 			"name":         "dhcpv6-1",
 			"interface":    "bridge",
 			"address_pool": "pool-a",
@@ -107,7 +106,7 @@ func TestResourceIpv6DhcpServerPoolDiffSuppress(t *testing.T) {
 			"address_pool": cty.StringVal("pool-a"),
 		}).GetRawConfig()
 
-		diff, err := onSDK(res).Diff(context.Background(), state, cfg, nil)
+		diff, err := flat(res).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff failed: %v", err)
 		}
@@ -117,7 +116,7 @@ func TestResourceIpv6DhcpServerPoolDiffSuppress(t *testing.T) {
 	})
 
 	t.Run("omitted_address_pool_in_config_preserved", func(t *testing.T) {
-		state := &terraform.InstanceState{
+		state := &InstanceState{
 			ID: "*1",
 			Attributes: map[string]string{
 				"id":           "*1",
@@ -127,7 +126,7 @@ func TestResourceIpv6DhcpServerPoolDiffSuppress(t *testing.T) {
 				"prefix_pool":  "pool-p",
 			},
 		}
-		cfg := terraform.NewResourceConfigRaw(map[string]interface{}{
+		cfg := NewResourceConfigRaw(map[string]interface{}{
 			"name":        "dhcpv6-1",
 			"interface":   "bridge",
 			"prefix_pool": "pool-p",
@@ -138,7 +137,7 @@ func TestResourceIpv6DhcpServerPoolDiffSuppress(t *testing.T) {
 			"prefix_pool": cty.StringVal("pool-p"),
 		}).GetRawConfig()
 
-		diff, err := onSDK(res).Diff(context.Background(), state, cfg, nil)
+		diff, err := flat(res).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff failed: %v", err)
 		}
@@ -148,7 +147,7 @@ func TestResourceIpv6DhcpServerPoolDiffSuppress(t *testing.T) {
 	})
 
 	t.Run("explicit_pool_change_plans_update", func(t *testing.T) {
-		state := &terraform.InstanceState{
+		state := &InstanceState{
 			ID: "*1",
 			Attributes: map[string]string{
 				"id":           "*1",
@@ -158,7 +157,7 @@ func TestResourceIpv6DhcpServerPoolDiffSuppress(t *testing.T) {
 				"prefix_pool":  "pool-p1",
 			},
 		}
-		cfg := terraform.NewResourceConfigRaw(map[string]interface{}{
+		cfg := NewResourceConfigRaw(map[string]interface{}{
 			"name":         "dhcpv6-1",
 			"interface":    "bridge",
 			"address_pool": "pool-a2",
@@ -171,7 +170,7 @@ func TestResourceIpv6DhcpServerPoolDiffSuppress(t *testing.T) {
 			"prefix_pool":  cty.StringVal("pool-p2"),
 		}).GetRawConfig()
 
-		diff, err := onSDK(res).Diff(context.Background(), state, cfg, nil)
+		diff, err := flat(res).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff failed: %v", err)
 		}

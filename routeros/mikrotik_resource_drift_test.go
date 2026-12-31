@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
@@ -24,7 +23,7 @@ func testResourceDataWithConfig(t *testing.T, s map[string]*schema.Schema, id st
 		vals[name] = cty.StringVal(v)
 	}
 
-	d := dataOnSDK(&schema.Resource{Schema: s}, &terraform.InstanceState{ID: id, RawConfig: cty.ObjectVal(vals)})
+	d := flatData(&schema.Resource{Schema: s}, &InstanceState{ID: id, RawConfig: cty.ObjectVal(vals)})
 	for name, v := range attrs {
 		if err := d.Set(name, v); err != nil {
 			t.Fatal(err)
@@ -55,7 +54,7 @@ func Test_driftIpServiceAvailableFrom(t *testing.T) {
 
 	t.Run("resource read maps available-from to address", func(t *testing.T) {
 		s := ResourceIpService().Schema
-		d := dataOnSDK(&schema.Resource{Schema: s}, &terraform.InstanceState{ID: "telnet"})
+		d := flatData(&schema.Resource{Schema: s}, &InstanceState{ID: "telnet"})
 
 		item := MikrotikItem{".id": "*0", "name": "telnet", "port": "23", "available-from": "10.0.0.0/8"}
 		for _, diag := range MikrotikResourceDataToTerraform(item, s, d) {
@@ -81,7 +80,7 @@ func Test_driftIpServiceAvailableFrom(t *testing.T) {
 
 	t.Run("datasource maps available-from to address without warnings", func(t *testing.T) {
 		s := DatasourceIPServices().Schema
-		d := dataOnSDK(&schema.Resource{Schema: s}, &terraform.InstanceState{ID: "services"})
+		d := flatData(&schema.Resource{Schema: s}, &InstanceState{ID: "services"})
 
 		items := []MikrotikItem{{".id": "*0", "name": "telnet", "port": "23", "available-from": "10.0.0.0/8"}}
 		diags := MikrotikResourceDataToTerraformDatasource(&items, "services", s, d)

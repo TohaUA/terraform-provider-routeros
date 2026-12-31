@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	testingterraform "github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
@@ -167,11 +166,11 @@ func TestMoveItemsUnit(t *testing.T) {
 				"resource_name": "routeros_ip_firewall_filter",
 				"sequence":      []interface{}{"*1", "*2", "*3"},
 			}
-			diff, err := onSDK(res).Diff(ctx, nil, terraform.NewResourceConfigRaw(cfg), client)
+			diff, err := flat(res).Diff(ctx, nil, NewResourceConfigRaw(cfg), client)
 			if err != nil {
 				t.Fatalf("diff: %v", err)
 			}
-			state, diags := onSDK(res).Apply(ctx, nil, diff, client)
+			state, diags := flat(res).Apply(ctx, nil, diff, client)
 			if diags.HasError() {
 				t.Fatalf("apply error: %v", diags)
 			}
@@ -189,11 +188,11 @@ func TestMoveItemsUnit(t *testing.T) {
 			}
 
 			// Re-read should report no drift even with unrelated & dynamic items present.
-			refreshed, diags := onSDK(res).RefreshWithoutUpgrade(ctx, state, client)
+			refreshed, diags := flat(res).Refresh(ctx, state, client)
 			if diags.HasError() {
 				t.Fatalf("refresh error: %v", diags)
 			}
-			afterDiff, err := onSDK(res).Diff(ctx, refreshed, terraform.NewResourceConfigRaw(cfg), client)
+			afterDiff, err := flat(res).Diff(ctx, refreshed, NewResourceConfigRaw(cfg), client)
 			if err != nil {
 				t.Fatalf("diff after refresh: %v", err)
 			}
@@ -217,7 +216,7 @@ func TestMoveItemsUnit(t *testing.T) {
 				"resource_path": "/ip/firewall/filter",
 				"sequence":      []interface{}{"*1", "*2", "*3"},
 			}
-			state := &terraform.InstanceState{
+			state := &InstanceState{
 				ID: "ip.firewall.filter",
 				Attributes: map[string]string{
 					"id":            "ip.firewall.filter",
@@ -228,21 +227,21 @@ func TestMoveItemsUnit(t *testing.T) {
 					"sequence.2":    "*3",
 				},
 			}
-			refreshed, diags := onSDK(res).RefreshWithoutUpgrade(ctx, state, client)
+			refreshed, diags := flat(res).Refresh(ctx, state, client)
 			if diags.HasError() {
 				t.Fatalf("refresh error: %v", diags)
 			}
 			if refreshed.Attributes["sequence.0"] != "*2" || refreshed.Attributes["sequence.1"] != "*1" {
 				t.Fatalf("expected live order [*2 *1 *3], got %v", refreshed.Attributes)
 			}
-			diff, err := onSDK(res).Diff(ctx, refreshed, terraform.NewResourceConfigRaw(cfg), client)
+			diff, err := flat(res).Diff(ctx, refreshed, NewResourceConfigRaw(cfg), client)
 			if err != nil {
 				t.Fatalf("diff: %v", err)
 			}
 			if diff == nil || diff.Empty() {
 				t.Fatal("expected drift diff on sequence")
 			}
-			applied, diags := onSDK(res).Apply(ctx, refreshed, diff, client)
+			applied, diags := flat(res).Apply(ctx, refreshed, diff, client)
 			if diags.HasError() {
 				t.Fatalf("apply error: %v", diags)
 			}
@@ -252,7 +251,7 @@ func TestMoveItemsUnit(t *testing.T) {
 
 			// Missing ID on Read omits it from sequence so Terraform detects drift.
 			client.items["/ip/firewall/filter"] = []MikrotikItem{{".id": "*1"}, {".id": "*3"}}
-			refreshedMissing, diags := onSDK(res).RefreshWithoutUpgrade(ctx, applied, client)
+			refreshedMissing, diags := flat(res).Refresh(ctx, applied, client)
 			if diags.HasError() {
 				t.Fatalf("refresh error: %v", diags)
 			}
@@ -261,11 +260,11 @@ func TestMoveItemsUnit(t *testing.T) {
 			}
 
 			// Update targeting missing *2 fails clearly and refreshes state.
-			diffMissing, err := onSDK(res).Diff(ctx, refreshedMissing, terraform.NewResourceConfigRaw(cfg), client)
+			diffMissing, err := flat(res).Diff(ctx, refreshedMissing, NewResourceConfigRaw(cfg), client)
 			if err != nil {
 				t.Fatalf("diff: %v", err)
 			}
-			_, diags = onSDK(res).Apply(ctx, refreshedMissing, diffMissing, client)
+			_, diags = flat(res).Apply(ctx, refreshedMissing, diffMissing, client)
 			assertDiagHasError(t, diags, `sequence item "*2" not found`)
 		})
 
@@ -327,11 +326,11 @@ func TestMoveItemsUnit(t *testing.T) {
 				"sequence":      []interface{}{"*1"},
 				"anchor_rule":   "*3",
 			}
-			diff, err := onSDK(res).Diff(ctx, nil, terraform.NewResourceConfigRaw(cfg), client)
+			diff, err := flat(res).Diff(ctx, nil, NewResourceConfigRaw(cfg), client)
 			if err != nil {
 				t.Fatalf("diff: %v", err)
 			}
-			state, diags := onSDK(res).Apply(ctx, nil, diff, client)
+			state, diags := flat(res).Apply(ctx, nil, diff, client)
 			if diags.HasError() {
 				t.Fatalf("apply error: %v", diags)
 			}
@@ -352,21 +351,21 @@ func TestMoveItemsUnit(t *testing.T) {
 				{".id": "*99", "dynamic": "true"},
 				{".id": "*1"},
 			}
-			refreshed, diags := onSDK(res).RefreshWithoutUpgrade(ctx, state, client)
+			refreshed, diags := flat(res).Refresh(ctx, state, client)
 			if diags.HasError() {
 				t.Fatalf("refresh error: %v", diags)
 			}
 			if refreshed.Attributes["anchor_rule"] != "" {
 				t.Fatalf("expected anchor_rule cleared when single-item sequence moved after anchor, got %q", refreshed.Attributes["anchor_rule"])
 			}
-			driftDiff, err := onSDK(res).Diff(ctx, refreshed, terraform.NewResourceConfigRaw(cfg), client)
+			driftDiff, err := flat(res).Diff(ctx, refreshed, NewResourceConfigRaw(cfg), client)
 			if err != nil {
 				t.Fatalf("diff: %v", err)
 			}
 			if driftDiff == nil || driftDiff.Attributes["anchor_rule"] == nil {
 				t.Fatalf("expected diff on anchor_rule, got %+v", driftDiff)
 			}
-			reconciled, diags := onSDK(res).Apply(ctx, refreshed, driftDiff, client)
+			reconciled, diags := flat(res).Apply(ctx, refreshed, driftDiff, client)
 			if diags.HasError() {
 				t.Fatalf("apply error: %v", diags)
 			}
@@ -395,11 +394,11 @@ func TestMoveItemsUnit(t *testing.T) {
 				"sequence":      []interface{}{"*1", "*2"},
 				"anchor_rule":   "*4",
 			}
-			diff, err := onSDK(res).Diff(ctx, nil, terraform.NewResourceConfigRaw(cfg), client)
+			diff, err := flat(res).Diff(ctx, nil, NewResourceConfigRaw(cfg), client)
 			if err != nil {
 				t.Fatalf("diff: %v", err)
 			}
-			state, diags := onSDK(res).Apply(ctx, nil, diff, client)
+			state, diags := flat(res).Apply(ctx, nil, diff, client)
 			if diags.HasError() {
 				t.Fatalf("apply error: %v", diags)
 			}
@@ -412,18 +411,18 @@ func TestMoveItemsUnit(t *testing.T) {
 
 			// Disappeared anchor_rule clears anchor_rule on Read and errors on Update.
 			client.items["/ip/firewall/filter"] = []MikrotikItem{{".id": "*1"}, {".id": "*2"}}
-			refreshed, diags := onSDK(res).RefreshWithoutUpgrade(ctx, state, client)
+			refreshed, diags := flat(res).Refresh(ctx, state, client)
 			if diags.HasError() {
 				t.Fatalf("refresh error: %v", diags)
 			}
 			if refreshed.Attributes["anchor_rule"] != "" {
 				t.Errorf("expected anchor_rule cleared when anchor missing, got %q", refreshed.Attributes["anchor_rule"])
 			}
-			diffMissing, err := onSDK(res).Diff(ctx, refreshed, terraform.NewResourceConfigRaw(cfg), client)
+			diffMissing, err := flat(res).Diff(ctx, refreshed, NewResourceConfigRaw(cfg), client)
 			if err != nil {
 				t.Fatalf("diff: %v", err)
 			}
-			_, diags = onSDK(res).Apply(ctx, refreshed, diffMissing, client)
+			_, diags = flat(res).Apply(ctx, refreshed, diffMissing, client)
 			assertDiagHasError(t, diags, `anchor_rule "*4" not found`)
 
 			// Partial move failure in anchor_rule mode.

@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	testingterraform "github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
@@ -227,9 +226,9 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 	ctx := context.Background()
 	res := ResourceIPFirewallFilter()
 
-	assertEmptyPlan := func(t *testing.T, state *terraform.InstanceState, cfg map[string]interface{}, client *mockFirewallTableClient) {
+	assertEmptyPlan := func(t *testing.T, state *InstanceState, cfg map[string]interface{}, client *mockFirewallTableClient) {
 		t.Helper()
-		diff, err := onSDK(res).Diff(ctx, state, terraform.NewResourceConfigRaw(cfg), client)
+		diff, err := flat(res).Diff(ctx, state, NewResourceConfigRaw(cfg), client)
 		if err != nil || (diff != nil && !diff.Empty()) {
 			t.Fatalf("expected empty follow-up plan, got %+v, err %v", diff, err)
 		}
@@ -250,11 +249,11 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 				"action":        "accept",
 				"enforce_order": true,
 			}
-			diff, err := onSDK(res).Diff(ctx, nil, terraform.NewResourceConfigRaw(cfg), client)
+			diff, err := flat(res).Diff(ctx, nil, NewResourceConfigRaw(cfg), client)
 			if err != nil {
 				t.Fatalf("diff: %v", err)
 			}
-			_, diags := onSDK(res).Apply(ctx, nil, diff, client)
+			_, diags := flat(res).Apply(ctx, nil, diff, client)
 			assertDiagHasError(t, diags, "enforce_order requires place_before")
 			if len(client.creates) != 0 {
 				t.Errorf("expected no create requests, got %d", len(client.creates))
@@ -275,11 +274,11 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 				"place_before":  "*99",
 				"enforce_order": true,
 			}
-			diff, err := onSDK(res).Diff(ctx, nil, terraform.NewResourceConfigRaw(cfg), client)
+			diff, err := flat(res).Diff(ctx, nil, NewResourceConfigRaw(cfg), client)
 			if err != nil {
 				t.Fatalf("diff: %v", err)
 			}
-			state, diags := onSDK(res).Apply(ctx, nil, diff, client)
+			state, diags := flat(res).Apply(ctx, nil, diff, client)
 			if diags.HasError() {
 				t.Fatalf("unexpected apply error: %v", diags)
 			}
@@ -306,7 +305,7 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 					{".id": "*1", "chain": "forward", "action": "accept"},
 				},
 			}
-			state := &terraform.InstanceState{
+			state := &InstanceState{
 				ID: "*1",
 				Attributes: map[string]string{
 					"id":            "*1",
@@ -317,7 +316,7 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 					"log":           "false",
 				},
 			}
-			refreshed, diags := onSDK(res).RefreshWithoutUpgrade(ctx, state, client)
+			refreshed, diags := flat(res).Refresh(ctx, state, client)
 			if diags.HasError() {
 				t.Fatalf("refresh error: %v", diags)
 			}
@@ -349,7 +348,7 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 				"place_before":  "*99",
 				"enforce_order": true,
 			}
-			state := &terraform.InstanceState{
+			state := &InstanceState{
 				ID: "*1",
 				Attributes: map[string]string{
 					"id":            "*1",
@@ -360,14 +359,14 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 					"log":           "false",
 				},
 			}
-			refreshed, diags := onSDK(res).RefreshWithoutUpgrade(ctx, state, client)
+			refreshed, diags := flat(res).Refresh(ctx, state, client)
 			if diags.HasError() {
 				t.Fatalf("refresh error: %v", diags)
 			}
 			if refreshed.Attributes["place_before"] != "*99" {
 				t.Errorf("place_before = %q, want *99", refreshed.Attributes["place_before"])
 			}
-			diff, err := onSDK(res).Diff(ctx, refreshed, terraform.NewResourceConfigRaw(cfg), client)
+			diff, err := flat(res).Diff(ctx, refreshed, NewResourceConfigRaw(cfg), client)
 			if err != nil {
 				t.Fatalf("diff error: %v", err)
 			}
@@ -395,7 +394,7 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 				"place_before":  "*99",
 				"enforce_order": true,
 			}
-			state := &terraform.InstanceState{
+			state := &InstanceState{
 				ID: "*1",
 				Attributes: map[string]string{
 					"id":            "*1",
@@ -408,7 +407,7 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 				},
 			}
 
-			refreshed, diags := onSDK(res).RefreshWithoutUpgrade(ctx, state, client)
+			refreshed, diags := flat(res).Refresh(ctx, state, client)
 			if diags.HasError() {
 				t.Fatalf("refresh error: %v", diags)
 			}
@@ -416,7 +415,7 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 				t.Fatalf("expected place_before cleared on drift, got %q", refreshed.Attributes["place_before"])
 			}
 
-			diff, err := onSDK(res).Diff(ctx, refreshed, terraform.NewResourceConfigRaw(cfg), client)
+			diff, err := flat(res).Diff(ctx, refreshed, NewResourceConfigRaw(cfg), client)
 			if err != nil {
 				t.Fatalf("diff error: %v", err)
 			}
@@ -427,7 +426,7 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 				t.Fatalf("expected in-place update, got RequiresNew on diff: %+v", diff.Attributes)
 			}
 
-			applied, diags := onSDK(res).Apply(ctx, refreshed, diff, client)
+			applied, diags := flat(res).Apply(ctx, refreshed, diff, client)
 			if diags.HasError() {
 				t.Fatalf("apply error: %v", diags)
 			}
@@ -453,7 +452,7 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 			assertEmptyPlan(t, applied, cfg, client)
 		})
 
-		mixedUpdate := func(oldAnchor, anchor string, enforce bool) (*mockFirewallTableClient, *terraform.InstanceState, map[string]interface{}) {
+		mixedUpdate := func(oldAnchor, anchor string, enforce bool) (*mockFirewallTableClient, *InstanceState, map[string]interface{}) {
 			client := &mockFirewallTableClient{
 				transport: transport,
 				rules: []MikrotikItem{
@@ -461,7 +460,7 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 					{".id": "*1", "chain": "forward", "action": "accept", "comment": "old"},
 				},
 			}
-			state := &terraform.InstanceState{
+			state := &InstanceState{
 				ID: "*1",
 				Attributes: map[string]string{
 					"id": "*1", "chain": "forward", "action": "accept", "comment": "old",
@@ -489,21 +488,21 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 				cfg["src_address"] = "10.0.0.0/8"
 				client.updateErr = errors.New("update failed")
 				client.lostReply = tc.lostReply
-				diff, err := onSDK(res).Diff(ctx, state, terraform.NewResourceConfigRaw(cfg), client)
+				diff, err := flat(res).Diff(ctx, state, NewResourceConfigRaw(cfg), client)
 				if err != nil {
 					t.Fatal(err)
 				}
-				after, diags := onSDK(res).Apply(ctx, state, diff, client)
+				after, diags := flat(res).Apply(ctx, state, diff, client)
 				assertDiagHasError(t, diags, "update failed")
 				if after == nil || after.Attributes["place_before"] != "" || after.Attributes["comment"] != tc.comment || after.Attributes["src_address"] != tc.src || len(client.moves) != 0 {
 					t.Fatalf("expected unresolved order and comment %q, got %+v, moves %v", tc.comment, after, client.moves)
 				}
 				client.updateErr = nil
-				retry, err := onSDK(res).Diff(ctx, after, terraform.NewResourceConfigRaw(cfg), client)
+				retry, err := flat(res).Diff(ctx, after, NewResourceConfigRaw(cfg), client)
 				if err != nil || retry == nil || retry.Attributes["place_before"] == nil {
 					t.Fatalf("missing order retry: %v, %v", retry, err)
 				}
-				applied, diags := onSDK(res).Apply(ctx, after, retry, client)
+				applied, diags := flat(res).Apply(ctx, after, retry, client)
 				if diags.HasError() || len(client.updates) != tc.wantUpdates || len(client.moves) != 1 || client.rules[0][".id"] != "*1" || client.rules[0]["comment"] != "new" || client.rules[0]["src-address"] != "10.0.0.0/8" {
 					t.Fatalf("retry: %v updates=%v moves=%v rules=%v", diags, client.updates, client.moves, client.rules)
 				}
@@ -534,11 +533,11 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 				for i, r := range client.rules {
 					before[i] = maps.Clone(r)
 				}
-				diff, err := onSDK(res).Diff(ctx, state, terraform.NewResourceConfigRaw(cfg), client)
+				diff, err := flat(res).Diff(ctx, state, NewResourceConfigRaw(cfg), client)
 				if err != nil || diff == nil || diff.RequiresNew() {
 					t.Fatalf("expected in-place diff, got %+v, err %v", diff, err)
 				}
-				after, diags := onSDK(res).Apply(ctx, state, diff, client)
+				after, diags := flat(res).Apply(ctx, state, diff, client)
 				if len(client.updates) != 0 || len(client.moves) != 0 || !slices.EqualFunc(before, client.rules, maps.Equal[MikrotikItem, MikrotikItem]) {
 					t.Errorf("invalid ordering wrote to router: updates=%v moves=%v rules=%v", client.updates, client.moves, client.rules)
 				}
@@ -564,11 +563,11 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 				if tc.inOrder {
 					slices.Reverse(client.rules)
 				}
-				diff, err := onSDK(res).Diff(ctx, state, terraform.NewResourceConfigRaw(cfg), client)
+				diff, err := flat(res).Diff(ctx, state, NewResourceConfigRaw(cfg), client)
 				if err != nil || diff == nil || diff.RequiresNew() {
 					t.Fatalf("expected in-place diff, got %+v, err %v", diff, err)
 				}
-				applied, diags := onSDK(res).Apply(ctx, state, diff, client)
+				applied, diags := flat(res).Apply(ctx, state, diff, client)
 				if diags.HasError() {
 					t.Fatalf("apply error: %v", diags)
 				}
@@ -624,11 +623,11 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 				} else {
 					client.moveErr = errors.New("router rejected move")
 				}
-				diff, err := onSDK(res).Diff(ctx, state, terraform.NewResourceConfigRaw(cfg), client)
+				diff, err := flat(res).Diff(ctx, state, NewResourceConfigRaw(cfg), client)
 				if err != nil {
 					t.Fatal(err)
 				}
-				after, diags := onSDK(res).Apply(ctx, state, diff, client)
+				after, diags := flat(res).Apply(ctx, state, diff, client)
 				assertDiagHasError(t, diags, tc.wantErr)
 				if after == nil || after.ID != "*1" || after.Attributes["comment"] != "new" || after.Attributes["place_before"] != "" {
 					t.Fatalf("expected updated comment and unresolved order, got %+v", after)
@@ -650,11 +649,11 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 				client.afterUpdate = nil
 				client.moveErr = nil
 				client.moves = nil
-				retry, err := onSDK(res).Diff(ctx, after, terraform.NewResourceConfigRaw(cfg), client)
+				retry, err := flat(res).Diff(ctx, after, NewResourceConfigRaw(cfg), client)
 				if err != nil || retry == nil || retry.Attributes["place_before"] == nil || retry.Attributes["comment"] != nil {
 					t.Fatalf("expected order-only retry, got %+v, err %v", retry, err)
 				}
-				applied, diags := onSDK(res).Apply(ctx, after, retry, client)
+				applied, diags := flat(res).Apply(ctx, after, retry, client)
 				if diags.HasError() || len(client.updates) != 1 || len(client.moves) != 1 || applied.ID != "*1" || client.rules[0][".id"] != "*1" {
 					t.Fatalf("retry failed: %v updates=%v moves=%v rules=%v", diags, client.updates, client.moves, client.rules)
 				}
@@ -670,7 +669,7 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 					{".id": "*1", "chain": "forward", "action": "accept"},
 				},
 			}
-			state := &terraform.InstanceState{
+			state := &InstanceState{
 				ID: "*1",
 				Attributes: map[string]string{
 					"id":            "*1",
@@ -683,7 +682,7 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 			}
 
 			// Read detects missing anchor *99.
-			refreshed, diags := onSDK(res).RefreshWithoutUpgrade(ctx, state, client)
+			refreshed, diags := flat(res).Refresh(ctx, state, client)
 			if diags.HasError() {
 				t.Fatalf("refresh error: %v", diags)
 			}
@@ -698,11 +697,11 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 				"place_before":  "*99",
 				"enforce_order": true,
 			}
-			diffMissing, err := onSDK(res).Diff(ctx, refreshed, terraform.NewResourceConfigRaw(cfgMissing), client)
+			diffMissing, err := flat(res).Diff(ctx, refreshed, NewResourceConfigRaw(cfgMissing), client)
 			if err != nil {
 				t.Fatalf("diff: %v", err)
 			}
-			failedState, diags := onSDK(res).Apply(ctx, refreshed, diffMissing, client)
+			failedState, diags := flat(res).Apply(ctx, refreshed, diffMissing, client)
 			assertDiagHasError(t, diags, `anchor rule "*99" not found`)
 			if failedState != nil && failedState.Attributes["place_before"] != "" {
 				t.Errorf("expected place_before empty after failed update, got %q", failedState.Attributes["place_before"])
@@ -715,14 +714,14 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 				"place_before":  "*100",
 				"enforce_order": true,
 			}
-			diffReplaced, err := onSDK(res).Diff(ctx, refreshed, terraform.NewResourceConfigRaw(cfgReplaced), client)
+			diffReplaced, err := flat(res).Diff(ctx, refreshed, NewResourceConfigRaw(cfgReplaced), client)
 			if err != nil {
 				t.Fatalf("diff: %v", err)
 			}
 			if diffReplaced.RequiresNew() {
 				t.Fatalf("expected in-place update when changing place_before, got RequiresNew")
 			}
-			applied, diags := onSDK(res).Apply(ctx, refreshed, diffReplaced, client)
+			applied, diags := flat(res).Apply(ctx, refreshed, diffReplaced, client)
 			if diags.HasError() {
 				t.Fatalf("apply error: %v", diags)
 			}
@@ -756,7 +755,7 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 						moveErr:          tc.err,
 						failAfterMoveGet: tc.readFn,
 					}
-					state := &terraform.InstanceState{
+					state := &InstanceState{
 						ID: "*1",
 						Attributes: map[string]string{
 							"id":            "*1",
@@ -773,11 +772,11 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 						"place_before":  "*99",
 						"enforce_order": true,
 					}
-					diff, err := onSDK(res).Diff(ctx, state, terraform.NewResourceConfigRaw(cfg), client)
+					diff, err := flat(res).Diff(ctx, state, NewResourceConfigRaw(cfg), client)
 					if err != nil {
 						t.Fatalf("diff: %v", err)
 					}
-					after, diags := onSDK(res).Apply(ctx, state, diff, client)
+					after, diags := flat(res).Apply(ctx, state, diff, client)
 					if !diags.HasError() {
 						t.Fatal("expected error diagnostic on partial move failure")
 					}
@@ -795,7 +794,7 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 					{".id": "*99", "chain": "forward", "action": "drop"},
 				},
 			}
-			state := &terraform.InstanceState{
+			state := &InstanceState{
 				ID: "*1",
 				Attributes: map[string]string{
 					"id":            "*1",
@@ -812,11 +811,11 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 				"place_before":  "*99",
 				"enforce_order": true,
 			}
-			diff, err := onSDK(res).Diff(ctx, state, terraform.NewResourceConfigRaw(cfg), client)
+			diff, err := flat(res).Diff(ctx, state, NewResourceConfigRaw(cfg), client)
 			if err != nil {
 				t.Fatalf("diff: %v", err)
 			}
-			_, diags := onSDK(res).Apply(ctx, state, diff, client)
+			_, diags := flat(res).Apply(ctx, state, diff, client)
 			assertDiagHasError(t, diags, `managed rule "*1" not found`)
 		})
 
@@ -829,7 +828,7 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 					{".id": "*1", "chain": "forward", "action": "accept"},
 				},
 			}
-			state := &terraform.InstanceState{
+			state := &InstanceState{
 				ID: "*1",
 				Attributes: map[string]string{
 					"id":            "*1",
@@ -846,14 +845,14 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 				"place_before":  "*99",
 				"enforce_order": false,
 			}
-			diff, err := onSDK(res).Diff(ctx, state, terraform.NewResourceConfigRaw(cfg), client)
+			diff, err := flat(res).Diff(ctx, state, NewResourceConfigRaw(cfg), client)
 			if err != nil {
 				t.Fatalf("diff: %v", err)
 			}
 			if diff == nil || diff.RequiresNew() {
 				t.Fatalf("expected in-place diff when changing place_before, got %+v", diff)
 			}
-			applied, diags := onSDK(res).Apply(ctx, state, diff, client)
+			applied, diags := flat(res).Apply(ctx, state, diff, client)
 			if diags.HasError() {
 				t.Fatalf("apply error: %v", diags)
 			}
@@ -872,12 +871,13 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 
 func configureTestAccClient(t *testing.T) Client {
 	t.Helper()
-	diags := providerOnSDK(testAccProvider).Configure(context.Background(), terraform.NewResourceConfigRaw(map[string]interface{}{
+	meta, diags := testAccProvider.ConfigureContextFunc(context.Background(), schema.TestResourceDataRaw(t, testAccProvider.Schema, map[string]interface{}{
 		"insecure": true,
 	}))
 	if diags.HasError() {
 		t.Fatalf("failed to configure testAccProvider: %v", diags)
 	}
+	testAccProvider.SetMeta(meta)
 	client, ok := testAccProvider.Meta().(Client)
 	if !ok || client == nil {
 		t.Fatal("testAccProvider.Meta() did not return a Client")

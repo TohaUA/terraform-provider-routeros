@@ -18,7 +18,6 @@ import (
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/config"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
@@ -28,8 +27,8 @@ import (
 
 func TestResourceMacBootstrapSchemaAndMeta(t *testing.T) {
 	p := Provider()
-	if err := providerOnSDK(p).InternalValidate(); err != nil {
-		t.Fatalf("Provider().InternalValidate() failed: %v", err)
+	if err := checkProviderDeclaration(p); err != nil {
+		t.Fatalf("the declaration of the provider: %v", err)
 	}
 	res, ok := p.ResourcesMap["routeros_mac_bootstrap"]
 	if !ok {
@@ -43,10 +42,10 @@ func TestResourceMacBootstrapSchemaAndMeta(t *testing.T) {
 
 func TestResourceMacBootstrapRejectsWithoutAllowInsecureL2(t *testing.T) {
 	res := ResourceMacBootstrap()
-	diff, err := onSDK(res).Diff(
+	diff, err := flat(res).Diff(
 		context.Background(),
 		nil,
-		terraform.NewResourceConfigRaw(map[string]interface{}{
+		NewResourceConfigRaw(map[string]interface{}{
 			"interface":         "macbootbr0",
 			"mac_address":       "54:05:AB:01:02:03",
 			"address":           "172.30.99.2/24",
@@ -118,7 +117,7 @@ func TestResourceMacBootstrapCreateWriteOnlyAndWarnings(t *testing.T) {
 	vals["enable_api_ssl"] = cty.False
 	vals["timeout"] = cty.StringVal("30s")
 
-	d := dataOnSDK(res, &terraform.InstanceState{
+	d := flatData(res, &InstanceState{
 		RawConfig: cty.ObjectVal(vals),
 		Attributes: map[string]string{
 			"interface":           "macbootbr0",
@@ -352,7 +351,7 @@ func TestResourceMacBootstrapChanges(t *testing.T) {
 }
 
 func TestResourceMacBootstrapUpdateChecksTheFingerprint(t *testing.T) {
-	d := dataOnSDK(ResourceMacBootstrap(), &terraform.InstanceState{ID: "x", Attributes: map[string]string{
+	d := flatData(ResourceMacBootstrap(), &InstanceState{ID: "x", Attributes: map[string]string{
 		"tls_fingerprint": strings.Repeat("ab", 32), "expected_tls_fingerprint": strings.Repeat("cd", 32),
 	}})
 	if diags := resourceMacBootstrapUpdate(context.Background(), d, nil); !diags.HasError() {

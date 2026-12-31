@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
@@ -98,9 +97,9 @@ func TestRouterOS726TLSVersions(t *testing.T) {
 						attrs[k] = cty.NumberIntVal(int64(v))
 					}
 				}
-				config := terraform.NewResourceConfigRaw(raw)
+				config := NewResourceConfigRaw(raw)
 				config.CtyValue = cty.ObjectVal(attrs)
-				state := &terraform.InstanceState{Attributes: map[string]string{}, RawConfig: config.CtyValue}
+				state := &InstanceState{Attributes: map[string]string{}, RawConfig: config.CtyValue}
 				if len(prior) != 0 {
 					// An existing resource: the plan is an update.
 					state.ID = "*1"
@@ -109,7 +108,7 @@ func TestRouterOS726TLSVersions(t *testing.T) {
 						state.Attributes[k] = v
 					}
 				}
-				_, err := onSDK(r).Diff(context.Background(), state, config, &recorder726{build: build, transport: TransportREST})
+				_, err := flat(r).Diff(context.Background(), state, config, &recorder726{build: build, transport: TransportREST})
 				return err
 			}
 			for _, v := range []string{"only-1.3", "min-1.2", "min-1.3"} {
@@ -185,14 +184,14 @@ func TestRouterOS726EmailTLSVersion(t *testing.T) {
 				attrs[attr] = cty.NullVal(typ)
 			}
 			attrs["tls_version"] = str(v)
-			config := terraform.NewResourceConfigRaw(raw)
+			config := NewResourceConfigRaw(raw)
 			config.CtyValue = cty.ObjectVal(attrs)
-			state := &terraform.InstanceState{Attributes: map[string]string{}, RawConfig: config.CtyValue}
-			_, err := onSDK(r).Diff(context.Background(), state, config, &recorder726{build: "7.25.3 (stable)", transport: TransportREST})
+			state := &InstanceState{Attributes: map[string]string{}, RawConfig: config.CtyValue}
+			_, err := flat(r).Diff(context.Background(), state, config, &recorder726{build: "7.25.3 (stable)", transport: TransportREST})
 			if err == nil || !strings.Contains(err.Error(), "tls_version requires RouterOS 7.26") {
 				t.Errorf("%s on 7.25.3: err = %v, want the version error", v, err)
 			}
-			if _, err := onSDK(r).Diff(context.Background(), state, config, &recorder726{build: "7.26rc4 (testing)", transport: TransportREST}); err != nil {
+			if _, err := flat(r).Diff(context.Background(), state, config, &recorder726{build: "7.26rc4 (testing)", transport: TransportREST}); err != nil {
 				t.Errorf("%s on 7.26rc4: %v", v, err)
 			}
 		}
@@ -232,10 +231,10 @@ func TestRouterOS726FetchTLSVersion(t *testing.T) {
 			raw[name] = value
 			legacy[name] = legacyValue726(value)
 		}
-		config := terraform.NewResourceConfigRaw(legacy)
+		config := NewResourceConfigRaw(legacy)
 		config.CtyValue = cty.ObjectVal(raw)
-		state := &terraform.InstanceState{Attributes: map[string]string{}, RawConfig: config.CtyValue}
-		_, err := onSDK(r).Diff(context.Background(), state, config, &recorder726{build: build, transport: TransportREST})
+		state := &InstanceState{Attributes: map[string]string{}, RawConfig: config.CtyValue}
+		_, err := flat(r).Diff(context.Background(), state, config, &recorder726{build: build, transport: TransportREST})
 		return err
 	}
 
@@ -301,7 +300,7 @@ func TestRouterOS726FetchTLSVersion(t *testing.T) {
 func TestRouterOS726CertificateCurveAlias(t *testing.T) {
 	r := ResourceSystemCertificate()
 	str := cty.StringVal
-	plan := func(build string, prior map[string]string, curve string) (*terraform.InstanceDiff, error) {
+	plan := func(build string, prior map[string]string, curve string) (*InstanceDiff, error) {
 		values := map[string]cty.Value{"name": str("c"), "common_name": str("c"), "key_size": str(curve)}
 		raw, legacy := map[string]cty.Value{}, map[string]interface{}{}
 		for attr, typ := range r.ImpliedType().AttributeTypes() {
@@ -311,9 +310,9 @@ func TestRouterOS726CertificateCurveAlias(t *testing.T) {
 			raw[name] = value
 			legacy[name] = legacyValue726(value)
 		}
-		config := terraform.NewResourceConfigRaw(legacy)
+		config := NewResourceConfigRaw(legacy)
 		config.CtyValue = cty.ObjectVal(raw)
-		state := &terraform.InstanceState{Attributes: map[string]string{}, RawConfig: config.CtyValue}
+		state := &InstanceState{Attributes: map[string]string{}, RawConfig: config.CtyValue}
 		if prior != nil {
 			state.ID = "*1"
 			state.Attributes = map[string]string{"id": "*1", "name": "c", "common_name": "c"}
@@ -321,7 +320,7 @@ func TestRouterOS726CertificateCurveAlias(t *testing.T) {
 				state.Attributes[k] = v
 			}
 		}
-		return onSDK(r).Diff(context.Background(), state, config, &recorder726{build: build, transport: TransportREST})
+		return flat(r).Diff(context.Background(), state, config, &recorder726{build: build, transport: TransportREST})
 	}
 
 	if _, errs := r.Schema["key_size"].ValidateFunc("secp256r1", "key_size"); len(errs) != 0 {

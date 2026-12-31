@@ -835,7 +835,7 @@ func TestDestroyResetsEverySettingsMenu(t *testing.T) {
 		if _, ok := settingsMenus.Load(menu); !ok || settingsEntries[menu] != nil {
 			continue
 		}
-		d := dataOnSDK(r, nil)
+		d := flatData(r, nil)
 		d.SetId(settingsID(menu))
 		router.sets = nil
 		if err := resetSettings(r.Schema, d, MikrotikItem{"probe": "default"}, client); err != nil {

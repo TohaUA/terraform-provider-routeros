@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
@@ -95,7 +94,7 @@ func TestResourceInterfaceVlanForcedMacUnsetAndDiffSuppress(t *testing.T) {
 		attrs["name"] = cty.StringVal("vlan725")
 		attrs["interface"] = cty.StringVal("bridge")
 		attrs["vlan_id"] = cty.NumberIntVal(725)
-		state := &terraform.InstanceState{
+		state := &InstanceState{
 			ID: "*1",
 			Attributes: map[string]string{
 				"id":                 "*1",
@@ -106,7 +105,7 @@ func TestResourceInterfaceVlanForcedMacUnsetAndDiffSuppress(t *testing.T) {
 			},
 			RawConfig: cty.ObjectVal(attrs),
 		}
-		cfg := terraform.NewResourceConfigRaw(map[string]interface{}{
+		cfg := NewResourceConfigRaw(map[string]interface{}{
 			"name":      "vlan725",
 			"interface": "bridge",
 			"vlan_id":   725,
@@ -118,14 +117,15 @@ func TestResourceInterfaceVlanForcedMacUnsetAndDiffSuppress(t *testing.T) {
 			item, _ = TerraformResourceDataToMikrotik(res.Schema, d)
 			return nil
 		}
-		diff, err := onSDK(res).Diff(context.Background(), state, cfg, nil)
+		res.ReadContext = schema.NoopContext // the MAC address changes too, so the update reads it
+		diff, err := flat(res).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff: %v", err)
 		}
 		if diff == nil || diff.Attributes["forced_mac_address"] == nil {
 			t.Fatalf("expected diff on forced_mac_address when removed, got %#v", diff)
 		}
-		if _, diags := onSDK(res).Apply(context.Background(), state, diff, nil); diags.HasError() {
+		if _, diags := flat(res).Apply(context.Background(), state, diff, nil); diags.HasError() {
 			t.Fatalf("apply: %v", diags)
 		}
 		if got, ok := item["!forced-mac-address"]; !ok || got != "" {
@@ -138,7 +138,7 @@ func TestResourceInterfaceVlanForcedMacUnsetAndDiffSuppress(t *testing.T) {
 
 	t.Run("case_only_mac_diff_suppressed", func(t *testing.T) {
 		res := ResourceInterfaceVlan()
-		state := &terraform.InstanceState{
+		state := &InstanceState{
 			ID: "*1",
 			Attributes: map[string]string{
 				"id":                 "*1",
@@ -153,7 +153,7 @@ func TestResourceInterfaceVlanForcedMacUnsetAndDiffSuppress(t *testing.T) {
 		attrs["interface"] = cty.StringVal("bridge")
 		attrs["vlan_id"] = cty.NumberIntVal(725)
 		attrs["forced_mac_address"] = cty.StringVal("02:AA:BB:CC:DD:EE")
-		cfg := terraform.NewResourceConfigRaw(map[string]interface{}{
+		cfg := NewResourceConfigRaw(map[string]interface{}{
 			"name":               "vlan725",
 			"interface":          "bridge",
 			"vlan_id":            725,
@@ -161,7 +161,7 @@ func TestResourceInterfaceVlanForcedMacUnsetAndDiffSuppress(t *testing.T) {
 		})
 		cfg.CtyValue = cty.ObjectVal(attrs)
 
-		diff, err := onSDK(res).Diff(context.Background(), state, cfg, nil)
+		diff, err := flat(res).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff: %v", err)
 		}
@@ -177,7 +177,7 @@ func TestResourceInterfaceVlanForcedMacUnsetAndDiffSuppress(t *testing.T) {
 		attrs["interface"] = cty.StringVal("bridge")
 		attrs["vlan_id"] = cty.NumberIntVal(725)
 		attrs["comment"] = cty.StringVal("new")
-		state := &terraform.InstanceState{
+		state := &InstanceState{
 			ID: "*1",
 			Attributes: map[string]string{
 				"id":        "*1",
@@ -188,7 +188,7 @@ func TestResourceInterfaceVlanForcedMacUnsetAndDiffSuppress(t *testing.T) {
 			},
 			RawConfig: cty.ObjectVal(attrs),
 		}
-		cfg := terraform.NewResourceConfigRaw(map[string]interface{}{
+		cfg := NewResourceConfigRaw(map[string]interface{}{
 			"name":      "vlan725",
 			"interface": "bridge",
 			"vlan_id":   725,
@@ -201,11 +201,11 @@ func TestResourceInterfaceVlanForcedMacUnsetAndDiffSuppress(t *testing.T) {
 			item, _ = TerraformResourceDataToMikrotik(res.Schema, d)
 			return nil
 		}
-		diff, err := onSDK(res).Diff(context.Background(), state, cfg, nil)
+		diff, err := flat(res).Diff(context.Background(), state, cfg, nil)
 		if err != nil {
 			t.Fatalf("diff: %v", err)
 		}
-		if _, diags := onSDK(res).Apply(context.Background(), state, diff, nil); diags.HasError() {
+		if _, diags := flat(res).Apply(context.Background(), state, diff, nil); diags.HasError() {
 			t.Fatalf("apply: %v", diags)
 		}
 		if item["comment"] != "new" {

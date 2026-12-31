@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
@@ -46,7 +45,7 @@ func TestSensitiveValuesAreNotSentUnlessDeclared(t *testing.T) {
 					vals[attr] = cty.NullVal(attrType)
 				}
 
-				d := dataOnSDK(res, &terraform.InstanceState{
+				d := flatData(res, &InstanceState{
 					ID:         "*1",
 					Attributes: map[string]string{"id": "*1", field: mask},
 					RawConfig:  cty.ObjectVal(vals),
@@ -108,7 +107,7 @@ func TestNestedListSensitiveValueNotSentUnlessDeclared(t *testing.T) {
 			"secret": configSecret,
 		})})
 
-		d := dataOnSDK(res, &terraform.InstanceState{
+		d := flatData(res, &InstanceState{
 			ID: "*1",
 			Attributes: map[string]string{
 				"id":             "*1",
