@@ -86,22 +86,10 @@ func failedCases(r *schema.Resource) (cases []failedCase) {
 	return cases
 }
 
-// secondRejected happens only with the few resources that send more than one command.
-const secondRejected = "second command rejected"
-
 // failures are what can go wrong with an update.
 var failures = map[string]func(router *unsetRouter){
 	"rejected": func(router *unsetRouter) { router.reject = true },
 	"no reply": func(router *unsetRouter) { router.lost = true },
-	secondRejected: func(router *unsetRouter) {
-		sets := 0
-		router.hook = func(command string, _ map[string]string) (string, bool) {
-			if command == "set" {
-				sets++
-			}
-			return "failure: rejected by the test", command == "set" && sets > 1
-		}
-	},
 }
 
 // After a failed update the next one has to leave the same on the router with both libraries, also without a refresh. The Framework
@@ -145,7 +133,7 @@ func TestFailedUpdatesAreTheSame(t *testing.T) {
 		t.Errorf("%s: %s", at, found[at])
 	}
 	for failure := range failures {
-		if compared[failure] == 0 && failure != secondRejected {
+		if compared[failure] == 0 {
 			t.Errorf("no update is compared for: %s", failure)
 		}
 	}
@@ -188,9 +176,6 @@ func compareFailed(t *testing.T, name, transport string, reset bool, report func
 			continue
 		}
 		for failure, fail := range failures {
-			if failure == secondRejected && !each {
-				continue
-			}
 			for _, refresh := range []bool{false, true} {
 				if refresh && !each {
 					continue
@@ -244,7 +229,7 @@ func (l *life) failedLife(before, after cty.Value, fail func(*unsetRouter), refr
 	}
 	fail(l.router)
 	err = l.apply(planned, private, after)
-	l.router.reject, l.router.lost, l.router.hook = false, false, nil
+	l.router.reject, l.router.lost = false, false
 	if err == nil {
 		return errNoFailure
 	}
@@ -304,6 +289,65 @@ func TestRefusedRemovalStaysInTheState(t *testing.T) {
 						t.Errorf("the plan after it: %s, %v", action, err)
 					}
 				})
+			}
+		}
+	}
+}
+
+// The update to another entry fails, so the next one has to make it. The state must not have the ID of one entry and the name of
+// the other.
+func TestRefusedChangeOfTheRowIsTriedAgain(t *testing.T) {
+	testClearProviderEnv(t)
+	for name, r := range NewProvider().ResourcesMap {
+		selector, ok := rowSelectors[resourceMenu(r)]
+		if !ok {
+			continue
+		}
+		for _, transport := range testNames {
+			for _, framework := range []bool{false, true} {
+				for failure, fail := range failures {
+					for _, refresh := range []bool{false, true} {
+						t.Run(fmt.Sprintf("%s/%s/framework=%t/%s/refresh=%t", name, transport, framework, failure, refresh), func(t *testing.T) {
+							l := newLife(t, name, transport, framework)
+							l.twoRows()
+							for _, row := range l.router.rows {
+								delete(row, "numbers") // only a command has it, and it names the entry
+							}
+							l.router.hook = func(_ string, args map[string]string) (string, bool) {
+								for id, row := range l.router.rows {
+									if args["numbers"] == row[KeyName] {
+										args[".id"] = id
+										delete(args, "numbers")
+									}
+								}
+								return "", false
+							}
+							arguments := map[string]cty.Value{}
+							for attribute, s := range l.r.Schema {
+								if s.Required {
+									arguments[attribute], _, _ = samples(s, s.AttributeType())
+								}
+							}
+							config := func(row string) cty.Value {
+								arguments[selector] = cty.StringVal(row)
+								return l.config(arguments)
+							}
+							if err := l.failedLife(config("a"), config("b"), fail, refresh); err != nil {
+								t.Fatal(err)
+							}
+							if id := l.state.GetAttr("id"); !id.RawEquals(cty.StringVal("*2")) {
+								t.Errorf("the state has the entry %#v, want *2", id)
+							}
+							if len(l.router.sets) != 1 || l.router.sets[0][".id"] != "*2" {
+								t.Errorf("the next apply sent %v, want one update of *2", l.router.sets)
+							}
+							// SDKv2 plans an update of some of these each time, also if nothing has failed.
+							if action, _, _, err := l.plan(config("b")); framework && (err != nil || action != "nothing") {
+								t.Errorf("the plan after it: %s, %v", action, err)
+							}
+						})
+					}
+				}
 			}
 		}
 	}
