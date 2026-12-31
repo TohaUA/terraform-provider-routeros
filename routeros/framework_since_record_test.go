@@ -30,6 +30,8 @@ const (
 var sinceRecord = map[string]changeSinceRecord{
 	"routeros_interface_vxlan_vteps port": {kind: isChanged, reason: "deprecated, because RouterOS does not have it",
 		was: func(s *schema.Schema) { s.Deprecated = "" }},
+	"routeros_routing_id ___unset___": {kind: isNew, reason: "RouterOS refuses an empty ID",
+		was: func(s *schema.Schema) { s.Default = "" }},
 	"routeros_system_user_sshkeys comment": {kind: isChanged, reason: "RouterOS cannot change a key",
 		was: func(s *schema.Schema) { s.ForceNew = false }},
 	"routeros_system_user_sshkeys user": {kind: isChanged, reason: "RouterOS cannot change a key",
