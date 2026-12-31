@@ -98,6 +98,7 @@ func ResourceSystemLoggingAction() *schema.Resource {
 			Optional: true,
 			Description: "Whether to keep log messages, which have not yet been displayed in console, applicable " +
 				"if `target=echo`.",
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"remote": {
 			Type:             schema.TypeString,

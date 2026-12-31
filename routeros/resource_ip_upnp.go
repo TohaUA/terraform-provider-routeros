@@ -27,6 +27,7 @@ func ResourceUPNPSettings() *schema.Resource {
 				"UPnP rules incorrectly (for example, popping up error messages). This option will instruct the " +
 				"server to install a dummy (meaningless) UPnP rule that can be observed by the clients, which refuse " +
 				"to work correctly otherwise",
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 	}
 	return &schema.Resource{

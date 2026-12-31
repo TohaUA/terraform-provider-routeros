@@ -3,6 +3,7 @@ package routeros
 import (
 	"fmt"
 	"maps"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
@@ -73,6 +74,65 @@ func requiredWith(l *life, attribute string, value cty.Value) map[string]cty.Val
 	}
 	arguments[attribute] = value
 	return arguments
+}
+
+// The router has these switched on by default, and sooner or later prints that. Without the argument the next plan must not switch
+// them off: not for a new object, not after a removal, and not after a reset.
+func TestSwitchThatIsOnByDefaultStaysOn(t *testing.T) {
+	for name, attributes := range map[string][]string{
+		"routeros_interface_ethernet_switch": {"cpu_flow_control"},
+		"routeros_ip_dhcp_server":            {"allow_dual_stack_queue", "conflict_detection", "use_framed_as_classless"},
+		"routeros_ip_dhcp_server_lease":      {"allow_dual_stack_queue"},
+		"routeros_ip_dns_forwarders":         {"verify_doh_cert"},
+		"routeros_ip_upnp":                   {"show_dummy_rule"},
+		"routeros_ipv6_dhcp_client":          {"rapid_commit"},
+		"routeros_ipv6_dhcp_server":          {"allow_dual_stack_queue"},
+		"routeros_queue_type":                {"fq_codel_ecn"},
+		"routeros_system_logging_action":     {"remember"},
+	} {
+		for _, attribute := range attributes {
+			for _, transport := range testNames {
+				for _, reset := range []bool{false, true} {
+					l := newLife(t, name, transport)
+					if reset {
+						l.resetRemoved()
+					}
+					// steps applies each value of the attribute, and returns what the router has in the end.
+					steps := func(values ...cty.Value) string {
+						t.Helper()
+						l.startEmpty()
+						for _, value := range values {
+							config := l.failedConfig(requiredWith(l, attribute, value))
+							if err := l.step(config); err != nil {
+								t.Fatalf("%s over %s: %v", name, transport, err)
+							}
+							if err := l.read(); err != nil {
+								t.Fatal(err)
+							}
+							if action, planned, _, err := l.plan(config); err != nil || !planned.GetAttr(attribute).RawEquals(l.state.GetAttr(attribute)) {
+								t.Errorf("%s %s = %#v over %s, reset %t: the next plan is %s, from %#v to %#v, error %v", name, attribute, value,
+									transport, reset, action, l.state.GetAttr(attribute), planned.GetAttr(attribute), err)
+							}
+						}
+						return l.router.rows[entryOf(l)][SnakeToKebab(attribute)]
+					}
+					none := cty.NullVal(cty.Bool)
+
+					if got := steps(cty.True, none, none); got != "true" {
+						t.Errorf("%s %s over %s, reset %t: after the removal of true the router has %q", name, attribute, transport, reset, got)
+					}
+					want := map[bool]string{false: "false", true: "true"}[reset]
+					if got := steps(cty.False, none, none); got != want {
+						t.Errorf("%s %s over %s, reset %t: after the removal of false the router has %q, want %q", name, attribute, transport, reset, got, want)
+					}
+					l.router.always = MikrotikItem{SnakeToKebab(attribute): "true"}
+					if got := steps(none, none); got != "" {
+						t.Errorf("%s %s over %s, reset %t: nobody configured it, and the router has %q", name, attribute, transport, reset, got)
+					}
+				}
+			}
+		}
+	}
 }
 
 // entryOf returns the ID of the entry of a life, also for a menu without entries.
@@ -184,4 +244,34 @@ func TestAccOtherFormIsNoChange(t *testing.T) {
 			accStep{relay + `"10s"`, MikrotikItem{"delay-threshold": "10s"}, ""},
 			accStep{relay + `"0s"`, MikrotikItem{"delay-threshold": "none"}, ""})
 	})
+}
+
+func TestAccSwitchThatIsOnByDefaultStaysOn(t *testing.T) {
+	reset := strings.Replace(testAccResetProvider, "reset_settings_on_destroy = true", "", 1)
+	for _, tc := range []struct{ typeName, menu, filter, attribute, required string }{
+		{"routeros_ip_dhcp_server", "/ip/dhcp-server", "name=on", "conflict_detection", "name = \"on\"\ninterface = \"ether4\""},
+		{"routeros_ip_dhcp_server_lease", "/ip/dhcp-server/lease", "address=192.168.88.77", "allow_dual_stack_queue", "address = \"192.168.88.77\"\nmac_address = \"AA:BB:CC:DD:EE:77\""},
+		{"routeros_ip_dns_forwarders", "/ip/dns/forwarders", "name=on", "verify_doh_cert", "name = \"on\"\ndns_servers = [\"192.0.2.1\"]"},
+		{"routeros_ip_upnp", "/ip/upnp", "", "show_dummy_rule", "enabled = false"},
+		{"routeros_ipv6_dhcp_client", "/ipv6/dhcp-client", "comment=on", "rapid_commit", "comment = \"on\"\ninterface = \"ether4\"\nrequest = [\"address\"]\ndisabled = true"},
+		{"routeros_ipv6_dhcp_server", "/ipv6/dhcp-server", "name=on", "allow_dual_stack_queue", "name = \"on\"\ninterface = \"ether4\"\naddress_pool = \"static-only\"\ndisabled = true"},
+		{"routeros_queue_type", "/queue/type", "name=on", "fq_codel_ecn", "name = \"on\"\nkind = \"fq-codel\""},
+		{"routeros_system_logging_action", "/system/logging/action", "name=on", "remember", "name = \"on\"\ntarget = \"echo\""},
+	} {
+		t.Run(tc.typeName, func(t *testing.T) {
+			with := func(value string) string { return tc.required + "\n" + tc.attribute + " = " + value }
+			on := func(arguments string) accStep { return accStep{arguments, nil, SnakeToKebab(tc.attribute)} }
+			off := func(arguments string) accStep {
+				return accStep{arguments, MikrotikItem{SnakeToKebab(tc.attribute): "false"}, ""}
+			}
+			t.Run("reset", func(t *testing.T) {
+				testAccSteps(t, reset, tc.typeName, tc.menu, tc.filter,
+					off(with("false")), on(tc.required), on(tc.required), on(with("true")), on(tc.required))
+			})
+			t.Run("no reset", func(t *testing.T) {
+				testAccSteps(t, providerConfig, tc.typeName, tc.menu, tc.filter,
+					on(with("true")), on(tc.required), off(with("false")), off(tc.required))
+			})
+		})
+	}
 }

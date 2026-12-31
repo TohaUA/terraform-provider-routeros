@@ -66,6 +66,7 @@ func ResourceIpv6DhcpServer() *schema.Resource {
 			Optional: true,
 			Description: "Creates a single simple queue entry for both IPv4 and IPv6 addresses, and uses the MAC address " +
 				"and DUID for identification. Requires IPv6 DHCP Server to have this option enabled as well to work properly.",
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"binding_script": {
 			Type:     schema.TypeString,

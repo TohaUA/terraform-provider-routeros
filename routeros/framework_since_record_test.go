@@ -31,6 +31,7 @@ var sinceRecord = map[string]changeSinceRecord{
 	"routeros_container tmpfs": {
 		kind: isChanged, reason: "a short form is the same as the reported one", test: "TestContainerTmpfsForms", was: suppressedBy(notConfigured),
 	},
+	"routeros_interface_ethernet_switch cpu_flow_control": onByDefault,
 	"routeros_ip_cloud ddns_enabled": {
 		kind: isChanged, reason: "the router always has a value, and refuses an empty one", test: "TestIpCloudWithoutDDNS", was: suppressedBy(BoolishStringEqual),
 	},
@@ -40,12 +41,27 @@ var sinceRecord = map[string]changeSinceRecord{
 	"routeros_ip_dhcp_relay delay_threshold": {
 		kind: isChanged, reason: "RouterOS prints 0s as none", test: "TestOtherFormIsNoChange", was: suppressedBy(TimeEqual),
 	},
+	"routeros_ip_dhcp_server allow_dual_stack_queue":       onByDefault,
+	"routeros_ip_dhcp_server conflict_detection":           onByDefault,
+	"routeros_ip_dhcp_server use_framed_as_classless":      onByDefault,
+	"routeros_ip_dhcp_server_lease allow_dual_stack_queue": onByDefault,
+	"routeros_ip_dns_forwarders verify_doh_cert":           onByDefault,
 	"routeros_ip_firewall_connection_tracking loose_tcp_tracking": {
 		kind: isChanged, reason: "RouterOS prints yes as true", test: "TestOtherFormIsNoChange", was: suppressedBy(AlwaysPresentNotUserProvided),
 	},
 	"routeros_ip_ipsec_peer address": {
 		kind: isChanged, reason: "RouterOS adds /32 or /128", test: "TestOtherFormIsNoChange", was: suppressedBy(nil),
 	},
+	"routeros_ip_upnp show_dummy_rule":                 onByDefault,
+	"routeros_ipv6_dhcp_client rapid_commit":           onByDefault,
+	"routeros_ipv6_dhcp_server allow_dual_stack_queue": onByDefault,
+	"routeros_queue_type fq_codel_ecn":                 onByDefault,
+	"routeros_system_logging_action remember":          onByDefault,
+}
+
+var onByDefault = changeSinceRecord{
+	kind: isChanged, reason: "it is on by default, and a plan without the argument switched it off", test: "TestSwitchThatIsOnByDefaultStaysOn",
+	was: suppressedBy(nil),
 }
 
 func suppressedBy(suppress schema.SchemaDiffSuppressFunc) func(*schema.Schema) {

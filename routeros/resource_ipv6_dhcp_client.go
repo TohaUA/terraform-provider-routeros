@@ -161,9 +161,10 @@ func ResourceIPv6DhcpClient() *schema.Resource {
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"rapid_commit": {
-			Type:        schema.TypeBool,
-			Optional:    true,
-			Description: "Enable DHCP rapid commit (fast address assignment)",
+			Type:             schema.TypeBool,
+			Optional:         true,
+			Description:      "Enable DHCP rapid commit (fast address assignment)",
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"request": {
 			Type:        schema.TypeList,
