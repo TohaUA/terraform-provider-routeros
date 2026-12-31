@@ -8,7 +8,10 @@ set -euo pipefail
 
 : "${ROS_VERSION:?}"
 registry_image=library/registry:3@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
-images=(library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f)
+images=(
+  library/alpine:3.21@sha256:bc21487101ae47172509130ee1092cc273a831968d64b617776d1f69c81e42ab
+  library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+)
 pins=$(dirname "$(realpath "$0")")/packages.sha256
 work=$(mktemp -d)
 
