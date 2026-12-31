@@ -16,8 +16,11 @@ permissions:
 # source repository tells them apart. A dispatch has no pull_request payload
 # and always runs here, so it falls back to github.repository and still lands
 # with a pull request from a branch of this repository.
+#
+# Editing only the title or text of a pull request also starts a run. It has
+# nothing to test, so it gets its own group and does not cancel a real run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}${{ github.event.action == 'edited' && !github.event.changes.base && '-text' || '' }}
   cancel-in-progress: true
 
 on:
@@ -34,36 +37,87 @@ on:
         description: 'Regex passed to go test -run (empty runs everything)'
         required: false
         default: ''
-  # A draft is work in progress: it gets the unit tests below, and the
-  # RouterOS suite runs once the pull request is marked ready for review.
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+  # release.yml only releases a commit that passed here. No path filter: every
+  # commit can be the one that is released.
+  push:
     branches:
       - 'main'
       - 'devel'
-    paths:
-      - 'main.go'
-      - 'routeros/*.go'
-      - 'internal/**'
-      - 'cmd/**'
-      # The unit job builds and tests the tools too, including schema-drift.
-      - 'tools/**'
-      # The unit and layer-2 jobs read the stage 2 example.
-      - 'examples/guides/l2_mac_bootstrap/**'
-      # go.mod picks the toolchain and, with go.sum, every dependency the
-      # provider is built and tested with. Dependabot's gomod PRs touch
-      # nothing else, so without these they merge with no run at all.
-      - 'go.mod'
-      - 'go.sum'
-      - '.github/workflows/*.yml'
-      # The container the tests run against is built from the repository now,
-      # so changes to it have to re-run the tests.
-      - '.github/docker-routeros/**'
-      - '.github/scripts/**'
+  # A draft is work in progress: it gets the unit tests below, and the
+  # RouterOS suite runs once the pull request is marked ready for review.
+  # No path filter here either: a required check that never runs blocks the
+  # merge forever. The job "changes" below decides what has to run.
+  # "edited" is there for a changed base branch, which sends no other event.
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+    branches:
+      - 'main'
+      - 'devel'
 jobs:
+  # Decides whether a pull request changes anything that the tests cover. Every
+  # other event runs everything, and so does a pull request it cannot decide on.
+  changes:
+    name: Changed files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      relevant: ${{ steps.filter.outputs.relevant }}
+    steps:
+      - name: Look for files that the tests cover
+        id: filter
+        shell: bash
+        run: |
+          decide() { echo "$2"; echo "relevant=$1" >> "$GITHUB_OUTPUT"; exit 0; }
+
+          watched=(
+            '^main\.go$'
+            '^routeros/[^/]*\.go$'
+            '^internal/'
+            '^cmd/'
+            # The unit job builds and tests the tools too, including schema-drift.
+            '^tools/'
+            # The unit and layer-2 jobs read the stage 2 example.
+            '^examples/guides/l2_mac_bootstrap/'
+            # go.mod picks the toolchain and, with go.sum, every dependency the
+            # provider is built and tested with. Dependabot's gomod PRs touch
+            # nothing else, so without these they merge with no run at all.
+            '^go\.mod$'
+            '^go\.sum$'
+            '^\.github/workflows/[^/]*\.yml$'
+            # The container the tests run against is built from the repository now,
+            # so changes to it have to re-run the tests.
+            '^\.github/docker-routeros/'
+            '^\.github/scripts/'
+          )
+
+          [ "$GITHUB_EVENT_NAME" = pull_request ] || decide true "Not a pull request: run everything."
+          [ "$TEXT_EDIT" = false ] || decide false "Only the title or text was edited: nothing to run."
+
+          # One line per file. A renamed file also has its old path, which counts too.
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" \
+            --jq '.[] | [.filename, .previous_filename // empty] | @tsv') ||
+            decide true "Cannot list the changed files: run everything."
+          # The API stops at 3000 files without an error.
+          [ "$(grep -c . <<< "$files")" = "$PR_FILES" ] ||
+            decide true "The list of changed files is not complete: run everything."
+
+          if tr '\t' '\n' <<< "$files" | grep -E "$(IFS='|'; echo "${watched[*]}")"; then
+            decide true "The files above need the tests."
+          fi
+          decide false "No changed file needs the tests."
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_FILES: ${{ github.event.pull_request.changed_files }}
+          TEXT_EDIT: ${{ github.event.action == 'edited' && !github.event.changes.base }}
+
   # Needs no router: acceptance tests skip themselves without TF_ACC.
   unit:
     name: Unit tests
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -97,7 +151,8 @@ jobs:
   # RouterOS behaves say "informative".
   layer2-bootstrap:
     name: Layer-2 bootstrap
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true' && github.event_name != 'schedule' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -329,10 +384,12 @@ jobs:
 
   build:
     name: RouterOS ${{ matrix.routeros }}${{ matrix.part != 'tests' && format(' {0}', matrix.part) || '' }}
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true' && github.event_name != 'schedule' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest
-    # A full run takes 25 to 40 minutes, depending on the runner; the test binary's own limit is 50.
-    timeout-minutes: 65
+    # A full run takes 25 to 40 minutes, depending on the runner; the test binary's own limit is 50, and
+    # the OpenTofu tests after it have 5.
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
@@ -556,6 +613,77 @@ jobs:
           ROS_INSECURE: true
           TF_ACC: 1
 
+      # A few quick tests with OpenTofu, on the router that is already up:
+      # provider functions, an ephemeral resource, a data source, and two
+      # managed resources, one of them with an import. Actions and list
+      # resources need Terraform 1.14, and the full suite above covers the rest.
+      - name: Setup OpenTofu
+        if: matrix.only == '' && matrix.part == 'tests' && github.event.inputs.run == ''
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4  # v2.0.2
+        with:
+          tofu_version: 1.13.14
+          tofu_wrapper: false
+
+      - name: Run a few tests with OpenTofu
+        if: matrix.only == '' && matrix.part == 'tests' && github.event.inputs.run == ''
+        shell: bash
+        run: |
+          tofu version
+          TF_ACC_TERRAFORM_PATH=$(command -v tofu)
+          export TF_ACC_TERRAFORM_PATH
+          go test -count=1 -parallel=1 -timeout 5m -v -run '^TestAcc(ProviderFunctions|EphemeralWireguardKeys_basic|DatasourceSystemResourceTest_basic|IpIpsecProfileTest_basic|IpPoolTest_basic)$' ./routeros 2>&1 | tee "$RUNNER_TEMP/tofu.log"
+          # A renamed or skipped test must not pass as a green job.
+          test "$(grep -c '^--- PASS: TestAcc' "$RUNNER_TEMP/tofu.log")" -eq 5
+        env:
+          ROS_HOSTURL: https://127.0.0.1
+          ROS_VERSION: ${{ matrix.routeros }}
+          ROS_USERNAME: admin
+          ROS_PASSWORD: ''
+          ROS_INSECURE: true
+          TF_ACC: 1
+          # OpenTofu looks for a provider without a source in its own registry.
+          TF_ACC_PROVIDER_HOST: registry.opentofu.org
+
       - name: RouterOS logs
         if: failure()
         run: docker logs routeros 2>&1 | tail -200
+
+  # The one check that main requires. GitHub counts a skipped required check as
+  # passed, so this job always runs and fails on every skip it does not expect.
+  # A new job has to be added to "needs".
+  #
+  # Only a run that can stand for the whole suite may report "CI passed". A
+  # manual run can be narrowed to one test and reports on the same commit as the
+  # pull request. So does a draft, whose result must not count in the time
+  # between "ready for review" and the end of the full run. An edited title or
+  # text runs no test, so it must not replace the result of the real run.
+  ci-passed:
+    name: ${{ (github.event_name == 'push' || (github.event_name == 'pull_request' && !github.event.pull_request.draft && (github.event.action != 'edited' || github.event.changes.base))) && 'CI passed' || 'CI finished (not for merging)' }}
+    needs: [changes, unit, layer2-bootstrap, build]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Check the result of every job
+        shell: bash
+        run: |
+          may_skip=''
+          # A draft cannot be merged; the weekly scan needs no router.
+          if [ "$DRAFT" = true ] || [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            may_skip='layer2-bootstrap build'
+          fi
+          if [ "$RELEVANT" = false ]; then
+            may_skip='unit layer2-bootstrap build'
+          fi
+
+          echo "May be skipped: ${may_skip:-none}"
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e --arg may_skip "$may_skip" 'to_entries | all(
+            .value.result == "success" or
+            (.value.result == "skipped" and (.key | IN($may_skip | split(" ")[])))
+          )' <<< "$NEEDS"
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          RELEVANT: ${{ needs.changes.outputs.relevant }}
+          DRAFT: ${{ github.event.pull_request.draft }}
