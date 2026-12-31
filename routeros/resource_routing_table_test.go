@@ -11,6 +11,17 @@ import (
 
 const testRoutingTableAddress = "routeros_routing_table.test_table"
 
+// withoutFib leaves fib out of the reply to an update. No test on a router has shown that REST always has it there.
+type withoutFib struct{ Client }
+
+func (c withoutFib) SendRequest(method crudMethod, url *URL, item MikrotikItem, result interface{}) error {
+	err := c.Client.SendRequest(method, url, item, result)
+	if row, ok := result.(*MikrotikItem); ok && method == crudUpdate {
+		delete(*row, "fib")
+	}
+	return err
+}
+
 // RouterOS prints fib without a value, and only for a table that has it. The Framework keeps the planned value and hides a
 // wrong one, so this runs in terraform-plugin-sdk.
 func TestRoutingTableReadsFib(t *testing.T) {
@@ -18,7 +29,7 @@ func TestRoutingTableReadsFib(t *testing.T) {
 		for _, fib := range []string{"true", "false"} {
 			t.Run(transport+"/"+fib, func(t *testing.T) {
 				router := &unsetRouter{rows: map[string]MikrotikItem{}}
-				client := router.client(t, transport)
+				client := withoutFib{router.client(t, transport)}
 				res := onSDK(ResourceRoutingTable())
 				config := terraform.NewResourceConfigRaw(map[string]interface{}{"name": "table", "fib": fib == "true"})
 				diff, err := res.Diff(context.Background(), nil, config, client)
