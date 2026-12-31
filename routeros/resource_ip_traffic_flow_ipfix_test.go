@@ -2,6 +2,7 @@ package routeros
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
@@ -141,18 +142,16 @@ func TestAccUpgradeIpfixWithoutNatEvents(t *testing.T) {
 		t.Run(transport, func(t *testing.T) {
 			t.Setenv("TF_ACC_PROVIDER_NAMESPACE", "tohaua")
 			config := providerConfig + "resource \"routeros_ip_traffic_flow_ipfix\" \"test\" {\n  dst_port = true\n}\n"
+			released := map[string]resource.ExternalProvider{"routeros": {Source: "TohaUA/routeros", VersionConstraint: releasedVersion}}
 			resource.Test(t, resource.TestCase{
 				PreCheck: func() {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, transport)
 				},
 				Steps: []resource.TestStep{
-					{
-						ExternalProviders: map[string]resource.ExternalProvider{
-							"routeros": {Source: "TohaUA/routeros", VersionConstraint: releasedVersion},
-						},
-						Config: config, ExpectNonEmptyPlan: true,
-					},
+					// The router keeps this setting after a destroy, so an earlier test can have left it on.
+					{ExternalProviders: released, Config: strings.Replace(config, "dst_port", "nat_events = false\n  dst_port", 1)},
+					{ExternalProviders: released, Config: config, ExpectNonEmptyPlan: true},
 					{
 						ProtoV6ProviderFactories: testAccProtoV6ProviderFactories, Config: config,
 						ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{noChange{}, plancheck.ExpectEmptyPlan()}},

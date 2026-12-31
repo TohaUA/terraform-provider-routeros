@@ -97,7 +97,9 @@ func testUpgradesFrom(t *testing.T, version string, cases []upgradeCase) {
 						upgraded,
 					}
 				}
-				for name, steps := range all {
+				// Always in this order: what one of them leaves on the router must not depend on chance.
+				for _, name := range slices.Sorted(maps.Keys(all)) {
+					steps := all[name]
 					for i := range steps {
 						override := tc.jsonOverride
 						if name == "created" && i == 2 {
