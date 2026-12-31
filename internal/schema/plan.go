@@ -104,11 +104,16 @@ func (r *Resource) Plan(ctx context.Context, prior, config cty.Value, meta any) 
 
 	result.Unchanged = len(result.RequiresReplace) == 0 && sameObject(prior, diff.plan)
 	// The state has nothing where DiffSuppressFunc accepts the configured value, for example because another attribute
-	// holds it. The update can save it, so that its later removal is a change. It does
-	// not count as a change itself.
+	// holds it. The update can save it, so that its later removal is a change. The same goes for an empty value if
+	// DiffSuppressFunc says that it differs from none. It does not count as a change itself, so it must not be known here:
+	// the final plan can turn out to be empty.
 	for name, s := range r.Schema {
 		before, configured := attribute(prior, name), config.GetAttr(name)
-		if s.DiffSuppressFunc != nil && !s.WriteOnly && IsZero(before) && configured.IsWhollyKnown() && !IsZero(configured) && IsZero(result.Planned.GetAttr(name)) {
+		if s.DiffSuppressFunc == nil || s.WriteOnly || !IsZero(before) || configured.IsNull() || !configured.IsWhollyKnown() || !IsZero(result.Planned.GetAttr(name)) {
+			continue
+		}
+		differs := before.IsNull() && configured.Type().IsPrimitiveType() && !p.suppressed(s, name, before, configured)
+		if !IsZero(configured) || differs {
 			result.Planned = withAttr(result.Planned, name, cty.UnknownVal(s.AttributeType()))
 		}
 	}
@@ -161,6 +166,24 @@ func (r *Resource) IsStrict(prior, config, planned cty.Value) bool {
 			if !element.IsKnown() || s.Type == TypeList && !block.IsStrict(old, elements[i], element) {
 				return false
 			}
+		}
+	}
+	return !config.Type().HasAttribute(timeoutsBlock) ||
+		isStrictTimeouts(attribute(prior, timeoutsBlock), config.GetAttr(timeoutsBlock), planned.GetAttr(timeoutsBlock))
+}
+
+// isStrictTimeouts is IsStrict for the timeouts, which no schema declares. A plan without a change has the prior ones.
+func isStrictTimeouts(prior, config, planned cty.Value) bool {
+	switch {
+	case planned.RawEquals(config):
+		return true
+	case !isObject(planned) || !isObject(config):
+		return false
+	}
+	for name, value := range planned.AsValueMap() {
+		configured := config.GetAttr(name)
+		if !value.RawEquals(configured) && (value.IsNull() || configured.IsNull() || !isObject(prior) || !value.RawEquals(prior.GetAttr(name))) {
+			return false
 		}
 	}
 	return true
@@ -440,6 +463,12 @@ func (r *Resource) effective(prior, planned, config cty.Value, removed []string)
 	for name, s := range r.Schema {
 		// The plan has the configured value, except for an element in ignore_changes. In an apply config lacks that.
 		before, after := attribute(prior, name), attributes[name]
+		if configured := config.GetAttr(name); s.DiffSuppressFunc != nil && !s.WriteOnly && before != cty.NilVal && before.IsNull() && !after.IsKnown() &&
+			configured.Type().IsPrimitiveType() && configured.IsKnown() && !configured.IsNull() && IsZero(configured) {
+			// Plan has it as unknown, so that the update can save it. The read can depend on it: null and empty differ here.
+			attributes[name] = configured
+			continue
+		}
 		if (otherObject && !s.ReadOnly() || len(s.ComputedWhen) != 0) && before != cty.NilVal && !after.IsKnown() && config.GetAttr(name).IsNull() {
 			// Only Terraform has to know that it can change. The update would send a zero value for it.
 			attributes[name] = before
