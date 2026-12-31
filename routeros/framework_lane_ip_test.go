@@ -877,7 +877,7 @@ resource "routeros_ip_address" "point" {
 		change: [2]string{"253.2", "253.3"},
 	},
 	{
-		// The router can show other values for an address that gets enabled.
+		// Over REST this shows whether the router reports other values for an address that gets enabled.
 		name: "routeros_ip_address",
 		config: `
 resource "routeros_ip_address" "enabled" {

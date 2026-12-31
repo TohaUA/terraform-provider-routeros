@@ -66,7 +66,7 @@ func ResourceIpCloud() *schema.Resource {
 				return TimeEqual(k, old, new, d)
 			},
 		},
-		// No ComputedWhen: the name never changes, it only appears once it is registered. An unknown name in the plan would
+		// No ComputedWhen: the name appears or disappears some time after the update, and an unknown name in the plan would
 		// replace the certificate of routeros_system_certificate_acme.
 		"dns_name": {
 			Type:     schema.TypeString,
