@@ -63,6 +63,11 @@ func ResourceIPv6Address() *schema.Resource {
 					return false
 				}
 
+				// Without a prefix length RouterOS takes 64: "fc00:3::1" -> "fc00:3::1/64", and with a pool "::1" -> "fc00:3::1/64"
+				if !strings.Contains(new, "/") {
+					return old == new+"/64" || isConfigured(d, "from_pool") && strings.HasPrefix(new, "::") && strings.HasSuffix(old, new+"/64")
+				}
+
 				// k = address, old = fc00:3::5c30:77ff:fe61:33ac/64, new = fc00:3::/64
 
 				// eui_64: true, address: "fc00:3::/64" ===> "fc00:3::/64" -> "fc00:3::5c30:77ff:fe61:33ac/64"

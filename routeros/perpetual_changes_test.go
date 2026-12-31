@@ -269,19 +269,37 @@ func TestIPv6AddressLeavesThe64(t *testing.T) {
 }
 
 // RouterOS 7.25.3 and 7.26rc4 take 64 for an address without a prefix length, and advertise it.
-func TestIPv6AddressWithoutLengthStaysAdvertised(t *testing.T) {
+func TestIPv6AddressWithoutLengthIsA64(t *testing.T) {
 	for _, transport := range testNames {
-		l := newLife(t, "routeros_ipv6_address", transport)
-		config := l.config(map[string]cty.Value{"interface": cty.StringVal("bridge"), "address": cty.StringVal("2001:db8::1")})
-		if err := l.step(config); err != nil {
-			t.Fatal(err)
-		}
-		maps.Copy(l.router.rows[entryOf(l)], MikrotikItem{"address": "2001:db8::1/64", "advertise": "true"})
-		if err := l.read(); err != nil {
-			t.Fatal(err)
-		}
-		if _, planned, _, err := l.plan(config); err != nil || !planned.GetAttr("advertise").RawEquals(cty.True) {
-			t.Errorf("over %s: advertise is %#v in the plan, error %v", transport, planned.GetAttr("advertise"), err)
+		for _, tc := range []struct{ pool, configured, reported, other string }{
+			{"", "2001:db8::1", "2001:db8::1/64", "2001:db8::12"},
+			{"", "2001:db8::12", "2001:db8::12/64", "2001:db8::1"},
+			{"", "2001:db8::1", "2001:db8::1/64", "2001:db8::1/48"},
+			{"", "2001:db8::1", "2001:db8::1/64", "::1"},
+			{"p", "::1", "2001:db8::1/64", "::12"},
+			{"p", "::12", "2001:db8::12/64", "::2"},
+		} {
+			l := newLife(t, "routeros_ipv6_address", transport)
+			config := func(address string) cty.Value {
+				arguments := map[string]cty.Value{"interface": cty.StringVal("bridge"), "address": cty.StringVal(address)}
+				if tc.pool != "" {
+					arguments["from_pool"] = cty.StringVal(tc.pool)
+				}
+				return l.config(arguments)
+			}
+			if err := l.step(config(tc.configured)); err != nil {
+				t.Fatal(err)
+			}
+			maps.Copy(l.router.rows[entryOf(l)], MikrotikItem{"address": tc.reported, "advertise": "true"})
+			if err := l.read(); err != nil {
+				t.Fatal(err)
+			}
+			if action, planned, _, err := l.plan(config(tc.configured)); err != nil || action != "nothing" {
+				t.Errorf("%+v over %s: the plan is %s with %#v, error %v", tc, transport, action, planned.GetAttr("address"), err)
+			}
+			if action, _, _, err := l.plan(config(tc.other)); err != nil || action == "nothing" {
+				t.Errorf("%+v over %s: the plan of the other address is %s, error %v", tc, transport, action, err)
+			}
 		}
 	}
 }
@@ -431,5 +449,6 @@ func TestAccIPv6AddressLeavesThe64(t *testing.T) {
 	testAccSteps(t, providerConfig, "routeros_ipv6_address", "/ipv6/address", "comment=leaves",
 		accStep{address(":1/64"), MikrotikItem{"advertise": "true"}, ""},
 		accStep{address(":2/64"), MikrotikItem{"advertise": "true"}, ""},
+		accStep{address(":3"), MikrotikItem{"advertise": "true"}, ""},
 		accStep{address(":2/48"), MikrotikItem{"advertise": "false"}, ""})
 }
