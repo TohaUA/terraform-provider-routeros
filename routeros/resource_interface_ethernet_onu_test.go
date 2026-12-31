@@ -127,6 +127,9 @@ func TestOnuValuesOfTheRouter(t *testing.T) {
 				t.Errorf("an unrelated update sent %s, unset %v", wire, unset)
 			}
 		}
+		if _, ok := args["disabled"]; ok && core.typeName == "routeros_interface_ethernet_pon" {
+			t.Error("an unrelated update sent disabled")
+		}
 		if packed := core.pack(core.state).MsgPack; bytes.Contains(packed, []byte(testLoidPassword)) || bytes.Contains(packed, []byte(testPloamPassword)) {
 			t.Error("the state has a password that the router printed")
 		}
@@ -284,11 +287,6 @@ func TestOnuNeeds726(t *testing.T) {
 	}
 }
 
-// oldRouter says that it runs RouterOS 7.25.3.
-type oldRouter struct{ Client }
-
-func (oldRouter) GetRouterOSVersion() string { return "7.25.3" }
-
 // RouterOS 7.25 refuses the properties, also in an unset. The state can have them after a downgrade.
 func TestOnuInputsAfterADowngrade(t *testing.T) {
 	forEachOnuResource(t, func(t *testing.T, core *unsetCore, base unsetConfig) {
@@ -357,14 +355,14 @@ func TestAccRouterOS726EthernetOnu(t *testing.T) {
 	}
 	testAccResetCase(t, func(string) []resource.TestStep {
 		return []resource.TestStep{
+			{ // not the last step: the destroy uses the last configuration
+				Config:      config("  serial_number = \"MTIK12345678\"\n"),
+				ExpectError: regexp.MustCompile(`expected\s+length\s+of\s+serial_number`),
+			},
 			step(onu+passwords(1), plancheck.ResourceActionCreate),
 			step(strings.Replace(onu, "MTIK1234", "MTIK5678", 1)+passwords(2), plancheck.ResourceActionUpdate),
 			step("  loid_password_wo_version = 3\n  ploam_password_wo_version = 3\n", plancheck.ResourceActionUpdate),
 			step("", plancheck.ResourceActionUpdate),
-			{
-				Config:      config("  serial_number = \"MTIK12345678\"\n"),
-				ExpectError: regexp.MustCompile(`expected\s+length\s+of\s+serial_number`),
-			},
 		}
 	}, nil)
 }

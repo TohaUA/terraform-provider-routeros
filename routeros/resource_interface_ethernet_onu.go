@@ -111,12 +111,7 @@ type onuClient struct {
 }
 
 func newOnuClient(m interface{}, config cty.Value, names map[string]string) onuClient {
-	c := onuClient{unsetClient: unsetClient{Client: m.(Client)}, config: config, names: names}
-	if version, err := parseRouterOSVersion(c.GetRouterOSVersion()); err == nil {
-		minimum, _ := parseRouterOSVersion(tlsVersions726Minimum)
-		c.old = version < minimum
-	}
-	return c
+	return onuClient{unsetClient: unsetClient{Client: m.(Client)}, config: config, names: names, old: before726(m)}
 }
 
 func (c onuClient) SendRequest(method crudMethod, url *URL, item MikrotikItem, result interface{}) error {
