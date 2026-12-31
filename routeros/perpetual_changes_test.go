@@ -289,6 +289,8 @@ func testAccSteps(t *testing.T, provider, typeName, menu, filter string, steps .
 			}
 			var test []resource.TestStep
 			for _, step := range steps {
+				// With the same IPv6 address, RouterOS refused the create over REST after the run over the API: already have such address.
+				step.arguments = strings.ReplaceAll(step.arguments, "TRANSPORT", map[string]string{"API": "77", "REST": "78"}[transport])
 				test = append(test, resource.TestStep{
 					Config: provider + "\nresource \"" + typeName + "\" \"test\" {\n" + step.arguments + "\n}\n",
 					Check: func(state *terraform.State) error {
@@ -302,7 +304,12 @@ func testAccSteps(t *testing.T, provider, typeName, menu, filter string, steps .
 					},
 				})
 			}
+			var destroyed resource.TestCheckFunc
+			if filter != "" {
+				destroyed = testCheckResourceDestroy(menu, typeName)
+			}
 			resource.Test(t, resource.TestCase{
+				CheckDestroy: destroyed,
 				PreCheck: func() {
 					testAccPreCheck(t)
 					testSetTransportEnv(t, transport)
@@ -322,7 +329,7 @@ func TestAccOtherFormIsNoChange(t *testing.T) {
 	})
 	t.Run("ip_cloud", func(t *testing.T) {
 		testAccSteps(t, providerConfig, "routeros_ip_cloud", "/ip/cloud", "",
-			accStep{`update_time = "no"`, MikrotikItem{"update-time": "false"}, ""},
+			accStep{"update_time = \"no\"\nddns_enabled = \"auto\"", MikrotikItem{"update-time": "false", "ddns-enabled": "auto"}, ""},
 			accStep{`update_time = "yes"`, MikrotikItem{"update-time": "true"}, ""},
 			accStep{"update_time = \"yes\"\nddns_update_interval = \"10m\"", MikrotikItem{"ddns-update-interval": "10m"}, ""},
 			accStep{"", MikrotikItem{"ddns-enabled": "auto", "update-time": "true"}, ""})
@@ -380,7 +387,7 @@ func TestAccHotspotMacCookieStaysOff(t *testing.T) {
 		accStep{name + on + timeout, MikrotikItem{"add-mac-cookie": "true", "mac-cookie-timeout": "2d"}, ""},
 		accStep{name + off + timeout, MikrotikItem{"add-mac-cookie": "false"}, ""},
 		accStep{name + "\nrate_limit = \"1M\"", MikrotikItem{"add-mac-cookie": "false", "rate-limit": "1M"}, ""},
-		accStep{name + timeout, MikrotikItem{"add-mac-cookie": "true", "mac-cookie-timeout": "2d"}, ""})
+		accStep{name + "\nmac_cookie_timeout = \"5d\"", MikrotikItem{"add-mac-cookie": "true", "mac-cookie-timeout": "5d"}, ""})
 	t.Run("reset", func(t *testing.T) {
 		testAccSteps(t, strings.Replace(testAccResetProvider, "reset_settings_on_destroy = true", "", 1), "routeros_ip_hotspot_user_profile",
 			"/ip/hotspot/user/profile", "name=off",
@@ -390,9 +397,11 @@ func TestAccHotspotMacCookieStaysOff(t *testing.T) {
 }
 
 func TestAccIPv6AddressLeavesThe64(t *testing.T) {
-	address := func(s string) string { return "comment = \"leaves\"\ninterface = \"bridge\"\naddress = \"" + s + "\"" }
+	address := func(s string) string {
+		return "comment = \"leaves\"\ninterface = \"bridge\"\naddress = \"2001:db8:TRANSPORT:" + s + "\""
+	}
 	testAccSteps(t, providerConfig, "routeros_ipv6_address", "/ipv6/address", "comment=leaves",
-		accStep{address("2001:db8:77::1/64"), MikrotikItem{"advertise": "true"}, ""},
-		accStep{address("2001:db8:77::2/64"), MikrotikItem{"advertise": "true"}, ""},
-		accStep{address("2001:db8:77::2/48"), MikrotikItem{"advertise": "false"}, ""})
+		accStep{address(":1/64"), MikrotikItem{"advertise": "true"}, ""},
+		accStep{address(":2/64"), MikrotikItem{"advertise": "true"}, ""},
+		accStep{address(":2/48"), MikrotikItem{"advertise": "false"}, ""})
 }
