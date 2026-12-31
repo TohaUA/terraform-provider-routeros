@@ -574,5 +574,15 @@ func (s *routerServer) applyDestroy(ctx context.Context, r *schema.Resource, nam
 		ctx = context.WithValue(ctx, destroyResetKey{}, plan)
 	}
 
-	return s.fullProviderServer.ApplyResourceChange(ctx, req)
+	resp, err := s.fullProviderServer.ApplyResourceChange(ctx, req)
+	if err != nil || resp.NewState == nil {
+		return resp, err
+	}
+	// After a refused destroy the object stays, and so does the record of what its configuration has set.
+	states, err := unpackStates(r, resp.NewState)
+	if err == nil && !states[0].IsNull() {
+		resp.Private, err = recordKeys(resp.Private, recordedKeys(req.PlannedPrivate))
+	}
+
+	return resp, err
 }

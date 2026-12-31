@@ -43,6 +43,7 @@ Never loosen a check to get a change through. `planDifferences` and `newSinceRel
 | lives | `TestLivesAreTheSame` | create, change, change and plan with random configurations: plan the same action as SDKv2, send the same values and leave the same entry on the router of the tests |
 | removals | `TestRemovalsAreTheSame` | the removal of an attribute, also in a block, leaves the same on the router as with SDKv2. A difference needs a reason in `removalDiffers` |
 | failed updates | `TestFailedUpdatesAreTheSame` | after a refused update, or one whose reply got lost, the next one leaves the same on the router as with SDKv2, without a refresh, or what a successful update leaves. It tries every fourth change. `TestRefusedChangeOfTheRowIsTriedAgain`: the same for a change to another entry |
+| refused destroy | `TestRefusedDestroyChangesNothing` | after a destroy that the router refused, the state and the record are as before, and an update or a second destroy does the same as without it |
 | commands | `TestCommandsSaveTheResultOfEachRun` | every command saves the result of each run, keeps the last one after a failed run, and shows an unknown result only if the command runs |
 | read-only attributes | `TestReadOnlyAttributesSettle` | if the router reports other values after an update, the state has the same ones as with SDKv2 after the next read |
 | data sources | `TestDataSourcesAreTheSame` | each data source sends the same requests and gives the same answer as with SDKv2 |
