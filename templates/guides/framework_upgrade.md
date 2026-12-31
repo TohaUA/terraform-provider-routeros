@@ -5,8 +5,9 @@ page_title: "Upgrade from v2.24.0: the move to terraform-plugin-framework"
 # Upgrade from v2.24.0: the move to terraform-plugin-framework
 
 In this release all 272 resources and 33 data sources move from `terraform-plugin-sdk/v2` to `terraform-plugin-framework`,
-the current library for Terraform providers. Your configuration and your state stay as they are. An upgrade from v2.24.0 is
-meant to give an **empty plan**, and the tests check exactly that, see [What was tested](#what-was-tested).
+the current library for Terraform providers. Your state stays as it is, and so does nearly every configuration. An upgrade from
+v2.24.0 is meant to give an **empty plan**, and the tests check exactly that, see [What was tested](#what-was-tested). The known
+exceptions are in the points 1, 2 and 5 below, and `nat_events` of `routeros_ip_traffic_flow_ipfix`.
 
 What changes is how some plans look, and what the state holds directly after an apply. A few fixes also change what a plan
 does. Read the first section before you run `terraform apply`.
@@ -55,7 +56,19 @@ On RouterOS 7.26, `eap-tls` and `eap-mschap2` stand for a method that is both al
 of the two, the plan does not show the method, and a later change of the group can remove it. Compare with
 `/user-manager/user/group/print` on the router.
 
-### 2. `count` and `for_each` on a value that is now unknown
+### 2. Stopped containers: the first apply can start them
+
+This concerns every `routeros_container` that is stopped on the router and does not have `running = false`. `running = true` is
+the default, but v2.24.0 could not start a container on RouterOS 7.25 and later: each apply failed. This release can, so
+**the next apply starts the container**.
+
+- If the plan shows `running` as a change from `false` to `true`, the apply starts the container. Set `running = false` to keep
+  it stopped.
+- If v2.24.0 created the container and failed to start it, Terraform has marked it as tainted. The plan then shows a
+  **replacement**: the container is deleted, created again with a new download of the image, and started. To keep the
+  existing one, run `terraform untaint` for it first.
+
+### 3. `count` and `for_each` on a value that is now unknown
 
 Terraform needs to know the value of `count` and the keys of `for_each` in the plan. Two kinds of values that v2.24.0 showed
 as known are now "(known after apply)":
@@ -94,7 +107,7 @@ resource "routeros_ip_firewall_addr_list" "lan" {
 A new key is a new address in Terraform, so add a [`moved` block](https://developer.hashicorp.com/terraform/language/moved) if
 the object exists already. For an argument that is not set, the fix is to set it: a configured value is always known.
 
-### 3. A replacement that comes from an unknown value
+### 4. A replacement that comes from an unknown value
 
 Some arguments replace their object when they change. If such an argument gets its value from an attribute in the table, an
 update of the first object can now plan a **replacement of the second one**, also when the value stays the same in the end.
@@ -105,18 +118,40 @@ The upgrade itself does not cause this, only a later change of the first object.
 `# forces replacement` in each plan. If the replacement is not wanted, write the value into the configuration instead of the
 reference.
 
-### 4. Upgrade step by step
+### 5. Outputs with a whole object
+
+Some resources have new attributes. An output that holds such a resource as a whole, and not a single attribute of it, changes:
+
+- `routeros_interface_ethernet` and `routeros_interface_ethernet_pon` have their first **sensitive** attributes now. An output with
+  the whole object, or with a map of such objects, stops the plan with "Output refers to sensitive values", on every
+  RouterOS version. Give the output only the attributes that you need, or set `sensitive = true`.
+- For the other resources, and for the `mangle` rules of the data source `routeros_ipv6_firewall`, the first plan adds the new
+  attributes to the output. Nothing changes on the router. The resources are `routeros_interface_wifi_network`,
+  `routeros_interface_wifi_radio_settings`, `routeros_ipv6_firewall_mangle`, `routeros_wifi_access_list`,
+  `routeros_wifi_datapath` and `routeros_wifi_steering`.
+
+```terraform
+output "uplink" {
+  # value = routeros_interface_ethernet.uplink # fails now
+  value = {
+    name        = routeros_interface_ethernet.uplink.name
+    mac_address = routeros_interface_ethernet.uplink.mac_address
+  }
+}
+```
+
+### 6. Upgrade step by step
 
 1. Make a backup of the state. The format of the state does not change, but no test covers the way back to v2.24.0.
-2. With v2.24.0, run `terraform plan` and apply what is open, until the plan is empty. This matters most for objects that you have
-   just imported: v2.24.0 itself updates some arguments in the first apply after an import, for example `comment`,
-   the `_wo_version` arguments and the blocks of a BGP connection. If you upgrade before that apply, you see these changes
-   in the first plan of this release.
+2. With v2.24.0, run `terraform plan` and apply what is open, until the plan is empty or shows only changes that v2.24.0 cannot
+   finish, such as the start of a container. This matters most for objects that you have just imported: v2.24.0 itself
+   updates some arguments in the first apply after an import, for example `comment`, the `_wo_version` arguments and the
+   blocks of a BGP connection. If you upgrade before that apply, you see these changes in the first plan of this release.
 3. Change the provider version and run `terraform init -upgrade`.
 4. Run `terraform plan` with the normal refresh, not with `-refresh=false`. The refresh repairs values that v2.24.0 could store
    wrongly, such as the ID of `routeros_move_items` after a failed move to another table. Without it, the first plan can also
    **replace** a `routeros_container` whose image v2.24.0 stored with the name of the registry.
-5. If the plan is not empty, compare it with the next section before you apply it.
+5. If the plan is not empty, compare it with the points above and with the next section before you apply it.
 
 A configuration that showed a change in every plan with v2.24.0 can still do so. Not every such case is fixed.
 
@@ -128,9 +163,6 @@ A configuration that showed a change in every plan with v2.24.0 can still do so.
   into the state directly after an apply. Now it comes with the next refresh. An example is `public_key` of a
   `routeros_interface_wireguard_peer` with spaces around it. The next plan still shows no change of the resource, but an output
   with such a value can change.
-- **An output with a whole object can change once.** Some resources and data sources have new attributes, for example
-  `hop_limit` in the mangle rules of the data source `routeros_ipv6_firewall`. If an output holds such an object as a whole, the
-  first plan adds them to the output. Nothing changes on the router.
 - **A removed argument can be null in the state**, where it was `""`, `0` or `false`. If an expression needs a value, use
   `coalesce()` or compare with `null`. For example, `basic` of `routeros_capsman_rates` is null after its removal, and an empty
   set after the next refresh.
@@ -139,11 +171,17 @@ A configuration that showed a change in every plan with v2.24.0 can still do so.
   `public_address_ipv6` and `warning` of `routeros_ip_cloud`. `dns_name` is left out
   of the table on purpose: an unknown name would plan a new certificate in `routeros_system_certificate_acme`.
 
+- **After an update that the router refused, the state keeps the arguments that you removed.** The next plan removes them again, also
+  with `-refresh=false`. v2.24.0 forgot a removed text in this case, and also a refused change of the argument that selects the
+  entry, such as `numbers` of `routeros_ip_service`.
+
 ### For data sources
 
-- **An output or an expression that uses an argument of a data source now gets what you configured.** `filter` of
-  `routeros_ip_services` had an added `dynamic = "true"` in v2.24.0. An argument that you set to `""` or `{}` was null. The
-  request to the router and the entries that it returns are the same as before.
+The requests to the router and the entries that come back are the same as before. Only an expression that reads an
+**argument** of a data source can get another value, because it is now what you configured:
+
+- `filter` of `routeros_ip_services` no longer has an added `dynamic = "true"`.
+- An argument that you set to `""` or `{}` has this value. In v2.24.0 it was null.
 
 ### For single resources
 
@@ -156,13 +194,14 @@ A configuration that showed a change in every plan with v2.24.0 can still do so.
 | `routeros_routing_bgp_vpn` | A block with only `route_targets = []` now clears the list on the router, and `filter_chain = ""` in a block is now sent as an empty value. v2.24.0 sent nothing for either. |
 | `routeros_routing_bgp_vpn`, `routeros_routing_bgp_evpn` | An empty list of route targets no longer shows a change in every plan. |
 | `routeros_routing_table` | The state no longer gets a wrong `fib = false` after a create over REST or an update over the native API. The table on the router was always right. |
-| `routeros_container` | Containers now start and stop on RouterOS 7.25 and later, where v2.24.0 failed. `running = true` is the default, so if a container is stopped on the router, **the first plan can show `running` as a change, and the apply starts the container**. Set `running = false` to keep it stopped. An update or a destroy now waits for a running download of the image. |
+| `routeros_container` | Containers now start and stop on RouterOS 7.25 and later, see [point 2](#2-stopped-containers-the-first-apply-can-start-them). A container with a health check counts as running, also if it is unhealthy. An update or a destroy waits for a running download of the image first. A destroy waits at most for its timeout, one minute by default. |
 | `routeros_container` | An image name with and without the registry of `routeros_container_config` now means the same image and no longer plans a replacement. If the URL of the registry has a path, an **imported** container can still show one. Check the first plan after such an import. |
-| `routeros_container`, `routeros_container_config`, `routeros_container_mounts` | A path with and without a slash at the start or the end is now the same path. It no longer shows a change in every plan. |
-| `routeros_container` | The documentation of `tmpfs` was wrong. The form is `directory:size:mode`, for example `/tmp:67108864:01777`. With `size@directory` the container has no temporary file system at the wanted directory. |
-| `routeros_app` | After a change of `yaml`, the App is enabled again. RouterOS disables it for the change, and v2.24.0 left it like that. An update no longer sends settings that only the router has set, which RouterOS could refuse. |
-| `routeros_app` | With `cleanup_on_destroy = true`, a destroy now ends when the router has finished the cleanup. In v2.24.0 it could fail after 5 minutes and keep the App. **The destroy deletes the data of the App.** |
-| `routeros_ip_traffic_flow_ipfix` | A configuration without `nat_events` no longer shows a change in every plan. The default is now `false`: if somebody turned it on at the router, the plan turns it off. |
+| `routeros_container`, `routeros_container_config`, `routeros_container_mounts` | `root_dir`, `layer_dir`, `tmpdir`, `src` and `dst` mean the same path with and without a slash at the start or the end. They no longer show a change in every plan. |
+| `routeros_container` | The documentation of `tmpfs` was wrong. The form is `directory:size:mode`, for example `/tmp:67108864:01777`. With the old `size@directory`, the container has no temporary file system at the wanted directory. RouterOS accepts a short form such as `/tmp:64M`, but then every plan shows a change. |
+| `routeros_app` | A new `yaml` for an enabled App now works. RouterOS disables the App for the change, and the provider enables it again. v2.24.0 left it disabled and ended with a timeout. |
+| `routeros_app` | An update sends only the settings that you configured. In v2.24.0, RouterOS refused the updates of a catalog App. |
+| `routeros_app` | With `cleanup_on_destroy = true`, **a destroy now really deletes the App and its data**. In v2.24.0 it failed after 5 minutes if the App had run, and the App stayed on the router. |
+| `routeros_ip_traffic_flow_ipfix` | A configuration without `nat_events` no longer shows a change in every plan. The default is now `false`. If somebody turned it on at the router, the plan shows `true` to `false` once, and the apply **turns it off**. In v2.24.0 such an apply had no effect. |
 | `routeros_interface_ipip` | With an `ipsec_secret` and `reset_removed_attributes`, removing `allow_fast_path = false` now stops with an error before anything is sent. In v2.24.0 the router refused the same apply. Keep `allow_fast_path = false`. |
 | `routeros_interface_ethernet_switch` | A `name` that does not exist on the router is now an error. v2.24.0 reported success and stored nothing. |
 | `routeros_interface_vrrp` | With `group_master = "none"` or `group_authority = "none"`, that argument shows "(known after apply)" in every update. The router gets the same values as before, and without another change the plan is empty. |
@@ -172,7 +211,7 @@ A configuration that showed a change in every plan with v2.24.0 can still do so.
 ## Values that an update can show as "(known after apply)"
 
 An update shows the attribute as "(known after apply)" if it changes one of the arguments in the last column. The state then has
-the value of the router directly after the apply. A value that you configure stays known.
+the value of the router directly after the apply, if the router reports one. A value that you configure stays known.
 
 People most often refer to the network and the address of an IP address, the MAC address and the MTU of an interface, and
 names and IDs. Check these first.
@@ -284,7 +323,7 @@ After an import, a `routeros_container` that is configured with a former name, s
 
 ## What stays the same
 
-- **Names, types, blocks and import IDs.** No argument is removed or renamed, and no value has another type. The tests compare the
+- **Names, types, blocks and import IDs of what v2.24.0 has.** No argument is removed or renamed, and no value has another type. The tests compare the
   schema of every resource and data source with v2.24.0.
 - **The state.** It has the same format and version. It needs no migration.
 - **`output` of `routeros_routing_bgp_connection` and `routeros_routing_bgp_template`.** You still write it as a
@@ -327,6 +366,10 @@ Check the first plan with extra care if you use them:
 The upgrade of these was not tested on a router either: `routeros_mac_bootstrap`, which has its own live test, and a
 `routeros_container` that runs, because v2.24.0 cannot start one on these versions. The new code itself was tested with running
 containers.
+
+Of the attributes that are new in this release, those for a PON module (in `routeros_interface_ethernet` and
+`routeros_interface_ethernet_pon`) were never tried on such a module. `batman_adv` and `datapath_batman_adv` were only tested with the
+value `none`.
 
 If your first plan is not empty and this page does not explain it, do not apply it. Please
 [open an issue](https://github.com/TohaUA/terraform-provider-routeros/issues) with the resource, its configuration without secrets,
