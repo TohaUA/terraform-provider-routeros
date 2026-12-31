@@ -395,39 +395,7 @@ func TestCaptureRefusesUselessAnswers(t *testing.T) {
 // Properties that CHR 7.25.3 or 7.26rc4 has and no resource of the menu supports yet, in the form of
 // fixtures/known-missing.txt. That file is only for captures of hardware.
 const chrMissing = `
-/interface/ethernet equipment-id
-/interface/ethernet hw-version
-/interface/ethernet loid
-/interface/ethernet loid-password
-/interface/ethernet omcc-version
-/interface/ethernet ploam-password
-/interface/ethernet registration-id
-/interface/ethernet serial-number
-/interface/ethernet sw-version
-/interface/ethernet vendor-id
-/interface/ethernet/pon disabled
-/interface/ethernet/pon equipment-id
-/interface/ethernet/pon hw-version
-/interface/ethernet/pon loid
-/interface/ethernet/pon loid-password
-/interface/ethernet/pon omcc-version
-/interface/ethernet/pon ploam-password
-/interface/ethernet/pon registration-id
-/interface/ethernet/pon serial-number
-/interface/ethernet/pon sw-version
-/interface/ethernet/pon vendor-id
-/interface/wifi/access-list days
-/interface/wifi/access-list multi-passphrase-group
-/interface/wifi/datapath batman-adv
 /interface/wifi/interworking 3gpp-info-raw
-/interface/wifi/network datapath.batman-adv
-/interface/wifi/radio/settings default-country
-/interface/wifi/steering 2g-probe-delay
-/interface/wifi/steering transition-request-count
-/interface/wifi/steering transition-request-period
-/interface/wifi/steering transition-threshold
-/interface/wifi/steering transition-threshold-time
-/interface/wifi/steering transition-time
 `
 
 // Runs in CI against CHR. It checks the console answers the capture relies on; CHR itself has no PoE

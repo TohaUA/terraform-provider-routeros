@@ -135,7 +135,9 @@ an attribute while `reset_removed_attributes` was off, the first plan after you 
 Not covered by `reset_removed_attributes`: write-only attributes, and single attributes inside a nested
 block. A removal that the plan already shows stays as it is. Four Wi-Fi resources unset removed
 attributes in any case, see [Wi-Fi 7](guides/wifi7.md). So do `routeros_ipv6_firewall_mangle`,
-`routeros_ipv6_firewall_nat` and `routeros_tool_netwatch` for some attributes, which say so.
+`routeros_ipv6_firewall_nat`, `routeros_tool_netwatch`, `routeros_wifi_access_list`, `routeros_wifi_steering`,
+`routeros_interface_wifi_network`, `routeros_interface_wifi_radio_settings`, `routeros_interface_ethernet` and
+`routeros_interface_ethernet_pon` for some attributes, which say so.
 
 A catalog App that `routeros_app` adopted by `name` is not reset either. A destroy leaves it as it is, without a warning.
 

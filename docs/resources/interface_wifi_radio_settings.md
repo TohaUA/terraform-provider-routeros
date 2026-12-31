@@ -15,6 +15,7 @@ resource "routeros_interface_wifi_radio_settings" "settings" {
 
 ### Optional
 
+- `default_country` (String) Regulatory domain for radios whose master interface has no country set, for example `Netherlands`. Requires RouterOS 7.26 or later. Removing it from the configuration unsets it on the router, and the plan shows it. An imported value, or one that the router already had when you added it, can stay on the router: set `""` to unset it.
 - `external_antenna` (Boolean) RouterOS `external-antenna` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
 - `wifi_band` (String) RouterOS `wifi-band` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
 

@@ -32,7 +32,7 @@ resource "routeros_ip_traffic_flow_ipfix" "test" {
 - `last_forwarded` (String) Whether to include this field in the flow records: timestamp of the last packet forwarded in a flow.
 - `nat_dst_address` (String) Whether to include this field in the flow records: translated destination IP address by NAT.
 - `nat_dst_port` (String) Whether to include this field in the flow records: translated destination port number by NAT.
-- `nat_events` (String) Whether to include this field in the flow records: events related to Network Address Translation for the flow.
+- `nat_events` (String) Whether to include this field in the flow records: events related to Network Address Translation for the flow. Default: `false`. Removing it from the configuration sets it back to the default.
 - `nat_src_address` (String) Whether to include this field in the flow records: translated source IP address by NAT.
 - `nat_src_port` (String) Whether to include this field in the flow records: translated source port number by NAT.
 - `out_interface` (String) Whether to include this field in the flow records: interface through which packets of the flow are sent out.

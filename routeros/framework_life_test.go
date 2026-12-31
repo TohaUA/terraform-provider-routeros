@@ -290,7 +290,7 @@ var notInLifeTest = []string{
 // The router of the tests refuses every update of these, so only their plans are compared. RouterOS cannot change a
 // routeros_user_manager_user_profile, so a change replaces it.
 var noUpdateInLifeTest = []string{
-	"routeros_interface_ethernet", "routeros_interface_ethernet_pon", "routeros_ip_ssh_known_hosts",
+	"routeros_interface_ethernet", "routeros_ip_ssh_known_hosts",
 	"routeros_system_certificate_acme", "routeros_user_manager_user_profile",
 }
 

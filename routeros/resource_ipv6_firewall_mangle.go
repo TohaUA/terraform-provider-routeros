@@ -2,6 +2,8 @@ package routeros
 
 import (
 	"context"
+	"fmt"
+	"net/netip"
 	"regexp"
 
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
@@ -26,6 +28,10 @@ import (
 
 // ResourceIPv6FirewallMangle https://manual.mikrotik.com/docs/cli-reference/ipv6/firewall/mangle/
 func ResourceIPv6FirewallMangle() *schema.Resource {
+	// RouterOS accepts `set !src-prefix` and `unset` for them, and does nothing.
+	const npt = " Used by the actions `snpt` and `dnpt`, whose rule is invalid unless both `src_prefix` and `dst_prefix` are " +
+		"set. RouterOS cannot remove the prefix from a rule: if you remove it from the configuration, it stays on the router, " +
+		"and the plan does not show it."
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ipv6/firewall/mangle"),
 		MetaId:           PropId(Id),
@@ -153,6 +159,13 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 			Type:        schema.TypeString,
 			Optional:    true,
 			Description: "List of destination port numbers or port number ranges.",
+		},
+		"dst_prefix": {
+			Type:             schema.TypeString,
+			Optional:         true,
+			Description:      "The destination IPv6 prefix of the translation, for example `2001:db8:1::/48`." + npt,
+			ValidateFunc:     validateParsed(parseIPv6Prefix),
+			DiffSuppressFunc: sameIPv6Prefix,
 		},
 		KeyDynamic: PropDynamicRo,
 		"hop_limit": {
@@ -387,6 +400,13 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 			Optional:    true,
 			Description: "List of source ports and ranges of source ports. Applicable only if a protocol is TCP or UDP.",
 		},
+		"src_prefix": {
+			Type:             schema.TypeString,
+			Optional:         true,
+			Description:      "The source IPv6 prefix of the translation, for example `fd00:1::/48`." + npt,
+			ValidateFunc:     validateParsed(parseIPv6Prefix),
+			DiffSuppressFunc: sameIPv6Prefix,
+		},
 		"src_mac_address": {
 			Type:         schema.TypeString,
 			Optional:     true,
@@ -440,4 +460,26 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 
 		Schema: resSchema,
 	})
+}
+
+// parseIPv6Prefix reads a prefix as RouterOS does: an address without a length is a single host.
+func parseIPv6Prefix(value string) (netip.Prefix, error) {
+	prefix, err := netip.ParsePrefix(value)
+	if addr, addrErr := netip.ParseAddr(value); addrErr == nil && addr.Zone() == "" {
+		prefix, err = netip.PrefixFrom(addr, addr.BitLen()), nil
+	}
+	if err != nil || !prefix.Addr().Is6() {
+		return netip.Prefix{}, fmt.Errorf("expected an IPv6 prefix such as 2001:db8:1::/48, got %q", value)
+	}
+	return prefix.Masked(), nil
+}
+
+// sameIPv6Prefix also hides a prefix that no configuration sets: the provider did not read these properties before.
+func sameIPv6Prefix(k, old, new string, d *schema.ResourceData) bool {
+	if AlwaysPresentNotUserProvided(k, old, new, d) {
+		return true
+	}
+	oldPrefix, oldErr := parseIPv6Prefix(old)
+	newPrefix, newErr := parseIPv6Prefix(new)
+	return oldErr == nil && newErr == nil && oldPrefix == newPrefix
 }
