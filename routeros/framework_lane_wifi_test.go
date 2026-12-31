@@ -1128,7 +1128,7 @@ func TestLaneWifiIsCovered(t *testing.T) {
 		"routeros_interface_wireless":                  "it needs a radio, see TestWirelessInterfaceMovesOffline",
 		"routeros_interface_wireless_connect_list":     "it needs a wireless interface, see TestWirelessConnectListMovesOffline",
 		"routeros_capsman_manager_interface import":    "TestAccUpgradeWifiWirelessImportByID has it, because only the router knows the id",
-		"routeros_interface_wifi_radio_settings":       "the test router answers every set with \"Not supported\", see TestWifiRadioSettingsMoveOffline",
+		"routeros_interface_wifi_radio_settings":       "the test router answers every set that v2.24.0 can send with \"Not supported\", see TestWifiRadioSettingsMoveOffline",
 		"routeros_interface_wifi_sniffer":              "RouterOS has no such settings, so every create, update and import fails",
 		"routeros_interface_wifi_network_radio import": "TestAccUpgradeWifiImportByID has it, because only the router knows the id",
 	})

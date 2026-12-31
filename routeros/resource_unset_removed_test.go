@@ -621,11 +621,19 @@ func TestUnsetRemovedEveryAttribute(t *testing.T) {
 						base = unsetConfig{"chain": cty.StringVal("example"), "action": cty.StringVal("accept")}
 					case "/tool/netwatch":
 						base["host"] = cty.StringVal("192.0.2.1")
+					case "/interface/ethernet", "/interface/ethernet/pon":
+						base = maps.Clone(onuResources[typeName])
+						core.router.rows["*1"] = MikrotikItem{".id": "*1", "name": "ether1", "default-name": "ether1"}
+					case "/interface/wifi/access-list", "/interface/wifi/network":
+						base = unsetConfig{"comment": cty.StringVal("example")}
+					case "/interface/wifi/radio/settings":
+						base = unsetConfig{"wifi_band": cty.StringVal("5GHz")}
+						core.router.rows["*1"] = MikrotikItem{}
 					}
 					config := maps.Clone(base)
 					var wires []string
 					for _, name := range unsetOnRemoval[path] {
-						wire := SnakeToKebab(name)
+						wire := wireName(core.resource.Schema, name)
 						wires = append(wires, wire)
 						switch f := core.resource.Schema[name]; f.Type {
 						case schema.TypeString:
@@ -638,6 +646,9 @@ func TestUnsetRemovedEveryAttribute(t *testing.T) {
 							config[name] = cty.ListVal([]cty.Value{cty.StringVal("2412"), cty.StringVal("2437")})
 						case schema.TypeSet:
 							config[name] = cty.SetVal([]cty.Value{cty.NumberIntVal(1), cty.NumberIntVal(2)})
+							if name == "days" {
+								config[name] = cty.SetVal([]cty.Value{cty.StringVal("mon"), cty.StringVal("sun")})
+							}
 						case schema.TypeMap:
 							config[name] = stringMap(map[string]string{"config": "profile", "some_key": "value"})
 							wires = append(wires, wire+".some-key")
@@ -654,7 +665,14 @@ func TestUnsetRemovedEveryAttribute(t *testing.T) {
 					core.wantNoChange(without)
 
 					// During an apply the SDK brings back a value whose removal the suppression hides.
-					without["comment"] = cty.StringVal("changed")
+					switch path {
+					case "/interface/wifi/radio/settings":
+						without["wifi_band"] = cty.StringVal("2.4GHz")
+					case "/interface/ethernet/pon":
+						without["disabled"] = cty.True
+					default:
+						without["comment"] = cty.StringVal("changed")
+					}
 					core.apply(without)
 					args, unset := core.router.lastSet(t)
 					if len(unset) != 0 {
@@ -1065,9 +1083,9 @@ func TestUnsetRemovedExplicitEmptyValues(t *testing.T) {
 
 // A resource that is not in the table gets the record, for a later opt-in, and otherwise the answers of the SDK, byte for byte.
 func TestUnsetRemovedOtherResources(t *testing.T) {
-	forEachUnsetTransport(t, "routeros_wifi_steering", func(t *testing.T, core *unsetCore) {
-		core.apply(unsetConfig{"name": cty.StringVal("example"), "rrm": cty.True, "wnm": cty.True})
-		if got, want := string(core.private), `{"routeros_configured":["rrm","wnm"]}`; got != want {
+	forEachUnsetTransport(t, "routeros_wifi_interworking", func(t *testing.T, core *unsetCore) {
+		core.apply(unsetConfig{"name": cty.StringVal("example"), "esr": cty.True, "internet": cty.True})
+		if got, want := string(core.private), `{"routeros_configured":["esr","internet"]}`; got != want {
 			t.Errorf("private data = %s, want %s", got, want)
 		}
 
@@ -1080,7 +1098,7 @@ func TestUnsetRemovedOtherResources(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if keys := recordedKeys(got.PlannedPrivate); !slices.Equal(keys, []string{"rrm", "wnm"}) {
+		if keys := recordedKeys(got.PlannedPrivate); !slices.Equal(keys, []string{"esr", "internet"}) {
 			t.Errorf("the plan recorded %v", keys)
 		}
 		got.PlannedPrivate = want.PlannedPrivate
@@ -1134,12 +1152,22 @@ func TestUnsetOnRemovalCoversSchema(t *testing.T) {
 	}
 	// The plan hides the removal of these. All other attributes of the menu show it without unsetOnRemoval.
 	hidden := map[string][]string{
-		"/ipv6/firewall/mangle": {"disabled"},
+		"/ipv6/firewall/mangle": {"disabled", "dst_prefix", "src_prefix"}, // RouterOS ignores the unset of a prefix
 		"/ipv6/firewall/nat":    {"address_list_timeout", "disabled", "randomise_ports"},
 		"/tool/netwatch": {"accept_icmp_time_exceeded", "disabled", "dns_server", "http_code_max", "http_code_min", "interval",
 			"packet_count", "packet_interval", "packet_size", "port", "record_type", "start_delay", "startup_delay", "thr_avg",
 			"thr_http_time", "thr_jitter", "thr_loss_count", "thr_loss_percent", "thr_max", "thr_stdev", "thr_tcp_conn_time",
 			"timeout", "type"},
+		"/interface/wifi/access-list": {"disabled", "vlan_id"},
+		"/interface/wifi/steering":    {"disabled"},
+	}
+	// The plan has always hidden the removal of nearly every attribute of these. Only the new ones need a decision.
+	onlyNew := map[string][]string{
+		// The version argument unsets a password.
+		"/interface/ethernet":            {"loid_password", "loid_password_wo_version", "ploam_password", "ploam_password_wo_version"},
+		"/interface/ethernet/pon":        {"disabled", "loid_password", "loid_password_wo_version", "ploam_password", "ploam_password_wo_version"},
+		"/interface/wifi/network":        nil,
+		"/interface/wifi/radio/settings": nil,
 	}
 	menus := 0
 	for typeName, r := range Provider().ResourcesMap {
@@ -1169,6 +1197,10 @@ func TestUnsetOnRemovalCoversSchema(t *testing.T) {
 				suppress := r.Schema[name].DiffSuppressFunc
 				return suppress == nil || !suppress(name, "7m", "", nobodySetIt)
 			})
+		}
+		if names, ok := onlyNew[path]; ok {
+			want = names
+			rest = slices.DeleteFunc(rest, func(name string) bool { return newSinceRelease[typeName+"."+name] == "" })
 		}
 		if !slices.Equal(rest, want) {
 			t.Errorf("%s: %v are not in unsetOnRemoval, want %v", typeName, rest, want)

@@ -559,10 +559,7 @@ func TestSwitchRuleIgnoresConfiguredPorts(t *testing.T) {
 // reset_removed_attributes. TestLivesAreTheSame cannot show it for these resources: its router has no such port, so it refuses
 // every update.
 func TestEthernetRemovalsAreTheSame(t *testing.T) {
-	for name, updates := range map[string]bool{
-		"routeros_interface_ethernet":     true,
-		"routeros_interface_ethernet_pon": false, // both arguments keep the value of the router
-	} {
+	for _, name := range []string{"routeros_interface_ethernet", "routeros_interface_ethernet_pon"} {
 		if !isCompared(name) {
 			continue
 		}
@@ -644,8 +641,8 @@ func TestEthernetRemovalsAreTheSame(t *testing.T) {
 					strings.Join(c.Out, "\n"), strings.Join(framework, "\n"))
 			}
 		}
-		if updated[false] != updates || updated[true] != updates {
-			t.Errorf("%s: a removal sent an update: %v", name, updated)
+		if !updated[false] || !updated[true] {
+			t.Errorf("%s: no removal sent an update: %v", name, updated)
 		}
 	}
 }
