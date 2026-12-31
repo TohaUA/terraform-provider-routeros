@@ -28,6 +28,8 @@ const (
 //
 //	"routeros_ip_pool example": {kind: isNew, reason: "RouterOS 7.27 has it"},
 var sinceRecord = map[string]changeSinceRecord{
+	"routeros_interface_vxlan_vteps port": {kind: isChanged, reason: "deprecated, because RouterOS does not have it",
+		was: func(s *schema.Schema) { s.Deprecated = "" }},
 	"routeros_system_user_sshkeys comment": {kind: isChanged, reason: "RouterOS cannot change a key",
 		was: func(s *schema.Schema) { s.ForceNew = false }},
 	"routeros_system_user_sshkeys user": {kind: isChanged, reason: "RouterOS cannot change a key",

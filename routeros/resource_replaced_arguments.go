@@ -19,6 +19,7 @@ import (
 // refusedArguments lists them for each menu.
 var refusedArguments = map[string][]string{
 	"/caps-man/channel":                {"width"},
+	"/interface/vxlan/vteps":           {"port"},
 	"/interface/wifi/interworking":     {"asra"},
 	"/ip/dhcp-client":                  {"use_reconfigure"},
 	"/ip/firewall/filter":              {"routing_table"},
@@ -69,7 +70,6 @@ func updateWithoutRemoved(s map[string]*schema.Schema) schema.UpdateContextFunc 
 	}
 }
 
-// notInOutputBlock is AlwaysPresentNotUserProvided for an attribute of the output block, which that one does not look into.
 // updateWithoutUnset sends the named attributes only if the configuration sets them. The state has what the router reports for
 // them, and to write that back is refused or does harm.
 func updateWithoutUnset(s map[string]*schema.Schema, names ...string) schema.UpdateContextFunc {
@@ -79,6 +79,7 @@ func updateWithoutUnset(s map[string]*schema.Schema, names ...string) schema.Upd
 	}
 }
 
+// notInOutputBlock is AlwaysPresentNotUserProvided for an attribute of the output block, which that one does not look into.
 func notInOutputBlock(k, _, _ string, d *schema.ResourceData) bool {
 	block := rawConfigAttr(d.GetRawConfig(), "output")
 	if block.IsNull() || !block.IsKnown() || block.LengthInt() == 0 {
