@@ -393,6 +393,7 @@ func (p *planner) mergeMaps(s *Schema, key string, prior, config cty.Value, remo
 			elements[name] = old
 		}
 	}
+	maps.DeleteFunc(elements, func(_ string, element cty.Value) bool { return element.IsNull() }) // null is absent
 	if len(elements) == 0 {
 		return cty.MapValEmpty(config.Type().ElementType())
 	}

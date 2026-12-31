@@ -116,6 +116,13 @@ func samples(s *schema.Schema, t cty.Type) (a, b, zero cty.Value) {
 	return cty.ObjectVal(first), cty.ObjectVal(second), cty.ObjectVal(empty)
 }
 
+func pickExtra(a, b, _, _ cty.Value) cty.Value {
+	if a.Type().IsMapType() {
+		return cty.MapVal(map[string]cty.Value{"k": a.AsValueMap()["k"], "r": b.AsValueMap()["k"]})
+	}
+	return a
+}
+
 type planCase struct {
 	name          string
 	prior, config func(a, b, zero, null cty.Value) cty.Value // a nil prior is a create
@@ -159,6 +166,7 @@ var planCases = []planCase{
 	{"null element removed", pickNullElement, pickNull},
 	{"null element added", pickA, pickExtraNull},
 	{"null element dropped", pickExtraNull, pickA},
+	{"null element beside one of the router", pickExtra, pickExtraNull},
 }
 
 // planDifferences are the cases that differ between the libraries for a known reason. The key is the case, or the path of an
