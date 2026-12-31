@@ -200,6 +200,7 @@ The requests to the router and the entries that come back are the same as before
 | `routeros_container` | The documentation of `tmpfs` was wrong. The form is `directory:size:mode`, for example `/tmp:67108864:01777`. With the old `size@directory`, the container has no temporary file system at the wanted directory. A short form such as `/tmp:64M:01777` works too. Always write the mode, with a leading zero. |
 | `routeros_ip_firewall_connection_tracking`, `routeros_ip_cloud` | `loose_tcp_tracking` and `update_time` with `yes` or `no` no longer show a change in every plan. |
 | `routeros_ip_cloud` | `ddns_enabled` can be left out. In v2.24.0 every update without it failed, because RouterOS refuses an empty value. If you remove it, the router keeps its value. To turn DDNS off, set `auto`. |
+| `routeros_ip_ipsec_peer` | An `address` without a prefix length, or in another form of the same IPv6 address, no longer shows a change in every plan. |
 | `routeros_app` | A new `yaml` for an enabled App now works. RouterOS disables the App for the change, and the provider enables it again. v2.24.0 left it disabled and ended with a timeout. |
 | `routeros_app` | An update sends only the settings that you configured. In v2.24.0, RouterOS refused the updates of a catalog App. |
 | `routeros_app` | With `cleanup_on_destroy = true`, **a destroy now really deletes the App and its data**. In v2.24.0 it failed after 5 minutes if the App had run, and the App stayed on the router. |

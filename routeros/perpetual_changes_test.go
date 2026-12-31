@@ -24,6 +24,13 @@ func TestOtherFormIsNoChange(t *testing.T) {
 		{"routeros_ip_cloud", "update_time", "no", "true", false},
 		{"routeros_ip_cloud", "ddns_enabled", "true", "yes", true},
 		{"routeros_ip_cloud", "ddns_enabled", "yes", "auto", false},
+		{"routeros_ip_ipsec_peer", "address", "192.0.2.1", "192.0.2.1/32", true},
+		{"routeros_ip_ipsec_peer", "address", "2001:db8::1", "2001:db8::1/128", true},
+		{"routeros_ip_ipsec_peer", "address", "2001:DB8:0::2/128", "2001:db8::2/128", true},
+		{"routeros_ip_ipsec_peer", "address", "192.0.2.1", "192.0.2.2/32", false},
+		{"routeros_ip_ipsec_peer", "address", "192.0.2.0/24", "192.0.2.0/25", false},
+		{"routeros_ip_ipsec_peer", "address", "vpn.example.com", "192.0.2.1/32", false},
+		{"routeros_ip_ipsec_peer", "address", "vpn.example.com", "vpn.example.org", false},
 	} {
 		for _, transport := range testNames {
 			l := newLife(t, tc.resource, transport)
@@ -157,5 +164,11 @@ func TestAccOtherFormIsNoChange(t *testing.T) {
 			accStep{`update_time = "yes"`, MikrotikItem{"update-time": "true"}, ""},
 			accStep{"update_time = \"yes\"\nddns_update_interval = \"10m\"", MikrotikItem{"ddns-update-interval": "10m"}, ""},
 			accStep{"", MikrotikItem{"ddns-enabled": "auto", "update-time": "true"}, ""})
+	})
+	t.Run("ipsec_peer", func(t *testing.T) {
+		testAccSteps(t, providerConfig, "routeros_ip_ipsec_peer", "/ip/ipsec/peer", "name=other-form",
+			accStep{"name = \"other-form\"\naddress = \"192.0.2.1\"", MikrotikItem{"address": "192.0.2.1/32"}, ""},
+			accStep{"name = \"other-form\"\naddress = \"2001:DB8:0::2\"", MikrotikItem{"address": "2001:db8::2/128"}, ""},
+			accStep{"name = \"other-form\"\naddress = \"192.0.2.0/24\"", MikrotikItem{"address": "192.0.2.0/24"}, ""})
 	})
 }
