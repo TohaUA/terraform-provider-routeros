@@ -92,9 +92,10 @@ func ResourceDhcpServerLease() *schema.Resource {
 			Description: "Whether to block access for this DHCP client (true|false).",
 		},
 		"blocked": {
-			Type:        schema.TypeBool,
-			Computed:    true,
-			Description: "Whether the lease is blocked.",
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{"block_access"},
+			Description:  "Whether the lease is blocked.",
 		},
 		// bridge_port ?
 		"client_id": {
@@ -168,9 +169,10 @@ func ResourceDhcpServerLease() *schema.Resource {
 			Description: "Server name which serves this client.",
 		},
 		"status": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "Lease status.",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"address", "client_id", KeyDisabled, "mac_address", "server"},
+			Description:  "Lease status.",
 		},
 		"src_mac_address": {
 			Type:        schema.TypeString,

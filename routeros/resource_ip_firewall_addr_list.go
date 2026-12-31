@@ -57,7 +57,7 @@ func ResourceIPFirewallAddrList() *schema.Resource {
 			Description: "Rule creation time",
 		},
 		KeyDisabled: PropDisabledRw,
-		KeyDynamic:  PropDynamicRo,
+		KeyDynamic:  computedWhen(PropDynamicRo, "timeout"),
 		"list": {
 			Type:        schema.TypeString,
 			Required:    true,

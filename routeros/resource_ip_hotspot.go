@@ -55,7 +55,7 @@ func ResourceIpHotspot() *schema.Resource {
 			Required:    true,
 			Description: "Interface to run HotSpot on.",
 		},
-		KeyInvalid: PropInvalidRo,
+		KeyInvalid: computedWhen(PropInvalidRo, KeyInterface, KeyDisabled),
 		"keepalive_timeout": {
 			Type:     schema.TypeString,
 			Optional: true,

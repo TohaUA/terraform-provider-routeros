@@ -130,7 +130,7 @@ func ResourceDhcpServer() *schema.Resource {
 			Description: "Specify where to place dynamic simple queue entries for static DHCP leases with rate-limit parameter set.",
 		},
 		KeyInterface: PropInterfaceRw,
-		KeyInvalid:   PropInvalidRo,
+		KeyInvalid:   computedWhen(PropInvalidRo, KeyInterface, KeyDisabled),
 		"lease_script": {
 			Type:        schema.TypeString,
 			Optional:    true,

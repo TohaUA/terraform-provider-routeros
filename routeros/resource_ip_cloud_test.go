@@ -34,6 +34,10 @@ func TestAccIpCloudTest_basic(t *testing.T) {
 					},
 					{
 						Config: testAccIpCloudConfig(2),
+						Check:  testResourcePrimaryInstanceId(testIpCloudAddress),
+					},
+					{ // the refresh stores the form of the router
+						Config: testAccIpCloudConfig(2),
 						Check: resource.ComposeTestCheckFunc(
 							testResourcePrimaryInstanceId(testIpCloudAddress),
 							resource.TestCheckResourceAttr(testIpCloudAddress, "ddns_update_interval", "10m"),

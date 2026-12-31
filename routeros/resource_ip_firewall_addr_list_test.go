@@ -24,8 +24,11 @@ func TestAccIPFirewallAddrListTest_basic(t *testing.T) {
 						Check: resource.ComposeTestCheckFunc(
 							testResourcePrimaryInstanceId(testIPFirewallrAddrList),
 							resource.TestCheckResourceAttr(testIPFirewallrAddrList, "list", "test-addr-list"),
-							resource.TestCheckResourceAttr(testIPFirewallrAddrList, "address", "192.168.0.0/23"),
 						),
+					},
+					{ // the refresh stores the form of the router
+						Config: testAccIPFirewallAddrListConfig(),
+						Check:  resource.TestCheckResourceAttr(testIPFirewallrAddrList, "address", "192.168.0.0/23"),
 					},
 				},
 			})

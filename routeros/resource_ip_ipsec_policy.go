@@ -32,6 +32,8 @@ import (
 
 // https://manual.mikrotik.com/docs/cli-reference/ip/ipsec/policy/
 func ResourceIpIpsecPolicy() *schema.Resource {
+	// The router decides with these whether a policy is active or invalid.
+	selection := []string{KeyDisabled, "dst_address", "peer", "src_address", "template", "tunnel"}
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/ip/ipsec/policy"),
 		MetaId:           PropId(Id),
@@ -48,8 +50,9 @@ func ResourceIpIpsecPolicy() *schema.Resource {
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"active": {
-			Type:     schema.TypeBool,
-			Computed: true,
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: selection,
 		},
 		KeyComment:  PropCommentRw,
 		KeyDisabled: PropDisabledRw,
@@ -73,7 +76,7 @@ func ResourceIpIpsecPolicy() *schema.Resource {
 			Description:      "Name of the policy group to which this **template** is assigned.",
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
-		KeyInvalid: PropInvalidRo,
+		KeyInvalid: computedWhen(PropInvalidRo, selection...),
 		"ipsec_protocols": {
 			Type:     schema.TypeString,
 			Optional: true,

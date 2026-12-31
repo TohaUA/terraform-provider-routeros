@@ -40,9 +40,10 @@ func ResourceDhcpServerOption() *schema.Resource {
 			Description: "The name of the DHCP option",
 		},
 		"raw_value": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "The computed value of the option as an hex value",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"value"},
+			Description:  "The computed value of the option as an hex value",
 		},
 		"value": {
 			Type:        schema.TypeString,

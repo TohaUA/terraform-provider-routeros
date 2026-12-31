@@ -189,6 +189,9 @@ var planDifferences = map[string]string{
 	"routeros_capsman_interface.datapath zeroed":      "empty inline map",
 	"routeros_capsman_interface.rates zeroed":         "empty inline map",
 	"routeros_capsman_interface.security zeroed":      "empty inline map",
+
+	// The router computes raw_value from value, which is removed too. The SDK plans to keep the old one.
+	"routeros_ip_dhcp_client_option.raw_value removed": "the router changes it with value",
 }
 
 // The plans of both libraries for every attribute of every resource: the same action, and for a configured value the same

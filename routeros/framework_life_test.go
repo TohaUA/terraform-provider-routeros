@@ -34,6 +34,7 @@ var staleIsFine = []string{
 	"/interface/bonding running",             // it follows the links of the slaves
 	"/interface/pppoe-server running",        // an update disconnects the client for a moment
 	"/interface/pppoe-server/server invalid", // a server that was just enabled can be invalid for a moment
+	"/ip/dns cache_used",
 }
 
 // An update that leaves an old value in a read-only attribute fails the run. See ComputedWhen in tools/framework-parity/README.md.

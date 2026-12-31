@@ -40,14 +40,16 @@ func ResourceIPConnectionTracking() *schema.Resource {
 		MetaSkipFields:   PropSkipFields("total_entries", "total_ip4_entries", "total_ip6_entries"),
 
 		"active_ipv4": {
-			Type:        schema.TypeBool,
-			Computed:    true,
-			Description: "Whether connection tracking works for IPv4 at the moment.",
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{"enabled"},
+			Description:  "Whether connection tracking works for IPv4 at the moment.",
 		},
 		"active_ipv6": {
-			Type:        schema.TypeBool,
-			Computed:    true,
-			Description: "Whether connection tracking works for IPv6 at the moment.",
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{"enabled"},
+			Description:  "Whether connection tracking works for IPv6 at the moment.",
 		},
 		"enabled": {
 			Type:     schema.TypeString,
