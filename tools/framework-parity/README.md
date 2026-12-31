@@ -114,6 +114,8 @@ SDK=record SDK_COMMIT=$(git rev-parse HEAD) go test ./routeros -timeout 40m \
 - After a change of a few resources, add for example `SDK_ONLY='^routeros_(app|container)'`. The rest of the record stays. Keep
   the whole `-run`: a resource gets a new entry for all the checks together.
 - The record is saved only if the tests pass. The same code gives the same bytes.
+- `routeros/testdata/sdkv2_record_served.json.gz` has the answers of SDKv2 for each data source and for the provider block. The
+  same command makes it. For it alone use `-run 'TestDataSourcesAreTheSame|TestProviderBlocksAreTheSame'`.
 - `SDK=live` compares with SDKv2 itself, without the record. `FAILED=each` needs it.
 
 Once terraform-plugin-sdk is gone, the record cannot be made anew.

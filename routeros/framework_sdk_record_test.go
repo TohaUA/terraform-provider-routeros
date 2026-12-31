@@ -141,6 +141,9 @@ func asRecorded[T any](t *testing.T, value T) (recorded T) {
 
 // saveSDKRecord replaces the resources that this run has recorded.
 func saveSDKRecord() error {
+	if len(sdkRecorded) == 0 && servedIsRecorded {
+		return nil
+	}
 	if len(sdkRecorded) == 0 || os.Getenv("SDK_COMMIT") == "" {
 		return errors.New("nothing is recorded, or SDK_COMMIT is empty")
 	}
@@ -154,18 +157,24 @@ func saveSDKRecord() error {
 	resources := NewProvider().ResourcesMap
 	maps.DeleteFunc(record, func(name string, _ *recordedResource) bool { return resources[name] == nil })
 	maps.Copy(record, sdkRecorded)
-	var packed bytes.Buffer
-	writer, err := gzip.NewWriterLevel(&packed, gzip.BestCompression)
+	packed, err := packRecord(record)
 	if err != nil {
 		return err
 	}
+	return os.WriteFile(sdkRecordFile, packed, 0o600)
+}
+
+func packRecord(record any) ([]byte, error) {
+	var packed bytes.Buffer
+	writer, err := gzip.NewWriterLevel(&packed, gzip.BestCompression)
+	if err != nil {
+		return nil, err
+	}
 	if err := json.NewEncoder(writer).Encode(record); err != nil {
-		return err
+		return nil, err
 	}
-	if err := writer.Close(); err != nil {
-		return err
-	}
-	return os.WriteFile(sdkRecordFile, packed.Bytes(), 0o600)
+	err = writer.Close()
+	return packed.Bytes(), err
 }
 
 // comparedResources are the resources of a comparison.

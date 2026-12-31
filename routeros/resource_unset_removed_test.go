@@ -31,6 +31,8 @@ type unsetRouter struct {
 	sets   []MikrotikItem
 	reject bool // the next changes fail
 	lost   bool // the next changes are made, but the answer is an error
+	// printsAlways answers a command such as monitor with the rows.
+	printsAlways bool
 	// hook runs before every command and can change the rows. If it returns true, it has executed the command, with an
 	// error if trap is not empty. The trap connectionLost ends the connection without a reply, and so does serverError, which
 	// is a status 502 with REST.
@@ -73,13 +75,16 @@ func (r *unsetRouter) execute(command string, args, query map[string]string) (ro
 		}
 	}
 
+	if r.printsAlways {
+		command = "print"
+	}
 	switch command {
 	case "remove":
 		delete(r.rows, args[".id"])
 		return nil, ""
 	case "print":
-		for _, row := range r.rows {
-			printed := maps.Clone(r.always)
+		for _, id := range slices.Sorted(maps.Keys(r.rows)) {
+			row, printed := r.rows[id], maps.Clone(r.always)
 			if printed == nil {
 				printed = MikrotikItem{}
 			}
