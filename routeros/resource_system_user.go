@@ -1,6 +1,11 @@
 package routeros
 
 import (
+	"context"
+	"fmt"
+	"maps"
+
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
@@ -17,6 +22,17 @@ import (
     "name": "admin"
   }
 */
+
+// passwordClient adds an empty password to the creation of a user without one, which RouterOS refuses otherwise.
+type passwordClient struct{ unsetClient }
+
+func (c passwordClient) SendRequest(method crudMethod, url *URL, item MikrotikItem, result interface{}) error {
+	if _, ok := item["password"]; method == crudCreate && !ok {
+		item = maps.Clone(item)
+		item["password"] = ""
+	}
+	return c.Client.SendRequest(method, url, item, result)
+}
 
 // https://manual.mikrotik.com/docs/cli-reference/user/
 func ResourceUser() *schema.Resource {
@@ -71,7 +87,18 @@ func ResourceUser() *schema.Resource {
 	}
 
 	return &schema.Resource{
-		CreateContext: DefaultCreate(resSchema),
+		CreateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+			diags := ResourceCreate(ctx, resSchema, d, passwordClient{unsetClient{Client: m.(Client)}})
+			if !diags.HasError() && !isConfigured(d, "password") {
+				diags = append(diags, diag.Diagnostic{
+					Severity: diag.Warning,
+					Summary:  "The user has no password",
+					Detail: fmt.Sprintf("The user %q can log in without a password. Set password and password_wo_version, or password = \"\" "+
+						"if this is what you want.", d.Get(KeyName)),
+				})
+			}
+			return diags
+		},
 		ReadContext:   DefaultRead(resSchema),
 		UpdateContext: DefaultUpdate(resSchema),
 		DeleteContext: DefaultDelete(resSchema),
