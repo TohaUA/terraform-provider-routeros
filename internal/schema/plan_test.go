@@ -52,7 +52,7 @@ func TestPlanOfOneAttribute(t *testing.T) {
 		"empty text, computed":                  {computed, text("a"), text(""), text("a"), "unchanged"},
 		"empty in the state":                    {optional, text(""), null, text(""), "unchanged"},
 		"empty in the configuration":            {optional, null, text(""), null, "unchanged"},
-		"suppressed, nothing in the state":      {suppressed, null, text("b"), null, "unchanged"},
+		"suppressed, nothing in the state":      {suppressed, null, text("b"), unknown, "unchanged"},
 		"default, nothing in the state":         {byDefault, null, null, text("d"), "changed"},
 		"empty default, nothing in the state":   {&Schema{Type: TypeString, Optional: true, Default: ""}, null, null, null, "unchanged"},
 		"unknown":                               {optional, text("a"), unknown, unknown, "changed"},
