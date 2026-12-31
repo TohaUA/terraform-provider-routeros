@@ -54,25 +54,13 @@ func (p *Provider) Validate(ctx context.Context, config cty.Value) diag.Diagnost
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	for name, s := range p.Schema {
-		value := config.GetAttr(name)
-		if s.Type != TypeInt || value.IsNull() || !value.IsKnown() {
-			continue
-		}
-		if number := value.AsBigFloat(); !isInt64(number) {
-			got, _ := number.Float64()
-			return diag.Diagnostics{{
-				Severity: diag.Error, Summary: fmt.Sprintf("Attribute must be a whole number, got %v", got),
-				AttributePath: cty.GetAttrPath(name),
-			}}
-		}
-	}
 	return p.block().Validate(ctx, config)
 }
 
-func isInt64(number *big.Float) bool {
-	_, accuracy := number.Int64()
-	return accuracy == big.Exact
+// isInt says that Get can return the number: an int has 32 bits on some of the platforms.
+func isInt(number *big.Float) bool {
+	value, accuracy := number.Int64()
+	return accuracy == big.Exact && int64(int(value)) == value
 }
 
 // Configure makes the client that Meta returns.
