@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
@@ -154,6 +155,45 @@ func TestWifi726PropertiesAfterADowngrade(t *testing.T) {
 		})
 	}
 }
+
+// The same with -refresh=false: the state still has the value.
+func TestWifi726PropertiesAfterADowngradeWithoutRefresh(t *testing.T) {
+	for _, tc := range wifi726 {
+		t.Run(tc.typeName, func(t *testing.T) {
+			forEachUnsetTransport(t, tc.typeName, func(t *testing.T, core *unsetCore) {
+				if tc.attribute == "default_country" {
+					core.router.rows["*1"] = MikrotikItem{}
+				}
+				with := maps.Clone(tc.base)
+				with[tc.attribute] = cty.StringVal(tc.value)
+				core.apply(with)
+				core.server.provider.SetMeta(oldRouter{core.server.provider.Meta().(Client)})
+
+				planned, private := core.plan(tc.base)
+				resp, err := core.server.ApplyResourceChange(context.Background(), &tfprotov6.ApplyResourceChangeRequest{
+					TypeName: tc.typeName, PriorState: core.pack(core.state), PlannedState: core.pack(planned), PlannedPrivate: private,
+					Config: core.pack(core.object(tc.base)),
+				})
+				if err == nil {
+					err = unsetErrors(resp.Diagnostics)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, args := range core.router.sets {
+					if _, ok := args["!"+tc.wire]; ok {
+						t.Errorf("the update sent %v", args)
+					}
+				}
+			})
+		})
+	}
+}
+
+// oldRouter says that it runs RouterOS 7.25.3.
+type oldRouter struct{ Client }
+
+func (oldRouter) GetRouterOSVersion() string { return "7.25.3" }
 
 // v2.24.0 did not read these, so its state has none of them, whatever the router has.
 func TestWifiPropertiesUnknownToTheConfiguration(t *testing.T) {

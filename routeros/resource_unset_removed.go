@@ -687,7 +687,13 @@ func recordApply(r *schema.Resource, names, resets []string, prior, planned, con
 func unsetRemoved(r *schema.Resource) *schema.Resource {
 	update := r.UpdateContext
 	r.UpdateContext = func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
-		if wires := droppedWires(r.Schema, d); len(wires) != 0 {
+		wires := droppedWires(r.Schema, d)
+		if before726(m) {
+			for _, name := range unsetNeeds726[r.Schema[MetaResourcePath].Default.(string)] {
+				wires = slices.DeleteFunc(wires, func(wire string) bool { return wire == wireName(r.Schema, name) })
+			}
+		}
+		if len(wires) != 0 {
 			m = unsetClient{Client: m.(Client), wires: wires}
 		}
 		return update(ctx, d, m)

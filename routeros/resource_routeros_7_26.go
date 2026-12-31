@@ -312,6 +312,17 @@ func require726CustomizeDiff(attributes ...string) schema.CustomizeDiffFunc {
 	}
 }
 
+// before726 says that the router is known to be older than 7.26.
+func before726(m interface{}) bool {
+	vc, ok := m.(versionedClient)
+	if !ok {
+		return false
+	}
+	version, err := parseRouterOSVersion(vc.GetRouterOSVersion())
+	minimum, _ := parseRouterOSVersion(tlsVersions726Minimum)
+	return err == nil && version < minimum
+}
+
 // without726Inputs returns the schema to serialize a request with: on a router
 // older than 7.26 the named attributes become read-only copies, so a value
 // left in state by a newer router is never sent. The shared schema s is not
