@@ -302,6 +302,49 @@ func TestSchemaIsTheReleasedOne(t *testing.T) {
 	}
 }
 
+// Terraform refuses an output with a whole object that has a sensitive attribute, unless the output is sensitive. So the first such
+// attribute of a resource or data source breaks configurations that never use it.
+var firstSensitiveIsFine = map[string]string{
+	"resource routeros_interface_ethernet_pon": "it has no other place for the passwords of a PON, and it only works with a PON module",
+}
+
+func TestNoFirstSensitiveAttribute(t *testing.T) {
+	testClearProviderEnv(t)
+	served, released, used := announcedSchema(t), releasedSchema(t), map[string]bool{}
+	for kind, blocks := range map[string][2]map[string]snapshotBlock{
+		"resource":    {served.Resources, released.Resources},
+		"data source": {served.DataSources, released.DataSources},
+	} {
+		for name, before := range blocks[1] {
+			added := sensitivePaths(blocks[0][name], "")
+			if len(added) == 0 || len(sensitivePaths(before, "")) != 0 {
+				continue
+			}
+			key := kind + " " + name
+			if used[key] = true; firstSensitiveIsFine[key] == "" {
+				t.Errorf("the %s had no sensitive attribute in v2.24.0, and now has %v: an output with the whole object fails", key, added)
+			}
+		}
+	}
+	for key := range firstSensitiveIsFine {
+		if !used[key] {
+			t.Errorf("%s is in firstSensitiveIsFine without need", key)
+		}
+	}
+}
+
+func sensitivePaths(b snapshotBlock, prefix string) (paths []string) {
+	for _, name := range slices.Sorted(maps.Keys(b.Attributes)) {
+		if b.Attributes[name].Sensitive {
+			paths = append(paths, prefix+name)
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(b.Blocks)) {
+		paths = append(paths, sensitivePaths(b.Blocks[name], prefix+name+".")...)
+	}
+	return paths
+}
+
 func TestLaneNames(t *testing.T) {
 	p, seen := NewProvider(), map[string]string{}
 	for lane, served := range frameworkLanes {
