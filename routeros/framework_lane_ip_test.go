@@ -1085,6 +1085,7 @@ resource "routeros_ip_ipsec_key" "test" {
 `,
 		importOf: "routeros_ip_ipsec_key.test", importID: "name=key-upgrade",
 	},
+		change: [2]string{`"key-upgrade"`, `"key-changed"`},
 	{
 		name: "routeros_ip_ipsec_mode_config",
 		config: `
@@ -1242,7 +1243,6 @@ func TestLaneIPIsCovered(t *testing.T) {
 		"routeros_ip_cloud_back_to_home_file_settings_remove_certificate": "a virtual router has no certificate to remove, and refuses the command",
 		"routeros_ip_cloud_back_to_home_user":                             "a virtual router does not have the menu: \"no such command prefix\"",
 		"routeros_ip_dns import":                                          "the resource has no import",
-		"routeros_ip_ipsec_key change":                                    "v2.24.0 and the new code send key_size with a new name, which RouterOS refuses; a new size replaces the key",
 		"routeros_ip_ssh_known_hosts change":                              "RouterOS cannot change an entry, so every change replaces it",
 	})
 }
