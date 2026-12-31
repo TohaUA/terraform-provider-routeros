@@ -43,8 +43,8 @@ type Plan struct {
 	Unchanged bool
 }
 
-// Plan returns the planned state for a configuration. Terraform accepts only some values: the configured one, the prior one
-// if both are not null, and any value for a Computed attribute that the configuration does not set.
+// Plan returns the planned state for a configuration. It keeps a prior value that means the same as the configured one, which
+// Terraform does not always accept: see IsStrict.
 //
 // config has the prior value of an attribute in ignore_changes.
 func (r *Resource) Plan(ctx context.Context, prior, config cty.Value, meta any) (Plan, error) {
@@ -84,6 +84,17 @@ func (r *Resource) Plan(ctx context.Context, prior, config cty.Value, meta any) 
 		return Plan{Planned: cty.ObjectVal(planned)}, nil
 	}
 	result := Plan{Planned: r.PlanUnknown(cty.ObjectVal(planned), config, diff.changes)}
+	if !config.IsWhollyKnown() {
+		// DiffSuppressFunc can keep a removed value because another argument replaces it. An unknown one may turn out to be null.
+		without := planner{d: r.NewData(Values{State: prior, Config: cty.UnknownAsNull(config)})}
+		for name, s := range r.Schema {
+			before, configured := attribute(prior, name), config.GetAttr(name)
+			if configured.IsNull() && s.DiffSuppressFunc != nil && !s.WriteOnly &&
+				!p.plan(s, name, before, configured, false).RawEquals(without.plan(s, name, before, configured, false)) {
+				result.Planned = withAttr(result.Planned, name, cty.UnknownVal(s.AttributeType()))
+			}
+		}
+	}
 	for _, name := range slices.Sorted(maps.Keys(r.Schema)) {
 		s := r.Schema[name]
 		if diff.changes(name) && (s.ForceNew || diff.replace[name] || blockForcesNew(s, attribute(prior, name), attribute(diff.plan, name))) {
@@ -92,6 +103,15 @@ func (r *Resource) Plan(ctx context.Context, prior, config cty.Value, meta any) 
 	}
 
 	result.Unchanged = len(result.RequiresReplace) == 0 && sameObject(prior, diff.plan)
+	// The state has nothing where DiffSuppressFunc accepts the configured value, for example because another attribute
+	// holds it. The update can save it, so that its later removal is a change. It does
+	// not count as a change itself.
+	for name, s := range r.Schema {
+		before, configured := attribute(prior, name), config.GetAttr(name)
+		if s.DiffSuppressFunc != nil && !s.WriteOnly && IsZero(before) && configured.IsWhollyKnown() && !IsZero(configured) && IsZero(result.Planned.GetAttr(name)) {
+			result.Planned = withAttr(result.Planned, name, cty.UnknownVal(s.AttributeType()))
+		}
+	}
 
 	return result, nil
 }
@@ -112,6 +132,38 @@ func (r *Resource) PlanUnknown(planned, config cty.Value, changes func(name stri
 		attributes["id"] = cty.UnknownVal(cty.String)
 	}
 	return cty.ObjectVal(attributes)
+}
+
+// IsStrict says that Terraform accepts the plan of an update without UnsafeToUseLegacyTypeSystem. A planned value has to be
+// the configured one, the prior one if both are not null, or any value if the configuration has none.
+func (r *Resource) IsStrict(prior, config, planned cty.Value) bool {
+	for name, s := range r.Schema {
+		before, configured, value := attribute(prior, name), config.GetAttr(name), planned.GetAttr(name)
+		block, isBlock := s.Block()
+		switch {
+		case value.RawEquals(configured), s.WriteOnly && value.IsNull(), configured.IsNull() && !s.WriteOnly,
+			!isBlock && before != cty.NilVal && !before.IsNull() && value.RawEquals(before):
+			continue
+		case !isBlock || !value.IsKnown() || !configured.IsKnown() || value.IsNull() || value.LengthInt() != configured.LengthInt():
+			return false
+		}
+		var olds []cty.Value
+		if s.Type == TypeList && before != cty.NilVal && !before.IsNull() {
+			olds = before.AsValueSlice()
+		}
+		elements := configured.AsValueSlice()
+		for i, element := range value.AsValueSlice() {
+			old := cty.NilVal
+			if i < len(olds) {
+				old = olds[i]
+			}
+			// Terraform cannot tell which element of a set is which, so it does not compare them.
+			if !element.IsKnown() || s.Type == TypeList && !block.IsStrict(old, elements[i], element) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func sameObject(a, b cty.Value) bool {
@@ -167,11 +219,11 @@ func blockForcesNew(s *Schema, prior, planned cty.Value) bool {
 func sameValue(a, b cty.Value) bool {
 	switch {
 	case a == cty.NilVal:
-		return b == cty.NilVal || isZero(b)
+		return b == cty.NilVal || IsZero(b)
 	case b == cty.NilVal:
-		return isZero(a)
+		return IsZero(a)
 	}
-	return isZero(a) && isZero(b) || a.RawEquals(b)
+	return IsZero(a) && IsZero(b) || a.RawEquals(b)
 }
 
 type planner struct {
@@ -195,15 +247,37 @@ func (p *planner) plan(s *Schema, key string, prior, config cty.Value, isNew boo
 	if config.IsNull() {
 		return p.planAbsent(s, key, prior, isNew)
 	}
-	// Terraform accepts the prior value only if it is not null.
-	if prior.IsNull() || !config.IsWhollyKnown() {
+	if !config.IsKnown() || isNew {
+		return config
+	}
+	if s.Type == TypeMap && !config.IsWhollyKnown() {
+		return cty.UnknownVal(config.Type()) // as in terraform-plugin-sdk: an element can turn out to be null, which is none
+	}
+	// Terraform plans again when everything is known, and a value that was known before must stay the same. So it must not
+	// depend on another one, not even on the next in the same list.
+	if prior.IsNull() {
+		if IsZero(config) || p.suppressed(s, key, prior, config) {
+			return prior
+		}
+		return config
+	}
+	if block, ok := s.Elem.(*Resource); ok && s.Type == TypeList && !IsZero(config) {
+		return p.merge(s, block, key, prior, config)
+	}
+	if s.Type == TypeMap {
+		if maps.EqualFunc(elementsOf(prior, nil), elementsOf(config, nil), cty.Value.RawEquals) {
+			return prior
+		}
+		return p.mergeMaps(s, key, prior, config, nil)
+	}
+	if !config.IsWhollyKnown() {
 		return config
 	}
 	if prior.RawEquals(config) || p.equivalent(s, key, prior, config) {
 		return prior
 	}
 	// As in terraform-plugin-sdk: an empty text and an empty list of blocks leave the value to the router.
-	if _, isBlock := s.Elem.(*Resource); s.Computed && (s.Type == TypeString || isBlock) && isZero(config) {
+	if _, isBlock := s.Elem.(*Resource); s.Computed && (s.Type == TypeString || isBlock) && IsZero(config) {
 		return prior
 	}
 	return config
@@ -232,7 +306,7 @@ func (p *planner) planAbsent(s *Schema, key string, prior cty.Value, isNew bool)
 		return cty.UnknownVal(prior.Type()) // the router fills it in
 	case isNew:
 		return null
-	case s.Computed || isZero(prior) || p.suppressed(s, key, prior, null):
+	case s.Computed || IsZero(prior) || p.suppressed(s, key, prior, null):
 		return prior
 	}
 	return null
@@ -328,6 +402,7 @@ func (p *planner) mergeMaps(s *Schema, key string, prior, config cty.Value, remo
 			elements[name] = old
 		}
 	}
+	maps.DeleteFunc(elements, func(_ string, element cty.Value) bool { return element.IsNull() }) // null is absent
 	if len(elements) == 0 {
 		return cty.MapValEmpty(config.Type().ElementType())
 	}
@@ -350,11 +425,9 @@ func (p *planner) merge(s *Schema, block *Resource, key string, prior, config ct
 	return s.collection(elements)
 }
 
-// effective returns the plan that the functions of the resource see. Terraform lets a plan have only the whole configured
-// or the whole prior value of an attribute, and never no value for a configured one. Here a map and a list of objects also
-// have the prior elements that the plan had to leave out, so an update does not take them for removed. And a configured
-// value that means the same as none in the state is no change. removed are the map elements, as "name.element", that the
-// update takes away although they are suppressed.
+// effective returns the plan that the functions of the resource see. An unknown value that the configuration does not have
+// is the prior one here. removed are the map elements, as "name.element", that the update takes away although they are
+// suppressed.
 func (r *Resource) effective(prior, planned, config cty.Value, removed []string) cty.Value {
 	if !isObject(prior) || !isObject(planned) || !isObject(config) {
 		return planned
@@ -372,15 +445,11 @@ func (r *Resource) effective(prior, planned, config cty.Value, removed []string)
 			attributes[name] = before
 			continue
 		}
-		if _, isBlock := s.Block(); before == cty.NilVal || isBlock || s.WriteOnly || config.GetAttr(name).IsNull() || after.IsNull() ||
+		if _, isBlock := s.Block(); before == cty.NilVal || isBlock || s.WriteOnly || config.GetAttr(name).IsNull() || before.IsNull() || after.IsNull() ||
 			!after.IsWhollyKnown() || after.RawEquals(before) {
 			continue
 		}
-		if before.IsNull() {
-			if isZero(after) || p.equivalent(s, name, before, after) {
-				attributes[name] = before
-			}
-		} else if s.Type == TypeMap {
+		if s.Type == TypeMap {
 			attributes[name] = p.mergeMaps(s, name, before, after, removed)
 		} else if block, ok := s.Elem.(*Resource); ok && s.Computed {
 			attributes[name] = p.merge(s, block, name, before, after)

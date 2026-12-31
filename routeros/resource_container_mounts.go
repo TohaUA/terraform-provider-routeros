@@ -125,11 +125,11 @@ func mountListCustomizeDiff(_ context.Context, d *schema.ResourceDiff, _ interfa
 		from, to = to, from
 	}
 	switch {
+	case !d.NewValueKnown(from):
+		return d.SetNewComputed(to)
 	// A state from before the lists has no list. The next read adds it, which is not a change.
 	case d.Id() != "" && !d.HasChange(from):
 		return nil
-	case !d.NewValueKnown(from):
-		return d.SetNewComputed(to)
 	default:
 		return d.SetNew(to, d.Get(from))
 	}

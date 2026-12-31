@@ -53,6 +53,10 @@ func planOf(t *testing.T, server tfprotov6.ProviderServer, announced *tfprotov6.
 		for _, refused := range refusedPlan(announced, prior, config, planned) {
 			t.Errorf("Terraform refuses the plan of %s: %s", name, refused)
 		}
+	} else if s, ok := server.(*routerServer); ok && s.framework[name] {
+		for _, lost := range flagged(r, announced, prior, config, planned) {
+			t.Errorf("the plan of %s: %s", name, lost)
+		}
 	}
 	switch {
 	case prior.IsNull():
@@ -112,6 +116,13 @@ func samples(s *schema.Schema, t cty.Type) (a, b, zero cty.Value) {
 	return cty.ObjectVal(first), cty.ObjectVal(second), cty.ObjectVal(empty)
 }
 
+func pickExtra(a, b, _, _ cty.Value) cty.Value {
+	if a.Type().IsMapType() {
+		return cty.MapVal(map[string]cty.Value{"k": a.AsValueMap()["k"], "r": b.AsValueMap()["k"]})
+	}
+	return a
+}
+
 type planCase struct {
 	name          string
 	prior, config func(a, b, zero, null cty.Value) cty.Value // a nil prior is a create
@@ -121,6 +132,21 @@ func pickA(a, _, _, _ cty.Value) cty.Value       { return a }
 func pickB(_, b, _, _ cty.Value) cty.Value       { return b }
 func pickZero(_, _, zero, _ cty.Value) cty.Value { return zero }
 func pickNull(_, _, _, null cty.Value) cty.Value { return null }
+
+// A null element of a map is none, for example from a variable that has no value.
+func pickNullElement(_, _, _, null cty.Value) cty.Value {
+	if null.Type().IsMapType() {
+		return cty.MapVal(map[string]cty.Value{"n": cty.NullVal(null.Type().ElementType())})
+	}
+	return null
+}
+
+func pickExtraNull(a, _, _, _ cty.Value) cty.Value {
+	if a.Type().IsMapType() {
+		return cty.MapVal(map[string]cty.Value{"k": a.AsValueMap()["k"], "n": cty.NullVal(a.Type().ElementType())})
+	}
+	return a
+}
 
 var planCases = []planCase{
 	{"new", nil, pickA},
@@ -135,6 +161,12 @@ var planCases = []planCase{
 	{"null to zero", pickNull, pickZero},
 	{"added", pickNull, pickA},
 	{"kept null", pickNull, pickNull},
+	{"null to null element", pickNull, pickNullElement},
+	{"zero to null element", pickZero, pickNullElement},
+	{"null element removed", pickNullElement, pickNull},
+	{"null element added", pickA, pickExtraNull},
+	{"null element dropped", pickExtraNull, pickA},
+	{"null element beside one of the router", pickExtra, pickExtraNull},
 }
 
 // planDifferences are the cases that differ between the libraries for a known reason. The key is the case, or the path of an
@@ -345,6 +377,8 @@ func nothingSet(value cty.Value) bool {
 		return value.Equals(cty.Zero).True()
 	case value.Type().IsObjectType():
 		return false
+	case value.Type().IsMapType():
+		return !slices.ContainsFunc(slices.Collect(maps.Values(value.AsValueMap())), func(element cty.Value) bool { return !element.IsNull() })
 	}
 	return value.LengthInt() == 0
 }
