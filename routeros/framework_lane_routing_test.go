@@ -1,6 +1,7 @@
 package routeros
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -1439,6 +1440,62 @@ resource "routeros_routing_table" "fib" {
 							PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 						},
 						Check: resource.TestCheckResourceAttr(address, "fib", "true"),
+					},
+				},
+			})
+		})
+	}
+}
+
+// v2.24.0 stores 0 and "" for the arguments of a block that are not configured. If the network is unknown in the plan and then the
+// same as before, the final plan must keep them: Terraform refuses anything else as "Provider produced inconsistent final plan".
+func TestAccUpgradeBGPTemplateWithUnknownOutput(t *testing.T) {
+	if !inUpgradePart(t, os.Getenv("UPGRADE_PART"), 1) {
+		t.Skip("another CI job runs it")
+	}
+	const address = "routeros_routing_bgp_template.unknown"
+	config := func(trigger string) string {
+		return providerConfig + fmt.Sprintf(`
+resource "terraform_data" "network" {
+  input            = "bgp-networks"
+  triggers_replace = %q
+}
+
+resource "routeros_routing_bgp_template" "unknown" {
+  name = "upgrade-unknown-output"
+  as   = "65522"
+  output {
+    affinity = "alone"
+    network  = terraform_data.network.output
+  }
+}
+`, trigger)
+	}
+	for _, transport := range testNames {
+		t.Run(transport, func(t *testing.T) {
+			t.Setenv("TF_ACC_PROVIDER_NAMESPACE", "tohaua")
+			resource.Test(t, resource.TestCase{
+				PreCheck: func() {
+					testAccPreCheck(t)
+					testSetTransportEnv(t, transport)
+				},
+				Steps: []resource.TestStep{
+					{
+						ExternalProviders: map[string]resource.ExternalProvider{
+							"routeros": {Source: "TohaUA/routeros", VersionConstraint: releasedVersion},
+						},
+						Config: config("1"),
+						Check:  resource.TestCheckResourceAttr(address, "output.0.default_prepend", "0"),
+					},
+					{
+						ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+						Config:                   config("1"),
+						ConfigPlanChecks:         resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
+					},
+					{
+						ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+						Config:                   config("2"),
+						Check:                    resource.TestCheckResourceAttr(address, "output.0.network", "bgp-networks"),
 					},
 				},
 			})
