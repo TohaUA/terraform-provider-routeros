@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/go-cty/cty"
 	ctyjson "github.com/hashicorp/go-cty/cty/json"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
@@ -60,6 +61,21 @@ func TestAccUpgradeDigits(t *testing.T) { testUpgrades(t, digitsUpgrades) }
 
 func TestLaneDigitsIsCovered(t *testing.T) {
 	testLaneIsCovered(t, frameworkLaneDigits, digitsUpgrades, nil)
+}
+
+// The step that takes the object out of the state has no resource to override, but it can still have another of the same type.
+func TestOverrideOnlyWithItsResource(t *testing.T) {
+	tc := upgradeCase{
+		name:         "routeros_ip_pool",
+		config:       "\nresource \"routeros_ip_pool\" \"test\" {\n}\n\nresource \"routeros_ip_pool\" \"other\" {\n}\n",
+		jsonOverride: "{}", importOf: "routeros_ip_pool.test",
+	}
+	for text, want := range map[string]bool{tc.config: true, forget(tc): false} {
+		step := withOverride(t, resource.TestStep{Config: text}, addressIn(tc), releasedVersion, tc.jsonOverride)
+		if got := step.ConfigDirectory != nil; got != want {
+			t.Errorf("override %v, want %v, for %s", got, want, text)
+		}
+	}
 }
 
 // The whole way of a name that begins with a digit through the server, over both transports.
@@ -151,8 +167,10 @@ func TestDigitNamesThatAreRefused(t *testing.T) {
 		want       string // empty if it is accepted
 		dataSource string
 	}{
-		"attribute":                {map[string]*schema.Schema{"3x": text}, "", `"3x" at schema path "3x"`},
-		"in a block":               {block(schema.Schema{Optional: true}), inBlock, inBlock},
+		"attribute":  {map[string]*schema.Schema{"3x": text}, "", `"3x" at schema path "3x"`},
+		"in a block": {block(schema.Schema{Optional: true}), inBlock, inBlock},
+		"a block": {map[string]*schema.Schema{"3x": {Type: schema.TypeList, Optional: true, Elem: &schema.Resource{Schema: map[string]*schema.Schema{"x": text}}}},
+			`"3x" at schema path "3x"`, `"3x" at schema path "3x"`},
 		"in a computed block":      {block(schema.Schema{Optional: true, Computed: true}), inBlock, inBlock},
 		"in a read-only block":     {block(schema.Schema{Computed: true}), inBlock, inBlock},
 		"both names":               {map[string]*schema.Schema{"3x": text, "_3x": text}, `"_3x" cannot be told from "3x"`, `"3x" at schema path "3x"`},

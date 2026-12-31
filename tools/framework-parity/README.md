@@ -46,7 +46,7 @@ Before and after, for a resource that needs nothing else:
 | "inconsistent result" for `.id` after an update | the update made another object | `OtherObjectWhen: []string{"the attributes that do it"}` on the resource |
 | code tells `null` in the state from `""` (`GetRawState`) | SDKv2 stores `""` where the Framework stores null for an absent argument | decide with the configuration or with another attribute |
 | an update depends on `HasChange` for a value that no router reported | the function sees the same view as with SDKv2, see "Planning" | compare `GetRawState` and `GetRawConfig` |
-| `Invalid Attribute/Block Name` | the Framework allows no name that begins with a digit | nothing for an attribute of a resource itself, see "Names that begin with a digit". In a block or a data source such a name is refused |
+| `Invalid Attribute/Block Name`, `Invalid attribute name` | the Framework allows no name that begins with a digit | nothing for an attribute of a resource itself, see "Names that begin with a digit". In a block or a data source such a name is refused |
 
 Never loosen a check to get a name through. `planDifferences` and `newSinceRelease` take a single attribute and a reason.
 
@@ -202,8 +202,8 @@ stored there, so `privateFilter` hides it.
 
 **Names that begin with a digit** (`internal/fwadapter/digits.go`), such as `3gpp_raw`: the Framework refuses them, but only in
 its answer to `GetProviderSchema`. There the resource announces `_3gpp_raw`, and `routerServer` puts the real name back. All other calls
-have the real name. The Framework does not document this, so `TestDigitNames` makes every call of a resource and fails if
-a new version checks the names there.
+have the real name. The Framework does not document this, so `TestDigitNames` and
+`TestUpgradeKeepsEveryValue` make the calls of a resource and fail if a new version checks the names there.
 Only the JSON syntax can set such an attribute, so its upgrade case has a `jsonOverride`.
 
 **State.** Same types, names and schema version, so the state of v2.24.0 loads as it is. There were never state upgraders: a
