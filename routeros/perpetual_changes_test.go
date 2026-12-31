@@ -476,8 +476,8 @@ func TestAccIPv6AddressLeavesThe64(t *testing.T) {
 	}
 	testAccSteps(t, providerConfig, "routeros_ipv6_address", "/ipv6/address", "comment=leaves",
 		accStep{address(":1/64"), MikrotikItem{"advertise": "true"}, ""},
-		accStep{address(":2/64"), MikrotikItem{"advertise": "true"}, ""},
 		accStep{address(":3"), MikrotikItem{"advertise": "true"}, ""},
+		accStep{address(":2/64"), MikrotikItem{"advertise": "true"}, ""},
 		accStep{address(":2/48"), MikrotikItem{"advertise": "false"}, ""})
 }
 
