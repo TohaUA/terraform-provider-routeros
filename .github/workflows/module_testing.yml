@@ -113,11 +113,12 @@ jobs:
           PR_FILES: ${{ github.event.pull_request.changed_files }}
           TEXT_EDIT: ${{ github.event.action == 'edited' && !github.event.changes.base }}
 
-  # Needs no router: acceptance tests skip themselves without TF_ACC.
+  # Needs no router: acceptance tests skip themselves without TF_ACC. Runs for
+  # documentation too, because it checks the docs and a test reads them.
   unit:
     name: Unit tests
     needs: changes
-    if: needs.changes.outputs.relevant == 'true'
+    if: github.event.action != 'edited' || github.event.changes.base
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -142,6 +143,25 @@ jobs:
           for target in FuzzDecodeMNDP FuzzDecodeMACTelnetPacket FuzzParseBootstrapOutput FuzzQuoteRouterOSString; do
             go test ./internal/macboot -run '^$' -fuzz="^$target\$" -fuzztime=5s
           done
+
+      # A fixed version: without one on PATH, tfplugindocs (in "make docs") asks
+      # checkpoint-api.hashicorp.com for the latest, and an outage fails the job.
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e  # v4.0.1
+        with:
+          terraform_version: '1.17.3'
+          terraform_wrapper: false # tfplugindocs reads the output of the real binary
+
+      # A release publishes what is committed and generates nothing.
+      - name: Check that the generated files are up to date
+        run: |
+          make docs
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --short
+            git diff
+            echo "::error::Run 'make docs' and commit the result."
+            exit 1
+          fi
 
       - name: Vulnerability scan
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
@@ -626,6 +646,9 @@ jobs:
             may_skip='layer2-bootstrap build'
           fi
           if [ "$RELEVANT" = false ]; then
+            may_skip='layer2-bootstrap build'
+          fi
+          if [ "$TEXT_EDIT" = true ]; then
             may_skip='unit layer2-bootstrap build'
           fi
 
@@ -639,3 +662,4 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
           RELEVANT: ${{ needs.changes.outputs.relevant }}
           DRAFT: ${{ github.event.pull_request.draft }}
+          TEXT_EDIT: ${{ github.event.action == 'edited' && !github.event.changes.base }}
