@@ -27,7 +27,15 @@ const (
 // a new attribute, one line is enough:
 //
 //	"routeros_ip_pool example": {kind: isNew, reason: "RouterOS 7.27 has it"},
-var sinceRecord = map[string]changeSinceRecord{}
+var sinceRecord = map[string]changeSinceRecord{
+	"routeros_container tmpfs": {
+		kind: isChanged, reason: "a short form is the same as the reported one", test: "TestContainerTmpfsForms", was: suppressedBy(notConfigured),
+	},
+}
+
+func suppressedBy(suppress schema.SchemaDiffSuppressFunc) func(*schema.Schema) {
+	return func(s *schema.Schema) { s.DiffSuppressFunc = suppress }
+}
 
 type changeSinceRecord struct {
 	kind    sinceKind

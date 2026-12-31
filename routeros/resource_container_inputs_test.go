@@ -1298,3 +1298,44 @@ func TestContainerPaths(t *testing.T) {
 		})
 	}
 }
+
+// The reported forms are what RouterOS 7.25.3 and 7.26rc4 print after a `set` of the configured one.
+func TestContainerTmpfsForms(t *testing.T) {
+	for _, tc := range []struct {
+		configured, reported []string
+		same                 bool
+	}{
+		{[]string{"/scratch:16777216:01777"}, []string{"/scratch:16777216:01777"}, true},
+		{[]string{"/scratch:16M:01777"}, []string{"/scratch:16777216:01777"}, true},
+		{[]string{"scratch/:16384k:0755"}, []string{"/scratch:16777216:0755"}, true},
+		{[]string{"/scratch:16M:1777"}, []string{"/scratch:16777216:03361"}, true},
+		{[]string{"/scratch:16M"}, []string{"/scratch:16777216:03361"}, true},
+		{[]string{"/scratch"}, []string{"/scratch:1073741824:03361"}, true},
+		{[]string{"/scratch:0:01777"}, []string{"/scratch:unlimited:01777"}, true},
+		{[]string{"/b:32M:0700", "/a:16M:0700"}, []string{"/a:16777216:0700", "/b:33554432:0700"}, true},
+
+		{[]string{"/scratch:32M:01777"}, []string{"/scratch:16777216:01777"}, false},
+		{[]string{"/scratch:16M:1777"}, []string{"/scratch:16777216:01777"}, false},
+		{[]string{"/scratch:16M:0755"}, []string{"/scratch:16777216:01777"}, false},
+		{[]string{"/scratch:unknown"}, []string{"/scratch:16777216:01777"}, false},
+		{[]string{"/other:16M"}, []string{"/scratch:16777216:01777"}, false},
+		{[]string{"/a:16M", "/b:16M"}, []string{"/a:16777216:01777"}, false},
+		{[]string{"/a:16M"}, []string{"/a:16777216:01777", "/b:16777216:01777"}, false},
+		{[]string{"/a:16M", "/a:32M"}, []string{"/a:16777216:01777", "/a:16777216:01777"}, false},
+	} {
+		forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
+			config := containerConfig(unsetConfig{"tmpfs": textSet(tc.configured...)})
+			core.apply(config)
+			core.router.hand(MikrotikItem{"tmpfs": strings.Join(tc.reported, ",")})
+			core.read()
+			if tc.same {
+				core.wantEmptyPlan(config)
+				return
+			}
+			plan, _ := core.plan(config)
+			if planned := plan.GetAttr("tmpfs"); !planned.RawEquals(textSet(tc.configured...)) {
+				t.Errorf("%v configured, %v reported: the plan has %#v", tc.configured, tc.reported, planned)
+			}
+		})
+	}
+}
