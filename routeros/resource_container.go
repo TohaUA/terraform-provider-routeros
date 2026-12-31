@@ -488,10 +488,10 @@ func ResourceContainer() *schema.Resource {
 				}
 			}
 
-			// The state has the name without the registry of /container/config. A name of another registry stays complete, so that
-			// the plan shows a new registry. The name of the configuration stays if it means the same image.
-			name := localImage(tag, registryUrl)
-			if image == "" || !sameImage(image, name) {
+			// A refresh stores the name without the registry of /container/config. A name of another registry stays complete, so
+			// that the plan shows a new registry. The name of the configuration stays if it means the same image.
+			withPath, name := localImage(tag, registryUrl)
+			if image == "" || !sameImage(image, name) && !sameImage(image, withPath) {
 				image = name
 			}
 			if err := d.Set("remote_image", image); err != nil {
@@ -674,15 +674,15 @@ func sameImage(a, b string) bool {
 	return complete(a) == complete(b)
 }
 
-// localImage removes the registry of /container/config from the full name of an image. A path in the URL of the registry
-// goes too, if RouterOS reports it.
-func localImage(tag, registry string) string {
+// localImage removes the registry of /container/config from the full name of an image. The second name is also without the
+// path in the URL of the registry. It is not known whether RouterOS reports that path.
+func localImage(tag, registry string) (withPath, name string) {
 	host, path, _ := strings.Cut(trimScheme(registry), "/")
 	tag = dockerHub(tag)
 	if name, ok := strings.CutPrefix(tag, dockerHub(host+"/")); ok {
-		return strings.TrimPrefix(name, path+"/")
+		return name, strings.TrimPrefix(name, path+"/")
 	}
-	return tag
+	return tag, tag
 }
 
 // healthChecked says that a container with a health check runs. RouterOS reports the result of the check instead of `running`.

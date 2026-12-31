@@ -1058,13 +1058,12 @@ func (c *containerConfigClient) SendRequest(method crudMethod, _ *URL, item Mikr
 	return nil
 }
 
-// RouterOS reports an image with its registry in `tag`. The names below are the ones that a router with 7.25.3 and 7.26rc4 has
-// resolved so.
+// RouterOS reports an image with its registry in `tag`. A router with 7.25.3 and 7.26rc4 has resolved the names below
+// so, except for the registries with a path: no image could be downloaded from one.
 func TestContainerImageNames(t *testing.T) {
 	const alpine, watchtower = "registry-1.docker.io/library/alpine:3.22", "ghcr.io/containrrr/watchtower:latest"
 	for name, tc := range map[string]struct {
 		registry, tag string // registry is empty for the default one
-		stored        string // the state of a name with a registry, same[0] if empty
 		same, other   []string
 	}{
 		"default registry": {
@@ -1107,10 +1106,6 @@ func TestContainerImageNames(t *testing.T) {
 				image := func(name string) unsetConfig {
 					return containerConfig(unsetConfig{"remote_image": cty.StringVal(name), "running": cty.False})
 				}
-				stored := tc.stored
-				if stored == "" {
-					stored = tc.same[0]
-				}
 				for _, same := range tc.same {
 					core.state = cty.NullVal(core.state.Type())
 					core.private = nil
@@ -1118,7 +1113,7 @@ func TestContainerImageNames(t *testing.T) {
 					core.apply(image(same))
 					core.wantNoChange(image(same))
 					// The state never has the registry of /container/config.
-					if name := core.state.GetAttr("remote_image").AsString(); !hasRegistry(same) && name != same || hasRegistry(same) && !sameImage(name, stored) {
+					if name := core.state.GetAttr("remote_image").AsString(); !hasRegistry(same) && name != same || hasRegistry(same) && !sameImage(name, tc.same[0]) {
 						t.Errorf("%q is %q in the state", same, name)
 					}
 					core.wantNoChange(image(tc.tag))
@@ -1140,6 +1135,17 @@ func (c *unsetCore) setState(name, value string) {
 	values := c.state.AsValueMap()
 	values[name] = cty.StringVal(value)
 	c.state = cty.ObjectVal(values)
+}
+
+// It is not known whether RouterOS reports the path of a registry URL. A path that is also the start of the name stays.
+func TestContainerImageStartsLikeThePathOfTheRegistry(t *testing.T) {
+	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
+		config := containerConfig(unsetConfig{"remote_image": cty.StringVal("library/alpine:3.22"), "running": cty.False})
+		core.router.always = MikrotikItem{"tag": "mirror.example/library/alpine:3.22", "registry-url": "https://mirror.example/library"}
+		core.apply(config)
+		core.wantNoChange(config)
+		core.wantText("remote_image", "library/alpine:3.22")
+	})
 }
 
 // replaces says that the plan replaces the resource.
