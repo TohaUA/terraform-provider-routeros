@@ -35,6 +35,12 @@ var staleIsFine = []string{
 	"/interface/pppoe-server running",        // an update disconnects the client for a moment
 	"/interface/pppoe-server/server invalid", // a server that was just enabled can be invalid for a moment
 	"/ip/dns cache_used",
+	// The REST reply to a move without EUI-64 has ::/64 for an address from a pool now and then: in 22 of 48567 moves on 7.25.3 and
+	// 7.26rc4. Reads shortly after the move of a new address can have it too. An address that was there for longer was the same as
+	// before in each read after 28324 moves, so the plan keeps it. TestAccInterfaceIPv6AddressTest_eui64 has the updates that change it.
+	"/ipv6/address address",
+	// A DHCPv6 client starts to search on its own. RouterOS 7.25.3 reports a new rule as invalid for about a second.
+	"/ipv6/dhcp-client status", "/ipv6/firewall/filter invalid", "/ipv6/firewall/mangle invalid",
 }
 
 // An update that leaves an old value in a read-only attribute fails the run. See ComputedWhen in tools/framework-parity/README.md.

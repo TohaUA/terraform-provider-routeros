@@ -16,6 +16,7 @@ var frameworkLanes = map[string]servedNames{
 	"interfaces": frameworkLaneInterfaces,
 	"ip":         frameworkLaneIP,
 	"pilot":      frameworkLanePilot,
+	"routing":    frameworkLaneRouting,
 	"tunnels":    frameworkLaneTunnels,
 }
 

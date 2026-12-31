@@ -50,7 +50,7 @@ resource "routeros_routing_bgp_connection" "test" {
 - `local` (Block List, Max: 1) A group of parameters associated with the local side of the connection. (see [below for nested schema](#nestedblock--local))
 - `multihop` (Boolean) Specifies whether the remote peer is more than one hop away. This option affects outgoing next-hop selection as described in RFC 4271 (for EBGP only, excluding EBGP peers local to the confederation). It also affects: whether to accept connections from peers that are not in the same network (the remote address of the connection is used for this check); whether to accept incoming routes with NEXT_HOP attribute that is not in the same network as the address used to establish the connection; the target-scope of the routes installed from this peer; routes from multi-hop or IBGP peers resolve their next-hops through IGP routes by default.
 - `nexthop_choice` (String) Affects the outgoing NEXT_HOP attribute selection. Note that next-hops set in filters always take precedence. Also note that the next-hop is not changed on route reflection, except when it's set in the filter. default - select the next-hop as described in RFC 4271 force-self - always use a local address of the interface that is used to connect to the peer as the next-hop; propagate - try to propagate further the next-hop received; i.e. if the route has BGP NEXT_HOP attribute, then use it as the next-hop, otherwise, fall back to the default case.
-- `output` (Block List, Max: 1) A group of parameters associated with BGP output. (see [below for nested schema](#nestedblock--output))
+- `output` (Block List, Max: 1) A group of parameters associated with BGP output. (see [below for nested schema](#nestedatt--output))
 - `remote` (Block List, Max: 1) A group of parameters associated with the remote side of the connection. (see [below for nested schema](#nestedblock--remote))
 - `routing_table` (String) Name of the routing table, to install routes in.
 - `save_to` (String) Filename to be used to save BGP protocol-specific packet content (Exported PDU) into pcap file. This method allows much simpler peer-specific packet capturing for debugging purposes. Pcap files in this format can also be loaded to create virtual BGP peers to recreate conditions that happened at the time when packet capture was running.
@@ -104,7 +104,7 @@ Read-Only:
 - `default_address` (String) Local address that the router chose for the connection when `address` is not set.
 
 
-<a id="nestedblock--output"></a>
+<a id="nestedatt--output"></a>
 ### Nested Schema for `output`
 
 Optional:

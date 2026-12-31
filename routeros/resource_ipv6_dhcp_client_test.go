@@ -38,7 +38,8 @@ func TestAccIPv6DhcpClient_basic(t *testing.T) {
 						Config: testAccIPv6DhcpClientConfig(`["fqdn"]`),
 						Check:  resource.TestCheckTypeSetElemAttr(testIPv6DhcpClient, "dhcp_options.*", "fqdn"),
 					},
-					{ResourceName: testIPv6DhcpClient, ImportState: true, ImportStateVerify: true},
+					// The status changes on its own: "stopped" just after an update, then "searching...".
+					{ResourceName: testIPv6DhcpClient, ImportState: true, ImportStateVerify: true, ImportStateVerifyIgnore: []string{"status"}},
 				},
 			})
 		})

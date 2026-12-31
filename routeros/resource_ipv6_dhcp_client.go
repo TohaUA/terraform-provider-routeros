@@ -107,8 +107,9 @@ func ResourceIPv6DhcpClient() *schema.Resource {
 		},
 		KeyDisabled: PropDisabledRw,
 		"duid": {
-			Type:     schema.TypeString,
-			Computed: true,
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{KeyInterface, "use_interface_duid"},
 			Description: "Auto-generated DUID that is sent to the server. DUID is generated using one of the MAC " +
 				"addresses available on the router.",
 		},
@@ -124,7 +125,7 @@ func ResourceIPv6DhcpClient() *schema.Resource {
 			Description: "The IP address of the gateway which is assigned by DHCP server.",
 		},
 		KeyInterface: PropInterfaceRw,
-		KeyInvalid:   PropInvalidRo,
+		KeyInvalid:   computedWhen(PropInvalidRo, KeyInterface),
 		"pool_name": {
 			Type:        schema.TypeString,
 			Optional:    true,
@@ -184,8 +185,9 @@ func ResourceIPv6DhcpClient() *schema.Resource {
 				"\n  * options - array of received options (only ROSv7)",
 		},
 		"status": {
-			Type:     schema.TypeString,
-			Computed: true,
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{KeyInterface, KeyDisabled},
 			Description: "Shows the status of DHCPv6 Client:" +
 				"\n  * stopped - dhcpv6 client is stopped" +
 				"\n  * searching - sending `solicit` and trying to get `advertise`" +

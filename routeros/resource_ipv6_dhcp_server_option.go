@@ -52,9 +52,10 @@ func ResourceIpv6DhcpServerOption() *schema.Resource {
 				"`0x01'vards'$(HOSTNAME)`. For example if HOSTNAME is 'kvm', then raw value will be 0x0176617264736b766d.",
 		},
 		"raw_value": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "Read-only field which shows raw DHCP option value (the format actually sent out).",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"value"},
+			Description:  "Read-only field which shows raw DHCP option value (the format actually sent out).",
 		},
 	}
 

@@ -192,6 +192,9 @@ var planDifferences = map[string]string{
 
 	// The router computes raw_value from value, which is removed too. The SDK plans to keep the old one.
 	"routeros_ip_dhcp_client_option.raw_value removed": "the router changes it with value",
+	// This test removes from_pool as well. The router takes the prefix from it, so the address is unknown then. The SDK has no
+	// ComputedWhen and plans to keep the old one.
+	"routeros_ipv6_address.address removed": "the router changes it with from_pool",
 }
 
 // The plans of both libraries for every attribute of every resource: the same action, and for a configured value the same
