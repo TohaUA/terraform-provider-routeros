@@ -517,9 +517,6 @@ func forEachUnsetTransport(t *testing.T, typeName string, test func(t *testing.T
 	t.Helper()
 	for _, transport := range testNames {
 		for library, served := range map[string]servedNames{"SDK": {}, "Framework": {resources: []string{typeName}}} {
-			if library == "Framework" && refusedByFramework[typeName] != "" {
-				continue
-			}
 			t.Run(transport+"/"+library, func(t *testing.T) {
 				// RouterOS prints this one for every configuration profile and interface.
 				router := &unsetRouter{always: MikrotikItem{"security.connect-priority": "0"}}

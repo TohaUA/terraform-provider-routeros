@@ -92,6 +92,9 @@ func newLife(t *testing.T, name, transport string, framework bool) *life {
 		t.Fatal(err)
 	}
 	resp, err := server.GetProviderSchema(context.Background(), &tfprotov6.GetProviderSchemaRequest{})
+	if err == nil {
+		err = unsetErrors(resp.Diagnostics)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

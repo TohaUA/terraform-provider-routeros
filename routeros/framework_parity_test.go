@@ -118,16 +118,9 @@ func releasedSchema(t *testing.T) schemaSnapshot {
 	return snapshot
 }
 
-// refusedByFramework cannot move yet: the Framework allows no attribute name that begins with a digit.
-var refusedByFramework = map[string]string{
-	"routeros_ipv6_nd_prefix":    "6to4_interface",
-	"routeros_wifi_interworking": "3gpp_info, 3gpp_raw",
-}
-
-// everything is all the names that can move, so a test can serve them with one library, whatever the lanes say.
+// everything is all the names, so a test can serve them with one library, whatever the lanes say.
 func everything(p *schema.Provider) servedNames {
-	resources := slices.DeleteFunc(slices.Sorted(maps.Keys(p.ResourcesMap)), func(name string) bool { return refusedByFramework[name] != "" })
-	return servedNames{resources, slices.Sorted(maps.Keys(p.DataSourcesMap))}
+	return servedNames{slices.Sorted(maps.Keys(p.ResourcesMap)), slices.Sorted(maps.Keys(p.DataSourcesMap))}
 }
 
 func announcedSchema(t *testing.T, served func(*schema.Provider) servedNames) schemaSnapshot {
@@ -243,7 +236,7 @@ func TestSchemaIsTheReleasedOne(t *testing.T) {
 						t.Errorf("the %s %s is gone", kind, name)
 						continue
 					}
-					if library == "Framework" && (kind != "resource" || refusedByFramework[name] == "") {
+					if library == "Framework" {
 						want = onFramework(name, want)
 					}
 					compareBlocks(t, name, block, want)
