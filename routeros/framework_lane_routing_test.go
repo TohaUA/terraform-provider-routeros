@@ -206,6 +206,18 @@ resource "routeros_ipv6_dhcp_server" "disabled" {
 }
 `,
 		change: [2]string{"disabled      = false", "disabled      = true"},
+	}, {
+		// The reply to this update often reports the server as invalid.
+		name: "routeros_ipv6_dhcp_server",
+		config: `
+resource "routeros_ipv6_dhcp_server" "enabled" {
+  name          = "upgrade-v6-server-enabled"
+  interface     = "ether4"
+  address_pool  = "static-only"
+  disabled      = true
+}
+`,
+		change: [2]string{"disabled      = true", "disabled      = false"},
 	},
 	{
 		name: "routeros_ipv6_dhcp_server_binding",
@@ -1539,6 +1551,21 @@ func TestRoutingValuesOfTheRouterFollowTheUpdate(t *testing.T) {
 			"routeros_ipv6_neighbor_discovery", "invalid", "invalid",
 			arguments{"interface": text("bridge"), "disabled": cty.True},
 			arguments{"interface": text("bridge"), "disabled": cty.False}, "true", "false",
+		},
+		{ // the interface is gone
+			"routeros_ipv6_address", "invalid", "invalid",
+			arguments{"interface": text("*9"), "address": text("2001:db8::1/64"), "disabled": cty.False},
+			arguments{"interface": text("*9"), "address": text("2001:db8::1/64"), "disabled": cty.True}, "true", "false",
+		},
+		{ // the interface is gone
+			"routeros_ipv6_dhcp_server", "invalid", "invalid",
+			arguments{"interface": text("*9"), "name": text("a"), "address_pool": text("static-only"), "disabled": cty.False},
+			arguments{"interface": text("*9"), "name": text("a"), "address_pool": text("static-only"), "disabled": cty.True}, "true", "false",
+		},
+		{
+			"routeros_ipv6_dhcp_client", "invalid", "invalid",
+			arguments{"interface": text("bridge"), "request": cty.ListVal([]cty.Value{text("address")}), "disabled": cty.True},
+			arguments{"interface": text("bridge"), "request": cty.ListVal([]cty.Value{text("address")}), "disabled": cty.False}, "", "false",
 		},
 		{
 			"routeros_ipv6_dhcp_client", "duid", "duid",

@@ -141,7 +141,7 @@ func ResourceIPv6Address() *schema.Resource {
 			Description:  "Whether address is global.",
 		},
 		KeyInterface: PropInterfaceRw,
-		KeyInvalid:   computedWhen(PropInvalidRo, KeyInterface),
+		KeyInvalid:   computedWhen(PropInvalidRo, KeyInterface, KeyDisabled),
 		"link_local": { //RO
 			Type:         schema.TypeBool,
 			Computed:     true,
