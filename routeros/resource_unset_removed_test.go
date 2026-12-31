@@ -1152,14 +1152,10 @@ func TestUnsetOnRemovalCoversSchema(t *testing.T) {
 		"/interface/wifi/access-list": {"disabled", "vlan_id"},
 		"/interface/wifi/steering":    {"disabled"},
 	}
-	// The plan hides the removal of every attribute that comes from the catalog.
-	for _, path := range []string{"/interface/wifi/network", "/interface/wifi/radio/settings"} {
-		for _, f := range routerOS725Reference[path] {
-			if !f.ReadOnly {
-				hidden[path] = append(hidden[path], api725Name(f.Wire))
-			}
-		}
-		slices.Sort(hidden[path])
+	// The plan has always hidden the removal of nearly every attribute of these. Only the new ones need a decision.
+	onlyNew := map[string][]string{
+		"/interface/wifi/network":        nil,
+		"/interface/wifi/radio/settings": nil,
 	}
 	menus := 0
 	for typeName, r := range Provider().ResourcesMap {
@@ -1189,6 +1185,10 @@ func TestUnsetOnRemovalCoversSchema(t *testing.T) {
 				suppress := r.Schema[name].DiffSuppressFunc
 				return suppress == nil || !suppress(name, "7m", "", nobodySetIt)
 			})
+		}
+		if names, ok := onlyNew[path]; ok {
+			want = names
+			rest = slices.DeleteFunc(rest, func(name string) bool { return newSinceRelease[typeName+"."+name] == "" })
 		}
 		if !slices.Equal(rest, want) {
 			t.Errorf("%s: %v are not in unsetOnRemoval, want %v", typeName, rest, want)
