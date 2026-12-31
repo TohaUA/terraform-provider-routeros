@@ -253,7 +253,6 @@ func conform(r *schema.Resource, values map[string]cty.Value) cty.Value {
 
 // The same with Terraform itself: the network is unknown in the plan, and turns out to be what it was.
 func TestUnknownValueInOutputKeepsTheOthers(t *testing.T) {
-	const name = "routeros_routing_bgp_template"
 	for _, fw := range []bool{false, true} {
 		for _, extra := range []string{"", "comment = \"${terraform_data.nets.id}\""} {
 			t.Run(fmt.Sprintf("framework=%v extra=%v", fw, extra != ""), func(t *testing.T) {
