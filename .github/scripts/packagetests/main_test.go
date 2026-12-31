@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestFindGated(t *testing.T) {
@@ -64,7 +65,7 @@ func TestTestsOfTheProvider(t *testing.T) {
 func TestJudge(t *testing.T) {
 	all := []knownFailure{
 		{test: "TestKnown", issue: 7, message: "unknown parameter number"},
-		{test: "TestSlow/API", issue: 8, message: "still waiting panic: test timed out"},
+		{test: "TestSlow/API", issue: 8, message: "still waiting panic: test timed out .*waitForApp", limit: time.Minute},
 	}
 	event := func(action, test, output string) string {
 		return `{"Action":"` + action + `","Test":"` + test + `","Output":"` + output + `"}` + "\n"
@@ -85,8 +86,10 @@ func TestJudge(t *testing.T) {
 		{"fixed over REST", "TestKnown", api + event("pass", "TestKnown/REST", "") + event("fail", "TestKnown", ""), "TestKnown/REST passes now."},
 		{"known failure is skipped", "TestKnown", event("skip", "TestKnown", ""), "TestKnown was skipped."},
 		{"known failure does not run", "TestKnown", "x.go:1: syntax error", "TestKnown did not run."},
-		{"stopped at the limit", "TestSlow", event("output", "TestSlow/API", `still waiting\npanic: test timed out`), ""},
-		{"stopped in another state", "TestSlow", event("output", "TestSlow/API", `still waiting\nnew state\npanic: test timed out`), "TestSlow/API failed without the message"},
+		{"stopped at the limit", "TestSlow", event("output", "TestSlow/API", `still waiting\npanic: test timed out\nwaitForApp(`), ""},
+		{"stopped at another place", "TestSlow", event("output", "TestSlow/API", `still waiting\npanic: test timed out`), "TestSlow/API failed without the message"},
+		{"known failure without an end", "TestKnown", event("output", "TestKnown/API", message), "TestKnown/API did not run to its end."},
+		{"stopped in another state", "TestSlow", event("output", "TestSlow/API", `still waiting\nnew state\npanic: test timed out\nwaitForApp(`), "TestSlow/API failed without the message"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			results := map[string]*result{}
@@ -99,5 +102,12 @@ func TestJudge(t *testing.T) {
 				t.Errorf("got %q, want %q", problems, tc.want)
 			}
 		})
+	}
+}
+
+func TestOtherSubtestsStillRun(t *testing.T) {
+	got := otherSubtests([]knownFailure{{test: "TestA/API"}, {test: "TestA/REST"}, {test: "TestB"}, {test: "TestC/REST"}})
+	if len(got) != 2 || got["TestA"] != "^TestA$/^API$|^TestA$/^REST$" || got["TestC"] != "^TestC$/^REST$" {
+		t.Errorf("got %q", got)
 	}
 }

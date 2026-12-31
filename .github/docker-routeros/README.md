@@ -93,5 +93,5 @@ CHR has no container, user-manager or wireless package, so the normal jobs skip 
 - **A known failure** is in `knownFailures` in `packagetests/main.go` with its issue. The job fails when the test passes, so
   the fix has to remove the entry.
 
-To run it without the other router tests: `gh workflow run module_testing.yml --ref BRANCH -f packages=true`, with `-f run=REGEX` for some of
+To run it without the other parts of the suite (the unit and layer-2 jobs still run): `gh workflow run module_testing.yml --ref BRANCH -f packages=true`, with `-f run=REGEX` for some of
 its tests.

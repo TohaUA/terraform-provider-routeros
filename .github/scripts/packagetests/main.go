@@ -35,7 +35,7 @@ import (
 type knownFailure struct {
 	test  string // a test, or one subtest
 	issue int
-	// Each subtest has to fail with this text. Another failure is a new one.
+	// Each subtest has to fail with a text that matches this regular expression. Another failure is a new one.
 	message string
 	// For a bug that makes the test wait for a long time: it runs alone and is stopped then. The message has to show that it
 	// still waited for the same thing.
@@ -51,13 +51,13 @@ var knownFailures = []knownFailure{
 	{test: "TestAccAppCatalog", issue: 238, message: "Step 2/3 error: Error running apply: exit status 1 Error: RouterOS command /app"},
 }
 
-// The last state that the test logs before its limit.
-const stoppedApp = `running="false" status="" disabled="true" app-size="" data-size="" panic: test timed out`
+// The last state that the test logs before its limit, and where the provider still waits then.
+const stoppedApp = `running="false" status="" disabled="true" app-size="" data-size="" panic: test timed out .*routeros\.waitForApp\(`
 
 var (
 	skipMessage = regexp.MustCompile(`package|installed`)
 	testSwitch  = regexp.MustCompile(`^ROS_[A-Z0-9_]+_TESTS$`)
-	otherReason = regexp.MustCompile(`TF_ACC|disposable RouterOS|real hardware|WiFi interface|RouterOS 7\.\d+ router|ROS_VERSION|terraform binary|no BGP sessions|session the router closed|no replacement`)
+	otherReason = regexp.MustCompile(`TF_ACC|disposable RouterOS|real hardware|WiFi interface|RouterOS 7\.\d+ router|ROS_VERSION|terraform binary|no BGP sessions|session the router closed|no replacement|another CI job runs it`)
 )
 
 func main() {
@@ -89,12 +89,21 @@ func main() {
 	var problems []string
 	if len(healthy) > 0 {
 		// TestMain can fail the run although every test passed.
-		ok, err := runTests("^("+strings.Join(healthy, "|")+")$", 50*time.Minute, results)
+		ok, err := runTests("^("+strings.Join(healthy, "|")+")$", "", 50*time.Minute, results)
 		if err != nil {
 			fatal(err)
 		}
 		if !ok {
 			problems = append(problems, "The tests without a known failure did not end with success, see the end of their output.")
+		}
+	}
+	for name, skip := range otherSubtests(known) {
+		ok, err := runTests("^"+name+"$", skip, 20*time.Minute, results)
+		if err != nil {
+			fatal(err)
+		}
+		if !ok {
+			problems = append(problems, "Subtests of "+name+" that are not in knownFailures did not end with success.")
 		}
 	}
 	// These run last: they can leave objects on the router.
@@ -103,7 +112,7 @@ func main() {
 		if limit == 0 {
 			limit = 20 * time.Minute
 		}
-		if _, err := runTests("^"+strings.ReplaceAll(k.test, "/", "$/^")+"$", limit, results); err != nil {
+		if _, err := runTests(pattern(k.test), "", limit, results); err != nil {
 			fatal(err)
 		}
 	}
@@ -134,8 +143,25 @@ func split(tests []string, all []knownFailure) (healthy []string, known []knownF
 	return healthy, known
 }
 
-func runTests(run string, limit time.Duration, results map[string]*result) (ok bool, err error) {
-	cmd := exec.Command("go", "test", "-json", "-count=1", "-parallel=1", "-timeout", limit.String(), "-run", run, "./routeros")
+// otherSubtests returns the tests of which only some subtests are known failures, with the pattern of these. So the others
+// still run.
+func otherSubtests(known []knownFailure) map[string]string {
+	skip := map[string]string{}
+	for _, k := range known {
+		if name, _, ok := strings.Cut(k.test, "/"); ok {
+			if skip[name] != "" {
+				skip[name] += "|"
+			}
+			skip[name] += pattern(k.test)
+		}
+	}
+	return skip
+}
+
+func pattern(test string) string { return "^" + strings.ReplaceAll(test, "/", "$/^") + "$" }
+
+func runTests(run, skip string, limit time.Duration, results map[string]*result) (ok bool, err error) {
+	cmd := exec.Command("go", "test", "-json", "-count=1", "-parallel=1", "-timeout", limit.String(), "-run", run, "-skip", skip, "./routeros")
 	cmd.Stderr = os.Stderr
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -350,7 +376,9 @@ func judge(healthy []string, known []knownFailure, results map[string]*result) [
 			case r.action == "skip":
 			case r.action == "pass":
 				problems = append(problems, fmt.Sprintf("%s passes now. Correct knownFailures in .github/scripts/packagetests/main.go, see issue #%d.", name, k.issue))
-			case !strings.Contains(oneLine(r.output.String()), k.message):
+			case r.action == "" && k.limit == 0:
+				problems = append(problems, name+" did not run to its end.")
+			case !regexp.MustCompile(k.message).MatchString(oneLine(r.output.String())):
 				problems = append(problems, fmt.Sprintf("%s failed without the message %q of its known failure, issue #%d.", name, k.message, k.issue))
 			default:
 				fmt.Printf("::warning::%s failed as expected, see issue #%d.\n", name, k.issue)
