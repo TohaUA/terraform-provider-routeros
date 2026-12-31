@@ -9,7 +9,7 @@ import (
 type servedNames struct{ resources, dataSources []string }
 
 // frameworkLanes has the resources and data sources of v2.24.0 in the parts that moved from SDKv2 together. Each lane has its tests
-// in framework_lane_<lane>_test.go, with an upgrade from v2.24.0 for each name.
+// in framework_lane_<lane>_test.go, with an upgrade from v2.24.0 for each name, or the reason why the test router cannot have it.
 var frameworkLanes = map[string]servedNames{
 	"digits":     frameworkLaneDigits,
 	"interfaces": frameworkLaneInterfaces,

@@ -140,7 +140,7 @@ func together(cases map[string][][2]map[string]cty.Value) (all [][2]map[string]c
 	return all
 }
 
-// The removal of an attribute from the configuration has to leave the same on the router with both libraries, or for a reason.
+// The removal of an attribute from the configuration has to leave the same on the router as with SDKv2, or differ for a reason.
 // All attributes of a resource go at once, and one by one only if that fails or differs. REMOVALS=each always does the latter. The
 // record has both.
 func TestRemovalsAreTheSame(t *testing.T) {
@@ -190,7 +190,7 @@ func TestRemovalsAreTheSame(t *testing.T) {
 	}
 	for at := range removalDiffers {
 		if found[at] == "" {
-			t.Errorf("%s is in removalDiffers, but the libraries do the same", at)
+			t.Errorf("%s is in removalDiffers, but its removal does the same as with SDKv2", at)
 		}
 	}
 	if !reached["routeros_interface_bridge_port hw with disabled"] {
@@ -353,7 +353,7 @@ func compareRemovals(t *testing.T, name, transport string, reset bool, report fu
 			continue
 		}
 		difference, err := compare(c)
-		if err == errReplaced { //nolint:errorlint // both libraries replace the object, so there is nothing to send
+		if err == errReplaced { //nolint:errorlint // SDKv2 replaced the object too, so there is nothing to send
 			err = nil
 		}
 		report(c.In.Attribute, difference, err)

@@ -827,7 +827,7 @@ func TestUnsetRemovedUnknownValues(t *testing.T) {
 				core.router.hand(MikrotikItem{"channel.width": "20mhz"})
 				core.read()
 
-				// Both libraries plan a map with one unknown element as unknown.
+				// A map with one unknown element is planned as unknown.
 				planned, _ := core.plan(config(tc.planned))
 				if got := planned.GetAttr("channel"); got.IsWhollyKnown() {
 					t.Errorf("planned %#v, want an unknown value", got)
@@ -1081,7 +1081,7 @@ func TestUnsetRemovedExplicitEmptyValues(t *testing.T) {
 	})
 }
 
-// A resource that is not in the table gets the record, for a later opt-in, and otherwise the answers of the SDK, byte for byte.
+// A resource that is not in the table gets the record, for a later opt-in, and otherwise the answers of the Framework, byte for byte.
 func TestUnsetRemovedOtherResources(t *testing.T) {
 	forEachUnsetTransport(t, "routeros_wifi_interworking", func(t *testing.T, core *unsetCore) {
 		core.apply(unsetConfig{"name": cty.StringVal("example"), "esr": cty.True, "internet": cty.True})
@@ -1103,7 +1103,7 @@ func TestUnsetRemovedOtherResources(t *testing.T) {
 		}
 		got.PlannedPrivate = want.PlannedPrivate
 		if !reflect.DeepEqual(got, want) {
-			t.Error("the plan differs from the one of the SDK")
+			t.Error("the plan differs from the one of the Framework")
 		}
 	})
 }

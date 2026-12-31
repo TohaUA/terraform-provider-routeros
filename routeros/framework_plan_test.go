@@ -179,7 +179,7 @@ var planDifferences = map[string]string{
 
 	// AlwaysPresentNotUserProvided hides the elements that the router reports. For an empty map the SDK still plans to
 	// remove them, although the serializer skips an empty map, so the plan comes back. The Framework plans nothing. The
-	// elements that a configuration did have are in the record of resource_unset_removed.go, the same for both libraries.
+	// elements that a configuration did have are in the record of resource_unset_removed.go, as with SDKv2.
 	"routeros_capsman_configuration.channel zeroed":   "empty inline map",
 	"routeros_capsman_configuration.datapath zeroed":  "empty inline map",
 	"routeros_capsman_configuration.rates zeroed":     "empty inline map",
@@ -197,7 +197,7 @@ var planDifferences = map[string]string{
 	"routeros_ipv6_address.address removed": "the router changes it with from_pool",
 }
 
-// The plans of both libraries for every attribute of every resource: the same action, and for a configured value the same
+// The plans are those of SDKv2 for every attribute of every resource: the same action, and for a configured value the same
 // plan. A value of the router that is not known yet can be null in the plan of the SDK, which is not bound to it.
 func TestPlansAreTheSame(t *testing.T) {
 	testClearProviderEnv(t)

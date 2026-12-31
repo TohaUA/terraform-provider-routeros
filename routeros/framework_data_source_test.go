@@ -21,7 +21,7 @@ import (
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
-// servedRecordFile is what SDKv2 answered for the data sources and for the provider block. How to make it is in
+// servedRecordFile is what SDKv2 answered for the data sources and for the provider block. Where it comes from is in
 // tools/framework-parity/README.md.
 const servedRecordFile = "testdata/sdkv2_record_served.json.gz"
 

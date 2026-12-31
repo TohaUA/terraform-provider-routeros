@@ -9,7 +9,8 @@ The declaration of a resource is the same as before, see `internal/schema`.
 
 - A new resource, block or attribute, and a changed or removed one, need a line in `sinceRecord`. See "A change after the record".
 - `routeros/framework_lanes_test.go` has the names of v2.24.0. Each has an upgrade case in `routeros/framework_lane_<lane>_test.go`: an object
-  that v2.24.0 made has an empty plan with the new code. A new resource needs none, and does not go into these lists.
+  that v2.24.0 made has an empty plan with the new code. If the test router cannot have the object, the call of `testLaneIsCovered` there
+  has the reason instead. A new resource needs none, and does not go into these lists.
 - Run the live tests over both transports: `gh workflow run module_testing.yml --ref BRANCH -f run='^TestAcc<tests of the resource>'`.
   With a filter everything runs in one job, which stops after 50 minutes. An upgrade case takes about 20 seconds. A run without a filter has
   the whole suite, with the upgrades in four parts for each RouterOS version.
@@ -62,8 +63,8 @@ Never loosen a check to get a change through. `planDifferences` and `newSinceRel
 Both come from SDKv2 only. An intended difference is in a list beside its test, never in the record.
 
 **Nothing can make them again**, because SDKv2 is gone. `TestSDKRecordIsUnchanged` has their SHA-256. If a comparison fails, look at the
-provider and at `sinceRecord`, not at the record. The code that made them is in the history, in the parent of the commit that removed
-`internal/sdkadapter`.
+provider and at `sinceRecord`, not at the record. The code that made them, and the commits that
+the records name, are in the branch of pull request #253: `git fetch origin refs/pull/253/head`.
 
 ### A change after the record
 

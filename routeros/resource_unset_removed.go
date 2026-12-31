@@ -269,7 +269,7 @@ func privateKeys(private []byte, field string) []string {
 
 func recordedKeys(private []byte) []string { return privateKeys(private, configuredKeysField) }
 
-// recordKeys replaces the record and keeps the other private data, which belongs to the SDK. The resets of a plan end with
+// recordKeys replaces the record and keeps the other private data, which an SDKv2 release left there. The resets of a plan end with
 // its apply.
 func recordKeys(private []byte, keys []string) ([]byte, error) {
 	for _, field := range []string{resetKeysField, emptyKeysField} {
@@ -508,7 +508,7 @@ func (s *routerServer) planRemovals(ctx context.Context, req *tfprotov6.PlanReso
 			return nil, false, err
 		}
 	}
-	if len(recorded) != 0 { // the SDK has dropped it
+	if len(recorded) != 0 { // the Framework has dropped it
 		if resp.PlannedPrivate, err = recordKeys(resp.PlannedPrivate, recorded); err != nil {
 			return nil, false, err
 		}

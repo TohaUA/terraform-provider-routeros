@@ -303,7 +303,7 @@ var clearedByFramework = map[string][]string{
 
 var testPort = regexp.MustCompile(`127\.0\.0\.1:\d+`)
 
-// The same life of an object with both libraries: a create, two changes, and a plan without a change. Both have to plan the
+// The life of an object as with SDKv2: a create, two changes, and a plan without a change. The Framework has to plan the
 // same action, send the same values and leave the same entry on the router. The Framework may plan nothing where an update by
 // the SDK leaves the router as it was, or only writes a zero value that the router did not have.
 func TestLivesAreTheSame(t *testing.T) {
@@ -424,7 +424,7 @@ func (l *life) record(config cty.Value) (step lifeStep) {
 	return step
 }
 
-// sameStep returns the action of both libraries, or nothing if they differ or fail.
+// sameStep returns the action, or nothing if it is another one than with SDKv2 or if it fails.
 func sameStep(t *testing.T, at string, sdk lifeStep, l *life, config cty.Value) string {
 	framework := l.record(config)
 	for _, property := range clearedByFramework[l.name] {

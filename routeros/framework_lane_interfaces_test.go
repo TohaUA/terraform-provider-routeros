@@ -551,7 +551,7 @@ func TestSwitchRuleIgnoresConfiguredPorts(t *testing.T) {
 	}
 }
 
-// The removal of an argument sends the same with both libraries, alone and together with all others, and with and without
+// The removal of an argument sends the same as with SDKv2, alone and together with all others, and with and without
 // reset_removed_attributes. TestLivesAreTheSame cannot show it for these resources: its router has no such port, so it refuses
 // every update.
 func TestEthernetRemovalsAreTheSame(t *testing.T) {

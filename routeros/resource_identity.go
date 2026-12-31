@@ -19,7 +19,7 @@ type listedResource struct {
 
 // listedResources is the registry. A resource can be added if it has an importer and the generic read, DefaultRead or
 // DefaultSystemRead: a list converts the rows of the menu in the same way and does not call the read of the resource.
-// A collection also needs PropId(Id): a name can change, and the SDK rejects an identity that changes. It must not have
+// A collection also needs PropId(Id): a name can change, and the Framework rejects an identity that changes. It must not have
 // a MetaTransformSet, which the filter does not apply.
 var listedResources = []listedResource{
 	{typeName: "routeros_interface_bridge", display: []string{"name"}},
@@ -67,7 +67,7 @@ func (l listedResource) identityValue(d *schema.ResourceData, menu string) strin
 	return d.Id()
 }
 
-// setIdentity has no effect without an ID, when the object is gone or was never created: the SDK then returns no state.
+// setIdentity has no effect without an ID, when the object is gone or was never created: then there is no state.
 func (l listedResource) setIdentity(d *schema.ResourceData, menu string) error {
 	identity, err := d.Identity()
 	if err != nil {

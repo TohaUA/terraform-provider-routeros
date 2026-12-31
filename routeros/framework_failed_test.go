@@ -93,7 +93,7 @@ var failures = map[string]func(router *unsetRouter){
 	"no reply": func(router *unsetRouter) { router.lost = true },
 }
 
-// After a failed update the next one has to leave the same on the router with both libraries, also without a refresh. The Framework
+// After a failed update the next one has to leave the same on the router as with SDKv2, also without a refresh. The Framework
 // may do better: SDKv2 forgets a removed text, so without a refresh it stays on the router. This tries every fourth change,
 // with one transport and setting. That is what the record has.
 func TestFailedUpdatesAreTheSame(t *testing.T) {

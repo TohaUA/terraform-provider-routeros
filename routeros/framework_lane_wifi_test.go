@@ -775,9 +775,6 @@ func testMoveOffline(t *testing.T, typeName, transport string, rows map[string]M
 		Rows    map[string]MikrotikItem `json:"rows"`
 		Sets    []MikrotikItem          `json:"sets"`
 	}
-	if !isCompared(typeName) {
-		return nil
-	}
 	apply := func(l *life, config cty.Value, want string) {
 		t.Helper()
 		action, planned, private, err := l.plan(config)
@@ -877,9 +874,6 @@ func TestWirelessInterfaceMovesOffline(t *testing.T) {
 		} {
 			t.Run(name+"/"+transport, func(t *testing.T) {
 				rows := testMoveOffline(t, "routeros_interface_wireless", transport, rows, printed, wireless("a"), wireless("b"))
-				if rows == nil {
-					return // SDK_ONLY has other resources
-				}
 				if len(rows) != 1 || rows["*1"]["ssid"] != "b" {
 					t.Errorf("the router has %v", rows)
 				}

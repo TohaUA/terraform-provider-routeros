@@ -19,7 +19,7 @@ import (
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
-// The comparisons with SDKv2 take its side from this record: each input, and what SDKv2 did with it. How to make it is in
+// The comparisons with SDKv2 take its side from this record: each input, and what SDKv2 did with it. Where it comes from is in
 // tools/framework-parity/README.md. The differences that are intended are in lists beside the tests, never in the record.
 const sdkRecordFile = "testdata/sdkv2_record.json.gz"
 

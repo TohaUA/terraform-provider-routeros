@@ -166,7 +166,7 @@ func testUnknownSettingsUse(t *testing.T, server tfprotov6.ProviderServer) map[s
 	return answers
 }
 
-// The provider must not connect with only a part of its settings, Every use of a
+// The provider must not connect with only a part of its settings. Every use of a
 // router fails and names the settings. Only the plan of a destroy works: Terraform can make it while a value is unknown that
 // it knows again when it destroys.
 func TestProviderRefusesUnknownSettings(t *testing.T) {
