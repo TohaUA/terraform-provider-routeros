@@ -558,13 +558,17 @@ func TestAccInterfaceBridgeHostTest_basic(t *testing.T) {
 							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "vid", "10"),
 							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "comment", "static host"),
 							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "disabled", "false"),
-							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "invalid", "false"),
+							// For a second after a bond released the port, RouterOS reports a new entry as invalid.
+							testAccHostBecomesValid,
 						),
 					},
 					// The state gets the notation of the router from the next refresh.
 					{
 						Config: created,
-						Check:  resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "mac_address", "02:00:5E:00:53:01"),
+						Check: resource.ComposeTestCheckFunc(
+							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "mac_address", "02:00:5E:00:53:01"),
+							resource.TestCheckResourceAttr(testInterfaceBridgeHostAddress, "invalid", "false"),
+						),
 					},
 					{
 						Config:   strings.Replace(created, "02:00:5e:00:53:01", "02:00:5E:00:53:01", 1),
@@ -622,6 +626,22 @@ func testAccDynamicBridgeHostID(*testingterraform.State) (string, error) {
 	}
 
 	return "", fmt.Errorf("the router has no dynamic bridge host entry")
+}
+
+func testAccHostBecomesValid(s *testingterraform.State) error {
+	id := s.RootModule().Resources[testInterfaceBridgeHostAddress].Primary.ID
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		rows, err := ReadItems(&ItemId{Id, id}, "/interface/bridge/host", testAccProvider.Meta().(Client))
+		if err != nil {
+			return err
+		}
+		if len(*rows) == 1 && (*rows)[0]["invalid"] != "true" {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("the entry is still invalid: %v", *rows)
+		}
+	}
 }
 
 func testAccInterfaceBridgeHostConfig(arguments string) string {
