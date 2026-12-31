@@ -132,7 +132,7 @@ Known differences, found with more random configurations than the tests run:
 
 | resource | SDKv2 | Framework |
 |---|---|---|
-| `routeros_interface_ethernet_switch_rule`, `mirror_ports` or `new_dst_ports` removed | plans the removal, but sends the old value | sends an empty value. **For `new_dst_ports` RouterOS takes that as "drop the packet"**, so the resource has to leave the property out of the update when it moves |
+| `routeros_interface_ethernet_switch_rule`, `mirror_ports` or `new_dst_ports` removed | plans the removal, but sends the old value | sends an empty value. **For `new_dst_ports` RouterOS takes that as "drop the packet"**, so the resource has to leave the property out of the update when it moves. This row goes away when `removalDiffers` is empty |
 | `routeros_interface_ipip`, `allow_fast_path` removed with an `ipsec_secret` and a reset | sends both, although they exclude each other | error before the update |
 | `routeros_routing_bgp_vpn`, `filter_chain = ""` in a block | sends nothing | sends the empty value |
 | `routeros_interface_ethernet_switch` for a switch that does not exist | no error, and no object in the state | "the object is gone after the create" |
@@ -166,7 +166,8 @@ A known planned value must come back unchanged from the apply.
 6. `ForceNew` replaces if the value really changes. null and an empty value are the same here.
 7. Each value depends only on its own prior and configured value, also inside a list of objects or a map. Terraform plans again
    during the apply, when everything is known, and a value that was known before must be the same then. If a
-   `DiffSuppressFunc` looks at another argument that is still unknown, and the answer matters, the value is unknown too.
+   `DiffSuppressFunc` looks at another argument that is still unknown, and the answer matters, the value is unknown too. So is
+   a map with an unknown element, as with SDKv2.
 
 **Values that mean the same.** After an import by v2.24.0 the state has no comment, and the configuration has `comment = ""`.
 SDKv2 plans nothing for it, but Terraform refuses the null of the state in a plan of the Framework. It is the same for a list

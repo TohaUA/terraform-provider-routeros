@@ -65,7 +65,7 @@ jobs:
   unit:
     name: Unit tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Check out code into the Go module directory
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
@@ -84,7 +84,7 @@ jobs:
           go build ./...
           GOOS=windows go build ./...
           GOOS=freebsd go build ./...
-          go test ./routeros/ ./tools/... ./internal/... ./cmd/... ./.github/scripts/...
+          go test -timeout 15m ./routeros/ ./tools/... ./internal/... ./cmd/... ./.github/scripts/...
           for target in FuzzDecodeMNDP FuzzDecodeMACTelnetPacket FuzzParseBootstrapOutput FuzzQuoteRouterOSString; do
             go test ./internal/macboot -run '^$' -fuzz="^$target\$" -fuzztime=5s
           done

@@ -214,6 +214,9 @@ func (g unknownCase) objects(attributes map[string]*schema.Schema, prefix string
 					prior[name] = null
 				}
 				unknown, same, b, zero, unset = elements(cty.UnknownVal(attributeType.ElementType())), elements(first), elements(second), elements(second), elements(second)
+				if attributeType.IsMapType() {
+					unset = elements(cty.NullVal(attributeType.ElementType()))
+				}
 			}
 			set(name, unknown, same, b, zero, unset)
 		default:

@@ -56,6 +56,15 @@ func (l *life) step(config cty.Value) error {
 	return l.apply(planned, private, config)
 }
 
+// toRemove returns the values to remove. One value of a bool can be the default, so that a missing reset would not show.
+func toRemove(s *schema.Schema) []cty.Value {
+	a, b, _ := samples(s, s.AttributeType())
+	if s.Type == schema.TypeBool {
+		return []cty.Value{a, b}
+	}
+	return []cty.Value{a}
+}
+
 // removals returns the configurations with and without each optional attribute, also of the blocks.
 func removals(r *schema.Resource) map[string][][2]map[string]cty.Value {
 	required := func(s map[string]*schema.Schema) map[string]cty.Value {
@@ -68,13 +77,6 @@ func removals(r *schema.Resource) map[string][][2]map[string]cty.Value {
 		}
 		return values
 	}
-	values := func(s *schema.Schema) []cty.Value {
-		a, b, _ := samples(s, s.AttributeType())
-		if s.Type == schema.TypeBool {
-			return []cty.Value{a, b}
-		}
-		return []cty.Value{a}
-	}
 	with := func(values map[string]cty.Value, name string, value cty.Value) map[string]cty.Value {
 		all := maps.Clone(values)
 		all[name] = value
@@ -86,7 +88,7 @@ func removals(r *schema.Resource) map[string][][2]map[string]cty.Value {
 		if !s.Optional || strings.HasPrefix(name, "___") {
 			continue
 		}
-		for _, value := range values(s) {
+		for _, value := range toRemove(s) {
 			cases[name] = append(cases[name], [2]map[string]cty.Value{with(base, name, value), base})
 		}
 		block, ok := s.Elem.(*schema.Resource)
@@ -104,7 +106,7 @@ func removals(r *schema.Resource) map[string][][2]map[string]cty.Value {
 			if !nested.Optional {
 				continue
 			}
-			for _, value := range values(nested) {
+			for _, value := range toRemove(nested) {
 				key := name + "." + nestedName
 				cases[key] = append(cases[key], [2]map[string]cty.Value{with(base, name, list(with(inside, nestedName, value))), with(base, name, list(inside))})
 			}
@@ -244,6 +246,37 @@ func compareRemovals(t *testing.T, name, transport string, reset bool, report fu
 			}
 		}
 		return "", nil
+	}
+
+	// A change that makes the removed value unknown must not hide its removal.
+	for name, s := range lives[0].r.Schema {
+		for _, trigger := range s.ComputedWhen {
+			if !s.Optional {
+				break
+			}
+			config := func(value cty.Value, changed bool) map[string]cty.Value {
+				all := map[string]cty.Value{}
+				for required, r := range lives[0].r.Schema {
+					if r.Required {
+						all[required], _, _ = samples(r, r.AttributeType())
+					}
+				}
+				if value != cty.NilVal {
+					all[name] = value
+				}
+				by := lives[0].r.Schema[trigger]
+				if a, b, _ := samples(by, by.AttributeType()); changed {
+					all[trigger] = b
+				} else {
+					all[trigger] = a
+				}
+				return all
+			}
+			for _, value := range toRemove(s) {
+				difference, err := compare([2]map[string]cty.Value{config(value, false), config(cty.NilVal, true)})
+				report(name+" with "+trigger, difference, err)
+			}
+		}
 	}
 
 	cases := removals(lives[0].r)

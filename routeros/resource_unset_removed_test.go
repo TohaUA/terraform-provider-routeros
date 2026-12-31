@@ -798,7 +798,7 @@ func TestUnsetRemovedUnknownValues(t *testing.T) {
 				core.router.hand(MikrotikItem{"channel.width": "20mhz"})
 				core.read()
 
-				// The SDK plans a map with one unknown element as unknown, the Framework only the element.
+				// Both libraries plan a map with one unknown element as unknown.
 				planned, _ := core.plan(config(tc.planned))
 				if got := planned.GetAttr("channel"); got.IsWhollyKnown() {
 					t.Errorf("planned %#v, want an unknown value", got)

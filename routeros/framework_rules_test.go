@@ -2,6 +2,7 @@ package routeros
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/hashicorp/go-cty/cty"
@@ -89,12 +90,26 @@ func lostInPlan(attributes map[string]*schema.Schema, prior, config, planned cty
 		}
 		block, isBlock := s.Elem.(*schema.Resource)
 		switch {
-		case s.Type == schema.TypeMap && s.DiffSuppressFunc != nil && plan.IsKnown() && !plan.IsNull():
-			elements := plan.AsValueMap()
-			for key, value := range configured.AsValueMap() {
-				if element, ok := elements[key]; !ok || !element.RawEquals(value) && (before.IsNull() || !element.RawEquals(before.AsValueMap()[key])) {
-					lost = append(lost, name+"."+key)
+		case s.Type == schema.TypeMap && !plan.IsKnown() && !configured.IsWhollyKnown():
+		case s.Type == schema.TypeMap && plan.IsKnown() && !plan.IsNull():
+			elements, wanted, old := plan.AsValueMap(), configured.AsValueMap(), map[string]cty.Value{}
+			if !before.IsNull() {
+				old = before.AsValueMap()
+			}
+			keys := maps.Clone(wanted)
+			if keys == nil {
+				keys = map[string]cty.Value{}
+			}
+			maps.Copy(keys, elements)
+			for _, key := range slices.Sorted(maps.Keys(keys)) {
+				element, planned := elements[key]
+				value, ok := wanted[key]
+				ok = ok && !value.IsNull() // null is absent
+				had, hadOne := old[key]
+				if planned == ok && (!ok || element.RawEquals(value)) || s.DiffSuppressFunc != nil && planned && hadOne && element.RawEquals(had) {
+					continue
 				}
+				lost = append(lost, name+"."+key)
 			}
 		case isBlock && plan.IsKnown() && !plan.IsNull() && plan.LengthInt() == configured.LengthInt():
 			var olds []cty.Value

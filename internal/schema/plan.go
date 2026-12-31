@@ -243,6 +243,9 @@ func (p *planner) plan(s *Schema, key string, prior, config cty.Value, isNew boo
 	if !config.IsKnown() || isNew {
 		return config
 	}
+	if s.Type == TypeMap && !config.IsWhollyKnown() {
+		return cty.UnknownVal(config.Type()) // as in terraform-plugin-sdk: an element can turn out to be null, which is none
+	}
 	// Terraform plans again when everything is known, and a value that was known before must stay the same. So it must not
 	// depend on another one, not even on the next in the same list.
 	if prior.IsNull() {
@@ -254,7 +257,7 @@ func (p *planner) plan(s *Schema, key string, prior, config cty.Value, isNew boo
 	if block, ok := s.Elem.(*Resource); ok && s.Type == TypeList && !IsZero(config) {
 		return p.merge(s, block, key, prior, config)
 	}
-	if s.Type == TypeMap {
+	if s.Type == TypeMap && !prior.RawEquals(config) {
 		return p.mergeMaps(s, key, prior, config, nil)
 	}
 	if !config.IsWhollyKnown() {
@@ -385,10 +388,11 @@ func (p *planner) mergeMaps(s *Schema, key string, prior, config cty.Value, remo
 		if !ok {
 			value = cty.NullVal(old.Type())
 		}
-		if s.DiffSuppressFunc != nil && value.IsKnown() && !slices.Contains(removed, key+"."+name) && s.DiffSuppressFunc(key+"."+name, asString(old), asString(value), p.d) {
+		if s.DiffSuppressFunc != nil && !slices.Contains(removed, key+"."+name) && s.DiffSuppressFunc(key+"."+name, asString(old), asString(value), p.d) {
 			elements[name] = old
 		}
 	}
+	maps.DeleteFunc(elements, func(_ string, element cty.Value) bool { return element.IsNull() }) // null is absent
 	if len(elements) == 0 {
 		return cty.MapValEmpty(config.Type().ElementType())
 	}
