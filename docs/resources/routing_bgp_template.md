@@ -39,7 +39,7 @@ resource "routeros_routing_bgp_template" "test" {
 - `keepalive_time` (String) Interval between the keepalive messages. If it is not set, RouterOS uses 1/3 of `hold_time`. Provider versions up to 2.23.0 sent `3m` in that case, and an update of the provider keeps this value on the router. Set an empty string to remove it.
 - `multihop` (Boolean) Specifies whether the remote peer is more than one hop away. This option affects outgoing next-hop selection as described in RFC 4271 (for EBGP only, excluding EBGP peers local to the confederation). It also affects: whether to accept connections from peers that are not in the same network (the remote address of the connection is used for this check); whether to accept incoming routes with NEXT_HOP attribute that is not in the same network as the address used to establish the connection; the target-scope of the routes installed from this peer; routes from multi-hop or IBGP peers resolve their next-hops through IGP routes by default.
 - `nexthop_choice` (String) Affects the outgoing NEXT_HOP attribute selection. Note that next-hops set in filters always take precedence. Also note that the next-hop is not changed on route reflection, except when it's set in the filter. default - select the next-hop as described in RFC 4271 force-self - always use a local address of the interface that is used to connect to the peer as the next-hop; propagate - try to propagate further the next-hop received; i.e. if the route has BGP NEXT_HOP attribute, then use it as the next-hop, otherwise, fall back to the default case.
-- `output` (List of Object) A group of parameters associated with BGP output. (see [below for nested schema](#nestedatt--output))
+- `output` (Block List, Max: 1) A group of parameters associated with BGP output. (see [below for nested schema](#nestedatt--output))
 - `remove_private_as` (Boolean, Deprecated) If set, then the BGP AS-PATH attribute is removed before sending out route updates if the attribute contains only private AS numbers. RouterOS 7.25 has this property only as `output.remove-private-as`, so it cannot be used: RouterOS refuses every create or update that sends it. Use `remove_private_as` in the `output` block.
 - `routing_table` (String) Name of the routing table, to install routes in.
 - `save_to` (String) Filename to be used to save BGP protocol-specific packet content (Exported PDU) into pcap file. This method allows much simpler peer-specific packet capturing for debugging purposes. Pcap files in this format can also be loaded to create virtual BGP peers to recreate conditions that happened at the time when packet capture was running.
@@ -77,22 +77,6 @@ Optional:
 ### Nested Schema for `output`
 
 Optional:
-
-- `add_path` (String)
-- `affinity` (String)
-- `as_override` (Boolean)
-- `default_originate` (String)
-- `default_prepend` (Number)
-- `filter_chain` (String)
-- `filter_select` (String)
-- `keep_sent_attributes` (Boolean)
-- `network` (String)
-- `no_client_to_client_reflection` (Boolean)
-- `no_early_cut` (Boolean)
-- `redistribute` (String)
-- `remove_private_as` (Boolean)
-
-### Arguments of `output`
 
 - `add_path` (String) Parameter defines for which address families select additional paths to be advertised (RFC7911). Selection of paths can be controlled with the routing select chain (`output.filter-select`). Accepts `ip`, `ipv6` or both as a comma separated list.
 - `affinity` (String) Configure output multicore processing. Read more in Routing Protocol Multi-core Support article. alone - input and output of each session is processed in its own process, the most likely best option when there are a lot of cores and a lot of peers afi, instance, vrf, remote-as - try to run input/output of new session in process with similar parameters main - run input/output in the main process (could potentially increase performance on single-core even possibly on multicore devices with small amount of cores) input - run output in the same process as input (can be set only for output affinity).
