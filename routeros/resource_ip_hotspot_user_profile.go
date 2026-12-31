@@ -135,7 +135,7 @@ func ResourceIpHotspotUserProfile() *schema.Resource {
 		"mac_cookie_timeout": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "Selects mac-cookie timeout from last login or logout. The router does not get it while `add_mac_cookie` is `false`.",
+			Description:      "Selects mac-cookie timeout from last login or logout. RouterOS turns `add_mac_cookie` on when it gets a timeout, so the provider does not send it together with `add_mac_cookie = false`.",
 			DiffSuppressFunc: TimeEqual,
 		},
 		KeyName: PropName("Descriptive name of the profile."),
@@ -246,7 +246,11 @@ func ResourceIpHotspotUserProfile() *schema.Resource {
 		},
 		ReadContext: DefaultRead(resSchema),
 		UpdateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
-			return DefaultUpdate(sent(d))(ctx, d, m)
+			settings := sent(d)
+			if resets, ok := ctx.Value(updateResetKey{}).(MikrotikItem); ok && settings[MetaSkipFields] != nil {
+				delete(resets, "mac-cookie-timeout")
+			}
+			return DefaultUpdate(settings)(ctx, d, m)
 		},
 		DeleteContext: DefaultDelete(resSchema),
 

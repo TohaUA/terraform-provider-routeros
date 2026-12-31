@@ -29,6 +29,7 @@ func TestOtherFormIsNoChange(t *testing.T) {
 		{"routeros_ip_ipsec_peer", "address", "2001:db8::1", "2001:db8::1/128", true},
 		{"routeros_ip_ipsec_peer", "address", "2001:DB8:0::2/128", "2001:db8::2/128", true},
 		{"routeros_ip_ipsec_peer", "address", "192.0.2.1", "192.0.2.2/32", false},
+		{"routeros_ip_ipsec_peer", "address", "fe80::1%ether1", "fe80::1/128", false},
 		{"routeros_ip_ipsec_peer", "address", "192.0.2.0/24", "192.0.2.0/25", false},
 		{"routeros_ip_ipsec_peer", "address", "vpn.example.com", "192.0.2.1/32", false},
 		{"routeros_ip_ipsec_peer", "address", "vpn.example.com", "vpn.example.org", false},
@@ -199,8 +200,30 @@ func TestHotspotMacCookieStaysOff(t *testing.T) {
 					t.Errorf("%s over %s, step %d: the router has %v", what, transport, i, entry)
 				}
 			}
-			if last := tc.configs[len(tc.configs)-1]; !maps.Equal(timeouts, map[string]string{}) && last["mac_cookie_timeout"] != cty.NilVal && timeouts["last"] != "2d" {
+			if last := tc.configs[len(tc.configs)-1]; last["mac_cookie_timeout"] != cty.NilVal && timeouts["last"] != "2d" {
 				t.Errorf("%s over %s: the last timeout is %v", what, transport, timeouts)
+			}
+		}
+	}
+}
+
+// The reset of the timeout would switch the cookie on again.
+func TestHotspotMacCookieStaysOffAfterAReset(t *testing.T) {
+	name, days := cty.StringVal("p"), cty.StringVal("2d")
+	for _, transport := range testNames {
+		for _, before := range []cty.Value{cty.True, cty.False} {
+			l := newLife(t, "routeros_ip_hotspot_user_profile", transport)
+			l.resetRemoved()
+			l.router.hook = func(_ string, args map[string]string) (string, bool) {
+				if _, ok := args["mac-cookie-timeout"]; ok {
+					args["add-mac-cookie"] = "yes"
+				}
+				return "", false
+			}
+			entries := entriesAfter(t, l, map[string]cty.Value{"name": name, "add_mac_cookie": before, "mac_cookie_timeout": days},
+				map[string]cty.Value{"name": name, "add_mac_cookie": cty.False})
+			if got := entries[1]["add-mac-cookie"]; got != "false" {
+				t.Errorf("over %s, from %#v: the router has %q", transport, before, got)
 			}
 		}
 	}
@@ -358,6 +381,12 @@ func TestAccHotspotMacCookieStaysOff(t *testing.T) {
 		accStep{name + off + timeout, MikrotikItem{"add-mac-cookie": "false"}, ""},
 		accStep{name + "\nrate_limit = \"1M\"", MikrotikItem{"add-mac-cookie": "false", "rate-limit": "1M"}, ""},
 		accStep{name + timeout, MikrotikItem{"add-mac-cookie": "true", "mac-cookie-timeout": "2d"}, ""})
+	t.Run("reset", func(t *testing.T) {
+		testAccSteps(t, strings.Replace(testAccResetProvider, "reset_settings_on_destroy = true", "", 1), "routeros_ip_hotspot_user_profile",
+			"/ip/hotspot/user/profile", "name=off",
+			accStep{name + on + timeout, MikrotikItem{"add-mac-cookie": "true", "mac-cookie-timeout": "2d"}, ""},
+			accStep{name + off, MikrotikItem{"add-mac-cookie": "false"}, ""})
+	})
 }
 
 func TestAccIPv6AddressLeavesThe64(t *testing.T) {

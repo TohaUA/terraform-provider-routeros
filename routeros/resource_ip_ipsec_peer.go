@@ -111,7 +111,7 @@ func ResourceIpIpsecPeer() *schema.Resource {
 // samePrefix hides that RouterOS reports an address without a prefix length as 192.0.2.1/32 or 2001:db8::1/128.
 func samePrefix(_, old, new string, _ *schema.ResourceData) bool {
 	parse := func(s string) netip.Prefix {
-		if address, err := netip.ParseAddr(s); err == nil {
+		if address, err := netip.ParseAddr(s); err == nil && address.Zone() == "" {
 			return netip.PrefixFrom(address, address.BitLen())
 		}
 		prefix, _ := netip.ParsePrefix(s)

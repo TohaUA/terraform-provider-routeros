@@ -394,7 +394,7 @@ func ResourceContainer() *schema.Resource {
 			Optional:         true,
 			Elem:             &schema.Schema{Type: schema.TypeString},
 			DiffSuppressFunc: sameTmpfs,
-			Description:      "Temporary file systems in the container, as `directory:size:mode`, for example `/tmp:64M:01777`. The size is in bytes or has one of the units K, M, G and T. Write the mode with a leading zero: RouterOS takes `1777` for a decimal number, which is another mode. Without a mode, RouterOS 7.25 and 7.26 set a wrong one (`03361`). Do not use `size@directory`: RouterOS takes all of it as the name of a directory without a size limit, and the container gets no temporary file system at the wanted one.",
+			Description:      "Temporary file systems in the container, as `directory:size:mode`, for example `/tmp:64M:01777`. The size is in bytes or has one of the units K, M, G and T. Write the mode with a leading zero: RouterOS takes `1777` for a decimal number, which is another mode. Without a mode, RouterOS 7.25 and 7.26 set a wrong one (`03361`). A size or a mode that you leave out is not compared: the router keeps the one that it has. Do not use `size@directory`: RouterOS takes all of it as the name of a directory without a size limit, and the container gets no temporary file system at the wanted one.",
 		},
 		"user": {
 			Type:        schema.TypeString,
