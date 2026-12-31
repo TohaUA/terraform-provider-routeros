@@ -162,9 +162,14 @@ func ResourceIpTrafficFlowIpfix() *schema.Resource {
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"nat_events": {
-			Type:        schema.TypeString,
-			Optional:    true,
-			Description: "Whether to include this field in the flow records: events related to Network Address Translation for the flow.",
+			Type:     schema.TypeString,
+			Optional: true,
+			// RouterOS prints it always and ignores an unset. A router that nobody has changed has false.
+			Default: "false",
+			Description: "Whether to include this field in the flow records: events related to Network Address Translation for the flow. " +
+				"Default: `false`. Removing it from the configuration sets it back to the default.",
+			// An unset was the only effect of an empty text, so it has none.
+			DiffSuppressFunc: func(_, _, new string, _ *schema.ResourceData) bool { return new == "" },
 		},
 		"nat_src_address": {
 			Type:             schema.TypeString,
