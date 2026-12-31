@@ -47,7 +47,10 @@ func newTestAppRouter(t *testing.T, transport string) *testAppRouter {
 		}
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		changed := false
+		changed, running := false, app["running"] == "true"
+		if app["status"] == "stopping" {
+			return fakeReply{trap: "failure: the App is stopping"}
+		}
 		for name, value := range args {
 			switch name {
 			case ".id":
@@ -72,7 +75,7 @@ func newTestAppRouter(t *testing.T, transport string) *testAppRouter {
 			}
 		}
 		if changed { // measured on 7.25.3 and 7.26rc4, also with disabled=no in the same command
-			app["disabled"], app["running"], app["status"] = "true", "false", ""
+			go r.stop(app, r.reads, running)
 		}
 		return fakeReply{rows: []MikrotikItem{maps.Clone(app)}}
 	}
@@ -186,6 +189,25 @@ func (r *testAppRouter) start(app MikrotikItem) {
 		ready := app["running"] == "true"
 		r.mu.Unlock()
 		if !enabled || ready || r.stuck != "" {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// stop disables an App after a change of its composition. A running one is stopping for some reads before.
+func (r *testAppRouter) stop(app MikrotikItem, first int, running bool) {
+	for {
+		r.mu.Lock()
+		done := !running || r.reads > first+r.polls
+		switch {
+		case done:
+			app["disabled"], app["running"], app["status"] = "true", "false", ""
+		case r.reads > first:
+			app["running"], app["status"] = "false", "stopping"
+		}
+		r.mu.Unlock()
+		if done {
 			return
 		}
 		time.Sleep(time.Millisecond)

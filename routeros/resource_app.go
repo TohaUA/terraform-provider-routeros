@@ -225,7 +225,7 @@ func ResourceApp() *schema.Resource {
 			return ds
 		}
 		if enable {
-			if _, err := UpdateItem(&ItemId{Id, d.Id()}, "/app", MikrotikItem{"disabled": "no"}, m.(Client)); err != nil {
+			if err := enableApp(ctx, d, m.(Client)); err != nil {
 				return diag.Errorf("the App has its new composition, but it could not be enabled again: %s", err)
 			}
 		}
@@ -406,6 +406,21 @@ func waitForApp(ctx context.Context, d *schema.ResourceData, c Client, goal stri
 		return last, fmt.Errorf("the App %q did not %s: %w; status: %q, running: %t, disabled: %t, app-size: %q, data-size: %q", last["name"], goal, err,
 			last["status"], BoolFromMikrotikJSON(last["running"]), BoolFromMikrotikJSON(last["disabled"]), last["app-size"], last["data-size"])
 	}
+}
+
+// enableApp enables an App after a change of its composition. RouterOS stops a running App first, and refuses disabled=no until
+// it has disabled the App itself. An App that is still enabled after some reads was not stopped.
+func enableApp(ctx context.Context, d *schema.ResourceData, c Client) error {
+	reads := 0
+	row, err := waitForApp(ctx, d, c, "stop for its new composition", func(row MikrotikItem) bool {
+		reads++
+		return BoolFromMikrotikJSON(row["disabled"]) || reads > 5 && row["status"] != "stopping"
+	})
+	if err != nil || !BoolFromMikrotikJSON(row["disabled"]) {
+		return err
+	}
+	_, err = UpdateItem(&ItemId{Id, d.Id()}, "/app", MikrotikItem{"disabled": "no"}, c)
+	return err
 }
 
 // cleanupApp runs /app/cleanup and waits for the state that the manual gives for

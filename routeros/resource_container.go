@@ -452,7 +452,9 @@ func ResourceContainer() *schema.Resource {
 		if v, ok := item["running"]; ok {
 			running = BoolFromMikrotikJSON(v)
 		}
-		d.Set("running", running || healthChecked(item) || BoolFromMikrotikJSON(item["starting-with-healthcheck"]))
+		if err := d.Set("running", running || healthChecked(item) || BoolFromMikrotikJSON(item["starting-with-healthcheck"])); err != nil {
+			return diag.FromErr(err)
+		}
 
 		tag, ok := d.Get("tag").(string)
 		if ok && tag != "" {
@@ -491,7 +493,9 @@ func ResourceContainer() *schema.Resource {
 			if image == "" || resolveImage(image, registryUrl) != resolveImage(tag, registryUrl) {
 				image = strings.TrimPrefix(dockerHub(tag), dockerHub(trimScheme(registryUrl)+"/"))
 			}
-			d.Set("remote_image", image)
+			if err := d.Set("remote_image", image); err != nil {
+				return diag.FromErr(err)
+			}
 		}
 
 		return nil
