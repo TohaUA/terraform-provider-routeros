@@ -13,6 +13,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 var wifiUpgrades = []upgradeCase{
@@ -957,32 +959,33 @@ resource "routeros_capsman_interface" "test" {
 func TestAccCapsManDefaultsAfterAnUpdate(t *testing.T) {
 	testAccPreCheck(t)
 	skipWithoutWirelessPackage(t)
-	for typeName, bodies := range map[string][]string{
+	const basic = `basic = ["9Mbps"]`
+	for _, tc := range []struct {
+		typeName string
+		bodies   []string
+	}{
 		// interim_update, mac_caching; the last one has the defaults of the router
-		"routeros_capsman_aaa": {`called_format = "mac"`, `mac_mode = "as-username-and-password"`, ``},
+		{"routeros_capsman_aaa", []string{`called_format = "mac"`, `mac_mode = "as-username-and-password"`, ``}},
 		// hide_ssid
-		"routeros_capsman_configuration": {`ssid = "a"`, "ssid = \"b\"\n  mode = \"ap\""},
-		// ht_basic_mcs, ht_supported_mcs, vht_basic_mcs, vht_supported_mcs: each of them alone
-		"routeros_capsman_rates": {
-			`basic = ["6Mbps"]`,
-			`basic = ["9Mbps"]`,
-			"basic = [\"9Mbps\"]\n  ht_supported_mcs = [\"mcs-3\"]",
-			"basic = [\"9Mbps\"]\n  ht_basic_mcs = [\"mcs-7\"]",
-			"basic = [\"9Mbps\"]\n  vht_supported_mcs = \"mcs0-7\"",
-			"basic = [\"9Mbps\"]\n  vht_basic_mcs = \"mcs0-9\"",
-		},
+		{"routeros_capsman_configuration", []string{`ssid = "a"`, "ssid = \"b\"\n  mode = \"ap\""}},
+		// the four mcs attributes; a new object for each, because the router keeps one that is not configured any more
+		{"routeros_capsman_rates", []string{`basic = ["6Mbps"]`, basic}},
+		{"routeros_capsman_rates", []string{basic, basic + "\n  ht_supported_mcs = [\"mcs-3\"]"}},
+		{"routeros_capsman_rates", []string{basic, basic + "\n  ht_basic_mcs = [\"mcs-7\"]"}},
+		{"routeros_capsman_rates", []string{basic, basic + "\n  vht_supported_mcs = \"mcs0-7\""}},
+		{"routeros_capsman_rates", []string{basic, basic + "\n  vht_basic_mcs = \"mcs0-9\""}},
 	} {
 		for _, transport := range testNames {
-			t.Run(typeName+"/"+transport, func(t *testing.T) {
-				address, name := typeName+".test", ""
-				if typeName != "routeros_capsman_aaa" {
+			t.Run(tc.typeName+"/"+transport, func(t *testing.T) {
+				address, name := tc.typeName+".test", ""
+				if tc.typeName != "routeros_capsman_aaa" {
 					name = `name = "capsman-defaults"`
 				}
 				var steps []resource.TestStep
-				for i, body := range bodies {
+				for i, body := range tc.bodies {
 					applied := map[string]string{}
 					steps = append(steps, resource.TestStep{
-						Config: providerConfig + fmt.Sprintf("\nresource %q \"test\" {\n  %s\n  %s\n}\n", typeName, name, body),
+						Config: providerConfig + fmt.Sprintf("\nresource %q \"test\" {\n  %s\n  %s\n}\n", tc.typeName, name, body),
 						Check: func(s *terraform.State) error {
 							maps.Copy(applied, s.RootModule().Resources[address].Primary.Attributes)
 							return nil
@@ -1033,12 +1036,16 @@ func TestCapsManRatesRemovesBasic(t *testing.T) {
 					t.Fatal(err)
 				}
 				apply(map[string]cty.Value{"ht_supported_mcs": supported}, "update")
-				t.Logf("%s: basic is %#v after the update", library, l.state.GetAttr("basic"))
+				if basic := l.state.GetAttr("basic"); !schema.IsZero(basic) {
+					t.Errorf("%s: basic is %#v after the update", library, basic)
+				}
 				apply(map[string]cty.Value{"ht_supported_mcs": supported}, "nothing")
 				if err := l.read(); err != nil {
 					t.Fatal(err)
 				}
-				t.Logf("%s: basic is %#v after the refresh", library, l.state.GetAttr("basic"))
+				if basic := l.state.GetAttr("basic"); !basic.RawEquals(cty.SetValEmpty(cty.String)) {
+					t.Errorf("%s: basic is %#v after the refresh", library, basic)
+				}
 				apply(map[string]cty.Value{"ht_supported_mcs": supported}, "nothing")
 				sent[i], rows[i] = l.router.sets, l.router.rows
 			}
