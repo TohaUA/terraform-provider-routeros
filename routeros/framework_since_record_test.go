@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
+	"github.com/hashicorp/go-cty/cty/convert"
 
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
@@ -33,7 +34,7 @@ type changeSinceRecord struct {
 	reason  string
 	release string // of a removed one: the release that no longer has it
 
-	// Two values for the tests, if the resource refuses the usual ones, such as "7" and "8".
+	// Two values for the tests, if the resource refuses the usual ones, such as "7" and "8". Only in the entry of an attribute.
 	samples []cty.Value
 	// The test that checks a new or changed one, if TestNewSinceRecord cannot.
 	test string
@@ -43,10 +44,13 @@ type changeSinceRecord struct {
 
 const sinceRecordPlace = "sinceRecord in routeros/framework_since_record_test.go"
 
-// changeOf returns the entry of an attribute, or that of its whole resource.
+// changeOf returns the entry of an attribute, or that of its whole block or resource.
 func changeOf(name, attribute string) (changeSinceRecord, bool) {
-	if change, ok := sinceRecord[name+" "+attribute]; ok {
-		return change, true
+	block, _, _ := strings.Cut(attribute, ".")
+	for _, path := range []string{attribute, block} {
+		if change, ok := sinceRecord[name+" "+path]; ok {
+			return change, true
+		}
 	}
 	change, ok := sinceRecord[name]
 	return change, ok
@@ -55,9 +59,9 @@ func changeOf(name, attribute string) (changeSinceRecord, bool) {
 // comparedProvider has the resources as SDKv2 had them, apart from what is new.
 func comparedProvider() *schema.Provider {
 	p := NewProvider()
-	for key, change := range sinceRecord {
+	for _, key := range slices.Sorted(maps.Keys(sinceRecord)) { // a block comes before what is in it
 		name, attribute, _ := strings.Cut(key, " ")
-		if r := p.ResourcesMap[name]; r != nil && change.was != nil {
+		if r, change := p.ResourcesMap[name], sinceRecord[key]; r != nil && change.was != nil {
 			attributes := r.Schema
 			if block, nested, ok := strings.Cut(attribute, "."); ok {
 				attributes, attribute = r.Schema[block].Elem.(*schema.Resource).Schema, nested
@@ -149,6 +153,8 @@ func TestSinceRecordIsTrue(t *testing.T) {
 			t.Errorf("%s is removed in sinceRecord, so only SDKv2 has it (provider %t, SDKv2 %t), and it needs release, and was for an attribute", key, served, recorded)
 		case !slices.Contains([]sinceKind{isNew, isChanged, isRemoved}, change.kind):
 			t.Errorf("%s in sinceRecord has the kind %q", key, change.kind)
+		case len(change.samples) != 0 && (len(change.samples) != 2 || !isAttribute):
+			t.Errorf("%s in sinceRecord needs two samples or none, and only an attribute has them", key)
 		case change.test != "" && !hasTest(t, change.test):
 			t.Errorf("%s in sinceRecord names the test %s, which does not exist", key, change.test)
 		}
@@ -214,7 +220,9 @@ func TestNewSinceRecord(t *testing.T) {
 		for _, transport := range testNames {
 			for _, reset := range []bool{false, true} {
 				if err := checkNew(t, name, attribute, transport, reset, check[key].samples); err != nil {
-					t.Errorf("%s over %s, reset_removed_attributes %t: %v", key, transport, reset, err)
+					t.Errorf("%s over %s, reset_removed_attributes %t: %v\nIf the provider is right, for example because the attribute needs "+
+						"another one, write a test for it and name it in %s:\n\t%q: {kind: isNew, reason: \"...\", test: \"Test...\"},",
+						key, transport, reset, err, sinceRecordPlace, key)
 				}
 			}
 		}
@@ -232,7 +240,7 @@ func checkNew(t *testing.T, name, attribute, transport string, reset bool, chose
 		block = before
 	}
 	if isCommand(l.r) || slices.Contains(notInLifeTest, name) || slices.Contains(noUpdateInLifeTest, name) || block != "" && s.ReadOnly() {
-		return fmt.Errorf("this test cannot check it. Write one, and add its name as test: %q to the entry in %s", "Test...", sinceRecordPlace)
+		return fmt.Errorf("this test cannot check it")
 	}
 	if s.ReadOnly() {
 		return l.checkReadOnly(attribute)
@@ -242,8 +250,11 @@ func checkNew(t *testing.T, name, attribute, transport string, reset bool, chose
 		return fmt.Errorf("it is write-only, so it has to be Sensitive too, or it is printed")
 	}
 	a, b, _ := samples(s, s.AttributeType())
-	if s.Sensitive && s.Type == schema.TypeString {
+	switch {
+	case s.Sensitive && s.Type == schema.TypeString:
 		a, b = cty.StringVal("first-secret"), cty.StringVal("other-secret")
+	case s.Sensitive && s.AttributeType() == cty.Number:
+		a, b = cty.NumberIntVal(7654), cty.NumberIntVal(8765)
 	}
 	if len(chosen) == 2 {
 		a, b = chosen[0], chosen[1]
@@ -278,7 +289,8 @@ func checkNew(t *testing.T, name, attribute, transport string, reset bool, chose
 	others := l.validate(without) // the usual value of a required argument can be wrong too, which does not matter here
 	for _, tried := range []cty.Value{first, second} {
 		if err := l.validate(tried); err != nil && (others == nil || strings.Contains(err.Error(), attribute)) {
-			return fmt.Errorf("the resource refuses the values of this test: %w. Add samples: []cty.Value{..., ...} to the entry in %s", err, sinceRecordPlace)
+			return fmt.Errorf("the resource refuses the values of this test: %w. If it takes others, add two of them in %s:\n\t%q: {kind: isNew, "+
+				"reason: \"...\", samples: []cty.Value{..., ...}},", err, sinceRecordPlace, name+" "+attribute)
 		}
 	}
 	// settled applies, and returns what the router has then. The next plan has to be empty, also after a read.
@@ -334,6 +346,9 @@ func checkNew(t *testing.T, name, attribute, transport string, reset bool, chose
 	if isSent && one == unset && two == unset {
 		return fmt.Errorf("it does not reach the router")
 	}
+	if s.WriteOnly && two == one && block == "" && !slices.ContainsFunc(slices.Collect(maps.Keys(l.r.Schema)), func(other string) bool { return isWriteOnlyVersionAttr(l.r.Schema, other) }) {
+		return fmt.Errorf("a change does not reach the router: a write-only attribute needs another one with its version, see PropWriteOnlyVersion")
+	}
 	if isSent && two == one {
 		return fmt.Errorf("a change does not reach the router")
 	}
@@ -370,7 +385,7 @@ func checkNew(t *testing.T, name, attribute, transport string, reset bool, chose
 			return err
 		}
 	}
-	if s.Sensitive && s.Type == schema.TypeString {
+	if s.Sensitive {
 		l.startEmpty()
 		hook := l.router.hook
 		l.router.hook = func(command string, _ map[string]string) (string, bool) {
@@ -380,20 +395,26 @@ func checkNew(t *testing.T, name, attribute, transport string, reset bool, chose
 		if l.router.hook = hook; err == nil {
 			return fmt.Errorf("a create that the router refuses has no error")
 		}
-		if strings.Contains(err.Error(), a.AsString()) {
-			return fmt.Errorf("the error of a refused create has the secret in it")
-		}
 	}
 	for failure, fail := range failures {
 		l.startEmpty()
 		if err := l.failedLife(first, second, fail, true); err != nil {
-			if err == errReplaced || err == errNoFailure { //nolint:errorlint // no update
+			if err == errReplaced || err == errNoFailure || err == errNotRefused && !isSent { //nolint:errorlint // no update
 				continue
+			}
+			if err == errNotRefused { //nolint:errorlint // it is this one
+				return fmt.Errorf("an update that the router refuses has no error")
 			}
 			return fmt.Errorf("the update is tried again after %s: %w", failure, err)
 		}
 		if got := l.onRouter(attribute); got != two {
 			return fmt.Errorf("the update is tried again after %s, and does not reach the router", failure)
+		}
+	}
+	for _, value := range []cty.Value{a, b} {
+		if secret, err := convert.Convert(value, cty.String); s.Sensitive && err == nil &&
+			slices.ContainsFunc(l.said, func(text string) bool { return strings.Contains(text, secret.AsString()) }) {
+			return fmt.Errorf("an error or a warning has the secret in it")
 		}
 	}
 	return nil

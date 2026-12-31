@@ -87,6 +87,7 @@ type life struct {
 	announced *tfprotov6.SchemaBlock
 	state     cty.Value
 	private   []byte
+	said      []string // all the errors and warnings of the applies
 }
 
 func newLife(t *testing.T, name, transport string, framework bool) *life {
@@ -215,6 +216,9 @@ func (l *life) apply(planned cty.Value, private []byte, config cty.Value) error 
 		return err
 	}
 	l.state, l.private = l.unpack(resp.NewState), resp.Private
+	for _, d := range resp.Diagnostics {
+		l.said = append(l.said, d.Summary+": "+d.Detail)
+	}
 	if err := unsetErrors(resp.Diagnostics); err != nil {
 		return err
 	}
@@ -643,7 +647,8 @@ func TestOtherRowGetsNoZeroValues(t *testing.T) {
 							t.Fatal(err)
 						}
 					}
-					return l.router.sets
+					_, sets := l.withoutNew(nil, l.router.sets)
+					return sets
 				}
 				in := lifeInput{Transport: transport}
 				for _, row := range []string{"a", "b"} {

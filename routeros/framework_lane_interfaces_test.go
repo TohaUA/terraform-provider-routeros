@@ -600,7 +600,8 @@ func TestEthernetRemovalsAreTheSame(t *testing.T) {
 					t.Fatalf("%s %v: %v", name, in.Configs[0], err)
 				}
 				updated = updated || step == 1 && len(l.router.sets) != 0
-				steps = append(steps, fmt.Sprint(action, l.router.sets, l.router.rows["*1"]))
+				rows, sets := l.withoutNew(l.router.rows, l.router.sets)
+				steps = append(steps, fmt.Sprint(action, sets, rows["*1"]))
 			}
 			return steps, updated
 		}

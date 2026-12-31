@@ -173,18 +173,18 @@ func listOfObjects(b snapshotBlock) string {
 	return "tftypes.List[tftypes.Object[" + strings.Join(fields, ", ") + "]]"
 }
 
-func compareBlocks(t *testing.T, path string, got, want snapshotBlock) {
+func compareBlocks(t *testing.T, kind, path string, got, want snapshotBlock) {
 	t.Helper()
 	report := func(path string, got, want any) {
 		_, known := newSinceRelease[path]
-		if name, attribute, ok := strings.Cut(path, "."); ok && !known {
+		if name, attribute, ok := strings.Cut(path, "."); ok && !known && kind == "resource" {
 			if _, known = changeOf(name, attribute); !known && reflect.ValueOf(want).IsZero() {
 				reportNew(t, name+" "+attribute)
 				return
 			}
 		}
 		if !known {
-			t.Errorf("%s: got %+v, v2.24.0 has %+v", path, got, want)
+			t.Errorf("%s %s: got %+v, v2.24.0 has %+v. A change on purpose needs a reason in newSinceRelease in routeros/framework_parity_test.go", kind, path, got, want)
 		}
 	}
 	gotSelf, wantSelf := got, want
@@ -207,7 +207,7 @@ func compareBlocks(t *testing.T, path string, got, want snapshotBlock) {
 			report(path+"."+name, a, b)
 			continue
 		}
-		compareBlocks(t, path+"."+name, a, b)
+		compareBlocks(t, kind, path+"."+name, a, b)
 	}
 }
 
@@ -230,6 +230,12 @@ func TestSchemaIsTheReleasedOne(t *testing.T) {
 	} {
 		t.Run(library, func(t *testing.T) {
 			got := announcedSchema(t, served)
+			for name := range union(got.Identities, released.Identities) {
+				if kind := sinceRecord[name].kind; kind == isNew || kind == isRemoved {
+					delete(got.Identities, name)
+					delete(released.Identities, name)
+				}
+			}
 			if !reflect.DeepEqual(got.Identities, released.Identities) {
 				t.Errorf("identities: got %v, v2.24.0 has %v", got.Identities, released.Identities)
 			}
@@ -249,7 +255,7 @@ func TestSchemaIsTheReleasedOne(t *testing.T) {
 					if library == "Framework" {
 						want = onFramework(name, want)
 					}
-					compareBlocks(t, name, block, want)
+					compareBlocks(t, kind, name, block, want)
 				}
 			}
 		})

@@ -264,6 +264,9 @@ func (l *life) failedConfig(arguments map[string]cty.Value) cty.Value {
 
 var errNoFailure = errors.New("the update did not fail")
 
+// errNotRefused reads the same in the record, and says that there was an update.
+var errNotRefused = errors.New(errNoFailure.Error())
+
 // failedLife makes the update fail, and tries it again.
 func (l *life) failedLife(before, after cty.Value, fail func(*unsetRouter), refresh bool) error {
 	if err := l.step(before); err != nil {
@@ -283,7 +286,7 @@ func (l *life) failedLife(before, after cty.Value, fail func(*unsetRouter), refr
 	err = l.apply(planned, private, after)
 	l.router.reject, l.router.lost = false, false
 	if err == nil {
-		return errNoFailure
+		return errNotRefused
 	}
 	l.router.sets = nil
 	if refresh {

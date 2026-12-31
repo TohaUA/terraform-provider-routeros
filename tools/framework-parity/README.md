@@ -123,7 +123,7 @@ Once terraform-plugin-sdk is gone, the record cannot be made anew.
 `sinceRecord` in `routeros/framework_since_record_test.go` names what is not as in the record. If an entry is missing, a test fails
 and prints the line to add.
 
-- **A new attribute or a new resource** needs one line:
+- **A new attribute, block or resource** needs one line. One for a block or a resource is also for all that is in it:
 
   ```go
   "routeros_ip_pool example": {kind: isNew, reason: "RouterOS 7.27 has it"},
@@ -132,13 +132,16 @@ and prints the line to add.
   `TestNewSinceRecord` then checks it by itself: it reaches the router, a second plan is empty, a change, a removal, an import and
   an update that the router refused. A read-only one has to follow the router, and a write-only one is never in the plan or the state.
   - If the resource refuses the values of the test, the message asks for two others:
-    `samples: []cty.Value{cty.StringVal("on"), cty.StringVal("off")}`.
-  - If the test cannot check it, as in a command, write a test and name it: `test: "TestExample"`.
+    `samples: []cty.Value{cty.StringVal("on"), cty.StringVal("off")}`. In a new resource, the attribute gets its own line for them.
+  - If the test cannot check it, as in a command or if it needs another argument (`RequiredWith`), write a test and name it:
+    `test: "TestExample"`.
   - The test does not know which other arguments change a read-only attribute. Say so with `ComputedWhen`.
+  - It does not see a new attribute that gives another one a permanent change, or a `DiffSuppressFunc` that hides a removal. Test these.
 - **A changed attribute** needs an entry of the kind `isChanged`, with `was`, which makes the old declaration from the new one. The
   comparisons still use the old one, and `TestNewSinceRecord` checks the new one.
 - **A removed attribute or resource** needs an entry of the kind `isRemoved` with the `release` that no longer has it, and `was` for an
   attribute.
+- **A change of a data source** is not in the record. It needs a reason in `newSinceRelease` in `routeros/framework_parity_test.go`.
 - **A new case for an old resource** is a test of its own, with a fixed expectation. Do not add it to the comparisons: their inputs have
   to stay the recorded ones.
 

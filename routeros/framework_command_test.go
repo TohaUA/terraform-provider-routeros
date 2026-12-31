@@ -91,7 +91,7 @@ func newCommand(t *testing.T, name, transport string, framework bool) *command {
 }
 
 func (c *command) run(in commandInput) (out commandOutput) {
-	c.client.rows, c.client.fail, c.client.writes = []MikrotikItem{reportedValues(c.r, in.Round)}, in.Fail, nil
+	c.client.rows, c.client.fail, c.client.writes = []MikrotikItem{reportedValues(recordedDeclaration(c.t, c.name, c.r), in.Round)}, in.Fail, nil
 	config := argumentsOf(c.t, c.name, c.r, in.Config)
 	action, planned, private, err := c.plan(config)
 	if c.planned = planned; err == nil && action != "nothing" {
@@ -178,7 +178,7 @@ func TestCommandsSaveTheResultOfEachRun(t *testing.T) {
 							last = reportedValues(declared, c.In.Round)
 						}
 					}
-					state := fromRecord(t, map[string]any(c.Out.State), l.r.ImpliedType())
+					state := stateOfRecord(t, l.name, l.r, c.Out.State)
 					before = state
 					for attribute, s := range declared.Schema {
 						// SDKv2 keeps the first set for ever, because it saves the planned one. The Framework saves the reply.
