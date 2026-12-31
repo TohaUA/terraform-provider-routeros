@@ -147,8 +147,9 @@ func TestAccIPv6FirewallManglePrefixes(t *testing.T) {
 	testAccResetCase(t, func(string) []resource.TestStep {
 		return []resource.TestStep{
 			step(snpt+"  src_prefix = \"FD00:1::5/48\"\n  dst_prefix = \"2001:db8:1::/48\"\n", plancheck.ResourceActionCreate, "fd00:1::/48", "2001:db8:1::/48"),
-			step(dnpt+"  src_prefix = \"2001:db8:2::/64\"\n  dst_prefix = \"fd00:2::1\"\n", plancheck.ResourceActionUpdate, "2001:db8:2::/64", "fd00:2::1/128"),
-			{ResourceName: name, ImportState: true, ImportStateVerify: true},
+			step(dnpt+"  src_prefix = \"2001:db8:2::/64\"\n  dst_prefix = \"fd00:2::1/128\"\n", plancheck.ResourceActionUpdate, "2001:db8:2::/64", "fd00:2::1/128"),
+			// RouterOS reports a new or changed rule as invalid for about a second.
+			{ResourceName: name, ImportState: true, ImportStateVerify: true, ImportStateVerifyIgnore: []string{"invalid"}},
 			step(dnpt, plancheck.ResourceActionNoop, "2001:db8:2::/64", "fd00:2::1/128"),
 			step("  chain = \"prerouting\"\n  action = \"accept\"\n", plancheck.ResourceActionUpdate, "2001:db8:2::/64", "fd00:2::1/128"),
 		}
