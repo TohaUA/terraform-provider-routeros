@@ -28,7 +28,13 @@ const (
 //
 //	"routeros_ip_pool example": {kind: isNew, reason: "RouterOS 7.27 has it"},
 var sinceRecord = map[string]changeSinceRecord{
+	"routeros_interface_ethernet_pon olt_max_mtu": {kind: isChanged, reason: "deprecated, because RouterOS 7.26 refuses it",
+		was: func(s *schema.Schema) { s.Deprecated = "" }},
+	"routeros_interface_ethernet_pon status": {kind: isChanged, reason: "deprecated, because RouterOS 7.26 refuses it",
+		was: func(s *schema.Schema) { s.Deprecated = "" }},
 	"routeros_interface_vxlan_vteps port": {kind: isChanged, reason: "deprecated, because RouterOS does not have it",
+		was: func(s *schema.Schema) { s.Deprecated = "" }},
+	"routeros_ip_dhcp_client_option raw_value": {kind: isChanged, reason: "deprecated, because RouterOS refuses it",
 		was: func(s *schema.Schema) { s.Deprecated = "" }},
 	"routeros_routing_id ___unset___": {kind: isNew, reason: "RouterOS refuses an empty ID",
 		was: func(s *schema.Schema) { s.Default = "" }},

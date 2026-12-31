@@ -58,6 +58,9 @@ func TestDhcpClientOptionValueIsChanged(t *testing.T) {
 		core.router.always = MikrotikItem{"raw-value": "62"}
 		core.apply(config("'b'"))
 		core.wantText("raw_value", "62")
+		if value := generatedAttributes(ResourceDhcpClientOption().Schema, core.state.AsValueMap())["raw_value"]; !value.IsNull() {
+			t.Errorf("the generated configuration has raw_value = %#v", value)
+		}
 		core.wantNoChange(config("'b'"))
 		renamed := config("'b'")
 		renamed["name"] = cty.StringVal("b")

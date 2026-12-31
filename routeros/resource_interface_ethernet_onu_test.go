@@ -328,6 +328,9 @@ func TestPonStatusOfTheRouterIsNotSent(t *testing.T) {
 		core.router.hand(MikrotikItem{"status": "up", "olt-max-mtu": "1500"})
 		core.apply(base)
 		core.wantText("status", "up")
+		if value := generatedAttributes(ResourceInterfaceEthernetPon().Schema, core.state.AsValueMap())["status"]; !value.IsNull() {
+			t.Errorf("the generated configuration has status = %#v", value)
+		}
 		core.router.refuses("set", "status", "olt-max-mtu")
 		core.apply(withText(base, map[string]string{"vendor_id": "MTIK"}))
 		if got := core.router.row()["vendor-id"]; got != "MTIK" {

@@ -43,6 +43,7 @@ func replacedArguments() []replacedArgument {
 		{"routeros_ip_firewall_filter", "routing_table", "routing-table", str("main"), "main", rule, ""},
 		{"routeros_ip_hotspot_profile", "https_redirect", "https-redirect", yes, "yes", named, ""},
 		{"routeros_ip_settings", "route_cache", "route-cache", yes, "yes", unsetConfig{"max_neighbor_entries": cty.NumberIntVal(4096)}, ""},
+		{"routeros_ip_dhcp_client_option", "raw_value", "raw-value", str("61"), "61", unsetConfig{"name": str("example"), "code": cty.NumberIntVal(60)}, "value"},
 		{"routeros_interface_vxlan_vteps", "port", "port", cty.NumberIntVal(8472), "8472", unsetConfig{"interface": str("vxlan1")}, "port of routeros_interface_vxlan"},
 		{"routeros_wifi_interworking", "asra", "asra", yes, "yes", named, ""},
 	}
@@ -76,6 +77,9 @@ func (a replacedArgument) changed() unsetConfig {
 	}
 	if a.resource == "routeros_ip_hotspot_profile" {
 		return a.with(unsetConfig{"dns_name": cty.StringVal("changed.example")})
+	}
+	if a.resource == "routeros_ip_dhcp_client_option" {
+		return a.with(unsetConfig{"value": cty.StringVal("'changed'")})
 	}
 	return a.with(unsetConfig{"comment": cty.StringVal("changed")})
 }

@@ -22,6 +22,7 @@ var refusedArguments = map[string][]string{
 	"/interface/vxlan/vteps":           {"port"},
 	"/interface/wifi/interworking":     {"asra"},
 	"/ip/dhcp-client":                  {"use_reconfigure"},
+	"/ip/dhcp-client/option":           {"raw_value"},
 	"/ip/firewall/filter":              {"routing_table"},
 	"/ip/hotspot/profile":              {"https_redirect"},
 	"/ip/settings":                     {"route_cache"},
