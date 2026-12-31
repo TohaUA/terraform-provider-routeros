@@ -757,9 +757,7 @@ func allSystemUpgrades() []upgradeCase {
 func TestAccUpgradeSystem(t *testing.T) { testUpgrades(t, allSystemUpgrades()) }
 
 func TestLaneSystemIsCovered(t *testing.T) {
-	const noContainers = "the test router does not have the container package"
-	testLaneIsCovered(t, frameworkLaneSystem, allSystemUpgrades(), map[string]string{
-		"routeros_apps": noContainers,
+	testLaneIsCovered(t, frameworkLaneSystem, slices.Concat(allSystemUpgrades(), containerUpgrades()), map[string]string{
 		"routeros_capsman_actual_interface_configuration": "the test router does not have the wireless package",
 		"routeros_interface_ethernet_poe_monitor":         "a virtual router has no PoE port",
 		"routeros_interface_lte_show_capabilities":        "a virtual router has no LTE interface",
@@ -774,16 +772,14 @@ func TestLaneSystemIsCovered(t *testing.T) {
 		"routeros_system_routerboard_button_wps":          "a virtual router does not have this menu",
 		"routeros_system_routerboard_settings":            "a virtual router does not have this menu",
 		"routeros_system_routerboard_usb":                 "a virtual router does not have this menu",
-		"routeros_app":                                    noContainers, "routeros_app_settings": noContainers,
-		"routeros_app_cleanup": noContainers, "routeros_app_restart": noContainers,
-		"routeros_app_update": noContainers + ", and the command would update an App",
-		"routeros_container":  noContainers, "routeros_container_config": noContainers,
-		"routeros_container_envs": noContainers, "routeros_container_mounts": noContainers,
-		"routeros_mac_bootstrap":              "it needs a layer-2 segment, which only the layer-2 job has: see TestAccMacBootstrap, and TestResourceMacBootstrapChanges for the plans",
-		"routeros_move_items import":          "it has no import",
-		"routeros_system_certificate_acme":    "it needs an ACME server that can reach the router",
-		"routeros_system_user_sshkeys change": "the menu has no set command, so an update fails in v2.24.0 too",
-		"routeros_system_user_sshkeys import": "the router does not show the key, so v2.24.0 replaces the object after its import",
+		"routeros_app_cleanup import":                     "it is a command, so it has no import",
+		"routeros_app_restart import":                     "it is a command, so it has no import",
+		"routeros_app_update import":                      "it is a command, so it has no import",
+		"routeros_mac_bootstrap":                          "it needs a layer-2 segment, which only the layer-2 job has: see TestAccMacBootstrap, and TestResourceMacBootstrapChanges for the plans",
+		"routeros_move_items import":                      "it has no import",
+		"routeros_system_certificate_acme":                "it needs an ACME server that can reach the router",
+		"routeros_system_user_sshkeys change":             "the menu has no set command, so an update fails in v2.24.0 too",
+		"routeros_system_user_sshkeys import":             "the router does not show the key, so v2.24.0 replaces the object after its import",
 	})
 }
 
