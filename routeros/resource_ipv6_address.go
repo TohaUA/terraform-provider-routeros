@@ -35,7 +35,7 @@ func ResourceIPv6Address() *schema.Resource {
 			Type:         schema.TypeString,
 			Optional:     true,
 			Computed:     true,
-			ComputedWhen: []string{"from_pool"},
+			ComputedWhen: []string{"from_pool", "eui_64"},
 			Description: "IPv6 address. Using the eui_64 and from_pool options can transform the original address! " +
 				"[See docs](https://manual.mikrotik.com/docs/cli-reference/ipv6/address/)",
 			AtLeastOneOf: []string{"address", "from_pool"},
