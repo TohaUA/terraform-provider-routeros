@@ -54,19 +54,6 @@ func (p *Provider) Validate(ctx context.Context, config cty.Value) diag.Diagnost
 	if err != nil {
 		return diag.FromErr(err)
 	}
-	for name, s := range p.Schema {
-		value := config.GetAttr(name)
-		if s.Type != TypeInt || value.IsNull() || !value.IsKnown() {
-			continue
-		}
-		if number := value.AsBigFloat(); !isInt64(number) {
-			got, _ := number.Float64()
-			return diag.Diagnostics{{
-				Severity: diag.Error, Summary: fmt.Sprintf("Attribute must be a whole number, got %v", got),
-				AttributePath: cty.GetAttrPath(name),
-			}}
-		}
-	}
 	return p.block().Validate(ctx, config)
 }
 

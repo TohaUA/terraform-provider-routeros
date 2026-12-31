@@ -73,6 +73,15 @@ func (v *validator) object(attributes map[string]*Schema, object cty.Value, path
 }
 
 func (v *validator) value(s *Schema, name string, value cty.Value, path cty.Path, key string) {
+	if s.Type == TypeInt && !isInt64(value.AsBigFloat()) {
+		problem := "Attribute must be a whole number"
+		if !s.Sensitive {
+			got, _ := value.AsBigFloat().Float64()
+			problem += fmt.Sprintf(", got %v", got)
+		}
+		v.fail(path, problem, "")
+		return
+	}
 	if s.Type == TypeList || s.Type == TypeSet {
 		count := value.LengthInt()
 		block, isBlock := s.Elem.(*Resource)
