@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/hashicorp/go-cty/cty"
 
@@ -17,6 +18,7 @@ func (r *Resource) Validate(ctx context.Context, config cty.Value) diag.Diagnost
 	v := validator{config: config, r: r}
 	v.object(r.Schema, config, nil, "")
 	v.id()
+	v.timeouts()
 	for _, f := range r.ValidateRawResourceConfigFuncs {
 		var resp ValidateResourceConfigFuncResponse
 		f(ctx, ValidateResourceConfigFuncRequest{RawConfig: config}, &resp)
@@ -39,6 +41,21 @@ func (v *validator) fail(path cty.Path, summary, detail string) {
 func (v *validator) id() {
 	if v.r.Schema["id"] == nil && v.config.Type().HasAttribute("id") && !v.config.GetAttr("id").IsNull() {
 		v.fail(cty.GetAttrPath("id"), "Invalid or unknown key", "Only the provider sets `id`. Remove it from the configuration.")
+	}
+}
+
+func (v *validator) timeouts() {
+	if !v.config.Type().HasAttribute(timeoutsBlock) || !isObject(v.config.GetAttr(timeoutsBlock)) {
+		return
+	}
+	block := v.config.GetAttr(timeoutsBlock).AsValueMap()
+	for _, name := range slices.Sorted(maps.Keys(block)) {
+		if block[name].IsNull() || !block[name].IsKnown() {
+			continue
+		}
+		if _, err := time.ParseDuration(block[name].AsString()); err != nil {
+			v.fail(cty.GetAttrPath(timeoutsBlock).GetAttr(name), fmt.Sprintf("Error parsing %q timeout", name), err.Error())
+		}
 	}
 }
 
