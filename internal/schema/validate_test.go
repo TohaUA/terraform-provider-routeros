@@ -3,6 +3,7 @@ package schema
 import (
 	"context"
 	"math/big"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -67,6 +68,10 @@ func TestNumberThatIsNoInteger(t *testing.T) {
 		"float":  {Type: TypeFloat, Optional: true},
 	}}
 	half, huge := cty.NumberFloatVal(1.5), cty.NumberVal(new(big.Float).SetMantExp(big.NewFloat(1), 70))
+	beyond32 := ""
+	if strconv.IntSize == 32 {
+		beyond32 = "Attribute must be a whole number, got 5e+09"
+	}
 	for name, tc := range map[string]struct {
 		attribute string
 		value     cty.Value
@@ -75,6 +80,7 @@ func TestNumberThatIsNoInteger(t *testing.T) {
 		"an integer":             {"number", cty.NumberIntVal(7), ""},
 		"a fraction":             {"number", half, "Attribute must be a whole number, got 1.5"},
 		"a number that is large": {"number", huge, "Attribute must be a whole number, got 1.1805916207174113e+21"},
+		"more than 32 bits":      {"number", cty.NumberIntVal(5_000_000_000), beyond32},
 		"a secret":               {"secret", half, "Attribute must be a whole number"},
 		"an element":             {"list", cty.ListVal([]cty.Value{cty.NumberIntVal(1), half}), "Attribute must be a whole number, got 1.5"},
 		"a float":                {"float", half, ""},

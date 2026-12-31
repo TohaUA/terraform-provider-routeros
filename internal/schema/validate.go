@@ -73,7 +73,7 @@ func (v *validator) object(attributes map[string]*Schema, object cty.Value, path
 }
 
 func (v *validator) value(s *Schema, name string, value cty.Value, path cty.Path, key string) {
-	if s.Type == TypeInt && !isInt64(value.AsBigFloat()) {
+	if s.Type == TypeInt && !isInt(value.AsBigFloat()) {
 		problem := "Attribute must be a whole number"
 		if !s.Sensitive {
 			got, _ := value.AsBigFloat().Float64()
