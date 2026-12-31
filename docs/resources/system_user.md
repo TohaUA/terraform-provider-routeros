@@ -36,7 +36,7 @@ resource "routeros_system_user" "test" {
 - `disabled` (Boolean)
 - `inactivity_policy` (String) Inactivity policy.
 - `inactivity_timeout` (String) Inactivity timeout for non-GUI sessions.
-- `password` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) User password. If not specified, it is left blank (hit [Enter] when logging in). Any characters are accepted, including spaces, symbols and UTF-8. This is a write-only attribute (not stored in plan or state); increment `password_wo_version` to update it.
+- `password` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) User password. A new user needs it, an existing or imported one does not. `""` creates a user who logs in without a password. Any characters are accepted, including spaces, symbols and UTF-8. This is a write-only attribute (not stored in plan or state); increment `password_wo_version` to update it.
 - `password_wo_version` (Number) Increment this value to update the write-only `password` attribute on the router.
 
 ### Read-Only

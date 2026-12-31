@@ -86,17 +86,7 @@ func newLife(t *testing.T, name, transport string) *life {
 
 // newComparedLife is for the comparisons with SDKv2, see comparedProvider.
 func newComparedLife(t *testing.T, name, transport string) *life {
-	l := newLifeOf(t, comparedProvider(), name, transport)
-	if name == "routeros_system_user" {
-		// RouterOS prints no password. SDKv2 creates a user without the argument, which RouterOS refuses, so now it is empty.
-		l.router.hook = func(command string, args map[string]string) (string, bool) {
-			if command == "add" && args["password"] == "" {
-				delete(args, "password")
-			}
-			return "", false
-		}
-	}
-	return l
+	return newLifeOf(t, comparedProvider(), name, transport)
 }
 
 func newLifeOf(t *testing.T, p *schema.Provider, name, transport string) *life {

@@ -92,6 +92,9 @@ func comparedProvider() *schema.Provider {
 			attributes[attribute] = &before
 		}
 	}
+	// The record has new users without a password, which are refused now. TestUserWithoutPassword has that.
+	user := p.ResourcesMap["routeros_system_user"]
+	user.CustomizeDiff, user.CreateContext = nil, DefaultCreate(user.Schema)
 	return p
 }
 
