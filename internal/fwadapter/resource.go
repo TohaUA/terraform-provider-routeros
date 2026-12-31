@@ -162,11 +162,11 @@ func (m *managed) Read(ctx context.Context, req resource.ReadRequest, resp *reso
 		return
 	}
 	result := m.r.Read(ctx, schema.Values{State: prior, Identity: identityValues(req.Identity)}, m.meta())
-	if result.State.IsNull() && resp.Identity != nil && resp.Identity.Raw.IsNull() {
+	if id := prior.GetAttr("id"); result.State.IsNull() && !id.IsNull() && resp.Identity != nil && resp.Identity.Raw.IsNull() {
 		// The Framework takes a null identity for an error, also if the object is gone. Terraform ignores it then.
 		values := map[string]string{}
 		for name := range m.r.Identity.SchemaFunc() {
-			values[name] = prior.GetAttr("id").AsString()
+			values[name] = id.AsString()
 		}
 		setIdentity(resp.Identity, values)
 	}
