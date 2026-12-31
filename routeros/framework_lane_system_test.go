@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -30,6 +31,7 @@ output "test" {
 }
 
 // firewallRead reads one disabled entry of every section: the counter of an active one changes. The id is new in every read.
+// v2.24.0 could not save what is in newSinceRelease, so an output of that changes with the upgrade.
 func firewallRead(name, fixtures string, sections ...string) upgradeCase {
 	arguments := fmt.Sprintf("  depends_on = [%[1]s_mangle.test, %[1]s_nat.test, %[1]s_filter.test]", name)
 	if name == "routeros_ip_firewall" {
@@ -37,7 +39,14 @@ func firewallRead(name, fixtures string, sections ...string) upgradeCase {
 	}
 	var values []string
 	for _, section := range sections {
-		values = append(values, "data."+name+".test."+section)
+		added := []string{`""`}
+		for _, path := range slices.Sorted(maps.Keys(newSinceRelease)) {
+			if attribute, ok := strings.CutPrefix(path, name+"."+section+"."); ok {
+				added = append(added, strconv.Quote(attribute))
+			}
+		}
+		values = append(values, fmt.Sprintf("[for entry in data.%s.test.%s : {for name, value in entry : name => value if !contains([%s], name)}]",
+			name, section, strings.Join(added, ", ")))
 		arguments += "\n  " + section + " {\n    filter = { comment = \"upgrade\" }\n  }"
 	}
 	return systemRead(name, arguments, "["+strings.Join(values, ", ")+"]", fixtures, fmt.Sprintf(`
