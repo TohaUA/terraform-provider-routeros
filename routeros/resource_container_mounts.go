@@ -57,7 +57,7 @@ func ResourceContainerMounts() *schema.Resource {
 			Type:     schema.TypeString,
 			Required: true,
 			// RouterOS takes an empty path for its root.
-			DiffSuppressFunc: func(_, old, new string, _ *schema.ResourceData) bool { return old != "" && samePath(old, new) },
+			DiffSuppressFunc: func(_, old, new string, _ *schema.ResourceData) bool { return samePath(old, new) },
 			Description:      "Specifies source path of the mount, which points to a RouterOS location",
 		},
 	}

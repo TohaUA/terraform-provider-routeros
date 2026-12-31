@@ -629,7 +629,7 @@ func samePath(a, b string) bool {
 }
 
 func pathEqual(_, old, new string, _ *schema.ResourceData) bool {
-	return old != "" && new != "" && samePath(old, new)
+	return (old == "") == (new == "") && samePath(old, new)
 }
 
 func containerPathEqual(k, old, new string, d *schema.ResourceData) bool {

@@ -1080,7 +1080,7 @@ func TestContainerImageNames(t *testing.T) {
 				}
 				core.router.always = report
 				image := func(name string) unsetConfig {
-					return containerConfig(unsetConfig{"remote_image": cty.StringVal(name)})
+					return containerConfig(unsetConfig{"remote_image": cty.StringVal(name), "running": cty.False})
 				}
 				for _, same := range tc.same {
 					core.state = cty.NullVal(core.state.Type())
@@ -1121,7 +1121,7 @@ func (c *unsetCore) replaces(config unsetConfig) bool {
 func TestContainerImageOfAnotherRegistry(t *testing.T) {
 	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
 		const full = "registry-1.docker.io/library/alpine:3.22"
-		short := containerConfig(unsetConfig{"remote_image": cty.StringVal("library/alpine:3.22")})
+		short := containerConfig(unsetConfig{"remote_image": cty.StringVal("library/alpine:3.22"), "running": cty.False})
 		core.router.always = MikrotikItem{"tag": full, "assumed-registry-url": "docker.io"}
 		core.apply(short)
 		core.wantNoChange(short)
@@ -1129,7 +1129,7 @@ func TestContainerImageOfAnotherRegistry(t *testing.T) {
 		if !core.replaces(short) {
 			t.Error("the new registry does not replace the container")
 		}
-		core.wantNoChange(containerConfig(unsetConfig{"remote_image": cty.StringVal(full)}))
+		core.wantNoChange(containerConfig(unsetConfig{"remote_image": cty.StringVal(full), "running": cty.False}))
 	})
 }
 
@@ -1143,7 +1143,7 @@ func TestContainerPaths(t *testing.T) {
 	}{
 		"mounts":    {"routeros_container_mounts", unsetConfig{"list": text("a")}, []string{"src", "dst"}},
 		"config":    {"routeros_container_config", unsetConfig{}, []string{"tmpdir", "layer_dir"}},
-		"container": {containerType, containerConfig(nil), []string{"root_dir", "layer_dir"}},
+		"container": {containerType, containerConfig(unsetConfig{"running": cty.False}), []string{"root_dir", "layer_dir"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			forEachUnsetTransport(t, tc.menu, func(t *testing.T, core *unsetCore) {
