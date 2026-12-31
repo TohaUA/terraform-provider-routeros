@@ -672,8 +672,9 @@ func TestScriptRunIsInThePlan(t *testing.T) {
 	})
 }
 
-// An imported clock has no applied time. It stays so after an update of another attribute, and the first configured time is
-// not written.
+// An imported clock has no applied time. With the Framework it stays so after an update of another attribute, and the first
+// configured time is not written. SDKv2, as in v2.24.0, takes the time of the router for the applied one in that update, so it
+// writes the configured one later.
 func TestImportedClockKeepsItsTimeAfterAnUpdate(t *testing.T) {
 	forEachUnsetTransport(t, "routeros_system_clock", func(t *testing.T, core *unsetCore) {
 		core.router.rows = map[string]MikrotikItem{"*1": {"time-zone-name": "UTC", "date": "2026-12-30", "time": "10:00:00"}}
@@ -682,10 +683,14 @@ func TestImportedClockKeepsItsTimeAfterAnUpdate(t *testing.T) {
 		core.apply(zone)
 		zone["time"] = cty.StringVal("12:00:00")
 		core.apply(zone)
+		var written []string
 		for _, sent := range core.router.sets {
 			if value, ok := sent["time"]; ok {
-				t.Errorf("the time %s was written", value)
+				written = append(written, value)
 			}
+		}
+		if framework := core.server.framework["routeros_system_clock"]; framework && len(written) != 0 || !framework && !slices.Equal(written, []string{"12:00:00"}) {
+			t.Errorf("Framework %t: the times %v were written", framework, written)
 		}
 		core.wantText("time", "12:00:00")
 		core.wantNoChange(zone)
