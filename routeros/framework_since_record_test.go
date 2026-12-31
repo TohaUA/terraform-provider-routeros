@@ -237,6 +237,9 @@ func checkNew(t *testing.T, name, attribute, transport string, reset bool, chose
 		l.resetRemoved()
 	}
 	s, block := find(l.r, attribute), ""
+	if s == nil { // a block in a block
+		return fmt.Errorf("this test cannot check it")
+	}
 	if before, _, ok := strings.Cut(attribute, "."); ok {
 		block = before
 	}
@@ -356,7 +359,7 @@ func checkNew(t *testing.T, name, attribute, transport string, reset bool, chose
 	if isSent && one == unset && two == unset {
 		return fmt.Errorf("it does not reach the router")
 	}
-	if s.WriteOnly && two == one && block == "" && !slices.ContainsFunc(slices.Collect(maps.Keys(l.r.Schema)), func(other string) bool { return isWriteOnlyVersionAttr(l.r.Schema, other) }) {
+	if s.WriteOnly && two == one && !slices.ContainsFunc(slices.Collect(maps.Keys(l.r.Schema)), func(other string) bool { return isWriteOnlyVersionAttr(l.r.Schema, other) }) {
 		return fmt.Errorf("a change does not reach the router: a write-only attribute needs another one with its version, see PropWriteOnlyVersion")
 	}
 	if isSent && two == one {

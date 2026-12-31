@@ -148,7 +148,8 @@ func checkReports(r *schema.Resource, hasRouter bool) *schema.Resource {
 					}
 					before := reported
 					if _, isBlock := s.Elem.(*schema.Resource); !isBlock && !s.Computed {
-						before = withAttribute(before, name, want) // a read keeps what the router does not print
+						// A read keeps what the router does not print. For a block or a Computed one it can still agree with a wrong report.
+						before = withAttribute(before, name, want)
 					}
 					read := r.Read(ctx, schema.Values{State: before}, m)
 					if read.Diagnostics.HasError() || read.State.IsNull() || read.State.GetAttr(name).RawEquals(got) {
@@ -156,6 +157,10 @@ func checkReports(r *schema.Resource, hasRouter bool) *schema.Resource {
 					}
 				}
 				if s.Computed && want.IsNull() { // the plan of a create or a command does not know it yet
+					continue
+				}
+				if configured := d.GetRawConfig(); !configured.IsNull() && configured.GetAttr(name).IsNull() && s.Default != nil {
+					diags = append(diags, diag.Errorf("%s: %s", wrongReport, name)...) // DiffSuppressFunc can take any value for the same
 					continue
 				}
 				if want.Type() == cty.String && !got.IsNull() && !want.IsNull() &&

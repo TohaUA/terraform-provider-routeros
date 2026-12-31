@@ -810,10 +810,12 @@ func testMoveOffline(t *testing.T, typeName, transport string, rows map[string]M
 		t.Fatalf("%d cases", len(cases))
 	}
 	sdk := cases[0].Out
-	if created := create(in, true); !reflect.DeepEqual(created.Rows, sdk.Rows) || !reflect.DeepEqual(created.Sets, sdk.Sets) {
-		t.Errorf("a create by the Framework leaves %v, by the SDK %v", created.Rows, sdk.Rows)
+	created := create(in, true)
+	oldRows, oldSets := framework.withoutNew(created.Rows, created.Sets)
+	if !reflect.DeepEqual(oldRows, sdk.Rows) || !reflect.DeepEqual(oldSets, sdk.Sets) {
+		t.Errorf("a create by the Framework leaves %v, by the SDK %v", oldRows, sdk.Rows)
 	} else {
-		a, b := argumentsOf(t, framework.name, framework.r, created.State), argumentsOf(t, framework.name, framework.r, sdk.State)
+		a, b := stateOfRecord(t, framework.name, framework.r, created.State), stateOfRecord(t, framework.name, framework.r, sdk.State)
 		for name := range framework.r.ImpliedType().AttributeTypes() {
 			if !samePlan(a.GetAttr(name), b.GetAttr(name)) {
 				t.Errorf("after a create %s is %#v in the state, SDK %#v", name, a.GetAttr(name), b.GetAttr(name))
@@ -821,14 +823,20 @@ func testMoveOffline(t *testing.T, typeName, transport string, rows map[string]M
 		}
 	}
 
+	if len(newAttributes(t, framework.name, framework.r)) != 0 { // the router has the new ones too
+		sdk.Rows = created.Rows
+	}
 	framework.router.rows, framework.router.always = sdk.Rows, printed
 	framework.state, framework.private = stateOfRecord(t, framework.name, framework.r, sdk.State), sdk.Private
 	if err := framework.read(); err != nil {
 		t.Fatal(err)
 	}
-	apply(framework, framework.config(before), "nothing")
-	apply(framework, framework.config(after), "update")
-	apply(framework, framework.config(after), "nothing")
+	config := func(arguments map[string]cty.Value) cty.Value {
+		return argumentsOf(t, framework.name, framework.r, asRecorded(t, toRecord(framework.asRecorded().config(arguments))))
+	}
+	apply(framework, config(before), "nothing")
+	apply(framework, config(after), "update")
+	apply(framework, config(after), "nothing")
 	return framework.router.rows
 }
 
