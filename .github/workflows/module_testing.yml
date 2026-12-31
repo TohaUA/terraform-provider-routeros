@@ -426,10 +426,10 @@ jobs:
         include:
           - routeros: '7.25.3'
             sha256: 'aa13e8edd7d6f3d0b3688f920dced84e0f0b6bca2d58c9167870f5c9093692f8'
-          # Release candidate, kept only as the source of 7.26 evidence. It
-          # runs the 7.26 tests and the schema capture alone: the full suite is
-          # proven on the stable release above, and a candidate build must not
-          # block unrelated work.
+          # Release candidate, kept only as the source of 7.26 evidence. Its part
+          # "tests" has the 7.26 tests and the schema capture alone: the full
+          # suite is proven on the stable release above, and a candidate build
+          # must not block unrelated work. The other parts are the same for both.
           - routeros: '7.26rc4'
             sha256: 'e7950c5f4719112a36cb57189ddc35598da95615c7c1f2ca30d74f4d57a4ff80'
             only: '^Test(Acc)?RouterOS726'

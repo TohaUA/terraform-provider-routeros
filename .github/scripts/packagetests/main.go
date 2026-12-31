@@ -2,10 +2,12 @@
 //
 //	go run ./.github/scripts/packagetests [-list] [-filter REGEX]
 //
-// It reads the test files to find them, so a new test needs no entry here. A test belongs to them if it, or a function
+// It reads the test files to find them, so a new test needs no entry here. A test belongs to them if it, or something
 // that it uses, does one of these:
-//   - it skips with a message that has the word "package" or "not installed"
+//   - it skips with a message that has the word "package" or "installed"
 //   - it reads a switch with a name such as ROS_CONTAINER_TESTS
+//
+// A skip for another reason needs a message that otherReason knows, or the unit test fails.
 //
 // A test that is skipped fails the run. So a new switch or package also has to be added to the workflow.
 package main
@@ -31,11 +33,12 @@ import (
 )
 
 type knownFailure struct {
-	test  string
+	test  string // a test, or one subtest
 	issue int
-	// The test has to fail with this text. Another failure is a new one.
+	// Each subtest has to fail with this text. Another failure is a new one.
 	message string
-	// For a bug that makes the test wait for a long time: it is stopped then. It has to be enough for the fixed test.
+	// For a bug that makes the test wait for a long time: it runs alone and is stopped then. The message has to show that it
+	// still waited for the same thing.
 	limit time.Duration
 }
 
@@ -43,13 +46,18 @@ type knownFailure struct {
 var knownFailures = []knownFailure{
 	{test: "TestAccContainerRun", issue: 234, message: "unknown parameter number"},
 	{test: "TestAccContainerLists", issue: 236, message: `src = "/tf-acc-a" -> "tf-acc-a"`},
-	{test: "TestAccApp7251Deployment", issue: 237, message: `running="false" status="" disabled="true"`, limit: 5 * time.Minute},
+	{test: "TestAccApp7251Deployment/API", issue: 237, message: stoppedApp, limit: 2 * time.Minute},
+	{test: "TestAccApp7251Deployment/REST", issue: 237, message: stoppedApp, limit: 2 * time.Minute},
 	{test: "TestAccAppCatalog", issue: 238, message: "Step 2/3 error: Error running apply: exit status 1 Error: RouterOS command /app"},
 }
 
+// The last state that the test logs before its limit.
+const stoppedApp = `running="false" status="" disabled="true" app-size="" data-size="" panic: test timed out`
+
 var (
-	skipMessage = regexp.MustCompile(`\bpackage\b|not installed`)
+	skipMessage = regexp.MustCompile(`package|installed`)
 	testSwitch  = regexp.MustCompile(`^ROS_[A-Z0-9_]+_TESTS$`)
+	otherReason = regexp.MustCompile(`TF_ACC|disposable RouterOS|real hardware|WiFi interface|RouterOS 7\.\d+ router|ROS_VERSION|terraform binary|no BGP sessions|session the router closed|no replacement`)
 )
 
 func main() {
@@ -77,13 +85,30 @@ func main() {
 	}
 
 	results := map[string]*result{}
-	for _, group := range groups(tests, knownFailures) {
-		if err := runTests(group, results); err != nil {
+	healthy, known := split(tests, knownFailures)
+	var problems []string
+	if len(healthy) > 0 {
+		// TestMain can fail the run although every test passed.
+		ok, err := runTests("^("+strings.Join(healthy, "|")+")$", 50*time.Minute, results)
+		if err != nil {
+			fatal(err)
+		}
+		if !ok {
+			problems = append(problems, "The tests without a known failure did not end with success, see the end of their output.")
+		}
+	}
+	// These run last: they can leave objects on the router.
+	for _, k := range known {
+		limit := k.limit
+		if limit == 0 {
+			limit = 20 * time.Minute
+		}
+		if _, err := runTests("^"+strings.ReplaceAll(k.test, "/", "$/^")+"$", limit, results); err != nil {
 			fatal(err)
 		}
 	}
 
-	problems := judge(tests, results, knownFailures)
+	problems = append(problems, judge(healthy, known, results)...)
 	for _, problem := range problems {
 		fmt.Println("::error::" + problem)
 	}
@@ -93,46 +118,36 @@ func main() {
 	fmt.Println("Every test passed or failed as expected.")
 }
 
-type testGroup struct {
-	tests []string
-	limit time.Duration
-}
-
-// groups puts every test with its own limit into a run of its own, after all others: it can leave its objects on the router.
-func groups(tests []string, known []knownFailure) []testGroup {
-	first := testGroup{limit: 50 * time.Minute}
-	var own []testGroup
+// split returns the tests that have to pass, and the known failures among the tests.
+func split(tests []string, all []knownFailure) (healthy []string, known []knownFailure) {
+	top := func(k knownFailure) string { name, _, _ := strings.Cut(k.test, "/"); return name }
 	for _, name := range tests {
-		i := slices.IndexFunc(known, func(k knownFailure) bool { return k.test == name && k.limit > 0 })
-		if i < 0 {
-			first.tests = append(first.tests, name)
-		} else {
-			own = append(own, testGroup{[]string{name}, known[i].limit})
+		if !slices.ContainsFunc(all, func(k knownFailure) bool { return top(k) == name }) {
+			healthy = append(healthy, name)
 		}
 	}
-	if len(first.tests) == 0 {
-		return own
+	for _, k := range all {
+		if slices.Contains(tests, top(k)) {
+			known = append(known, k)
+		}
 	}
-	return append([]testGroup{first}, own...)
+	return healthy, known
 }
 
-func runTests(group testGroup, results map[string]*result) error {
-	cmd := exec.Command("go", "test", "-json", "-count=1", "-parallel=1", "-timeout", group.limit.String(),
-		"-run", "^("+strings.Join(group.tests, "|")+")$", "./routeros")
+func runTests(run string, limit time.Duration, results map[string]*result) (ok bool, err error) {
+	cmd := exec.Command("go", "test", "-json", "-count=1", "-parallel=1", "-timeout", limit.String(), "-run", run, "./routeros")
 	cmd.Stderr = os.Stderr
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		return err
+		return false, err
 	}
 	if err := cmd.Start(); err != nil {
-		return err
+		return false, err
 	}
 	if err := readResults(stdout, os.Stdout, results); err != nil {
-		return err
+		return false, err
 	}
-	// The exit code says nothing here: a known failure sets it too.
-	_ = cmd.Wait()
-	return nil
+	return cmd.Wait() == nil, nil
 }
 
 func fatal(err error) {
@@ -141,6 +156,15 @@ func fatal(err error) {
 }
 
 func gatedTests(dir string) ([]string, error) {
+	files, err := parseTests(dir)
+	if err != nil {
+		return nil, err
+	}
+	tests, _ := findGated(files)
+	return tests, nil
+}
+
+func parseTests(dir string) ([]*ast.File, error) {
 	paths, err := filepath.Glob(filepath.Join(dir, "*_test.go"))
 	if err != nil {
 		return nil, err
@@ -153,64 +177,102 @@ func gatedTests(dir string) ([]string, error) {
 		}
 		files = append(files, file)
 	}
-	return findGated(files), nil
+	return files, nil
 }
 
-func findGated(files []*ast.File) []string {
-	bodies := map[string]*ast.BlockStmt{}
+// findGated returns the tests that need a package, and the declarations with a skip that has no known reason.
+func findGated(files []*ast.File) (tests, unclear []string) {
+	// Functions, methods, constants and variables by their name. Two methods with one name count as one.
+	decls := map[string][]ast.Node{}
 	for _, file := range files {
 		for _, decl := range file.Decls {
-			if f, ok := decl.(*ast.FuncDecl); ok && f.Recv == nil && f.Body != nil {
-				bodies[f.Name.Name] = f.Body
+			switch decl := decl.(type) {
+			case *ast.FuncDecl:
+				if decl.Body != nil {
+					decls[decl.Name.Name] = append(decls[decl.Name.Name], decl.Body)
+				}
+			case *ast.GenDecl:
+				for _, spec := range decl.Specs {
+					if value, ok := spec.(*ast.ValueSpec); ok {
+						for _, name := range value.Names {
+							decls[name.Name] = append(decls[name.Name], value)
+						}
+					}
+				}
 			}
 		}
 	}
 	gated := map[string]bool{}
-	for name, body := range bodies {
-		gated[name] = hasGate(body)
+	for name, nodes := range decls {
+		for _, node := range nodes {
+			gate, clear := inspectGate(node, decls)
+			gated[name] = gated[name] || gate
+			if !clear {
+				unclear = append(unclear, name)
+			}
+		}
 	}
 	for changed := true; changed; {
 		changed = false
-		for name, body := range bodies {
-			if gated[name] {
-				continue
-			}
-			ast.Inspect(body, func(n ast.Node) bool {
-				if id, ok := n.(*ast.Ident); ok && gated[id.Name] {
+		for name, nodes := range decls {
+			for _, node := range nodes {
+				if !gated[name] && slices.ContainsFunc(names(node), func(used string) bool { return gated[used] }) {
 					gated[name], changed = true, true
 				}
-				return !gated[name]
-			})
+			}
 		}
 	}
-	var tests []string
 	for _, name := range slices.Sorted(maps.Keys(gated)) {
 		if gated[name] && strings.HasPrefix(name, "Test") {
 			tests = append(tests, name)
 		}
 	}
-	return tests
+	slices.Sort(unclear)
+	return tests, unclear
 }
 
-func hasGate(body *ast.BlockStmt) bool {
-	found := false
-	ast.Inspect(body, func(n ast.Node) bool {
-		switch n := n.(type) {
-		case *ast.BasicLit:
-			found = found || slices.ContainsFunc(texts(n), testSwitch.MatchString)
-		case *ast.CallExpr:
-			if f, ok := n.Fun.(*ast.SelectorExpr); ok && (f.Sel.Name == "Skip" || f.Sel.Name == "Skipf") {
-				messages := texts(n)
-				if len(messages) == 0 {
-					// The message is a variable: look at every text of the function.
-					messages = texts(body)
+// inspectGate says whether the node itself needs a package, and whether every skip in it has a known reason.
+func inspectGate(node ast.Node, decls map[string][]ast.Node) (gate, clear bool) {
+	clear = true
+	gate = slices.ContainsFunc(texts(node), testSwitch.MatchString)
+	ast.Inspect(node, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		f, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok || !slices.Contains([]string{"Skip", "Skipf", "SkipNow"}, f.Sel.Name) {
+			return true
+		}
+		messages := texts(call)
+		if len(messages) == 0 {
+			// The message is a constant or a variable: look at every text that it can be.
+			messages = texts(node)
+			for _, name := range names(call) {
+				for _, decl := range decls[name] {
+					messages = append(messages, texts(decl)...)
 				}
-				found = found || slices.ContainsFunc(messages, skipMessage.MatchString)
 			}
 		}
-		return !found
+		if slices.ContainsFunc(messages, skipMessage.MatchString) {
+			gate = true
+		} else if !slices.ContainsFunc(messages, otherReason.MatchString) {
+			clear = false
+		}
+		return true
 	})
-	return found
+	return gate, clear || gate
+}
+
+func names(node ast.Node) []string {
+	var all []string
+	ast.Inspect(node, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok {
+			all = append(all, id.Name)
+		}
+		return true
+	})
+	return all
 }
 
 func texts(node ast.Node) []string {
@@ -263,46 +325,57 @@ func readResults(events io.Reader, log io.Writer, results map[string]*result) er
 	}
 }
 
-func judge(tests []string, results map[string]*result, known []knownFailure) []string {
+func judge(healthy []string, known []knownFailure, results map[string]*result) []string {
 	var problems []string
 	for _, name := range slices.Sorted(maps.Keys(results)) {
 		if results[name].action == "skip" {
 			problems = append(problems, name+" was skipped. This job exists to run it.")
 		}
 	}
-	for _, name := range tests {
-		action := ""
-		if r := results[name]; r != nil {
-			action = r.action
-		}
-		i := slices.IndexFunc(known, func(k knownFailure) bool { return k.test == name })
-		if action == "" && i >= 0 && known[i].limit > 0 && results[name] != nil {
-			action = "fail" // stopped at the limit
-		}
-		switch {
-		case action == "skip":
-		case action == "":
+	for _, name := range healthy {
+		switch r := results[name]; {
+		case r == nil || r.action == "":
 			problems = append(problems, name+" did not run to its end.")
-		case action == "fail" && i < 0:
+		case r.action == "fail":
 			problems = append(problems, name+" failed.")
-		case action == "fail" && !strings.Contains(failureText(name, results), known[i].message):
-			problems = append(problems, fmt.Sprintf("%s failed without the message %q of its known failure, issue #%d.", name, known[i].message, known[i].issue))
-		case action == "fail":
-			fmt.Printf("::warning::%s failed as expected, see issue #%d.\n", name, known[i].issue)
-		case i >= 0:
-			problems = append(problems, fmt.Sprintf("%s passes now. Remove it from knownFailures in .github/scripts/packagetests/main.go, see issue #%d.", name, known[i].issue))
+		}
+	}
+	for _, k := range known {
+		parts := leaves(k.test, results)
+		if len(parts) == 0 {
+			problems = append(problems, k.test+" did not run.")
+		}
+		for _, name := range parts {
+			switch r := results[name]; {
+			case r.action == "skip":
+			case r.action == "pass":
+				problems = append(problems, fmt.Sprintf("%s passes now. Correct knownFailures in .github/scripts/packagetests/main.go, see issue #%d.", name, k.issue))
+			case !strings.Contains(oneLine(r.output.String()), k.message):
+				problems = append(problems, fmt.Sprintf("%s failed without the message %q of its known failure, issue #%d.", name, k.message, k.issue))
+			default:
+				fmt.Printf("::warning::%s failed as expected, see issue #%d.\n", name, k.issue)
+			}
 		}
 	}
 	return problems
 }
 
-// failureText is the output of a test and its subtests in one line, without the frame that Terraform draws around an error.
-func failureText(name string, results map[string]*result) string {
-	var text strings.Builder
-	for _, key := range slices.Sorted(maps.Keys(results)) {
-		if key == name || strings.HasPrefix(key, name+"/") {
-			text.WriteString(results[key].output.String())
+// leaves returns the test if it has no subtests, or else its innermost subtests.
+func leaves(test string, results map[string]*result) []string {
+	var found []string
+	for _, name := range slices.Sorted(maps.Keys(results)) {
+		inner := name == test || strings.HasPrefix(name, test+"/")
+		for other := range results {
+			inner = inner && !strings.HasPrefix(other, name+"/")
+		}
+		if inner {
+			found = append(found, name)
 		}
 	}
-	return strings.Join(strings.Fields(strings.ReplaceAll(text.String(), "│", " ")), " ")
+	return found
+}
+
+// oneLine also removes the frame that Terraform draws around an error.
+func oneLine(text string) string {
+	return strings.Join(strings.Fields(strings.ReplaceAll(text, "│", " ")), " ")
 }

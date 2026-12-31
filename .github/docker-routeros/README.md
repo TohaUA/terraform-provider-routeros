@@ -47,8 +47,8 @@ of divergent trees. Items 2 and 3 are worth offering upstream.
 
 ## Changing the RouterOS version
 
-The CI matrix runs the full suite on 7.25.3 and only the 7.26 tests on the 7.26 release
-candidate. Each job passes the same version as the Docker build argument `ROUTEROS_VERSION`
+The CI matrix runs the full suite on 7.25.3. On the 7.26 release candidate it runs the 7.26
+tests, the upgrades and the tests that need an extra package. Each job passes the same version as the Docker build argument `ROUTEROS_VERSION`
 and the test environment variable `ROS_VERSION`, together with that version's
 `ROUTEROS_SHA256`, so the downloaded CHR image and the tests agree. The Dockerfile defaults
 also select `7.25.3` for local builds. Change a version and its digest together. Earlier RouterOS versions are outside the support scope.
@@ -86,12 +86,12 @@ CHR has no container, user-manager or wireless package, so the normal jobs skip 
 `RouterOS <version> packages` installs them (`.github/scripts/install_packages.sh`) and runs only these tests
 (`.github/scripts/packagetests`). It fails if one of them is skipped.
 
-- **A new test** is found by its code: a skip message with the word "package" or "not installed", or a switch with a name
-  such as `ROS_CONTAINER_TESTS`. A new switch also has to be set in the workflow, and a new image added to
-  `install_packages.sh`. Without that the job fails.
+- **A new test** is found by its code: a skip message with the word "package" or "installed", or a switch with a name such
+  as `ROS_CONTAINER_TESTS`. The unit job fails for a skip whose reason it does not know. A new switch also has to be set in
+  the workflow, and a new image added to `install_packages.sh`. Without that this job fails.
 - **A new RouterOS version** needs the checksums of its packages in `.github/scripts/packages.sha256`.
 - **A known failure** is in `knownFailures` in `packagetests/main.go` with its issue. The job fails when the test passes, so
   the fix has to remove the entry.
 
-To run only this job: `gh workflow run module_testing.yml --ref BRANCH -f packages=true`, with `-f run=REGEX` for some of
+To run it without the other router tests: `gh workflow run module_testing.yml --ref BRANCH -f packages=true`, with `-f run=REGEX` for some of
 its tests.
