@@ -548,6 +548,16 @@ func TestTimeoutsAreNoChange(t *testing.T) {
 	}
 }
 
+func TestFractionIsRefused(t *testing.T) {
+	l := newLife(t, "routeros_interface_vlan", "REST")
+	err := l.validate(l.config(map[string]cty.Value{
+		"name": cty.StringVal("a"), "interface": cty.StringVal("b"), "vlan_id": cty.NumberFloatVal(1.5),
+	}))
+	if err == nil || !strings.Contains(err.Error(), "must be a whole number, got 1.5") || strings.Contains(err.Error(), "report") {
+		t.Errorf("error %v", err)
+	}
+}
+
 func TestNullInListIsRefused(t *testing.T) {
 	l := newLife(t, "routeros_system_ntp_client", "REST")
 	servers := cty.ListVal([]cty.Value{cty.StringVal("192.0.2.1"), cty.NullVal(cty.String)})

@@ -85,10 +85,7 @@ func resourceAttribute(s *schema.Schema) rschema.Attribute {
 	case schema.TypeBool:
 		return rschema.BoolAttribute{Required: s.Required, Optional: s.Optional, Computed: computed, Sensitive: s.Sensitive,
 			WriteOnly: s.WriteOnly, Description: s.Description, DeprecationMessage: s.Deprecated}
-	case schema.TypeInt:
-		return rschema.Int64Attribute{Required: s.Required, Optional: s.Optional, Computed: computed, Sensitive: s.Sensitive,
-			WriteOnly: s.WriteOnly, Description: s.Description, DeprecationMessage: s.Deprecated}
-	case schema.TypeFloat:
+	case schema.TypeInt, schema.TypeFloat: // not Int64Attribute: for a fraction it asks the user to report an error of the provider
 		return rschema.NumberAttribute{Required: s.Required, Optional: s.Optional, Computed: computed, Sensitive: s.Sensitive,
 			WriteOnly: s.WriteOnly, Description: s.Description, DeprecationMessage: s.Deprecated}
 	}
@@ -141,10 +138,7 @@ func dataSourceAttribute(s *schema.Schema) dsschema.Attribute {
 	case schema.TypeBool:
 		return dsschema.BoolAttribute{Required: s.Required, Optional: s.Optional, Computed: computed, Sensitive: s.Sensitive,
 			Description: s.Description, DeprecationMessage: s.Deprecated}
-	case schema.TypeInt:
-		return dsschema.Int64Attribute{Required: s.Required, Optional: s.Optional, Computed: computed, Sensitive: s.Sensitive,
-			Description: s.Description, DeprecationMessage: s.Deprecated}
-	case schema.TypeFloat:
+	case schema.TypeInt, schema.TypeFloat: // not Int64Attribute: for a fraction it asks the user to report an error of the provider
 		return dsschema.NumberAttribute{Required: s.Required, Optional: s.Optional, Computed: computed, Sensitive: s.Sensitive,
 			Description: s.Description, DeprecationMessage: s.Deprecated}
 	}
