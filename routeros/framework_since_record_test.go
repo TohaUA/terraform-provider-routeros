@@ -27,7 +27,12 @@ const (
 // a new attribute, one line is enough:
 //
 //	"routeros_ip_pool example": {kind: isNew, reason: "RouterOS 7.27 has it"},
-var sinceRecord = map[string]changeSinceRecord{}
+var sinceRecord = map[string]changeSinceRecord{
+	"routeros_system_user_sshkeys comment": {kind: isChanged, reason: "RouterOS cannot change a key",
+		was: func(s *schema.Schema) { s.ForceNew = false }},
+	"routeros_system_user_sshkeys user": {kind: isChanged, reason: "RouterOS cannot change a key",
+		was: func(s *schema.Schema) { s.ForceNew = false }},
+}
 
 type changeSinceRecord struct {
 	kind    sinceKind

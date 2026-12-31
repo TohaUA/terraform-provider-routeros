@@ -26,9 +26,15 @@ func ResourceUserSshKeys() *schema.Resource {
 		"user": {
 			Type:        schema.TypeString,
 			Required:    true,
-			Description: "username to which the SSH key is assigned.",
+			ForceNew:    true, // RouterOS has no command to change a key
+			Description: "username to which the SSH key is assigned. A change replaces the key.",
 		},
-		KeyComment: PropCommentRw,
+		KeyComment: {
+			Type:        schema.TypeString,
+			Optional:    true,
+			ForceNew:    true,
+			Description: "Comment of the key. A change replaces the key.",
+		},
 		"info": {
 			Type:             schema.TypeString,
 			Optional:         true,
