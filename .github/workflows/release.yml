@@ -12,11 +12,15 @@
 #     the workflow's own GITHUB_TOKEN instead. That token is read-only by
 #     default in this repository, hence workflow-level `permissions: {}` and
 #     explicit per-job `permissions:` blocks (`contents: write` on each job):
-#       - semantic-release       push the chore(release) commit + tag
+#       - semantic-release       push the tag
 #       - goreleaser             create the GitHub release, upload signed assets
-#     A push made with GITHUB_TOKEN never triggers another workflow run, so the
-#     release commit cannot re-trigger this job (the chore(release) guard below
-#     is kept for manual/PAT pushes).
+#   * Started by hand, so that every release is a decision, and only for a
+#     commit whose push to main or devel passed "Go Client Tests"
+#     (module_testing.yml). Upstream releases on every push, also while the
+#     tests still run or after they failed.
+#   * A release commits nothing: the tag is on the very commit that passed CI,
+#     and main can require checks. The notes are in the GitHub release, and
+#     module_testing.yml checks that the generated files are up to date.
 #   * Two-job GPG isolation: `semantic-release` runs npm-installed plugins in
 #     its own job with no GPG key imported and no `GPG_FINGERPRINT` in its
 #     environment, so npm install scripts never execute with a signing key
@@ -44,15 +48,6 @@
 #     silently changed what ran here. Dependabot is configured for
 #     github-actions and updates SHA pins, keeping the comment in step, so
 #     this costs nothing to maintain.
-#   * `semantic-release` sets up Go before running semantic-release because its
-#     prepare step runs `make docs` (go generate), which must use the go.mod
-#     toolchain and not whatever the runner image happens to ship. `goreleaser`
-#     runs on a separate runner and sets up Go for compiling the release
-#     binaries.
-#   * `semantic-release` also installs a fixed Terraform version. tfplugindocs
-#     (in `make docs`) uses the one on PATH. Without it, it asks
-#     checkpoint-api.hashicorp.com for the latest version, and an outage of
-#     that service stops the release.
 #   * semantic-release owns versioning, notes, and tags. GoReleaser owns the
 #     GitHub release: it uploads artifacts to a draft before publishing it.
 #     Publishing from @semantic-release/github first locks immutable releases
@@ -62,12 +57,6 @@ name: Release
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - 'main'
-      - 'devel'
-    tags-ignore:
-      - '**'
 
 permissions: {}
 
@@ -78,9 +67,10 @@ concurrency:
 jobs:
 
   semantic-release:
-    if: contains(github.event.head_commit.message, 'chore(release)') != true
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/devel'
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
     outputs:
       new_release_published: ${{ steps.release.outputs.new_release_published }}
@@ -88,23 +78,21 @@ jobs:
       new_release_notes: ${{ steps.release.outputs.new_release_notes }}
     steps:
 
+      - name: Require a successful CI run for this commit
+        run: |
+          passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/module_testing.yml/runs?event=push&status=success&head_sha=$GITHUB_SHA" --jq .total_count)"
+          if ! [ "$passed" -ge 1 ]; then
+            echo "::error::CI (module_testing.yml) has not passed for $GITHUB_SHA. Wait for it or run it again, then start the release again."
+            exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
         with:
           fetch-depth: 0 # otherwise, you will failed to push refs to dest repo
           persist-credentials: false # semantic-release authenticates with GITHUB_TOKEN from its own env
-
-      - name: Set up Go
-        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16  # v6.5.0
-        with:
-          go-version-file: go.mod
-          check-latest: true
-
-      - name: Set up Terraform
-        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e  # v4.0.1
-        with:
-          terraform_version: '1.17.3'
-          terraform_wrapper: false # tfplugindocs reads the output of the real binary
 
       - name: Release
         id: release
@@ -114,10 +102,7 @@ jobs:
           # No repository_url here on purpose -- see the fork notes above.
           # The release target is .releaserc's repositoryUrl.
           extra_plugins: |
-            "@semantic-release/changelog@6.0.2"
             "@semantic-release/commit-analyzer@9.0.2"
-            "@semantic-release/exec@6.0.3"
-            "@semantic-release/git@10.0.1"
             "@semantic-release/release-notes-generator@10.0.3"
             "conventional-changelog-conventionalcommits@8.0.0"
         env:

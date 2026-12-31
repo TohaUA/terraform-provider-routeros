@@ -172,7 +172,8 @@ transports. See the [pinning setup](docs/index.md#tls-certificate-pinning) and
 
 ## Changelog
 
-For a detailed changelog, please see the [changelog.md](CHANGELOG.md).
+For the changes in each version, see the [GitHub releases](https://github.com/TohaUA/terraform-provider-routeros/releases).
+The [changelog](CHANGELOG.md) covers the versions up to 2.24.0.
 
 ## Contributing
 

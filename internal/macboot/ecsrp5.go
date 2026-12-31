@@ -5,6 +5,7 @@
 package macboot
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -240,13 +241,21 @@ func ToMontgomery(pt Point) ([32]byte, byte, error) {
 func RedP1(x []byte, parity uint8) (Point, error) {
 	x0 := sha256.Sum256(x)
 	for attempt := 0; attempt < 4096; attempt++ {
-		x2 := sha256.Sum256(x0[:])
+		x2 := sha256.Sum256(trimLeadingZeros(x0[:]))
 		if pt, err := LiftX(x2[:], parity&1); err == nil {
 			return pt, nil
 		}
 		incrementUint256BE(&x0)
 	}
 	return Point{}, errors.New("RedP1 exceeded maximum hash-to-curve attempts")
+}
+
+// trimLeadingZeros returns a big-endian number as RouterOS hashes it. RouterOS does this for the counter in RedP1 and for the
+// shared point, but not for a public key, which always has 32 bytes. If a zero byte stays in one of the two, the router refuses
+// the login. The shared point (255 bits) starts with one in 1 of 128 logins. The counter (256 bits) does so for 1 of 256 pairs
+// of password and salt, and then for every login: https://github.com/haakonnessjoen/MAC-Telnet/issues/113
+func trimLeadingZeros(number []byte) []byte {
+	return bytes.TrimLeft(number, "\x00")
 }
 
 func incrementUint256BE(buf *[32]byte) {
@@ -344,10 +353,11 @@ func ClientConfirmation(username, password string, clientPriv, clientPub, server
 		return out, err
 	}
 
-	var confirmInput [64]byte
-	copy(confirmInput[:32], uHash[:])
-	copy(confirmInput[32:], zX[:])
-	return sha256.Sum256(confirmInput[:]), nil
+	return confirmationDigest(uHash, zX), nil
+}
+
+func confirmationDigest(uHash, zX [32]byte) [32]byte {
+	return sha256.Sum256(append(uHash[:], trimLeadingZeros(zX[:])...))
 }
 
 // ServerChallengeAndVerify generates a server EC-SRP5 challenge for the given
@@ -404,10 +414,7 @@ func ServerChallengeAndVerify(
 		return serverPub, serverParity, false, err
 	}
 
-	var confirmInput [64]byte
-	copy(confirmInput[:32], uHash[:])
-	copy(confirmInput[32:], zX[:])
-	expected := sha256.Sum256(confirmInput[:])
+	expected := confirmationDigest(uHash, zX)
 
 	return serverPub, serverParity, subtle.ConstantTimeCompare(expected[:], clientConfirm[:]) == 1, nil
 }
