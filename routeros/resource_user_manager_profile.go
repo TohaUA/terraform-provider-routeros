@@ -27,8 +27,8 @@ func ResourceUserManagerProfile() *schema.Resource {
 		"name_for_users": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "The name that will be shown to users in the web interface.",
-			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+			Description:      "The name that will be shown to users in the web interface. For a new profile, RouterOS uses `name` if this is empty. An empty value is no change while RouterOS has the same text here as in `name`.",
+			DiffSuppressFunc: profileNameForUsersEqual,
 		},
 		"override_shared_users": {
 			Type:        schema.TypeString,
@@ -51,10 +51,11 @@ func ResourceUserManagerProfile() *schema.Resource {
 			ValidateFunc: validation.StringInSlice([]string{"assigned", "first-auth"}, false),
 		},
 		"validity": {
-			Type:        schema.TypeString,
-			Optional:    true,
-			Default:     "unlimited",
-			Description: "The total amount of time a user can use this profile.",
+			Type:             schema.TypeString,
+			Optional:         true,
+			Default:          "unlimited",
+			Description:      "The total amount of time a user can use this profile.",
+			DiffSuppressFunc: profileValidityEqual,
 		},
 	}
 
@@ -70,4 +71,33 @@ func ResourceUserManagerProfile() *schema.Resource {
 
 		Schema: resSchema,
 	}
+}
+
+// profileNameForUsersEqual also accepts the name that RouterOS fills in when it creates a profile with an empty one. With
+// another name than that of the profile, the empty value is a change, and RouterOS keeps an empty value from a `set`. The name
+// comes from the configuration, because d.Get returns the old one in a plan of the Framework and the new one in a plan of SDKv2.
+func profileNameForUsersEqual(k, old, new string, d *schema.ResourceData) bool {
+	if AlwaysPresentNotUserProvided(k, old, new, d) {
+		return true
+	}
+	name := rawConfigAttr(d.GetRawConfig(), KeyName)
+	return new == "" && old != "" && !name.IsNull() && name.IsKnown() && name.AsString() == old
+}
+
+// profileValidityEqual compares the durations. RouterOS prints "unlimited" for 0s and for an empty value. TimeEqual hides
+// the removal of an argument, but here that is a change back to the default.
+func profileValidityEqual(k, old, new string, d *schema.ResourceData) bool {
+	if AlwaysPresentNotUserProvided(k, old, new, d) {
+		return false
+	}
+	duration := func(validity string) string {
+		if validity == "unlimited" {
+			return "0s"
+		}
+		return validity
+	}
+	if new == "" {
+		new = "unlimited"
+	}
+	return TimeEqual(k, duration(old), duration(new), d)
 }

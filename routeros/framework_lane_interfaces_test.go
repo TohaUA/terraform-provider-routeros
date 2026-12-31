@@ -354,7 +354,7 @@ func TestLaneInterfacesIsCovered(t *testing.T) {
 		"routeros_interface_ethernet_switch_rule_reset_counters":          noSwitchChip,
 		"routeros_interface_ethernet_switch_rule_reset_counters_all":      noSwitchChip,
 		"routeros_interface_ethernet_switch_vlan":                         noSwitchChip,
-		"routeros_user_manager_user_profile change":                       "RouterOS has no set in this menu, so every update fails, as with v2.24.0",
+		"routeros_user_manager_user_profile change":                       "RouterOS has no set in this menu, so a change replaces the entry: see TestAccUserManagerUserProfile_replaced",
 	})
 }
 

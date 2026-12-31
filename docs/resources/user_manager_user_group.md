@@ -1,5 +1,5 @@
 # routeros_user_manager_user_group (Resource)
-
+Manages a group of users of the User Manager. RouterOS 7.26 reports the properties `allowed-auth-methods` and `offered-eap-methods` instead of `outer-auths` and `inner-auths`. The provider translates them, so `outer_auths` and `inner_auths` work with both versions. On RouterOS 7.26, `eap-tls` and `eap-mschap2` stand for a method that is both allowed and offered. A method with only one of the two is not shown, and a later change of the group can remove it. An argument that is missing in the configuration means no methods, and without methods the users of the group cannot log in. Provider versions up to 2.24.0 did not read the methods on RouterOS 7.26. If you imported a group there, set both arguments before the first apply with a newer version, or its plan removes the methods.
 
 ## Example Usage
 ```terraform
