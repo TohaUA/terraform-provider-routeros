@@ -150,6 +150,7 @@ opens the service to every address. Read the plan before you apply it.
 
 ## Operator guides
 
+- [Upgrade from v2.24.0: the move to terraform-plugin-framework](guides/framework_upgrade.md)
 - [One state per router](guides/one_state_per_router.md)
 - [Layer-2 MAC bootstrap security and two-stage workflow](guides/l2_mac_bootstrap_security.md)
 - [Import existing RouterOS configuration](guides/easy_import.md)
