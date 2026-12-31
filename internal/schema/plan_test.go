@@ -367,3 +367,55 @@ func TestPlanOfOneValueIgnoresTheOthers(t *testing.T) {
 		}
 	}
 }
+
+// What a failed update should have removed can still be on the router, unless the function knows better.
+func TestFailedApplyKeepsWhatItShouldHaveRemoved(t *testing.T) {
+	text := cty.StringVal
+	elements := func(names ...string) cty.Value {
+		all := map[string]cty.Value{}
+		for _, name := range names {
+			all[name] = text(name)
+		}
+		if len(all) == 0 {
+			return cty.MapValEmpty(cty.String)
+		}
+		return cty.MapVal(all)
+	}
+	optional := func(valueType ValueType) *Schema { return &Schema{Type: valueType, Optional: true} }
+	r := &Resource{
+		Schema: map[string]*Schema{
+			"text": optional(TypeString), "off": optional(TypeBool), "reset": optional(TypeBool), "changed": optional(TypeString),
+			"some": {Type: TypeMap, Optional: true, Elem: &Schema{Type: TypeString}}, "all": {Type: TypeMap, Optional: true, Elem: &Schema{Type: TypeString}},
+			"removed": optional(TypeString), "secret": {Type: TypeString, Optional: true, WriteOnly: true},
+		},
+		// The first command of two has worked.
+		UpdateContext: func(_ context.Context, d *ResourceData, _ any) diag.Diagnostics {
+			if err := d.Set("removed", ""); err != nil {
+				return diag.FromErr(err)
+			}
+			return diag.Errorf("the second command failed")
+		},
+	}
+	prior := object(r, map[string]cty.Value{
+		"id": text("1"), "text": text("old"), "off": cty.False, "reset": cty.False, "changed": text("old"), "some": elements("a", "b"),
+		"all": elements("a"), "removed": text("old"),
+	})
+	config := object(r, map[string]cty.Value{"changed": text("new"), "some": elements("a", "c"), "all": elements(), "secret": text("s")})
+	plan, err := r.Plan(context.Background(), prior, config, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := r.Apply(context.Background(), Values{State: prior, Plan: withAttr(plan.Planned, "reset", cty.True), Config: config}, nil)
+	if !result.Diagnostics.HasError() {
+		t.Fatal("the update did not fail")
+	}
+	want := object(r, map[string]cty.Value{
+		"id": text("1"), "text": text("old"), "off": cty.False, "reset": cty.False, "changed": text("new"), "some": elements("a", "b", "c"),
+		"all": elements("a"), "removed": text(""),
+	})
+	for name := range r.Schema {
+		if got := result.State.GetAttr(name); !got.RawEquals(want.GetAttr(name)) {
+			t.Errorf("%s = %#v, want %#v", name, got, want.GetAttr(name))
+		}
+	}
+}

@@ -442,6 +442,21 @@ func TestContainerFormerNamesWithoutTriggers(t *testing.T) {
 	})
 }
 
+// SDKv2 leaves "" in the state when the configuration changes from the former name to the new one.
+func TestContainerFormerNameThatWasEmptied(t *testing.T) {
+	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {
+		core.apply(containerConfig(unsetConfig{"envlists": textSet("e")}))
+		state := core.state.AsValueMap()
+		state["envlist"] = cty.StringVal("")
+		core.state = cty.ObjectVal(state)
+		core.apply(containerConfig(unsetConfig{"envlist": cty.StringVal("e"), "comment": cty.StringVal("new")}))
+		core.apply(containerConfig(unsetConfig{"comment": cty.StringVal("new")}))
+		if row := core.router.row(); row["envlists"] != "" {
+			t.Errorf("row after the removal = %v", row)
+		}
+	})
+}
+
 // The same if only the reset of another argument makes the update.
 func TestContainerFormerNamesWithReset(t *testing.T) {
 	forEachContainer(t, func(t *testing.T, core *unsetCore, _ *[]string) {

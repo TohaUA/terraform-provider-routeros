@@ -607,15 +607,18 @@ func recordApply(r *schema.Resource, names, resets []string, prior, planned, con
 	}
 
 	recorded, applied := recordedKeys(req.PlannedPrivate), appliedKeys(r, privateKeys(req.PlannedPrivate, emptyKeysField), planned, config, names)
-	if prior.IsNull() || selectsOtherRow(r, prior, planned) {
+	failed := slices.ContainsFunc(resp.Diagnostics, func(d *tfprotov6.Diagnostic) bool { return d.Severity == tfprotov6.DiagnosticSeverityError })
+	otherRow := !prior.IsNull() && selectsOtherRow(r, prior, planned)
+	// A state with the name of one entry and the ID of another would hide the change from a plan without a refresh.
+	if failed && (otherRow || !prior.IsNull() && setsRefused(r, prior, planned, config)) {
+		resp.NewState = req.PriorState
+		resp.Private, err = recordKeys(resp.Private, recorded)
+		return err
+	}
+	if prior.IsNull() || otherRow {
 		recorded = nil // the planned private data can still have the record of the old object
 	}
-	if slices.ContainsFunc(resp.Diagnostics, func(d *tfprotov6.Diagnostic) bool { return d.Severity == tfprotov6.DiagnosticSeverityError }) {
-		if !prior.IsNull() && setsRefused(r, prior, planned, config) {
-			resp.NewState = req.PriorState
-			resp.Private, err = recordKeys(resp.Private, recorded)
-			return err
-		}
+	if failed {
 		// The next plan tries the resets again. Only a key that this plan changes gets the mark: any other value was on the
 		// router before, and nothing shows who set it.
 		for _, key := range applied {

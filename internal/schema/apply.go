@@ -3,6 +3,7 @@ package schema
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/hashicorp/go-cty/cty"
@@ -82,6 +83,9 @@ func (r *Resource) Apply(ctx context.Context, v Values, meta any) Result {
 	}
 
 	state := d.object(v.Plan)
+	if diags.HasError() && !d.isNew {
+		state = r.keepRemoved(v.State, state, v.Config, d.set)
+	}
 	if !diags.HasError() {
 		if !d.isNew {
 			state, diags = r.readUnset(ctx, d, state, planned, diags, meta)
@@ -97,6 +101,34 @@ func (r *Resource) Apply(ctx context.Context, v Values, meta any) Result {
 	}
 
 	return r.result(d, state, diags)
+}
+
+// keepRemoved puts back what a failed update should have removed or reset: what the configuration does not have. The router can
+// still have it, and a plan without a refresh has to remove it again. What the function has set stays.
+func (r *Resource) keepRemoved(prior, state, config cty.Value, set map[string]cty.Value) cty.Value {
+	for name, s := range r.Schema {
+		before, configured := attribute(prior, name), config.GetAttr(name)
+		if _, ok := set[name]; ok || s.WriteOnly || before == cty.NilVal {
+			continue
+		}
+		_, isBlock := s.Block()
+		switch {
+		case configured.IsNull() || isBlock && IsZero(configured):
+			state = withAttr(state, name, before)
+		case s.Type == TypeMap:
+			elements, wanted := map[string]cty.Value{}, elementsOf(configured, nil)
+			maps.Copy(elements, elementsOf(state.GetAttr(name), nil))
+			for key, element := range elementsOf(before, nil) {
+				if _, ok := wanted[key]; !ok {
+					elements[key] = element
+				}
+			}
+			if len(elements) != 0 {
+				state = withAttr(state, name, cty.MapVal(elements))
+			}
+		}
+	}
+	return state
 }
 
 // readUnset reads the attributes that the plan had as unknown and the update did not set: RouterOS answers a set over the
