@@ -68,6 +68,45 @@ func TestValidatorsFollowRouterOS(t *testing.T) {
 	}
 }
 
+// The values of issue #187 for hardware. RouterOS 7.25.3 and 7.26rc4 with the wireless package refuse the values in refused, without
+// a radio. No radio has shown the form that it returns. A virtual router has no menu for w60g and CRS: these values are from the manual.
+func TestHardwareValidatorsFollowRouterOS(t *testing.T) {
+	wireless, w60g := "routeros_interface_wireless", "routeros_interface_w60g"
+	mcs := []string{"none", "mcs0-7", "mcs0-8", "mcs0-9", "mcs0-9,mcs0-8,none"}
+	rates := []string{"1Mbps", "2Mbps", "5.5Mbps", "11Mbps"}
+	bands := []string{"58320", "60480", "62640", "64800", "66000", "66960", "auto"}
+	for _, tc := range []struct {
+		typeName, attribute string
+		accepted, refused   []string
+	}{
+		{wireless, "secondary_frequency", []string{"", "5180", "auto", "5180,5500"}, []string{"integer", "disabled"}},
+		{wireless, "vht_basic_mcs", mcs, []string{"`mcs0-8`"}},
+		{wireless, "vht_supported_mcs", mcs, []string{"`mcs0-8`"}},
+		{wireless, "interworking_profile", []string{"disabled", "profile1", "enabled"}, nil}, // a profile can have the name enabled
+		{wireless, "multicast_helper", []string{"default", "dhcp", "disabled", "full"}, nil},
+		{wireless, "basic_rates_b", rates, []string{"5Mbps"}},
+		{wireless, "supported_rates_b", rates, []string{"5Mbps"}},
+		{wireless, "skip_dfs_channels", []string{"10min-cac", "all", "disabled"}, []string{"string"}},
+		{w60g, "frequency", bands, nil},
+		{w60g, "scan_list", bands, nil},
+		// Nothing shows that RouterOS refuses protocols, which was the only value until now.
+		{"routeros_interface_ethernet_switch_crs_ingress_vlan_translation", "protocol", []string{"length", "llc-bpdu", "2048", "protocols"}, nil},
+	} {
+		t.Run(tc.typeName+"/"+tc.attribute, func(t *testing.T) {
+			for _, value := range tc.accepted {
+				if !acceptsValue(t, tc.typeName, tc.attribute, value) {
+					t.Errorf("%q is refused", value)
+				}
+			}
+			for _, value := range tc.refused {
+				if acceptsValue(t, tc.typeName, tc.attribute, value) {
+					t.Errorf("%q is accepted", value)
+				}
+			}
+		})
+	}
+}
+
 // RouterOS returns one form for two spellings of a value. That must not plan a change, but another value must.
 func TestValueReturnedInAnotherForm(t *testing.T) {
 	vxlan := unsetConfig{"name": cty.StringVal("vxlan1"), "vni": cty.NumberIntVal(10)}
