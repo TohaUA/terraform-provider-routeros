@@ -49,6 +49,7 @@ var sinceRecord = map[string]changeSinceRecord{
 	"routeros_ip_firewall_connection_tracking loose_tcp_tracking": {
 		kind: isChanged, reason: "RouterOS prints yes as true", test: "TestOtherFormIsNoChange", was: suppressedBy(AlwaysPresentNotUserProvided),
 	},
+	"routeros_ip_hotspot_user_profile add_mac_cookie": onByDefault,
 	"routeros_ip_ipsec_peer address": {
 		kind: isChanged, reason: "RouterOS adds /32 or /128", test: "TestOtherFormIsNoChange", was: suppressedBy(nil),
 	},

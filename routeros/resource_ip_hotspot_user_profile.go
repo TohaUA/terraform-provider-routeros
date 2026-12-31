@@ -1,6 +1,11 @@
 package routeros
 
 import (
+	"context"
+
+	"github.com/hashicorp/go-cty/cty"
+
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
@@ -44,9 +49,10 @@ func ResourceIpHotspotUserProfile() *schema.Resource {
 		MetaSetUnsetFields: PropSetUnsetFields("insert_queue_before", "parent_queue", "queue_type"),
 
 		"add_mac_cookie": {
-			Type:        schema.TypeBool,
-			Optional:    true,
-			Description: "Allows to add mac cookie for users.",
+			Type:             schema.TypeBool,
+			Optional:         true,
+			Description:      "Allows to add mac cookie for users.",
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"address_list": {
 			Type:     schema.TypeString,
@@ -129,7 +135,7 @@ func ResourceIpHotspotUserProfile() *schema.Resource {
 		"mac_cookie_timeout": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "Selects mac-cookie timeout from last login or logout.",
+			Description:      "Selects mac-cookie timeout from last login or logout. The router does not get it while `add_mac_cookie` is `false`.",
 			DiffSuppressFunc: TimeEqual,
 		},
 		KeyName: PropName("Descriptive name of the profile."),
@@ -224,10 +230,24 @@ func ResourceIpHotspotUserProfile() *schema.Resource {
 		},
 	}
 
+	// Any mac-cookie-timeout switches add-mac-cookie on, also if the same command has add-mac-cookie=no before it.
+	withoutTimeout := schemaWithSkipFields(resSchema, "mac_cookie_timeout")
+	sent := func(d *schema.ResourceData) map[string]*schema.Schema {
+		cookie := rawConfigAttr(d.GetRawPlan(), "add_mac_cookie")
+		if cookie.RawEquals(cty.False) && (isConfigured(d, "add_mac_cookie") || !d.HasChange("mac_cookie_timeout")) {
+			return withoutTimeout
+		}
+		return resSchema
+	}
+
 	return &schema.Resource{
-		CreateContext: DefaultCreate(resSchema),
-		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: DefaultUpdate(resSchema),
+		CreateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+			return DefaultCreate(sent(d))(ctx, d, m)
+		},
+		ReadContext: DefaultRead(resSchema),
+		UpdateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+			return DefaultUpdate(sent(d))(ctx, d, m)
+		},
 		DeleteContext: DefaultDelete(resSchema),
 
 		Importer: &schema.ResourceImporter{

@@ -38,7 +38,7 @@ resource "routeros_ip_hotspot_user_profile" "test" {
 - `incoming_packet_mark` (String) Packet mark put on incoming packets from every user of this profile.
 - `insert_queue_before` (String) Position of the dynamic simple queue of a user in the queue list: `first`, `bottom` or the name of a queue before which it is placed.
 - `keepalive_timeout` (String) Keepalive timeout for authorized HotSpot clients. Used to detect, that the computer of the client is alive and reachable. User is logged out, when timeout value is reached.
-- `mac_cookie_timeout` (String) Selects mac-cookie timeout from last login or logout.
+- `mac_cookie_timeout` (String) Selects mac-cookie timeout from last login or logout. The router does not get it while `add_mac_cookie` is `false`.
 - `on_login` (String) Script name to be executed, when user logs in to the HotSpot from the particular profile. The script can use the variables `$user`, `$username` (another name for `$user`), `$address`, `$"mac-address"` and `$interface`, for example `:log info "User $user logged in!"`. If the HotSpot is set on a bridge interface, `$interface` shows the bridge as the actual interface unless `use-ip-firewall` is set in the bridge settings.
 - `on_logout` (String) Script name to be executed, when user logs out from the HotSpot. In addition to the variables of `on_login`, the script can use `$cause` and:
   * `$"uptime-secs"` - final session time in seconds;

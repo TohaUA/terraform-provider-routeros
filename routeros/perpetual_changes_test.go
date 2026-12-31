@@ -84,6 +84,7 @@ func TestSwitchThatIsOnByDefaultStaysOn(t *testing.T) {
 		"routeros_ip_dhcp_server":            {"allow_dual_stack_queue", "conflict_detection", "use_framed_as_classless"},
 		"routeros_ip_dhcp_server_lease":      {"allow_dual_stack_queue"},
 		"routeros_ip_dns_forwarders":         {"verify_doh_cert"},
+		"routeros_ip_hotspot_user_profile":   {"add_mac_cookie"},
 		"routeros_ip_upnp":                   {"show_dummy_rule"},
 		"routeros_ipv6_dhcp_client":          {"rapid_commit"},
 		"routeros_ipv6_dhcp_server":          {"allow_dual_stack_queue"},
@@ -160,6 +161,48 @@ func entriesAfter(t *testing.T, l *life, configs ...map[string]cty.Value) (entri
 		entries = append(entries, maps.Clone(l.router.rows[entryOf(l)]))
 	}
 	return entries
+}
+
+// RouterOS switches add-mac-cookie on when it gets a mac-cookie-timeout, and does not print the timeout while it is off.
+func TestHotspotMacCookieStaysOff(t *testing.T) {
+	name, on, off, days := cty.StringVal("p"), cty.True, cty.False, cty.StringVal("2d")
+	for _, transport := range testNames {
+		for what, tc := range map[string]struct {
+			configs []map[string]cty.Value
+			want    []string
+		}{
+			"switched off":   {[]map[string]cty.Value{{"add_mac_cookie": on}, {"add_mac_cookie": off}}, []string{"true", "false"}},
+			"with a timeout": {[]map[string]cty.Value{{"add_mac_cookie": off, "mac_cookie_timeout": days}, {"add_mac_cookie": on, "mac_cookie_timeout": days}}, []string{"false", "true"}},
+			"removed, and another change": {
+				[]map[string]cty.Value{{"add_mac_cookie": on, "mac_cookie_timeout": days}, {"add_mac_cookie": off, "mac_cookie_timeout": days}, {"rate_limit": cty.StringVal("1M")}},
+				[]string{"true", "false", "false"},
+			},
+			"a timeout alone": {[]map[string]cty.Value{{"mac_cookie_timeout": days}}, []string{"true"}},
+			"a new timeout":   {[]map[string]cty.Value{{"add_mac_cookie": off}, {"mac_cookie_timeout": days}}, []string{"false", "true"}},
+		} {
+			l := newLife(t, "routeros_ip_hotspot_user_profile", transport)
+			timeouts := map[string]string{}
+			l.router.hook = func(command string, args map[string]string) (string, bool) {
+				if command == "add" || command == "set" {
+					if timeout, ok := args["mac-cookie-timeout"]; ok {
+						args["add-mac-cookie"], timeouts["last"] = "yes", timeout
+					}
+				}
+				return "", false
+			}
+			for i := range tc.configs {
+				tc.configs[i]["name"] = name
+			}
+			for i, entry := range entriesAfter(t, l, tc.configs...) {
+				if entry["add-mac-cookie"] != tc.want[i] {
+					t.Errorf("%s over %s, step %d: the router has %v", what, transport, i, entry)
+				}
+			}
+			if last := tc.configs[len(tc.configs)-1]; !maps.Equal(timeouts, map[string]string{}) && last["mac_cookie_timeout"] != cty.NilVal && timeouts["last"] != "2d" {
+				t.Errorf("%s over %s: the last timeout is %v", what, transport, timeouts)
+			}
+		}
+	}
 }
 
 // Every update without ddns_enabled sent an empty value, which RouterOS refuses.
@@ -252,6 +295,7 @@ func TestAccSwitchThatIsOnByDefaultStaysOn(t *testing.T) {
 		{"routeros_ip_dhcp_server", "/ip/dhcp-server", "name=on", "conflict_detection", "name = \"on\"\ninterface = \"ether4\""},
 		{"routeros_ip_dhcp_server_lease", "/ip/dhcp-server/lease", "address=192.168.88.77", "allow_dual_stack_queue", "address = \"192.168.88.77\"\nmac_address = \"AA:BB:CC:DD:EE:77\""},
 		{"routeros_ip_dns_forwarders", "/ip/dns/forwarders", "name=on", "verify_doh_cert", "name = \"on\"\ndns_servers = [\"192.0.2.1\"]"},
+		{"routeros_ip_hotspot_user_profile", "/ip/hotspot/user/profile", "name=on", "add_mac_cookie", `name = "on"`},
 		{"routeros_ip_upnp", "/ip/upnp", "", "show_dummy_rule", "enabled = false"},
 		{"routeros_ipv6_dhcp_client", "/ipv6/dhcp-client", "comment=on", "rapid_commit", "comment = \"on\"\ninterface = \"ether4\"\nrequest = [\"address\"]\ndisabled = true"},
 		{"routeros_ipv6_dhcp_server", "/ipv6/dhcp-server", "name=on", "allow_dual_stack_queue", "name = \"on\"\ninterface = \"ether4\"\naddress_pool = \"static-only\"\ndisabled = true"},
@@ -274,4 +318,14 @@ func TestAccSwitchThatIsOnByDefaultStaysOn(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestAccHotspotMacCookieStaysOff(t *testing.T) {
+	const name, on, off, timeout = `name = "off"`, "\nadd_mac_cookie = true", "\nadd_mac_cookie = false", "\nmac_cookie_timeout = \"2d\""
+	testAccSteps(t, providerConfig, "routeros_ip_hotspot_user_profile", "/ip/hotspot/user/profile", "name=off",
+		accStep{name + off + timeout, MikrotikItem{"add-mac-cookie": "false"}, ""},
+		accStep{name + on + timeout, MikrotikItem{"add-mac-cookie": "true", "mac-cookie-timeout": "2d"}, ""},
+		accStep{name + off + timeout, MikrotikItem{"add-mac-cookie": "false"}, ""},
+		accStep{name + "\nrate_limit = \"1M\"", MikrotikItem{"add-mac-cookie": "false", "rate-limit": "1M"}, ""},
+		accStep{name + timeout, MikrotikItem{"add-mac-cookie": "true", "mac-cookie-timeout": "2d"}, ""})
 }
