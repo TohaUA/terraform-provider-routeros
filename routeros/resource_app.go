@@ -123,6 +123,19 @@ func ResourceApp() *schema.Resource {
 		}
 		return diags
 	}
+	// asConfigured leaves the settings that only the router has set out of a request. The router refuses some of its own values,
+	// such as those of firewall-redirects.
+	asConfigured := func(d *schema.ResourceData) map[string]*schema.Schema {
+		configured := maps.Clone(request)
+		for name, field := range request {
+			if field.Optional && field.Default == nil && rawConfigAttr(d.GetRawConfig(), name).IsNull() {
+				readOnly := *field
+				readOnly.Optional, readOnly.Computed = false, true
+				configured[name] = &readOnly
+			}
+		}
+		return configured
+	}
 	// settle reads the App after a write, which can also rename a custom App.
 	settle := func(ctx context.Context, d *schema.ResourceData, m interface{}, wait bool) diag.Diagnostics {
 		var row MikrotikItem
@@ -208,7 +221,7 @@ func ResourceApp() *schema.Resource {
 		wait := waitsForApp(d)
 		// RouterOS disables an App when its composition changes, also with disabled=no in the same command.
 		enable := d.HasChange("yaml") && !d.Get("disabled").(bool)
-		if ds := ResourceUpdate(ctx, request, d, m); ds.HasError() {
+		if ds := ResourceUpdate(ctx, asConfigured(d), d, m); ds.HasError() {
 			return ds
 		}
 		if enable {

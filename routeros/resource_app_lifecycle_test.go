@@ -59,6 +59,8 @@ func newTestAppRouter(t *testing.T, transport string) *testAppRouter {
 				}
 			case "name", "cleanup-on-destroy", "check-certificate":
 				return fakeReply{trap: "unknown parameter " + name}
+			case "firewall-redirects":
+				return fakeReply{trap: "input does not match any value of proto"}
 			case "yaml":
 				changed = changed || app["yaml"] != "" && app["yaml"] != value
 				app["yaml"] = value
@@ -632,6 +634,35 @@ func TestAppRunsAfterAChangeOfTheYAML(t *testing.T) {
 				)
 				wantAppCommands(t, r, "add", "set", "set", "set", "set", "remove")
 			})
+		})
+	}
+}
+
+func TestAppSendsOnlyWhatIsConfigured(t *testing.T) {
+	for _, base := range []string{"name = \"pihole\"\n", testAppCustom} {
+		testAppTransports(t, func(t *testing.T, r *testAppRouter) {
+			report := func() {
+				r.mu.Lock()
+				defer r.mu.Unlock()
+				for _, app := range r.apps {
+					app["firewall-redirects"], app["required-mounts"], app["network"] = "8080:80:tcp:web", "/data", "internal"
+				}
+			}
+			report()
+			steps := []resource.TestStep{{Config: r.config(base)}}
+			for _, name := range []string{"network_outgoing_access", "auto_update", "use_https"} {
+				for _, value := range []string{"true", "false"} {
+					steps = append(steps, resource.TestStep{PreConfig: report, Config: r.config(base + name + " = " + value)})
+				}
+			}
+			testAppSteps(t, steps...)
+			for _, command := range r.sent() {
+				for _, name := range []string{"firewall-redirects", "required-mounts", "network"} {
+					if value, ok := command.args[name]; ok {
+						t.Errorf("sent %s=%s, which only the router has set", name, value)
+					}
+				}
+			}
 		})
 	}
 }
