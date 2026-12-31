@@ -297,8 +297,8 @@ func TestActionsNeedAConfiguredProvider(t *testing.T) {
 	testConfigureServer(t, s, values)
 	invokeAll("not known yet: password")
 
-	// On its own, the Framework provider has to refuse as well.
-	s.ProviderServer = providerserver.NewProtocol6(newFrameworkProvider(NewProvider(), frameworkNames()))()
+	// On its own, the Framework provider has to refuse as well. It needs no resource for that, and routerServer has to stand around some.
+	s.ProviderServer = providerserver.NewProtocol6(newFrameworkProvider(NewProvider(), servedNames{}))()
 	testConfigureServer(t, s, values)
 	invokeAll("not known yet: password")
 	if got := requests.Load(); got != 0 {
