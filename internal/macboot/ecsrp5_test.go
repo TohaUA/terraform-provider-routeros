@@ -232,3 +232,70 @@ func TestECSRP5RoundtripAndKATs(t *testing.T) {
 		})
 	}
 }
+
+// RouterOS hashes two numbers without their leading zero bytes. The answers come from a separate Python script that computes
+// the server side on the Montgomery curve itself.
+func TestECSRP5ShortHashInput(t *testing.T) {
+	for _, tc := range []struct {
+		name, user, password, salt, clientPriv, serverPriv string
+		serverPub                                          string
+		serverParity                                       byte
+		confirmation                                       string
+	}{
+		{
+			name: "hash of the validator", user: "ops", password: "",
+			salt:         "07af251904d2b75a9f520b431c10f125",
+			clientPriv:   "087b422c9dab81ec00721275ca914f1d32cfbcbac5c0964513453b9bb5c0e621",
+			serverPriv:   "01bcd0a6aa5a5a3a3f4892e31b7630590ec9024c34c3d2aa72954ef2c3d435bf",
+			serverPub:    "0a78fca442eef2899e0ba71142e58fa27369b3fb5ec5252ae86d4c81c638a6d6",
+			serverParity: 1,
+			confirmation: "bed002e62d43c7eba22c8c29dbfc42058062c06cce326b56ddc03e545c48805f",
+		},
+		{
+			name: "shared point", user: "admin", password: "S3cret-Test",
+			salt:         "dbc1a549276cfed0681a125910a7493c",
+			clientPriv:   "07b08335629155cc2247c22a237295bb7b0d8b067e71df6aafdc1ba8c6395315",
+			serverPriv:   "0731f04148380ea42ffade431d789299f1971ad4aca884de35a331169eddf588",
+			serverPub:    "3b6ad9c9c6c58157dc0dde47e06ca1a5042f897cdca6543398fe1860ea240ee2",
+			serverParity: 1,
+			confirmation: "8e4a58b291129c48b56677ce48fd395a6829d42535e076e25d0512c50328dd06",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			decode := func(s string) []byte {
+				raw, err := hex.DecodeString(s)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return raw
+			}
+			salt := [16]byte(decode(tc.salt))
+			clientPriv := [32]byte(decode(tc.clientPriv))
+			serverPub := [32]byte(decode(tc.serverPub))
+
+			clientPub, clientParity, err := GenPublicKey(clientPriv)
+			if err != nil {
+				t.Fatal(err)
+			}
+			confirm, err := ClientConfirmation(tc.user, tc.password, clientPriv, clientPub, serverPub, tc.serverParity, salt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := hex.EncodeToString(confirm[:]); got != tc.confirmation {
+				t.Errorf("confirmation = %s, want %s", got, tc.confirmation)
+			}
+
+			gotPub, gotParity, ok, err := ServerChallengeAndVerify(tc.user, tc.password, [32]byte(decode(tc.serverPriv)), salt,
+				clientPub, clientParity, [32]byte(decode(tc.confirmation)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if gotPub != serverPub || gotParity != tc.serverParity {
+				t.Errorf("server public key = %x, parity %d, want %s, parity %d", gotPub, gotParity, tc.serverPub, tc.serverParity)
+			}
+			if !ok {
+				t.Error("the server refused the right confirmation")
+			}
+		})
+	}
+}
