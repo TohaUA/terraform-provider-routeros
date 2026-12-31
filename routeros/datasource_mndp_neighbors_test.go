@@ -17,8 +17,8 @@ import (
 )
 
 func TestDatasourceMNDPNeighborsSchemaAndRead(t *testing.T) {
-	if err := providerOnSDK(Provider()).InternalValidate(); err != nil {
-		t.Fatalf("Provider().InternalValidate() failed: %v", err)
+	if err := checkProviderDeclaration(Provider()); err != nil {
+		t.Fatalf("the declaration of the provider: %v", err)
 	}
 
 	ds := DatasourceMNDPNeighbors()

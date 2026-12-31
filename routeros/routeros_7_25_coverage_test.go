@@ -114,7 +114,7 @@ func api725CoversWire(s map[string]*schema.Schema, wire string) bool {
 }
 
 func TestRouterOS725ProviderSchema(t *testing.T) {
-	if err := providerOnSDK(Provider()).InternalValidate(); err != nil {
+	if err := checkProviderDeclaration(Provider()); err != nil {
 		t.Fatal(err)
 	}
 }
