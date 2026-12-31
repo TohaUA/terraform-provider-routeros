@@ -179,6 +179,10 @@ A known planned value must come back unchanged from the apply.
 
 A null element of a map is none, also in a state that has one.
 
+If `DiffSuppressFunc` accepts a configured value although the state has none, an update plans it as unknown, so that the apply can
+save it. Example: after an import, `mountlists` of `routeros_container` holds what the configuration calls `mounts`. Without another
+change the plan is empty.
+
 **Values that mean the same.** After an import by v2.24.0 the state has no comment, and the configuration has `comment = ""`.
 SDKv2 plans nothing for it, but Terraform refuses the null of the state in a plan of the Framework. It is the same for a list
 of objects or a map where the plan has some values from the state and others from the configuration. For such a plan

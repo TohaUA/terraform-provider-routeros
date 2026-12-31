@@ -103,6 +103,16 @@ func (r *Resource) Plan(ctx context.Context, prior, config cty.Value, meta any) 
 	}
 
 	result.Unchanged = len(result.RequiresReplace) == 0 && sameObject(prior, diff.plan)
+	if !result.Unchanged {
+		// The state has nothing where DiffSuppressFunc accepts the configured value, for example because another attribute
+		// holds it. The update can save it, so that its later removal is a change.
+		for name, s := range r.Schema {
+			before, configured := attribute(prior, name), config.GetAttr(name)
+			if s.DiffSuppressFunc != nil && !s.WriteOnly && IsZero(before) && configured.IsWhollyKnown() && !IsZero(configured) && IsZero(result.Planned.GetAttr(name)) {
+				result.Planned = withAttr(result.Planned, name, cty.UnknownVal(s.AttributeType()))
+			}
+		}
+	}
 
 	return result, nil
 }

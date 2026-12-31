@@ -94,7 +94,7 @@ func lostInPlan(d *schema.ResourceData, path string, attributes map[string]*sche
 		if prior != cty.NilVal && !prior.IsNull() {
 			before = prior.GetAttr(name)
 		}
-		if configured.IsNull() || s.WriteOnly || samePlan(plan, configured) || plan.RawEquals(before) && meansTheSame(d, path+name, s, before, configured) {
+		if configured.IsNull() || s.WriteOnly || samePlan(plan, configured) || (plan.RawEquals(before) || !plan.IsKnown()) && meansTheSame(d, path+name, s, before, configured) {
 			continue
 		}
 		block, isBlock := s.Elem.(*schema.Resource)
