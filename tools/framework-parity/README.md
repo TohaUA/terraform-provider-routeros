@@ -183,6 +183,14 @@ If `DiffSuppressFunc` accepts a configured value although the state has none, an
 save it. Example: after an import, `mountlists` of `routeros_container` holds what the configuration calls `mounts`. Without another
 change the plan is empty.
 
+The same goes for a configured empty value that `DiffSuppressFunc` does not take for none, such as `contents = ""` of an imported file.
+Neither is an update on its own.
+
+A known side effect: `group_master = "none"` and `group_authority = "none"` of `routeros_interface_vrrp` show "(known after apply)" in
+each update of another argument, if the state has `""` for them. SDKv2 shows `""`. The commands are the same. To leave out a state
+with `""` is no way out: SDKv2 leaves `""` for `envlist` of a container too, and its later removal would then plan nothing.
+See `TestContainerFormerNameThatWasEmptied`.
+
 **Values that mean the same.** After an import by v2.24.0 the state has no comment, and the configuration has `comment = ""`.
 SDKv2 plans nothing for it, but Terraform refuses the null of the state in a plan of the Framework. It is the same for a list
 of objects or a map where the plan has some values from the state and others from the configuration. For such a plan
