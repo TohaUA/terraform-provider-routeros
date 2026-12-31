@@ -31,6 +31,15 @@ var sinceRecord = map[string]changeSinceRecord{
 	"routeros_container tmpfs": {
 		kind: isChanged, reason: "a short form is the same as the reported one", test: "TestContainerTmpfsForms", was: suppressedBy(notConfigured),
 	},
+	"routeros_ip_cloud ddns_enabled": {
+		kind: isChanged, reason: "the router always has a value, and refuses an empty one", test: "TestIpCloudWithoutDDNS", was: suppressedBy(BoolishStringEqual),
+	},
+	"routeros_ip_cloud update_time": {
+		kind: isChanged, reason: "RouterOS prints yes as true", test: "TestOtherFormIsNoChange", was: suppressedBy(AlwaysPresentNotUserProvided),
+	},
+	"routeros_ip_firewall_connection_tracking loose_tcp_tracking": {
+		kind: isChanged, reason: "RouterOS prints yes as true", test: "TestOtherFormIsNoChange", was: suppressedBy(AlwaysPresentNotUserProvided),
+	},
 }
 
 func suppressedBy(suppress schema.SchemaDiffSuppressFunc) func(*schema.Schema) {
