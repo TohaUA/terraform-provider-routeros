@@ -16,6 +16,7 @@ import (
 func (r *Resource) Validate(ctx context.Context, config cty.Value) diag.Diagnostics {
 	v := validator{config: config, r: r}
 	v.object(r.Schema, config, nil, "")
+	v.id()
 	for _, f := range r.ValidateRawResourceConfigFuncs {
 		var resp ValidateResourceConfigFuncResponse
 		f(ctx, ValidateResourceConfigFuncRequest{RawConfig: config}, &resp)
@@ -32,6 +33,13 @@ type validator struct {
 
 func (v *validator) fail(path cty.Path, summary, detail string) {
 	v.diags = append(v.diags, diag.Diagnostic{Severity: diag.Error, Summary: summary, Detail: detail, AttributePath: path})
+}
+
+// id refuses the ID of a resource that does not declare it. Terraform can configure it all the same: the schema has it as Optional.
+func (v *validator) id() {
+	if v.r.Schema["id"] == nil && v.config.Type().HasAttribute("id") && !v.config.GetAttr("id").IsNull() {
+		v.fail(cty.GetAttrPath("id"), "Invalid or unknown key", "Only the provider sets `id`. Remove it from the configuration.")
+	}
 }
 
 func (v *validator) object(attributes map[string]*Schema, object cty.Value, path cty.Path, prefix string) {
