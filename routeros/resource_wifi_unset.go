@@ -37,6 +37,14 @@ var unsetOnRemoval = map[string][]string{
 		"transition_threshold", "transition_threshold_time", "transition_time"},
 }
 
+// unsetNeeds726 has the attributes of unsetOnRemoval that RouterOS 7.25 does not know. It refuses their unset too, and without a
+// refresh the state still has them after a downgrade.
+var unsetNeeds726 = map[string][]string{
+	"/interface/wifi/datapath":       {"batman_adv"},
+	"/interface/wifi/network":        {"datapath_batman_adv"},
+	"/interface/wifi/radio/settings": {"default_country"},
+}
+
 // removedWithRecord is unsetOnRemoval in the description of a single attribute.
 const removedWithRecord = removedWithoutEmpty + ": set `\"\"` to unset it."
 
