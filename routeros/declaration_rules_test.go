@@ -62,6 +62,7 @@ func checkResourceDeclaration(r *schema.Resource) error {
 	c.attributes("", r.Schema)
 	c.reserved(reservedInResource)
 	c.refuse(r.ReadContext == nil || r.DeleteContext == nil, "the resource", "needs a read and a delete")
+	c.refuse(r.Identity != nil && (r.Identity.SchemaFunc == nil || len(r.Identity.SchemaFunc()) == 0), "the identity", "has no attribute")
 	c.refuse(r.Importer != nil && r.Importer.StateContext == nil, "the importer", "has no function")
 
 	changeable := 0
@@ -217,6 +218,7 @@ var brokenDeclarations = map[string]func(r *schema.Resource, attributes map[stri
 	},
 	"required that conflicts": func(_ *schema.Resource, a map[string]*schema.Schema) { a["needed"].ConflictsWith = []string{"text"} },
 	"id":                      func(_ *schema.Resource, a map[string]*schema.Schema) { a["id"] = a["text"] },
+	"empty identity":          func(r *schema.Resource, _ map[string]*schema.Schema) { r.Identity = &schema.ResourceIdentity{} },
 	"no read":                 func(r *schema.Resource, _ map[string]*schema.Schema) { r.ReadContext = nil },
 	"no delete":               func(r *schema.Resource, _ map[string]*schema.Schema) { r.DeleteContext = nil },
 	"no update":               func(r *schema.Resource, _ map[string]*schema.Schema) { r.UpdateContext = nil },

@@ -115,7 +115,44 @@ func (r flatResource) Apply(ctx context.Context, state *InstanceState, diff *Ins
 	if !prior.IsNull() && diff.RequiresNew() {
 		panic("Terraform replaces the object, so this is no update")
 	}
-	return flatResult(r.Resource.Apply(ctx, schema.Values{State: prior, Plan: diff.Planned, Config: diff.RawConfig}, meta))
+	return flatResult(reportsThePlan(r.Resource).Apply(ctx, schema.Values{State: prior, Plan: diff.Planned, Config: diff.RawConfig}, meta))
+}
+
+// reportsThePlan makes a create or an update fail if it reports another value than the planned one. The state gets the planned
+// value either way, and so hides it.
+func reportsThePlan(r *schema.Resource) *schema.Resource {
+	checked := *r
+	wrap := func(f func(context.Context, *schema.ResourceData, any) diag.Diagnostics) func(context.Context, *schema.ResourceData, any) diag.Diagnostics {
+		return func(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
+			diags := f(ctx, d, m)
+			if diags.HasError() || d.Id() == "" {
+				return diags
+			}
+			planned, reported := d.GetRawPlan(), r.State(d).State
+			for name, s := range r.Schema {
+				want, got := planned.GetAttr(name), reported.GetAttr(name)
+				if s.WriteOnly || !want.IsWhollyKnown() || got.RawEquals(want) || schema.IsZero(got) && schema.IsZero(want) {
+					continue
+				}
+				if s.Computed && want.IsNull() { // the plan of a create or a command does not know it yet
+					continue
+				}
+				if want.Type() == cty.String && !got.IsNull() && !want.IsNull() &&
+					(sameValue(r, d, name, got, want) || s.StateFunc != nil && s.StateFunc(want.AsString()) == got.AsString()) {
+					continue
+				}
+				diags = append(diags, diag.Errorf("the function reports another value for %s than the plan has", name)...)
+			}
+			return diags
+		}
+	}
+	if r.CreateContext != nil {
+		checked.CreateContext = wrap(r.CreateContext)
+	}
+	if r.UpdateContext != nil {
+		checked.UpdateContext = wrap(r.UpdateContext)
+	}
+	return &checked
 }
 
 func (r flatResource) Refresh(ctx context.Context, state *InstanceState, meta any) (*InstanceState, diag.Diagnostics) {

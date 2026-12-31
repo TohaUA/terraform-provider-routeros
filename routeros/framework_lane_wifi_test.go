@@ -812,6 +812,13 @@ func testMoveOffline(t *testing.T, typeName, transport string, rows map[string]M
 	sdk := cases[0].Out
 	if created := create(in, true); !reflect.DeepEqual(created.Rows, sdk.Rows) || !reflect.DeepEqual(created.Sets, sdk.Sets) {
 		t.Errorf("a create by the Framework leaves %v, by the SDK %v", created.Rows, sdk.Rows)
+	} else {
+		a, b := argumentsOf(t, framework.r, created.State), argumentsOf(t, framework.r, sdk.State)
+		for name := range framework.r.Schema {
+			if !samePlan(a.GetAttr(name), b.GetAttr(name)) {
+				t.Errorf("after a create %s is %#v in the state, SDK %#v", name, a.GetAttr(name), b.GetAttr(name))
+			}
+		}
 	}
 
 	framework.router.rows, framework.router.always = sdk.Rows, printed

@@ -270,6 +270,7 @@ const routingRuleType = "routeros_routing_rule"
 func newRoutingRuleServer(t *testing.T, table *fakeRuleTable, transport string) *routingRuleServer {
 	t.Helper()
 	p := Provider()
+	p.ResourcesMap[routingRuleType] = reportsThePlan(p.ResourcesMap[routingRuleType])
 	p.SetMeta(table.client(t, transport))
 	return &routingRuleServer{t: t, server: testRouterServer(t, p), ty: p.ResourcesMap[routingRuleType].ImpliedType()}
 }
