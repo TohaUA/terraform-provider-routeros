@@ -38,6 +38,7 @@ Never loosen a check to get a change through. `planDifferences` and `newSinceRel
 | check | where | what it proves |
 |---|---|---|
 | schema | `TestSchemaIsTheReleasedOne` | names, types, blocks, flags, limits, versions and identities are those of v2.24.0, for **every** name |
+| sensitive attributes | `TestNoFirstSensitiveAttribute` | no resource or data source of v2.24.0 gets its first sensitive attribute, which would break each output with the whole object. An exception needs a reason in `firstSensitiveIsFine` |
 | plans | `TestPlansAreTheSame` | the same action and value as with SDKv2 in the plan for every attribute: new, changed, removed, empty, null |
 | lives | `TestLivesAreTheSame` | create, change, change and plan with random configurations: plan the same action as SDKv2, send the same values and leave the same entry on the router of the tests |
 | removals | `TestRemovalsAreTheSame` | the removal of an attribute, also in a block, leaves the same on the router as with SDKv2. A difference needs a reason in `removalDiffers` |
@@ -64,7 +65,8 @@ Both come from SDKv2 only. An intended difference is in a list beside its test, 
 
 **Nothing can make them again**, because SDKv2 is gone. `TestSDKRecordIsUnchanged` has their SHA-256. If a comparison fails, look at the
 provider and at `sinceRecord`, not at the record. The code that made them, and the commits that
-the records name, are in the branch of pull request #253: `git fetch origin refs/pull/253/head`.
+the records name, are in the branch of pull request #253: `git fetch origin refs/pull/253/head`. Only `routeros_interface_ethernet` was
+recorded once more after it, from 1c9293b8. That commit is in the history of pull request #255: `git fetch origin refs/pull/255/head`.
 
 ### A change after the record
 
