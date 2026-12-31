@@ -720,6 +720,7 @@ jobs:
           go test -count=1 -parallel=1 -timeout 10m -v -run '^TestAccObjectIsGone$|^TestAccUpgradePilot$/^routeros_(interface_vlan|system_ntp_client|ppp_secret)$' ./routeros 2>&1 | tee "$RUNNER_TEMP/oldest.log"
           # A renamed or skipped test must not pass as a green job.
           test "$(grep -c '^--- PASS: TestAcc' "$RUNNER_TEMP/oldest.log")" -eq 2
+          if grep -e '--- SKIP' "$RUNNER_TEMP/oldest.log"; then exit 1; fi
           for name in interface_vlan system_ntp_client ppp_secret; do
             grep -q "^ *--- PASS: TestAccUpgradePilot/routeros_$name/" "$RUNNER_TEMP/oldest.log"
           done
