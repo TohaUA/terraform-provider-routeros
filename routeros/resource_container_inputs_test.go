@@ -465,7 +465,7 @@ func TestContainerFormerState(t *testing.T) {
 		core.router.rows["*1"] = MikrotikItem{".id": "*1", "interface": "veth1", "running": "true", "stop-signal": "15-SIGTERM",
 			"envlists": "e", "cmd": "a b", "mountlists": "x", "env": "A=1", "memory-max": "64.0MiB", "restart-max-count": "",
 			"restart-policy": "always", "healthcheck-interval": "30s", "privileged": "true", "hosts": "h=192.0.2.1", "labels": "a=b",
-			"tmpfs": "64M@/tmp", "cpu-list": "0", "restart-count": "2", "image-id": "abc"}
+			"tmpfs": "/tmp:67108864:01777", "cpu-list": "0", "restart-count": "2", "image-id": "abc"}
 		core.upgradeState(map[string]any{"id": "*1", "___id___": 1, "___path___": "/container", "interface": "veth1",
 			"remote_image": "library/alpine:latest", "running": true, "stop_signal": "15-SIGTERM", "envlist": "e", "cmd": "a b"})
 		config := containerConfig(unsetConfig{"envlist": cty.StringVal("e"), "cmd": cty.StringVal("a b")})

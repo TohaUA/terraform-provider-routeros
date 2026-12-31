@@ -130,7 +130,7 @@ resource "routeros_container" "test" {
   envlists          = [routeros_container_envs.a.name]
   %s
   hosts             = { db = "192.0.2.9" }
-  tmpfs             = ["16M@/scratch"]
+  tmpfs             = ["/scratch:16777216:01777"]
   memory_max        = "256M"
   shm_size          = "32M"
   restart_policy    = "on-failure"

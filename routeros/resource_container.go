@@ -393,7 +393,7 @@ func ResourceContainer() *schema.Resource {
 			Optional:         true,
 			Elem:             &schema.Schema{Type: schema.TypeString},
 			DiffSuppressFunc: notConfigured,
-			Description:      "Temporary file systems in the container, as `size@directory`, for example `64M@/tmp`.",
+			Description:      "Temporary file systems in the container, as `directory:size:mode`, for example `/tmp:67108864:01777`. Write the value as RouterOS reports it: the directory with a slash at the start, the size in bytes, and the octal mode with a leading zero. RouterOS also accepts a short form such as `/tmp:64M`, but then every plan shows a change. Do not use `size@directory`: RouterOS takes all of it as the name of a directory without a size limit.",
 		},
 		"user": {
 			Type:        schema.TypeString,
