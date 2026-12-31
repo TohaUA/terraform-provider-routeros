@@ -84,9 +84,10 @@ func ResourceCapsManInterface() *schema.Resource {
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"master": {
-			Type:        schema.TypeBool,
-			Computed:    true,
-			Description: "A flag whether the interface is not a virtual one.",
+			Type:         schema.TypeBool,
+			Computed:     true,
+			ComputedWhen: []string{"master_interface"},
+			Description:  "A flag whether the interface is not a virtual one.",
 		},
 		"master_interface": {
 			Type:        schema.TypeString,

@@ -18,6 +18,7 @@ var frameworkLanes = map[string]servedNames{
 	"pilot":      frameworkLanePilot,
 	"routing":    frameworkLaneRouting,
 	"tunnels":    frameworkLaneTunnels,
+	"wifi":       frameworkLaneWifi,
 }
 
 func frameworkNames() servedNames {

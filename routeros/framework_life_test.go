@@ -41,6 +41,12 @@ var staleIsFine = []string{
 	"/ipv6/address address",
 	// A DHCPv6 client starts to search on its own. RouterOS 7.25.3 reports a new rule as invalid for about a second.
 	"/ipv6/dhcp-client status", "/ipv6/firewall/filter invalid", "/ipv6/firewall/mangle invalid",
+	// CAPsMAN creates its certificates up to a second after the update. In a probe on 7.25.3 and 7.26rc4 no later change of its
+	// settings changed the names.
+	"/interface/wifi/capsman generated_ca_certificate",
+	"/interface/wifi/capsman generated_certificate",
+	"/caps-man/manager generated_ca_certificate",
+	"/caps-man/manager generated_certificate",
 }
 
 // An update that leaves an old value in a read-only attribute fails the run. See ComputedWhen in tools/framework-parity/README.md.

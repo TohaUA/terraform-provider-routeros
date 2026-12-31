@@ -10,7 +10,8 @@ import (
 const testInterfaceWirelessSecurityProfiles = "routeros_interface_wireless_security_profiles.test"
 
 func TestAccInterfaceWirelessSecurityProfilesTest_basic(t *testing.T) {
-	t.Skip("legacy wireless/CAPsMAN v1 requires the optional wireless package not installed on RouterOS 7.25 CHR")
+	testAccPreCheck(t)
+	skipWithoutWirelessPackage(t)
 
 	// t.Parallel()
 	for _, name := range testNames {

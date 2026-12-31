@@ -79,10 +79,9 @@ data "routeros_interface_wifi_monitor" "mld" {
 						resource.TestCheckResourceAttr("routeros_interface_wifi_network_radio.radio", "channel_preamble_puncturing", "yes"),
 						resource.TestCheckResourceAttr("data.routeros_interface_wifi_monitor.mld", "data.0.state", "disabled"),
 					)},
-					{Config: config("tf-acc-wifi7-group-next", "no", "1.2345"), Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("routeros_wifi.mld", "mld_name", "tf-acc-wifi7-group-next"),
-						resource.TestCheckResourceAttr("routeros_interface_wifi_network_radio.radio", "configuration_distance", "1.234"),
-					)},
+					{Config: config("tf-acc-wifi7-group-next", "no", "1.2345"), Check: resource.TestCheckResourceAttr("routeros_wifi.mld", "mld_name", "tf-acc-wifi7-group-next")},
+					// The form of the router is in the state after the next read.
+					{Config: config("tf-acc-wifi7-group-next", "no", "1.2345"), Check: resource.TestCheckResourceAttr("routeros_interface_wifi_network_radio.radio", "configuration_distance", "1.234")},
 					{Config: config("tf-acc-wifi7-group-next", "no", "1.234500"), PlanOnly: true, ExpectNonEmptyPlan: false},
 					{ResourceName: "routeros_wifi.mld", ImportState: true, ImportStateVerify: true},
 					{ResourceName: "routeros_wifi_channel.channel", ImportState: true, ImportStateVerify: true},
