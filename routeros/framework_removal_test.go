@@ -20,8 +20,12 @@ import (
 )
 
 // removalDiffers has a reason for each attribute whose removal leaves another value on the router than with SDKv2:
-// "resource attribute" or "resource block.attribute".
-var removalDiffers = map[string]string{}
+// "resource attribute", "resource block.attribute" or "resource all attributes".
+var removalDiffers = map[string]string{
+	// ipsec_secret has no reset, so it stays, and the reset sets allow_fast_path = true. The update function refuses the two
+	// together. With SDKv2 it does not see the reset, and sends them.
+	"routeros_interface_ipip " + allAttributes: "the reset of allow_fast_path with an ipsec_secret that stays is refused",
+}
 
 // removalNotReached are resources, or "resource attribute", that the router of the tests cannot create or update like this:
 // it has no commands for certificates, and no other rule for the anchor.
@@ -137,7 +141,8 @@ func together(cases map[string][][2]map[string]cty.Value) (all [][2]map[string]c
 }
 
 // The removal of an attribute from the configuration has to leave the same on the router with both libraries, or for a reason.
-// All attributes of a resource go at once, and one by one only if that fails or differs. REMOVALS=each always does the latter.
+// All attributes of a resource go at once, and one by one only if that fails or differs. REMOVALS=each always does the latter. The
+// record has both.
 func TestRemovalsAreTheSame(t *testing.T) {
 	testClearProviderEnv(t)
 	defer log.SetOutput(log.Writer())
@@ -148,7 +153,7 @@ func TestRemovalsAreTheSame(t *testing.T) {
 	var wait sync.WaitGroup
 	free := make(chan struct{}, min(4, runtime.GOMAXPROCS(0))) // each provider needs memory
 	p := NewProvider()
-	for _, name := range everything(p).resources {
+	for _, name := range comparedResources(p) {
 		if isCommand(p.ResourcesMap[name]) || slices.Contains(notInLifeTest, name) {
 			continue
 		}
@@ -184,11 +189,11 @@ func TestRemovalsAreTheSame(t *testing.T) {
 		}
 	}
 	for at := range removalDiffers {
-		if found[at] == "" {
+		if !sdkIsPart && found[at] == "" {
 			t.Errorf("%s is in removalDiffers, but the libraries do the same", at)
 		}
 	}
-	if !reached["routeros_interface_bridge_port hw with disabled"] {
+	if !sdkIsPart && !reached["routeros_interface_bridge_port hw with disabled"] {
 		t.Error("no removal together with a change that makes the value unknown is compared")
 	}
 	notReached, used := map[string]bool{}, map[string]bool{}
@@ -204,66 +209,61 @@ func TestRemovalsAreTheSame(t *testing.T) {
 		}
 	}
 	for _, at := range removalNotReached {
-		if !used[at] {
+		if !sdkIsPart && !used[at] {
 			t.Errorf("%s is in removalNotReached, but its removal is compared", at)
 		}
 	}
 	t.Logf("%d removals with each library, with those that replace the object, %d of %d attributes not reached", compared, len(notReached), len(reached))
 }
 
-func compareRemovals(t *testing.T, name, transport string, reset bool, report func(attribute, difference string, err error)) {
-	lives := []*life{newLife(t, name, transport, false), newLife(t, name, transport, true)}
-	if reset {
-		lives[0].resetRemoved()
-		lives[1].resetRemoved()
-	}
-	if name == "routeros_interface_bridge_port" { // an attribute that both libraries can reset, so the loop below has a case
-		for _, l := range lives {
-			hw := *l.r.Schema["hw"]
-			hw.ComputedWhen = []string{"disabled"}
-			l.r.Schema["hw"] = &hw
-		}
-	}
-	selector := rowSelectors[resourceMenu(lives[0].r)]
-	rows := []string{""}
-	if selector != "" {
-		rows = []string{"a", "b"} // the removal alone, and together with a change to the other row
-	}
-	compare := func(config [2]map[string]cty.Value) (difference string, err error) {
-		for _, row := range rows {
-			var errs [2]error
-			for i, l := range lives {
-				l.start()
-				before, after := l.config(config[0]), l.config(config[1])
-				if selector != "" {
-					before, after = withAttribute(before, selector, cty.StringVal("a")), withAttribute(after, selector, cty.StringVal(row))
-				}
-				if errs[i] = l.step(before); errs[i] == nil {
-					l.router.sets = nil
-					errs[i] = l.step(after)
-				}
-			}
-			switch sdk, framework := lives[0].router, lives[1].router; {
-			case (errs[0] == nil) != (errs[1] == nil), (errs[0] == errReplaced) != (errs[1] == errReplaced):
-				return fmt.Sprintf("SDK error %v, Framework %v", errs[0], errs[1]), errors.Join(errs[:]...)
-			case errs[0] != nil:
-				return "", errs[0]
-			case !reflect.DeepEqual(sdk.rows, framework.rows):
-				return fmt.Sprintf("row %q: %s", row, sentDifference(sdk.sets, framework.sets)), nil
-			}
-		}
-		return "", nil
-	}
+type removalInput struct {
+	Attribute string         `json:"attribute"` // allAttributes, or the one that is removed
+	Before    recordedObject `json:"before"`
+	After     recordedObject `json:"after"`
+}
 
-	// A change that makes the removed value unknown must not hide its removal.
-	for name, s := range lives[0].r.Schema {
+type removalOutput struct {
+	Error string                  `json:"error,omitempty"`
+	Sets  []MikrotikItem          `json:"sets,omitempty"`
+	Rows  map[string]MikrotikItem `json:"rows"`
+}
+
+const allAttributes = "all attributes"
+
+func removalLife(t *testing.T, name, transport string, reset, framework bool) *life {
+	l := newLife(t, name, transport, framework)
+	if reset {
+		l.resetRemoved()
+	}
+	if name == "routeros_interface_bridge_port" { // an attribute that can be reset, so withComputedWhen has a case
+		hw := *l.r.Schema["hw"]
+		hw.ComputedWhen = []string{"disabled"}
+		l.r.Schema["hw"] = &hw
+	}
+	return l
+}
+
+func (l *life) remove(in removalInput) removalOutput {
+	l.start()
+	err := l.step(argumentsOf(l.t, l.r, in.Before))
+	if err == nil {
+		l.router.sets = nil
+		err = l.step(argumentsOf(l.t, l.r, in.After))
+	}
+	return removalOutput{errorText(err), l.router.sets, l.router.rows}
+}
+
+// withComputedWhen removes an argument together with a change that makes it unknown, which must not hide the removal.
+func (l *life) withComputedWhen(run func(attribute string, config [2]map[string]cty.Value)) {
+	for _, name := range slices.Sorted(maps.Keys(l.r.Schema)) {
+		s := l.r.Schema[name]
 		for _, trigger := range s.ComputedWhen {
 			if !s.Optional {
 				break
 			}
 			config := func(value cty.Value, changed bool) map[string]cty.Value {
 				all := map[string]cty.Value{}
-				for required, r := range lives[0].r.Schema {
+				for required, r := range l.r.Schema {
 					if r.Required {
 						all[required], _, _ = samples(r, r.AttributeType())
 					}
@@ -271,7 +271,7 @@ func compareRemovals(t *testing.T, name, transport string, reset bool, report fu
 				if value != cty.NilVal {
 					all[name] = value
 				}
-				by := lives[0].r.Schema[trigger]
+				by := l.r.Schema[trigger]
 				if a, b, _ := samples(by, by.AttributeType()); changed {
 					all[trigger] = b
 				} else {
@@ -280,29 +280,87 @@ func compareRemovals(t *testing.T, name, transport string, reset bool, report fu
 				return all
 			}
 			for _, value := range toRemove(s) {
-				difference, err := compare([2]map[string]cty.Value{config(value, false), config(cty.NilVal, true)})
-				report(name+" with "+trigger, difference, err)
+				run(name+" with "+trigger, [2]map[string]cty.Value{config(value, false), config(cty.NilVal, true)})
 			}
 		}
 	}
+}
 
-	cases := removals(lives[0].r)
-	if len(cases) != 0 && os.Getenv("REMOVALS") != "each" && !slices.ContainsFunc(together(cases), func(config [2]map[string]cty.Value) bool {
-		difference, err := compare(config)
-		return difference != "" || err != nil
-	}) {
-		for attribute := range cases {
-			report(attribute, "", nil)
-		}
-		return
-	}
-	for attribute, configs := range cases {
-		for _, config := range configs {
-			difference, err := compare(config)
-			if err == errReplaced && difference == "" { //nolint:errorlint // both libraries replace the object, so there is nothing to send
-				err = nil
+func compareRemovals(t *testing.T, name, transport string, reset bool, report func(attribute, difference string, err error)) {
+	framework := removalLife(t, name, transport, reset, true)
+	attributes := removals(framework.r)
+	selector := rowSelectors[resourceMenu(framework.r)]
+	sdk := sync.OnceValue(func() *life { return removalLife(t, name, transport, reset, false) })
+	cases := sdkCases(t, fmt.Sprintf("removals %s, reset %v", transport, reset), name,
+		func(in removalInput) removalOutput { return sdk().remove(in) },
+		func(run func(removalInput) removalOutput) {
+			rows := []string{""}
+			if selector != "" {
+				rows = []string{"a", "b"} // the removal alone, and together with a change to the other row
 			}
-			report(attribute, difference, err)
+			each := func(attribute string, config [2]map[string]cty.Value) {
+				for _, row := range rows {
+					before, after := framework.config(config[0]), framework.config(config[1])
+					if selector != "" {
+						before, after = withAttribute(before, selector, cty.StringVal("a")), withAttribute(after, selector, cty.StringVal(row))
+					}
+					run(removalInput{attribute, toRecord(before), toRecord(after)})
+				}
+			}
+			framework.withComputedWhen(each)
+			if len(attributes) != 0 {
+				for _, config := range together(attributes) {
+					each(allAttributes, config)
+				}
+			}
+			for _, attribute := range slices.Sorted(maps.Keys(attributes)) {
+				for _, config := range attributes[attribute] {
+					each(attribute, config)
+				}
+			}
+		})
+
+	compare := func(c sdkCase[removalInput, removalOutput]) (difference string, err error) {
+		got := framework.remove(c.In)
+		got.Rows, got.Sets = framework.withoutNew(got.Rows, got.Sets)
+		replaced := errReplaced.Error()
+		switch {
+		case (c.Out.Error == "") != (got.Error == ""), (c.Out.Error == replaced) != (got.Error == replaced):
+			return fmt.Sprintf("SDK error %q, Framework %q", c.Out.Error, got.Error), nil
+		case c.Out.Error == replaced:
+			return "", errReplaced
+		case c.Out.Error != "":
+			return "", errors.New(c.Out.Error)
+		case !reflect.DeepEqual(c.Out.Rows, got.Rows):
+			return fmt.Sprintf("row %q: %s", fmt.Sprint(c.In.After[selector]), sentDifference(c.Out.Sets, got.Sets)), nil
+		}
+		return "", nil
+	}
+	alone := os.Getenv("REMOVALS") == "each"
+	for _, c := range cases {
+		if c.In.Attribute == allAttributes {
+			difference, err := compare(c)
+			if alone = alone || difference != "" || err != nil; difference != "" {
+				report(allAttributes, difference, nil)
+			}
+		}
+	}
+	for _, c := range cases {
+		if isAlone := !strings.Contains(c.In.Attribute, " with "); c.In.Attribute == allAttributes || isAlone && !alone {
+			continue
+		}
+		difference, err := compare(c)
+		if err == errReplaced { //nolint:errorlint // both libraries replace the object, so there is nothing to send
+			err = nil
+		}
+		report(c.In.Attribute, difference, err)
+	}
+	if !alone {
+		fresh := newAttributes(t, name, framework.r)
+		for attribute := range attributes {
+			if !slices.Contains(fresh, attribute) {
+				report(attribute, "", nil)
+			}
 		}
 	}
 }

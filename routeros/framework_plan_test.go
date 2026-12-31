@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
@@ -202,137 +203,73 @@ var planDifferences = map[string]string{
 func TestPlansAreTheSame(t *testing.T) {
 	testClearProviderEnv(t)
 	p := NewProvider()
-	names := everything(p)
-	sdkServer, err := newRouterServer(context.Background(), p, servedNames{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	framework, err := newRouterServer(context.Background(), p, names)
-	if err != nil {
-		t.Fatal(err)
-	}
-	announced := func(server tfprotov6.ProviderServer) map[string]*tfprotov6.Schema {
+	serve := func(served servedNames) (tfprotov6.ProviderServer, map[string]*tfprotov6.Schema) {
+		server, err := newRouterServer(context.Background(), p, served)
+		if err != nil {
+			t.Fatal(err)
+		}
 		resp, err := server.GetProviderSchema(context.Background(), &tfprotov6.GetProviderSchemaRequest{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return resp.ResourceSchemas
+		return server, resp.ResourceSchemas
 	}
-	ofSDK, ofFramework := announced(sdkServer), announced(framework)
+	framework, ofFramework := serve(everything(p))
+	onSDK := sync.OnceValue(func() func(name string, prior, config cty.Value) (string, cty.Value) {
+		server, announced := serve(servedNames{})
+		return func(name string, prior, config cty.Value) (string, cty.Value) {
+			return planOf(t, server, announced[name].Block, name, p.ResourcesMap[name], prior, config)
+		}
+	})
 
 	count, found := 0, map[string][]string{}
-	for _, name := range names.resources {
+	for _, name := range comparedResources(p) {
 		r := p.ResourcesMap[name]
 		types := r.ImpliedType().AttributeTypes()
-		empty, required, stored := map[string]cty.Value{}, map[string]cty.Value{}, map[string]cty.Value{}
-		var together []string
-		var groups [][]string
-		for _, attribute := range slices.Sorted(maps.Keys(types)) {
-			attributeType := types[attribute]
-			empty[attribute] = cty.NullVal(attributeType)
-			s := r.Schema[attribute]
-			if s == nil {
+		cases := sdkCases(t, "plans", name, func(in planInput) planOutput {
+			action, planned := onSDK()(name, argumentsOf(t, r, in.Prior), argumentsOf(t, r, in.Config))
+			return planOutput{action, toRecord(planned)}
+		}, func(run func(planInput) planOutput) { planInputs(r, func(in planInput) { run(in) }) })
+		for _, c := range cases {
+			state, configured, tested := argumentsOf(t, r, c.In.Prior), argumentsOf(t, r, c.In.Config), c.In.Tested
+			want := cty.NullVal(r.ImpliedType())
+			if c.Out.Planned != nil {
+				want = fromRecord(t, map[string]any(c.Out.Planned), r.ImpliedType())
+			}
+			wantAction, config := c.Out.Action, configured.AsValueMap()
+			count++
+			for block := range blocksAsAttributes { // an attribute without blocks is null
+				if resourceName, attribute, _ := strings.Cut(block, "."); resourceName == name && config[attribute].LengthInt() == 0 {
+					config[attribute] = cty.NullVal(types[attribute])
+				}
+			}
+			gotAction, got := planOf(t, framework, ofFramework[name].Block, name, r, state, cty.ObjectVal(config))
+			if name == "routeros_routing_bgp_template" || name == "routeros_routing_bgp_connection" { // or it is an empty list
+				explicit := maps.Clone(config)
+				for _, attribute := range tested {
+					if _, ok := blocksAsAttributes[name+"."+attribute]; ok && config[attribute].IsNull() {
+						explicit[attribute] = cty.ListValEmpty(types[attribute].ElementType())
+					}
+				}
+				if action, _ := planOf(t, framework, ofFramework[name].Block, name, r, state, cty.ObjectVal(explicit)); action != wantAction {
+					t.Errorf("%s: %s with an empty list, SDK %s", c.In.Case, action, wantAction)
+				}
+			}
+			note := func(path, difference string) {
+				if planDifferences[c.In.Case] == "" && planDifferences[path+" "+c.In.Case] == "" {
+					key := c.In.Case + ": " + difference
+					found[key] = append(found[key], path)
+				}
+			}
+			if gotAction != wantAction {
+				note(name+"."+strings.Join(tested[:min(3, len(tested))], ","), fmt.Sprintf("%s %s, SDK %s %s", gotAction, changedNames(state, got), wantAction, changedNames(state, want)))
+			}
+			if got.IsNull() || want.IsNull() || gotAction == "nothing" && wantAction == "nothing" {
 				continue
 			}
-			if isConfigurableBlock(s) {
-				_, _, empty[attribute] = samples(s, attributeType)
-			}
-			if s.Required {
-				required[attribute], _, _ = samples(s, attributeType)
-			}
-			if s.Computed && attributeType.IsCollectionType() { // the SDK stores no null here after a read
-				_, _, stored[attribute] = samples(s, attributeType)
-			}
-			switch {
-			case s.ReadOnly() || attribute == "id" || strings.HasPrefix(attribute, "___"):
-			case s.ForceNew, // a replacement plans every attribute anew
-				len(s.ConflictsWith)+len(s.ExactlyOneOf) != 0: // no configuration has both
-				groups = append(groups, []string{attribute})
-			default:
-				together = append(together, attribute)
-			}
-		}
-		groups = append(groups, together)
-
-		for _, attributes := range groups {
-			for _, c := range planCases {
-				config, prior := maps.Clone(empty), maps.Clone(empty)
-				maps.Copy(config, required)
-				maps.Copy(prior, stored)
-				for name, value := range required {
-					if !r.Schema[name].WriteOnly {
-						prior[name] = value
-					}
-				}
-				prior["id"] = cty.StringVal("*1")
-				for other, o := range r.Schema { // a state of v2.24.0 has the defaults
-					if o.Default != nil && !strings.HasPrefix(other, "___") {
-						prior[other] = defaultOf(o, types[other])
-					}
-				}
-				var tested []string
-				for _, attribute := range attributes {
-					s := r.Schema[attribute]
-					a, b, zero := samples(s, types[attribute])
-					null := cty.NullVal(types[attribute])
-					if isConfigurableBlock(s) {
-						null = zero
-					}
-					configured := c.config(a, b, zero, null)
-					if s.WriteOnly && c.prior != nil || s.Required && configured.IsNull() { // no such state, no such configuration
-						continue
-					}
-					config[attribute] = configured
-					if c.prior != nil {
-						prior[attribute] = c.prior(a, b, zero, null)
-						if empty, ok := stored[attribute]; ok && prior[attribute].IsNull() {
-							prior[attribute] = empty
-						}
-					}
-					tested = append(tested, attribute)
-				}
-				if len(tested) == 0 {
-					continue
-				}
-				state := cty.NullVal(r.ImpliedType())
-				if c.prior != nil {
-					state = cty.ObjectVal(prior)
-				}
-				count++
-				wantAction, want := planOf(t, sdkServer, ofSDK[name].Block, name, r, state, cty.ObjectVal(config))
-				for block := range blocksAsAttributes { // an attribute without blocks is null
-					if resourceName, attribute, _ := strings.Cut(block, "."); resourceName == name && config[attribute].LengthInt() == 0 {
-						config[attribute] = cty.NullVal(types[attribute])
-					}
-				}
-				gotAction, got := planOf(t, framework, ofFramework[name].Block, name, r, state, cty.ObjectVal(config))
-				if name == "routeros_routing_bgp_template" || name == "routeros_routing_bgp_connection" { // or it is an empty list
-					explicit := maps.Clone(config)
-					for _, attribute := range tested {
-						if _, ok := blocksAsAttributes[name+"."+attribute]; ok && config[attribute].IsNull() {
-							explicit[attribute] = cty.ListValEmpty(types[attribute].ElementType())
-						}
-					}
-					if action, _ := planOf(t, framework, ofFramework[name].Block, name, r, state, cty.ObjectVal(explicit)); action != wantAction {
-						t.Errorf("%s: %s with an empty list, SDK %s", c.name, action, wantAction)
-					}
-				}
-				note := func(path, difference string) {
-					if planDifferences[c.name] == "" && planDifferences[path+" "+c.name] == "" {
-						key := c.name + ": " + difference
-						found[key] = append(found[key], path)
-					}
-				}
-				if gotAction != wantAction {
-					note(name+"."+strings.Join(tested[:min(3, len(tested))], ","), fmt.Sprintf("%s %s, SDK %s %s", gotAction, changedNames(state, got), wantAction, changedNames(state, want)))
-				}
-				if got.IsNull() || want.IsNull() || gotAction == "nothing" && wantAction == "nothing" {
-					continue
-				}
-				for _, attribute := range tested {
-					if g, w := got.GetAttr(attribute), want.GetAttr(attribute); !samePlan(g, w) {
-						note(name+"."+attribute, fmt.Sprintf("%s with %#v, SDK %#v", gotAction, g, w))
-					}
+			for _, attribute := range tested {
+				if g, w := got.GetAttr(attribute), want.GetAttr(attribute); !samePlan(g, w) {
+					note(name+"."+attribute, fmt.Sprintf("%s with %#v, SDK %#v", gotAction, g, w))
 				}
 			}
 		}
@@ -341,6 +278,100 @@ func TestPlansAreTheSame(t *testing.T) {
 	for _, difference := range slices.Sorted(maps.Keys(found)) {
 		paths := found[difference]
 		t.Errorf("%s: %d attributes, such as %v", difference, len(paths), paths[:min(20, len(paths))])
+	}
+}
+
+type planInput struct {
+	Case   string         `json:"case"`
+	Tested []string       `json:"tested"`
+	Prior  recordedObject `json:"prior"`
+	Config recordedObject `json:"config"`
+}
+
+type planOutput struct {
+	Action  string         `json:"action"`
+	Planned recordedObject `json:"planned"`
+}
+
+// planInputs has the planCases for all attributes together, and for those on their own that cannot be together.
+func planInputs(r *schema.Resource, run func(planInput)) {
+	types := r.ImpliedType().AttributeTypes()
+	empty, required, stored := map[string]cty.Value{}, map[string]cty.Value{}, map[string]cty.Value{}
+	var together []string
+	var groups [][]string
+	for _, attribute := range slices.Sorted(maps.Keys(types)) {
+		attributeType := types[attribute]
+		empty[attribute] = cty.NullVal(attributeType)
+		s := r.Schema[attribute]
+		if s == nil {
+			continue
+		}
+		if isConfigurableBlock(s) {
+			_, _, empty[attribute] = samples(s, attributeType)
+		}
+		if s.Required {
+			required[attribute], _, _ = samples(s, attributeType)
+		}
+		if s.Computed && attributeType.IsCollectionType() { // the SDK stores no null here after a read
+			_, _, stored[attribute] = samples(s, attributeType)
+		}
+		switch {
+		case s.ReadOnly() || attribute == "id" || strings.HasPrefix(attribute, "___"):
+		case s.ForceNew, // a replacement plans every attribute anew
+			len(s.ConflictsWith)+len(s.ExactlyOneOf) != 0: // no configuration has both
+			groups = append(groups, []string{attribute})
+		default:
+			together = append(together, attribute)
+		}
+	}
+	groups = append(groups, together)
+
+	for _, attributes := range groups {
+		for _, c := range planCases {
+			config, prior := maps.Clone(empty), maps.Clone(empty)
+			maps.Copy(config, required)
+			maps.Copy(prior, stored)
+			for name, value := range required {
+				if !r.Schema[name].WriteOnly {
+					prior[name] = value
+				}
+			}
+			prior["id"] = cty.StringVal("*1")
+			for other, o := range r.Schema { // a state of v2.24.0 has the defaults
+				if o.Default != nil && !strings.HasPrefix(other, "___") {
+					prior[other] = defaultOf(o, types[other])
+				}
+			}
+			var tested []string
+			for _, attribute := range attributes {
+				s := r.Schema[attribute]
+				a, b, zero := samples(s, types[attribute])
+				null := cty.NullVal(types[attribute])
+				if isConfigurableBlock(s) {
+					null = zero
+				}
+				configured := c.config(a, b, zero, null)
+				if s.WriteOnly && c.prior != nil || s.Required && configured.IsNull() { // no such state, no such configuration
+					continue
+				}
+				config[attribute] = configured
+				if c.prior != nil {
+					prior[attribute] = c.prior(a, b, zero, null)
+					if empty, ok := stored[attribute]; ok && prior[attribute].IsNull() {
+						prior[attribute] = empty
+					}
+				}
+				tested = append(tested, attribute)
+			}
+			if len(tested) == 0 {
+				continue
+			}
+			state := cty.NullVal(r.ImpliedType())
+			if c.prior != nil {
+				state = cty.ObjectVal(prior)
+			}
+			run(planInput{c.name, tested, toRecord(state), toRecord(cty.ObjectVal(config))})
+		}
 	}
 }
 

@@ -41,7 +41,8 @@ func failedCases(r *schema.Resource) (cases []failedCase) {
 		}
 		cases = append(cases, c)
 	}
-	for name, s := range r.Schema {
+	for _, name := range slices.Sorted(maps.Keys(r.Schema)) {
+		s := r.Schema[name]
 		if s.ReadOnly() || strings.HasPrefix(name, "___") {
 			continue
 		}
@@ -65,7 +66,8 @@ func failedCases(r *schema.Resource) (cases []failedCase) {
 		case s.Type == schema.TypeMap:
 			add(name+" element removed", name, pickExtra(a, b, a, a), a)
 		case isBlock:
-			for nestedName, nested := range block.Schema {
+			for _, nestedName := range slices.Sorted(maps.Keys(block.Schema)) {
+				nested := block.Schema[nestedName]
 				if !nested.Optional || nested.WriteOnly {
 					continue
 				}
@@ -94,18 +96,22 @@ var failures = map[string]func(router *unsetRouter){
 
 // After a failed update the next one has to leave the same on the router with both libraries, also without a refresh. The Framework
 // may do better: SDKv2 forgets a removed text, so without a refresh it stays on the router. This tries every fourth change,
-// with one transport and setting. FAILED=each tries all of them, also with a refresh.
+// with one transport and setting. FAILED=each tries all of them, also with a refresh, which
+// needs SDK=live.
 func TestFailedUpdatesAreTheSame(t *testing.T) {
 	testClearProviderEnv(t)
 	defer log.SetOutput(log.Writer())
 	log.SetOutput(io.Discard)
+	if os.Getenv("FAILED") == "each" && sdkMode != "live" {
+		t.Fatal("FAILED=each needs SDK=live")
+	}
 
 	var mu sync.Mutex
 	found, compared := map[string]string{}, map[string]int{}
 	var wait sync.WaitGroup
 	free := make(chan struct{}, min(4, runtime.GOMAXPROCS(0)))
 	p := NewProvider()
-	for _, name := range everything(p).resources {
+	for _, name := range comparedResources(p) {
 		if isCommand(p.ResourcesMap[name]) || slices.Contains(notInLifeTest, name) || slices.Contains(noUpdateInLifeTest, name) {
 			continue
 		}
@@ -133,70 +139,111 @@ func TestFailedUpdatesAreTheSame(t *testing.T) {
 		t.Errorf("%s: %s", at, found[at])
 	}
 	for failure := range failures {
-		if compared[failure] == 0 {
+		if !sdkIsPart && compared[failure] == 0 {
 			t.Errorf("no update is compared for: %s", failure)
 		}
 	}
 	t.Logf("compared %v", compared)
 }
 
+type failedInput struct {
+	Change    string         `json:"change"`
+	Transport string         `json:"transport"`
+	Reset     bool           `json:"reset"`
+	Before    recordedObject `json:"before"`
+	After     recordedObject `json:"after"`
+}
+
+type failedOutput struct {
+	// SDKv2 plans an update of some resources each time, so there a retry shows nothing.
+	Always bool                     `json:"always,omitempty"`
+	After  map[string]removalOutput `json:"after,omitempty"` // by the failure
+}
+
 func compareFailed(t *testing.T, name, transport string, reset bool, report func(what, failure, difference string)) {
-	lives := []*life{newLife(t, name, transport, false), newLife(t, name, transport, true)}
-	if reset {
-		lives[0].resetRemoved()
-		lives[1].resetRemoved()
-	}
 	each := os.Getenv("FAILED") == "each"
-	turn := func(name string, combination uint32) bool {
-		hash := fnv.New32a()
-		_, _ = hash.Write([]byte(lives[0].name + name))
-		return each || hash.Sum32()%16 == combination
-	}
-	combination := uint32(slices.Index(testNames, transport)) * 2
-	if reset {
-		combination++
-	}
-	for _, c := range failedCases(lives[0].r) {
-		if !turn(c.name, combination) {
-			continue
+	start := func(framework bool) *life {
+		l := newLife(t, name, transport, framework)
+		if reset {
+			l.resetRemoved()
 		}
-		// SDKv2 plans an update of some resources each time, so there a retry shows nothing.
-		always, wanted := false, map[string]MikrotikItem{}
-		for i, l := range lives {
-			if l.start(); l.step(l.failedConfig(c.before)) != nil || l.read() != nil {
-				continue
-			}
-			action, _, _, err := l.plan(l.failedConfig(c.before))
-			always = always || i == 0 && err == nil && action != "nothing"
-			if l.step(l.failedConfig(c.after)) == nil {
-				wanted = l.router.rows
+		return l
+	}
+	inputs := func(r *schema.Resource, run func(failedCase)) {
+		combination := uint32(slices.Index(testNames, transport)) * 2
+		if reset {
+			combination++
+		}
+		for _, c := range failedCases(r) {
+			hash := fnv.New32a()
+			_, _ = hash.Write([]byte(name + c.name))
+			if each || hash.Sum32()%16 == combination {
+				run(c)
 			}
 		}
-		if always {
-			continue
+	}
+	// first makes the change without a failure.
+	first := func(l *life, before, after cty.Value) (always bool, wanted map[string]MikrotikItem) {
+		if l.start(); l.step(before) != nil || l.read() != nil {
+			return false, nil
 		}
+		action, _, _, err := l.plan(before)
+		if l.step(after) == nil {
+			wanted = l.router.rows
+		}
+		return err == nil && action != "nothing", wanted
+	}
+	afterFailures := func(l *life, before, after cty.Value) map[string]removalOutput {
+		results := map[string]removalOutput{}
 		for failure, fail := range failures {
 			for _, refresh := range []bool{false, true} {
 				if refresh && !each {
 					continue
 				}
-				var errs [2]error
-				for i, l := range lives {
-					l.start()
-					errs[i] = l.failedLife(l.failedConfig(c.before), l.failedConfig(c.after), fail, refresh)
-				}
-				at := fmt.Sprintf("%s, refresh %v", failure, refresh)
-				if errs[0] == nil && errors.Is(errs[1], errNoFailure) { // SDKv2 can plan an update that changes nothing
-					errs[1] = nil
-				}
-				switch sdk, framework := lives[0].router, lives[1].router; {
-				case (errs[0] == nil) != (errs[1] == nil):
-					report(c.name, failure, fmt.Sprintf("%s: SDK error %v, Framework %v", at, errs[0], errs[1]))
-				case errs[0] == nil && !reflect.DeepEqual(sdk.rows, framework.rows) && !reflect.DeepEqual(framework.rows, wanted):
-					report(c.name, failure, at+": the last update of "+sentDifference(sdk.sets, framework.sets))
-				case errs[0] == nil:
-					report(c.name, failure, "")
-				}
+				l.start()
+				err := l.failedLife(before, after, fail, refresh)
+				results[fmt.Sprintf("%s, refresh %v", failure, refresh)] = removalOutput{errorText(err), l.router.sets, l.router.rows}
+			}
+		}
+		return results
+	}
+
+	l := start(true)
+	sdk := sync.OnceValue(func() *life { return start(false) })
+	cases := sdkCases(t, fmt.Sprintf("failed updates %s, reset %v", transport, reset), name, func(in failedInput) (out failedOutput) {
+		l := sdk()
+		before, after := argumentsOf(t, l.r, in.Before), argumentsOf(t, l.r, in.After)
+		if out.Always, _ = first(l, before, after); !out.Always {
+			out.After = afterFailures(l, before, after)
+		}
+		return out
+	}, func(run func(failedInput) failedOutput) {
+		inputs(l.r, func(c failedCase) {
+			run(failedInput{c.name, transport, reset, toRecord(l.failedConfig(c.before)), toRecord(l.failedConfig(c.after))})
+		})
+	})
+
+	for _, c := range cases {
+		if c.Out.Always {
+			continue
+		}
+		before, after := argumentsOf(t, l.r, c.In.Before), argumentsOf(t, l.r, c.In.After)
+		_, wanted := first(l, before, after)
+		wanted, _ = l.withoutNew(wanted, nil)
+		for at, got := range afterFailures(l, before, after) {
+			failure, _, _ := strings.Cut(at, ",")
+			got.Rows, got.Sets = l.withoutNew(got.Rows, got.Sets)
+			want := c.Out.After[at]
+			if want.Error == "" && got.Error == errNoFailure.Error() { // SDKv2 can plan an update that changes nothing
+				got.Error = ""
+			}
+			switch {
+			case (want.Error == "") != (got.Error == ""):
+				report(c.In.Change, failure, fmt.Sprintf("%s: SDK error %q, Framework %q", at, want.Error, got.Error))
+			case want.Error == "" && !reflect.DeepEqual(want.Rows, got.Rows) && !reflect.DeepEqual(got.Rows, wanted):
+				report(c.In.Change, failure, at+": the last update of "+sentDifference(want.Sets, got.Sets))
+			case want.Error == "":
+				report(c.In.Change, failure, "")
 			}
 		}
 	}

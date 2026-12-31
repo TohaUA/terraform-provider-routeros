@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
@@ -51,101 +52,153 @@ func withAttribute(object cty.Value, name string, value cty.Value) cty.Value {
 	return cty.ObjectVal(attributes)
 }
 
-func sameReadOnly(t *testing.T, at string, sdk, framework *life) {
+func sameReadOnly(t *testing.T, at string, sdk cty.Value, framework *life) {
 	t.Helper()
-	for name, s := range sdk.r.Schema {
-		if a, b := framework.state.GetAttr(name), sdk.state.GetAttr(name); s.ReadOnly() && !a.RawEquals(b) {
+	fresh := newAttributes(t, framework.name, framework.r)
+	for name, s := range framework.r.Schema {
+		if a, b := framework.state.GetAttr(name), sdk.GetAttr(name); s.ReadOnly() && !a.RawEquals(b) && !slices.Contains(fresh, name) {
 			t.Errorf("%s: %s is %#v, SDK %#v", at, name, a, b)
 		}
 	}
 }
+
+type commandInput struct {
+	At     string         `json:"at"`
+	Round  int            `json:"round"` // see reportedValues
+	Fail   bool           `json:"fail,omitempty"`
+	Config recordedObject `json:"config"`
+}
+
+type commandOutput struct {
+	Action string         `json:"action"`
+	Error  string         `json:"error,omitempty"`
+	Writes int            `json:"writes"`
+	State  recordedObject `json:"state"`
+}
+
+// command is the life of a command, whose router only answers.
+type command struct {
+	*life
+	client  *failingClient
+	planned cty.Value
+}
+
+func newCommand(t *testing.T, name, transport string, framework bool) *command {
+	c := &command{life: newLife(t, name, transport, framework), client: &failingClient{recorder726: device726()}}
+	c.client.transport = c.server.provider.Meta().(Client).GetTransport()
+	c.server.provider.SetMeta(c.client)
+	return c
+}
+
+func (c *command) run(in commandInput) (out commandOutput) {
+	c.client.rows, c.client.fail, c.client.writes = []MikrotikItem{reportedValues(c.r, in.Round)}, in.Fail, nil
+	config := argumentsOf(c.t, c.r, in.Config)
+	action, planned, private, err := c.plan(config)
+	if c.planned = planned; err == nil && action != "nothing" {
+		err = c.apply(planned, private, config)
+	}
+	state := toRecord(c.state)
+	if id, _ := state["id"].(string); strings.HasPrefix(id, "terraform-") {
+		state["id"] = "terraform-1" // a generated ID, which has the time in it
+	}
+	return commandOutput{action, errorText(err), len(c.client.writes), state}
+}
+
+const ofSDKState = "the state of the SDK"
 
 // A command that runs again has another result, and no read ever corrects the state.
 func TestCommandsSaveTheResultOfEachRun(t *testing.T) {
 	testClearProviderEnv(t)
 	commands := 0
 	for name, declared := range NewProvider().ResourcesMap {
-		if declared.Schema["result_json"] == nil {
+		if declared.Schema["result_json"] == nil || !sdkOnly.MatchString(name) {
 			continue
 		}
 		commands++
 		for _, transport := range testNames {
 			t.Run(name+"/"+transport, func(t *testing.T) {
-				lives := []*life{newLife(t, name, transport, false), newLife(t, name, transport, true)}
-				clients := []*failingClient{{recorder726: device726()}, {recorder726: device726()}}
-				for _, c := range clients {
-					c.transport = lives[0].server.provider.Meta().(Client).GetTransport()
-				}
 				arguments := map[string]cty.Value{}
 				for attribute, s := range declared.Schema {
 					if s.Required {
 						arguments[attribute], _, _ = samples(s, s.AttributeType())
 					}
 				}
-				var last MikrotikItem // the reply of the last run that worked
-				run := func(at, action string, round int, fail bool, more map[string]cty.Value) {
-					t.Helper()
-					for i, l := range lives {
-						l.server.provider.SetMeta(clients[i])
-						clients[i].rows, clients[i].fail, clients[i].writes = []MikrotikItem{reportedValues(l.r, round)}, fail, nil
-						all := maps.Clone(arguments)
-						maps.Copy(all, more)
-						config := l.config(all)
-						got, planned, private, err := l.plan(config)
-						if err != nil || got != action {
-							t.Fatalf("%s: framework %v plans %s, error %v, want %s", at, i == 1, got, err, action)
-						}
-						if action == "nothing" {
-							continue
-						}
-						if result := planned.GetAttr("result_json"); i == 1 && result.IsKnown() {
-							t.Errorf("%s: the plan promises the result %#v", at, result)
-						}
-						if err := l.apply(planned, private, config); (err != nil) != fail {
-							t.Fatalf("%s: framework %v: error %v", at, i == 1, err)
-						}
-						if !fail && len(clients[i].writes) != 1 {
-							t.Errorf("%s: framework %v ran the command %d times", at, i == 1, len(clients[i].writes))
-						}
-					}
-					if action != "nothing" && !fail {
-						last = reportedValues(declared, round)
-					}
-					for attribute, s := range declared.Schema {
-						// SDKv2 keeps the first set for ever, because it saves the planned one. The Framework saves the reply.
-						if s.ReadOnly() && s.Type == schema.TypeSet {
-							lives[0].state = withAttribute(lives[0].state, attribute, textSet(last[wireName(declared.Schema, attribute)]))
-						}
-					}
-					sameReadOnly(t, at, lives[0], lives[1])
-					if a, b := lives[1].state.GetAttr("triggers"), lives[0].state.GetAttr("triggers"); !a.RawEquals(b) {
-						t.Errorf("%s: triggers is %#v, SDK %#v", at, a, b)
-					}
-				}
 				triggers := func(value string) map[string]cty.Value {
 					return map[string]cty.Value{"triggers": stringMap(map[string]string{"run": value})}
 				}
-				run("create", "create", 0, false, triggers("1"))
-				run("no change", "nothing", 1, false, triggers("1"))
-				own := lives[1].state
-				lives[1].state = lives[0].state
-				run("the state of the SDK", "nothing", 1, false, triggers("1"))
-				lives[1].state = own
-				run("an empty argument", "nothing", 1, false, map[string]cty.Value{"triggers": triggers("1")["triggers"], "arguments": cty.MapValEmpty(cty.String)})
-				unknown := maps.Clone(arguments)
-				unknown["triggers"] = cty.UnknownVal(cty.Map(cty.String))
-				if action, planned, _, err := lives[1].plan(lives[1].config(unknown)); err != nil || action != "update" || planned.GetAttr("result_json").IsKnown() {
-					t.Errorf("an unknown trigger: %s, result %#v, error %v", action, planned.GetAttr("result_json"), err)
+				framework := newCommand(t, name, transport, true)
+				sdk := sync.OnceValue(func() *command { return newCommand(t, name, transport, false) })
+				cases := sdkCases(t, "commands "+transport, name, func(in commandInput) commandOutput { return sdk().run(in) }, func(run func(commandInput) commandOutput) {
+					step := func(at string, round int, fail bool, more map[string]cty.Value) {
+						all := maps.Clone(arguments)
+						maps.Copy(all, more)
+						run(commandInput{at, round, fail, toRecord(framework.config(all))})
+					}
+					step("create", 0, false, triggers("1"))
+					step("no change", 1, false, triggers("1"))
+					step(ofSDKState, 1, false, triggers("1"))
+					step("an empty argument", 1, false, map[string]cty.Value{"triggers": triggers("1")["triggers"], "arguments": cty.MapValEmpty(cty.String)})
+					step("again", 1, false, triggers("2"))
+					step("failed", 0, true, triggers("3"))
+				})
+
+				wanted := map[string]string{
+					"create": "create", "no change": "nothing", ofSDKState: "nothing", "an empty argument": "nothing", "again": "update", "failed": "update",
 				}
-				run("again", "update", 1, false, triggers("2"))
-				run("failed", "update", 0, true, triggers("3"))
+				l := framework.life
+				var last MikrotikItem // the reply of the last run that worked
+				before := cty.NullVal(l.r.ImpliedType())
+				for _, c := range cases {
+					own, at := l.state, c.In.At
+					if at == ofSDKState {
+						l.state = before
+					}
+					if at == "again" {
+						unknown := maps.Clone(arguments)
+						unknown["triggers"] = cty.UnknownVal(cty.Map(cty.String))
+						if action, planned, _, err := l.plan(l.config(unknown)); err != nil || action != "update" || planned.GetAttr("result_json").IsKnown() {
+							t.Errorf("an unknown trigger: %s, result %#v, error %v", action, planned.GetAttr("result_json"), err)
+						}
+					}
+					for i, out := range []commandOutput{c.Out, framework.run(c.In)} {
+						if out.Action != wanted[at] || (out.Error != "") != c.In.Fail {
+							t.Fatalf("%s: framework %v plans %s, error %q, want %s", at, i == 1, out.Action, out.Error, wanted[at])
+						}
+						if writes := map[bool]int{true: 1}[out.Action != "nothing" && !c.In.Fail]; out.Writes != writes {
+							t.Errorf("%s: framework %v ran the command %d times", at, i == 1, out.Writes)
+						}
+					}
+					if wanted[at] != "nothing" {
+						if result := framework.planned.GetAttr("result_json"); result.IsKnown() {
+							t.Errorf("%s: the plan promises the result %#v", at, result)
+						}
+						if !c.In.Fail {
+							last = reportedValues(declared, c.In.Round)
+						}
+					}
+					state := fromRecord(t, map[string]any(c.Out.State), l.r.ImpliedType())
+					before = state
+					for attribute, s := range declared.Schema {
+						// SDKv2 keeps the first set for ever, because it saves the planned one. The Framework saves the reply.
+						if s.ReadOnly() && s.Type == schema.TypeSet {
+							state = withAttribute(state, attribute, textSet(last[wireName(declared.Schema, attribute)]))
+						}
+					}
+					sameReadOnly(t, at, state, l)
+					if a, b := l.state.GetAttr("triggers"), state.GetAttr("triggers"); !a.RawEquals(b) {
+						t.Errorf("%s: triggers is %#v, SDK %#v", at, a, b)
+					}
+					if at == ofSDKState {
+						l.state = own
+					}
+				}
 
 				for _, attribute := range slices.Sorted(maps.Keys(declared.Schema)) {
 					s := declared.Schema[attribute]
 					if s.ReadOnly() || strings.HasPrefix(attribute, "___") {
 						continue
 					}
-					l, config := lives[1], maps.Clone(arguments)
+					config := maps.Clone(arguments)
 					config["triggers"] = triggers("3")["triggers"]
 					a, b, _ := samples(s, s.AttributeType())
 					if config[attribute] = a; s.Required {
@@ -162,7 +215,7 @@ func TestCommandsSaveTheResultOfEachRun(t *testing.T) {
 			})
 		}
 	}
-	if commands == 0 {
+	if commands == 0 && !sdkIsPart {
 		t.Error("no command")
 	}
 }
@@ -180,63 +233,47 @@ func TestReadOnlyAttributesSettle(t *testing.T) {
 	schema.Stale = nil // that is what happens here
 	defer func() { schema.Stale = stale }()
 	p := NewProvider()
-	for _, name := range everything(p).resources {
+	for _, name := range comparedResources(p) {
 		if isCommand(p.ResourcesMap[name]) || slices.Contains(notInLifeTest, name) ||
 			maps.Equal(reportedValues(p.ResourcesMap[name], 0), reportedValues(p.ResourcesMap[name], 1)) {
 			continue
 		}
+		r := p.ResourcesMap[name]
 		t.Run(name, func(t *testing.T) {
+			sdkChanges := func(out readOnlyOutput) (changes int) {
+				before, after := fromRecord(t, map[string]any(out.Created), r.ImpliedType()), fromRecord(t, map[string]any(out.Updated), r.ImpliedType())
+				reported := reportedValues(r, 1)
+				for attribute := range r.Schema {
+					if reported[wireName(r.Schema, attribute)] != "" && !before.GetAttr(attribute).RawEquals(after.GetAttr(attribute)) {
+						changes++
+					}
+				}
+				return changes
+			}
+			cases := sdkCases(t, "read-only attributes", name, func(in lifeInput) readOnlyOutput {
+				_, out := settle(t, name, in, false)
+				return out
+			}, func(run func(lifeInput) readOnlyOutput) {
+				for seed, changes := 0, 0; seed < 40 && (seed < 4 || changes == 0); seed++ {
+					random := rand.New(rand.NewSource(int64(seed)))
+					config := randomConfig(random, r, cty.NilVal)
+					out := run(lifeInput{testNames[seed%2], seed/2%2 == 1, []recordedObject{toRecord(config), toRecord(randomConfig(random, r, config))}})
+					if out.Updated != nil {
+						changes += sdkChanges(out)
+					}
+				}
+			})
+
 			changes := 0
-			for seed := 0; seed < 40 && (seed < 4 || changes == 0); seed++ {
-				lives := []*life{newLife(t, name, testNames[seed%2], false), newLife(t, name, testNames[seed%2], true)}
-				if seed/2%2 == 1 {
-					lives[0].resetRemoved()
-					lives[1].resetRemoved()
+			for _, c := range cases {
+				l, out := settle(t, name, c.In, true)
+				if c.Out.Updated == nil || out.Updated == nil {
+					continue
 				}
-				random := rand.New(rand.NewSource(int64(seed)))
-				config := randomConfig(random, lives[0].r, cty.NilVal)
-				changed := randomConfig(random, lives[0].r, config)
-				done, before := 0, cty.NilVal
-				for _, l := range lives {
-					for round, c := range []cty.Value{config, changed} {
-						l.router.always, l.router.sets = reportedValues(l.r, round), nil
-						for attribute, s := range l.r.Schema { // a default of the router
-							if s.Optional && s.Computed && s.Type == schema.TypeString {
-								l.router.always[wireName(l.r.Schema, attribute)] = "11"
-							}
-						}
-						if err := l.read(); err != nil {
-							break
-						}
-						action, planned, private, err := l.plan(c)
-						if err != nil || action != []string{"create", "update"}[round] || l.apply(planned, private, c) != nil {
-							break
-						}
-						applied := l.state
-						if round == 0 && before == cty.NilVal {
-							before = l.state
-						}
-						if l.read() == nil && !l.state.IsNull() {
-							done += round
-							for attribute, s := range l.r.Schema {
-								a, b := applied.GetAttr(attribute), l.state.GetAttr(attribute)
-								if s.ReadOnly() && !planned.GetAttr(attribute).IsKnown() && !a.RawEquals(b) {
-									t.Errorf("%s: %s is %#v after the %s, %#v after a read", name, attribute, a, action, b)
-								}
-							}
-						}
-					}
-				}
-				if done == 2 {
-					sameReadOnly(t, name, lives[0], lives[1])
-					if a, b := lives[1].router.sets, lives[0].router.sets; !reflect.DeepEqual(a, b) {
-						t.Errorf("%s: sent %v, SDK %v", name, a, b)
-					}
-					for attribute := range lives[0].r.Schema {
-						if row := reportedValues(lives[0].r, 1); row[wireName(lives[0].r.Schema, attribute)] != "" && !before.GetAttr(attribute).RawEquals(lives[0].state.GetAttr(attribute)) {
-							changes++
-						}
-					}
+				changes += sdkChanges(c.Out)
+				sameReadOnly(t, name, fromRecord(t, map[string]any(c.Out.Updated), r.ImpliedType()), l)
+				if _, sets := l.withoutNew(nil, out.Sets); !reflect.DeepEqual(sets, c.Out.Sets) {
+					t.Errorf("%s: sent %v, SDK %v", name, sets, c.Out.Sets)
 				}
 			}
 			if known := slices.Contains(noReadOnlyChange, name); changes == 0 != known && !t.Failed() {
@@ -244,4 +281,52 @@ func TestReadOnlyAttributesSettle(t *testing.T) {
 			}
 		})
 	}
+}
+
+type readOnlyOutput struct {
+	Created recordedObject `json:"created,omitempty"`
+	Updated recordedObject `json:"updated,omitempty"` // missing if the update did not work
+	Sets    []MikrotikItem `json:"sets,omitempty"`
+}
+
+// settle creates and changes an object while the router reports other values each time.
+func settle(t *testing.T, name string, in lifeInput, framework bool) (*life, readOnlyOutput) {
+	l := newLife(t, name, in.Transport, framework)
+	if in.Reset {
+		l.resetRemoved()
+	}
+	var out readOnlyOutput
+	for round, recorded := range in.Configs {
+		config := argumentsOf(t, l.r, recorded)
+		l.router.always, l.router.sets = reportedValues(l.r, round), nil
+		for attribute, s := range l.r.Schema { // a default of the router
+			if s.Optional && s.Computed && s.Type == schema.TypeString {
+				l.router.always[wireName(l.r.Schema, attribute)] = "11"
+			}
+		}
+		if err := l.read(); err != nil {
+			break
+		}
+		action, planned, private, err := l.plan(config)
+		if err != nil || action != []string{"create", "update"}[round] || l.apply(planned, private, config) != nil {
+			break
+		}
+		applied := l.state
+		if round == 0 {
+			out.Created = toRecord(applied)
+		}
+		if l.read() == nil && !l.state.IsNull() {
+			if round == 1 {
+				out.Updated = toRecord(l.state)
+			}
+			for attribute, s := range l.r.Schema {
+				a, b := applied.GetAttr(attribute), l.state.GetAttr(attribute)
+				if s.ReadOnly() && !planned.GetAttr(attribute).IsKnown() && !a.RawEquals(b) {
+					t.Errorf("%s: %s is %#v after the %s, %#v after a read", name, attribute, a, action, b)
+				}
+			}
+		}
+	}
+	out.Sets = l.router.sets
+	return l, out
 }

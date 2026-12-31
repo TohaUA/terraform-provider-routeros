@@ -58,12 +58,22 @@ func TestMain(m *testing.M) {
 			stale.Store(key, true)
 		}
 	}
+	if !slices.Contains([]string{"", "live", "record"}, sdkMode) {
+		fmt.Fprintln(os.Stderr, "SDK can be live or record")
+		os.Exit(1)
+	}
 	code := m.Run()
 	stale.Range(func(key, _ any) bool {
 		fmt.Fprintln(os.Stderr, "STALE", key)
 		code = max(code, 1)
 		return true
 	})
+	if sdkMode == "record" && code == 0 {
+		if err := saveSDKRecord(); err != nil {
+			fmt.Fprintln(os.Stderr, "the record of SDKv2 is not saved:", err)
+			code = 1
+		}
+	}
 	os.Exit(code)
 }
 
@@ -299,34 +309,37 @@ func TestLivesAreTheSame(t *testing.T) {
 	testClearProviderEnv(t)
 	p := NewProvider()
 	steps, replaced := 0, 0
-	for _, name := range everything(p).resources {
+	for _, name := range comparedResources(p) {
 		if isCommand(p.ResourcesMap[name]) || slices.Contains(notInLifeTest, name) {
 			continue
 		}
 		t.Run(name, func(t *testing.T) {
 			updates := 0
-			for seed := range 4 {
-				sdk, framework := newLife(t, name, testNames[seed%2], false), newLife(t, name, testNames[seed%2], true)
-				if seed/2%2 == 1 {
-					sdk.resetRemoved()
-					framework.resetRemoved()
+			start := func(in lifeInput, framework bool) *life {
+				l := newLife(t, name, in.Transport, framework)
+				if in.Reset {
+					l.resetRemoved()
 				}
-				random := rand.New(rand.NewSource(int64(seed)))
-				next := func(prior cty.Value) cty.Value { return randomConfig(random, sdk.r, prior) }
-				if selector, ok := rowSelectors[resourceMenu(sdk.r)]; ok {
-					sdk.twoRows()
-					framework.twoRows()
-					next = func(prior cty.Value) cty.Value {
-						return withAttribute(randomConfig(random, sdk.r, prior), selector, cty.StringVal([]string{"a", "b"}[random.Intn(2)]))
+				if _, ok := rowSelectors[resourceMenu(l.r)]; ok {
+					l.twoRows()
+				}
+				return l
+			}
+			cases := sdkCases(t, "lives", name, func(in lifeInput) (out []lifeStep) {
+				l := start(in, false)
+				for _, config := range in.Configs {
+					step := l.record(argumentsOf(t, l.r, config))
+					if out = append(out, step); step.Error != "" || step.Action == "replace" {
+						break
 					}
 				}
-				config := next(cty.NilVal)
-				for step := range 4 {
-					if step == 1 || step == 2 {
-						config = next(config)
-					}
+				return out
+			}, func(run func(lifeInput) []lifeStep) { lifeInputs(p.ResourcesMap[name], func(in lifeInput) { run(in) }) })
+			for seed, c := range cases {
+				framework := start(c.In, true)
+				for step, sdk := range c.Out {
 					steps++
-					action := sameStep(t, fmt.Sprintf("seed %d, step %d", seed, step), sdk, framework, config)
+					action := sameStep(t, fmt.Sprintf("seed %d, step %d", seed, step), sdk, framework, argumentsOf(t, framework.r, c.In.Configs[step]))
 					switch action {
 					case "update":
 						updates++
@@ -346,6 +359,38 @@ func TestLivesAreTheSame(t *testing.T) {
 	t.Logf("%d steps, %d replacements", steps, replaced)
 }
 
+type lifeInput struct {
+	Transport string           `json:"transport"`
+	Reset     bool             `json:"reset"`
+	Configs   []recordedObject `json:"configs"`
+}
+
+// lifeStep is what one library did with one configuration.
+type lifeStep struct {
+	Error   string                  `json:"error,omitempty"`
+	Action  string                  `json:"action"`
+	Changes string                  `json:"changes,omitempty"`
+	Sets    []MikrotikItem          `json:"sets,omitempty"`
+	Rows    map[string]MikrotikItem `json:"rows"`
+}
+
+func lifeInputs(r *schema.Resource, run func(lifeInput)) {
+	for seed := range 4 {
+		random := rand.New(rand.NewSource(int64(seed)))
+		next := func(prior cty.Value) cty.Value {
+			config := randomConfig(random, r, prior)
+			if selector, ok := rowSelectors[resourceMenu(r)]; ok {
+				return withAttribute(config, selector, cty.StringVal([]string{"a", "b"}[random.Intn(2)]))
+			}
+			return config
+		}
+		first := next(cty.NilVal)
+		second := next(first)
+		third := next(second)
+		run(lifeInput{testNames[seed%2], seed/2%2 == 1, []recordedObject{toRecord(first), toRecord(second), toRecord(third), toRecord(third)}})
+	}
+}
+
 // onlyZerosMore says that a has the entries of b, and more only by properties like disabled=no, which mean that nothing is set.
 func onlyZerosMore(a, b map[string]MikrotikItem) bool {
 	for id, row := range a {
@@ -363,50 +408,56 @@ func onlyZerosMore(a, b map[string]MikrotikItem) bool {
 	return len(a) == len(b)
 }
 
-// sameStep returns the action of both libraries, or nothing if they differ or fail.
-func sameStep(t *testing.T, at string, sdk, framework *life, config cty.Value) string {
-	var actions, errs [2]string
-	var changes [2]string
-	for i, l := range []*life{sdk, framework} {
-		l.router.sets = nil
-		err := l.read()
+// record refreshes, plans and applies.
+func (l *life) record(config cty.Value) (step lifeStep) {
+	l.router.sets = nil
+	err := l.read()
+	if err == nil {
+		var planned cty.Value
+		var private []byte
+		step.Action, planned, private, err = l.plan(config)
 		if err == nil {
-			var planned cty.Value
-			var private []byte
-			actions[i], planned, private, err = l.plan(config)
-			if err == nil {
-				changes[i] = changedNames(l.state, planned)
-			}
-			if err == nil && (actions[i] == "create" || actions[i] == "update") {
-				err = l.apply(planned, private, config)
-			}
+			step.Changes = changedNames(l.state, planned)
 		}
-		if err != nil {
-			errs[i] = testPort.ReplaceAllString(err.Error(), "router")
+		if err == nil && (step.Action == "create" || step.Action == "update") {
+			err = l.apply(planned, private, config)
 		}
-		for _, property := range clearedByFramework[l.name] {
-			for _, sent := range l.router.sets {
-				maps.DeleteFunc(sent, func(name, value string) bool { return name == property && value == "" })
-			}
-			for _, row := range l.router.rows {
+	}
+	step.Error, step.Sets, step.Rows = errorText(err), l.router.sets, map[string]MikrotikItem{}
+	for id, row := range l.router.rows {
+		step.Rows[id] = maps.Clone(row)
+	}
+	return step
+}
+
+// sameStep returns the action of both libraries, or nothing if they differ or fail.
+func sameStep(t *testing.T, at string, sdk lifeStep, l *life, config cty.Value) string {
+	framework := l.record(config)
+	for _, property := range clearedByFramework[l.name] {
+		for _, rows := range []map[string]MikrotikItem{sdk.Rows, framework.Rows, l.router.rows} { // not again in the next step
+			for _, row := range rows {
 				maps.DeleteFunc(row, func(name, value string) bool { return name == property && value == "" })
 			}
 		}
+		for _, sent := range append(slices.Clone(sdk.Sets), framework.Sets...) {
+			maps.DeleteFunc(sent, func(name, value string) bool { return name == property && value == "" })
+		}
 	}
+	framework.Rows, framework.Sets = l.withoutNew(framework.Rows, framework.Sets)
 	switch {
-	case errs[0] != errs[1]:
-		t.Errorf("%s: error %q, SDK %q", at, errs[1], errs[0])
-	case errs[0] != "":
-	case actions[0] == "update" && actions[1] == "nothing" && onlyZerosMore(sdk.router.rows, framework.router.rows):
+	case sdk.Error != framework.Error:
+		t.Errorf("%s: error %q, SDK %q", at, framework.Error, sdk.Error)
+	case sdk.Error != "":
+	case sdk.Action == "update" && framework.Action == "nothing" && onlyZerosMore(sdk.Rows, framework.Rows):
 		return "nothing" // the SDK plans null -> false, or an unknown read-only value, and changes nothing that counts on the router
-	case actions[0] != actions[1]:
-		t.Errorf("%s: %s %.300s, SDK %s %.300s", at, actions[1], changes[1], actions[0], changes[0])
-	case !reflect.DeepEqual(sdk.router.sets, framework.router.sets):
-		t.Errorf("%s: sent %v, SDK %v", at, framework.router.sets, sdk.router.sets)
-	case !onlyZerosMore(sdk.router.rows, framework.router.rows): // the values that were sent are the same
-		t.Errorf("%s: the router has %v, SDK %v", at, framework.router.rows, sdk.router.rows)
+	case sdk.Action != framework.Action:
+		t.Errorf("%s: %s %.300s, SDK %s %.300s", at, framework.Action, framework.Changes, sdk.Action, sdk.Changes)
+	case !reflect.DeepEqual(sdk.Sets, framework.Sets):
+		t.Errorf("%s: sent %v, SDK %v", at, framework.Sets, sdk.Sets)
+	case !onlyZerosMore(sdk.Rows, framework.Rows): // the values that were sent are the same
+		t.Errorf("%s: the router has %v, SDK %v", at, framework.Rows, sdk.Rows)
 	default:
-		return actions[0]
+		return framework.Action
 	}
 	return ""
 }

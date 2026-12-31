@@ -87,7 +87,7 @@ A test that calls `Diff`, `Apply`, `Data` or `InternalValidate` of the SDK wraps
 | plans | `TestPlansAreTheSame` | both libraries plan the same action and value for every attribute: new, changed, removed, empty, null |
 | lives | `TestLivesAreTheSame` | create, change, change and plan with random configurations: both libraries plan the same action, send the same values and leave the same entry on the router of the tests |
 | removals | `TestRemovalsAreTheSame` | the removal of an attribute, also in a block, leaves the same on the router with both libraries. A difference needs a reason in `removalDiffers` |
-| failed updates | `TestFailedUpdatesAreTheSame` | after a refused update, or one whose reply got lost, the next one leaves the same on the router with both libraries, without a refresh, or what a successful update leaves. It tries every fourth change; `FAILED=each` tries all, also with a refresh. `TestRefusedChangeOfTheRowIsTriedAgain`: the same for a change to another entry |
+| failed updates | `TestFailedUpdatesAreTheSame` | after a refused update, or one whose reply got lost, the next one leaves the same on the router with both libraries, without a refresh, or what a successful update leaves. It tries every fourth change; `FAILED=each` with `SDK=live` tries all, also with a refresh. `TestRefusedChangeOfTheRowIsTriedAgain`: the same for a change to another entry |
 | commands | `TestCommandsSaveTheResultOfEachRun` | every command saves the result of each run, keeps the last one after a failed run, and shows an unknown result only if the command runs |
 | read-only attributes | `TestReadOnlyAttributesSettle` | if the router reports other values after an update, both libraries have the same ones in the state after the next read |
 | the plan during the apply | `TestKnownValuesStayInTheFinalPlan` | whatever an unknown argument turns out to be, the values that were known in the first plan stay the same, and the action does not change. The check does not reach two known exceptions, see the known differences |
@@ -96,6 +96,29 @@ A test that calls `Diff`, `Apply`, `Data` or `InternalValidate` of the SDK wraps
 | upgrade, live | `TestAccUpgrade<Lane>` | an object of v2.24.0 from the registry has an empty plan with the new code, also after an import by v2.24.0. The pilots also start from v2.23.0 |
 
 `routeros/testdata/schema_v2.24.0.json.gz` is a record of the release. Do not generate it anew.
+
+### The record of SDKv2
+
+The checks plans, lives, removals, failed updates, commands and read-only attributes compare the Framework with
+`routeros/testdata/sdkv2_record.json.gz`: each input, and what SDKv2 did with it. It comes from SDKv2 only. An intended difference
+is in a list beside its test, never in the record.
+
+Each resource in the record names the commit that it was made from. For all of them, from the root of the repository:
+
+```sh
+SDK=record SDK_COMMIT=$(git rev-parse HEAD) go test ./routeros -timeout 40m \
+  -run 'Test(Plans|Lives|Removals|FailedUpdates)AreTheSame|TestCommandsSave|TestReadOnlyAttributesSettle'
+```
+
+- The commit must have the code that is recorded, so commit a change of the provider first.
+- After a change of a few resources, add for example `SDK_ONLY='^routeros_(app|container)'`. The rest of the record stays. Keep
+  the whole `-run`: a resource gets a new entry for all the checks together.
+- The record is saved only if the tests pass. The same code gives the same bytes.
+- `SDK=live` compares with SDKv2 itself, without the record. `FAILED=each` needs it.
+- The tests fail if they make other inputs than the record has, for example after a new attribute or a new case. Then make the
+  record anew for these resources.
+
+Once terraform-plugin-sdk is gone, the record cannot be made anew.
 
 ### Unknown and old values
 
