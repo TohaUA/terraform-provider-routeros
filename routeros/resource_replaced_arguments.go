@@ -70,6 +70,15 @@ func updateWithoutRemoved(s map[string]*schema.Schema) schema.UpdateContextFunc 
 }
 
 // notInOutputBlock is AlwaysPresentNotUserProvided for an attribute of the output block, which that one does not look into.
+// updateWithoutUnset sends the named attributes only if the configuration sets them. The state has what the router reports for
+// them, and to write that back is refused or does harm.
+func updateWithoutUnset(s map[string]*schema.Schema, names ...string) schema.UpdateContextFunc {
+	return func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+		skip := slices.DeleteFunc(slices.Clone(names), func(name string) bool { return isConfigured(d, name) })
+		return ResourceUpdate(ctx, schemaWithSkipFields(s, skip...), d, m)
+	}
+}
+
 func notInOutputBlock(k, _, _ string, d *schema.ResourceData) bool {
 	block := rawConfigAttr(d.GetRawConfig(), "output")
 	if block.IsNull() || !block.IsKnown() || block.LengthInt() == 0 {

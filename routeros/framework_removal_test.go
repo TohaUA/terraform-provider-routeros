@@ -25,6 +25,8 @@ var removalDiffers = map[string]string{
 	// ipsec_secret has no reset, so it stays, and the reset sets allow_fast_path = true. The update function refuses the two
 	// together. With SDKv2 it does not see the reset, and sends them.
 	"routeros_interface_ipip " + allAttributes: "the reset of allow_fast_path with an ipsec_secret that stays is refused",
+
+	"routeros_system_user_group " + allAttributes: "SDKv2 takes the policies from the group as soon as something else changes too",
 }
 
 // removalNotReached are resources, or "resource attribute", that the router of the tests cannot create or update like this:
