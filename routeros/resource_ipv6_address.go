@@ -1,8 +1,10 @@
 package routeros
 
 import (
+	"context"
 	"strings"
 
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/customdiff"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
@@ -168,6 +170,14 @@ func ResourceIPv6Address() *schema.Resource {
 		Importer: &schema.ResourceImporter{
 			StateContext: ImportStateCustomContext(resSchema),
 		},
+
+		// With EUI-64 the address has the MAC address of the interface. This is no ComputedWhen, because other resources refer
+		// to the address, and every other move keeps it. A configured prefix keeps the old address in the state until the next
+		// refresh: Terraform accepts no unknown value for it.
+		CustomizeDiff: customdiff.ComputedIf("address", func(_ context.Context, d *schema.ResourceDiff, _ interface{}) bool {
+			return d.Id() != "" && (d.HasChange(KeyInterface) || !d.NewValueKnown(KeyInterface)) && d.Get("eui_64").(bool) &&
+				d.GetRawConfig().GetAttr("address").IsNull()
+		}),
 
 		Schema: resSchema,
 	}
