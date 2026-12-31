@@ -728,3 +728,39 @@ func TestIgnoredEmptyValueIsNotRecorded(t *testing.T) {
 		}
 	}
 }
+
+// The record keeps a removed argument that a change of its ComputedWhen makes unknown, so that a later
+// reset_removed_attributes = true resets it.
+func TestUnknownArgumentStaysInTheRecord(t *testing.T) {
+	for _, transport := range testNames {
+		for _, framework := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/framework=%t", transport, framework), func(t *testing.T) {
+				l := newLife(t, "routeros_interface_bridge_port", transport, framework)
+				hw := *l.r.Schema["hw"]
+				hw.ComputedWhen = []string{"disabled"}
+				l.r.Schema["hw"] = &hw
+				step := func(arguments map[string]cty.Value) {
+					t.Helper()
+					maps.Copy(arguments, map[string]cty.Value{"bridge": cty.StringVal("b"), "interface": cty.StringVal("e")})
+					l.router.sets = nil
+					if err := l.step(l.config(arguments)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				step(map[string]cty.Value{"hw": cty.False, "disabled": cty.True})
+				step(map[string]cty.Value{"disabled": cty.False})
+				if !slices.Contains(recordedKeys(l.private), "hw") {
+					t.Errorf("the record is %v, want hw in it", recordedKeys(l.private))
+				}
+				l.resetRemoved()
+				step(map[string]cty.Value{"disabled": cty.False})
+				if len(l.router.sets) != 1 || l.router.sets[0]["hw"] != "yes" {
+					t.Errorf("sent %v, want the default hw=yes", l.router.sets)
+				}
+				if slices.Contains(recordedKeys(l.private), "hw") {
+					t.Errorf("the record is %v after the reset", recordedKeys(l.private))
+				}
+			})
+		}
+	}
+}
