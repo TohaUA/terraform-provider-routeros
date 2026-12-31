@@ -53,6 +53,44 @@ func TestUserManagerProfileValues(t *testing.T) {
 	}
 }
 
+// A rename is one update for both libraries: the name that RouterOS had filled in does not follow, so the empty value is sent.
+func TestUserManagerProfileRename(t *testing.T) {
+	for _, tc := range []struct{ router, sent string }{
+		{"a", ""},     // filled in from the old name
+		{"b", "b"},    // already the new name
+		{"Shown", ""}, // set at the console
+	} {
+		for _, transport := range testNames {
+			for _, framework := range []bool{false, true} {
+				t.Run(fmt.Sprintf("%s/%s/framework=%t", tc.router, transport, framework), func(t *testing.T) {
+					l := newLife(t, "routeros_user_manager_profile", transport, framework)
+					l.router.rows = map[string]MikrotikItem{"*1": {
+						".id": "*1", "name": "a", "name-for-users": tc.router, "override-shared-users": "off", "price": "0",
+						"starts-when": "assigned", "validity": "unlimited",
+					}}
+					l.state = l.config(map[string]cty.Value{"id": cty.StringVal("*1"), "name": cty.StringVal("a")})
+					config := l.config(map[string]cty.Value{"name": cty.StringVal("b"), "name_for_users": cty.StringVal("")})
+					for _, want := range []string{"update", "nothing"} {
+						if err := l.read(); err != nil {
+							t.Fatal(err)
+						}
+						action, planned, private, err := l.plan(config)
+						if err == nil && action == "update" {
+							err = l.apply(planned, private, config)
+						}
+						if err != nil || action != want {
+							t.Fatalf("%s, error %v, want %s", action, err, want)
+						}
+					}
+					if got := l.router.row()["name-for-users"]; got != tc.sent {
+						t.Errorf("the router has %q, want %q", got, tc.sent)
+					}
+				})
+			}
+		}
+	}
+}
+
 func TestAccUserManagerProfile_values(t *testing.T) {
 	userManagerPreCheck(t)
 	const name = "routeros_user_manager_profile"
