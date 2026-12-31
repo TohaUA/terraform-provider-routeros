@@ -764,3 +764,41 @@ func TestUnknownArgumentStaysInTheRecord(t *testing.T) {
 		}
 	}
 }
+
+// A DiffSuppressFunc can say that an empty value is not the same as none. Then an update has to save the empty value, as with
+// SDKv2, but on its own it is no change.
+func TestEmptyValueThatDiffersFromNoneIsSaved(t *testing.T) {
+	for _, transport := range testNames {
+		for _, framework := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/framework=%t", transport, framework), func(t *testing.T) {
+				l := newLife(t, "routeros_interface_bridge_port", transport, framework)
+				comment := *l.r.Schema["comment"]
+				comment.DiffSuppressFunc = func(_, _, _ string, _ *schema.ResourceData) bool { return false }
+				l.r.Schema["comment"] = &comment
+				arguments := map[string]cty.Value{"bridge": cty.StringVal("b"), "interface": cty.StringVal("e"), "disabled": cty.True}
+				if err := l.step(l.config(arguments)); err != nil {
+					t.Fatal(err)
+				}
+				state := l.state.AsValueMap()
+				state["comment"] = cty.NullVal(cty.String) // as after an import
+				l.state = cty.ObjectVal(state)
+
+				arguments["comment"] = cty.StringVal("")
+				if action, _, _, err := l.plan(l.config(arguments)); err != nil || action != "nothing" {
+					t.Errorf("the empty value alone: %s, %v", action, err)
+				}
+				arguments["disabled"] = cty.False
+				_, planned, private, err := l.plan(l.config(arguments))
+				if err == nil {
+					err = l.apply(planned, private, l.config(arguments))
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := l.state.GetAttr("comment"); !got.RawEquals(cty.StringVal("")) {
+					t.Errorf("comment = %#v after the update, want an empty text", got)
+				}
+			})
+		}
+	}
+}
