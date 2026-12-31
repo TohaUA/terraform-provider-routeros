@@ -115,10 +115,32 @@ SDK=record SDK_COMMIT=$(git rev-parse HEAD) go test ./routeros -timeout 40m \
   the whole `-run`: a resource gets a new entry for all the checks together.
 - The record is saved only if the tests pass. The same code gives the same bytes.
 - `SDK=live` compares with SDKv2 itself, without the record. `FAILED=each` needs it.
-- The tests fail if they make other inputs than the record has, for example after a new attribute or a new case. Then make the
-  record anew for these resources.
 
 Once terraform-plugin-sdk is gone, the record cannot be made anew.
+
+### A change after the record
+
+`sinceRecord` in `routeros/framework_since_record_test.go` names what is not as in the record. If an entry is missing, a test fails
+and prints the line to add.
+
+- **A new attribute or a new resource** needs one line:
+
+  ```go
+  "routeros_ip_pool example": {kind: isNew, reason: "RouterOS 7.27 has it"},
+  ```
+
+  `TestNewSinceRecord` then checks it by itself: it reaches the router, a second plan is empty, a change, a removal, an import and
+  an update that the router refused. A read-only one has to follow the router, and a write-only one is never in the plan or the state.
+  - If the resource refuses the values of the test, the message asks for two others:
+    `samples: []cty.Value{cty.StringVal("on"), cty.StringVal("off")}`.
+  - If the test cannot check it, as in a command, write a test and name it: `test: "TestExample"`.
+  - The test does not know which other arguments change a read-only attribute. Say so with `ComputedWhen`.
+- **A changed attribute** needs an entry of the kind `isChanged`, with `was`, which makes the old declaration from the new one. The
+  comparisons still use the old one, and `TestNewSinceRecord` checks the new one.
+- **A removed attribute or resource** needs an entry of the kind `isRemoved` with the `release` that no longer has it, and `was` for an
+  attribute.
+- **A new case for an old resource** is a test of its own, with a fixed expectation. Do not add it to the comparisons: their inputs have
+  to stay the recorded ones.
 
 ### Unknown and old values
 

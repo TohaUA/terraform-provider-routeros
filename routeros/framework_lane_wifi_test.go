@@ -775,7 +775,7 @@ func testMoveOffline(t *testing.T, typeName, transport string, rows map[string]M
 		Rows    map[string]MikrotikItem `json:"rows"`
 		Sets    []MikrotikItem          `json:"sets"`
 	}
-	if !sdkOnly.MatchString(typeName) {
+	if !isCompared(typeName) {
 		return nil
 	}
 	apply := func(l *life, config cty.Value, want string) {
@@ -792,18 +792,18 @@ func testMoveOffline(t *testing.T, typeName, transport string, rows map[string]M
 		}
 	}
 	create := func(in input, framework bool) output {
-		l := newLife(t, typeName, transport, framework)
+		l := newComparedLife(t, typeName, transport, framework)
 		l.router.rows, l.router.always = map[string]MikrotikItem{}, in.Printed
 		for id, row := range in.Rows {
 			l.router.rows[id] = maps.Clone(row)
 		}
-		config := argumentsOf(t, l.r, in.Config)
+		config := argumentsOf(t, l.name, l.r, in.Config)
 		apply(l, config, "create")
 		apply(l, config, "nothing")
 		return asRecorded(t, output{toRecord(l.state), l.private, l.router.rows, l.router.sets})
 	}
-	framework := newLife(t, typeName, transport, true)
-	in := asRecorded(t, input{rows, printed, toRecord(framework.config(before))})
+	framework := newComparedLife(t, typeName, transport, true)
+	in := asRecorded(t, input{rows, printed, toRecord(framework.asRecorded().config(before))})
 	cases := sdkCases(t, fmt.Sprintf("move %s, %d rows", transport, len(rows)), typeName,
 		func(in input) output { return create(in, false) }, func(run func(input) output) { run(in) })
 	if len(cases) != 1 {
@@ -813,7 +813,7 @@ func testMoveOffline(t *testing.T, typeName, transport string, rows map[string]M
 	if created := create(in, true); !reflect.DeepEqual(created.Rows, sdk.Rows) || !reflect.DeepEqual(created.Sets, sdk.Sets) {
 		t.Errorf("a create by the Framework leaves %v, by the SDK %v", created.Rows, sdk.Rows)
 	} else {
-		a, b := argumentsOf(t, framework.r, created.State), argumentsOf(t, framework.r, sdk.State)
+		a, b := argumentsOf(t, framework.name, framework.r, created.State), argumentsOf(t, framework.name, framework.r, sdk.State)
 		for name := range framework.r.ImpliedType().AttributeTypes() {
 			if !samePlan(a.GetAttr(name), b.GetAttr(name)) {
 				t.Errorf("after a create %s is %#v in the state, SDK %#v", name, a.GetAttr(name), b.GetAttr(name))
@@ -822,7 +822,7 @@ func testMoveOffline(t *testing.T, typeName, transport string, rows map[string]M
 	}
 
 	framework.router.rows, framework.router.always = sdk.Rows, printed
-	framework.state, framework.private = argumentsOf(t, framework.r, sdk.State), sdk.Private
+	framework.state, framework.private = stateOfRecord(t, framework.name, framework.r, sdk.State), sdk.Private
 	if err := framework.read(); err != nil {
 		t.Fatal(err)
 	}

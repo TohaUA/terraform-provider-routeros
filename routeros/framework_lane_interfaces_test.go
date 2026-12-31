@@ -563,10 +563,10 @@ func TestEthernetRemovalsAreTheSame(t *testing.T) {
 		"routeros_interface_ethernet":     true,
 		"routeros_interface_ethernet_pon": false, // both arguments keep the value of the router
 	} {
-		if !sdkOnly.MatchString(name) {
+		if !isCompared(name) {
 			continue
 		}
-		resource := NewProvider().ResourcesMap[name]
+		resource := recordedDeclaration(t, name, comparedProvider().ResourcesMap[name])
 		var all []string
 		for attribute, s := range resource.Schema {
 			if !s.ReadOnly() && !s.Required && !s.WriteOnly && !strings.HasPrefix(attribute, "___") {
@@ -581,7 +581,7 @@ func TestEthernetRemovalsAreTheSame(t *testing.T) {
 
 		// life sets the arguments, removes them and plans once more.
 		life := func(in lifeInput, framework bool) (steps []string, updated bool) {
-			l := newLife(t, name, in.Transport, framework)
+			l := newComparedLife(t, name, in.Transport, framework)
 			if in.Reset {
 				l.resetRemoved()
 			}
@@ -590,7 +590,7 @@ func TestEthernetRemovalsAreTheSame(t *testing.T) {
 				if err := l.read(); err != nil {
 					t.Fatalf("%s %v: %v", name, in.Configs[0], err)
 				}
-				config := argumentsOf(t, l.r, recorded)
+				config := argumentsOf(t, l.name, l.r, recorded)
 				l.router.sets = nil
 				action, planned, private, err := l.plan(config)
 				if err == nil && action != "nothing" {
@@ -609,7 +609,7 @@ func TestEthernetRemovalsAreTheSame(t *testing.T) {
 			steps, _ := life(in, false)
 			return steps
 		}, func(run func(lifeInput) []string) {
-			l := newLife(t, name, "REST", true)
+			l := newComparedLife(t, name, "REST", true).asRecorded()
 			for _, removed := range groups {
 				for sample := range 2 {
 					arguments := map[string]cty.Value{}

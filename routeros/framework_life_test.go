@@ -90,8 +90,16 @@ type life struct {
 }
 
 func newLife(t *testing.T, name, transport string, framework bool) *life {
+	return newLifeOf(t, NewProvider(), name, transport, framework)
+}
+
+// newComparedLife is for the comparisons with SDKv2, see comparedProvider.
+func newComparedLife(t *testing.T, name, transport string, framework bool) *life {
+	return newLifeOf(t, comparedProvider(), name, transport, framework)
+}
+
+func newLifeOf(t *testing.T, p *schema.Provider, name, transport string, framework bool) *life {
 	router := &unsetRouter{rows: map[string]MikrotikItem{"*1": {".id": "*1", "name": "7"}}}
-	p := NewProvider()
 	p.SetMeta(router.client(t, transport))
 	served := servedNames{}
 	if framework {
@@ -307,7 +315,7 @@ var testPort = regexp.MustCompile(`127\.0\.0\.1:\d+`)
 // the SDK leaves the router as it was, or only writes a zero value that the router did not have.
 func TestLivesAreTheSame(t *testing.T) {
 	testClearProviderEnv(t)
-	p := NewProvider()
+	p := comparedProvider()
 	steps, replaced := 0, 0
 	for _, name := range comparedResources(p) {
 		if isCommand(p.ResourcesMap[name]) || slices.Contains(notInLifeTest, name) {
@@ -316,7 +324,7 @@ func TestLivesAreTheSame(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			updates := 0
 			start := func(in lifeInput, framework bool) *life {
-				l := newLife(t, name, in.Transport, framework)
+				l := newComparedLife(t, name, in.Transport, framework)
 				if in.Reset {
 					l.resetRemoved()
 				}
@@ -328,18 +336,20 @@ func TestLivesAreTheSame(t *testing.T) {
 			cases := sdkCases(t, "lives", name, func(in lifeInput) (out []lifeStep) {
 				l := start(in, false)
 				for _, config := range in.Configs {
-					step := l.record(argumentsOf(t, l.r, config))
+					step := l.record(argumentsOf(t, l.name, l.r, config))
 					if out = append(out, step); step.Error != "" || step.Action == "replace" {
 						break
 					}
 				}
 				return out
-			}, func(run func(lifeInput) []lifeStep) { lifeInputs(p.ResourcesMap[name], func(in lifeInput) { run(in) }) })
+			}, func(run func(lifeInput) []lifeStep) {
+				lifeInputs(recordedDeclaration(t, name, p.ResourcesMap[name]), func(in lifeInput) { run(in) })
+			})
 			for seed, c := range cases {
 				framework := start(c.In, true)
 				for step, sdk := range c.Out {
 					steps++
-					action := sameStep(t, fmt.Sprintf("seed %d, step %d", seed, step), sdk, framework, argumentsOf(t, framework.r, c.In.Configs[step]))
+					action := sameStep(t, fmt.Sprintf("seed %d, step %d", seed, step), sdk, framework, argumentsOf(t, framework.name, framework.r, c.In.Configs[step]))
 					switch action {
 					case "update":
 						updates++
@@ -611,17 +621,17 @@ func TestOtherRowGetsNoZeroValues(t *testing.T) {
 	tested := map[string]bool{}
 	for name, r := range NewProvider().ResourcesMap {
 		selector, ok := rowSelectors[resourceMenu(r)]
-		if !ok || !sdkOnly.MatchString(name) {
+		if !ok || !isCompared(name) {
 			continue
 		}
 		for _, transport := range testNames {
 			t.Run(name+"/"+transport, func(t *testing.T) {
 				life := func(in lifeInput, framework bool) []MikrotikItem {
-					l := newLife(t, name, in.Transport, framework)
+					l := newComparedLife(t, name, in.Transport, framework)
 					l.twoRows()
 					for i, recorded := range in.Configs {
 						l.router.sets = nil
-						config := argumentsOf(t, l.r, recorded)
+						config := argumentsOf(t, l.name, l.r, recorded)
 						_, planned, private, err := l.plan(config)
 						if err == nil {
 							err = l.apply(planned, private, config)
@@ -638,12 +648,13 @@ func TestOtherRowGetsNoZeroValues(t *testing.T) {
 				in := lifeInput{Transport: transport}
 				for _, row := range []string{"a", "b"} {
 					config := map[string]cty.Value{selector: cty.StringVal(row)}
-					for attribute, s := range r.Schema {
+					l := newComparedLife(t, name, transport, true).asRecorded()
+					for attribute, s := range l.r.Schema {
 						if s.Required && attribute != selector {
 							config[attribute], _, _ = samples(s, s.AttributeType())
 						}
 					}
-					in.Configs = append(in.Configs, toRecord(newLife(t, name, transport, true).config(config)))
+					in.Configs = append(in.Configs, toRecord(l.config(config)))
 				}
 				for _, c := range sdkCases(t, "other row "+transport, name, func(in lifeInput) []MikrotikItem { return life(in, false) },
 					func(run func(lifeInput) []MikrotikItem) { run(in) }) {

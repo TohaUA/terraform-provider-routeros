@@ -110,7 +110,7 @@ func TestFailedUpdatesAreTheSame(t *testing.T) {
 	found, compared := map[string]string{}, map[string]int{}
 	var wait sync.WaitGroup
 	free := make(chan struct{}, min(4, runtime.GOMAXPROCS(0)))
-	p := NewProvider()
+	p := comparedProvider()
 	for _, name := range comparedResources(p) {
 		if isCommand(p.ResourcesMap[name]) || slices.Contains(notInLifeTest, name) || slices.Contains(noUpdateInLifeTest, name) {
 			continue
@@ -163,7 +163,7 @@ type failedOutput struct {
 func compareFailed(t *testing.T, name, transport string, reset bool, report func(what, failure, difference string)) {
 	each := os.Getenv("FAILED") == "each"
 	start := func(framework bool) *life {
-		l := newLife(t, name, transport, framework)
+		l := newComparedLife(t, name, transport, framework)
 		if reset {
 			l.resetRemoved()
 		}
@@ -212,14 +212,15 @@ func compareFailed(t *testing.T, name, transport string, reset bool, report func
 	sdk := sync.OnceValue(func() *life { return start(false) })
 	cases := sdkCases(t, fmt.Sprintf("failed updates %s, reset %v", transport, reset), name, func(in failedInput) (out failedOutput) {
 		l := sdk()
-		before, after := argumentsOf(t, l.r, in.Before), argumentsOf(t, l.r, in.After)
+		before, after := argumentsOf(t, l.name, l.r, in.Before), argumentsOf(t, l.name, l.r, in.After)
 		if out.Always, _ = first(l, before, after); !out.Always {
 			out.After = afterFailures(l, before, after)
 		}
 		return out
 	}, func(run func(failedInput) failedOutput) {
-		inputs(l.r, func(c failedCase) {
-			run(failedInput{c.name, transport, reset, toRecord(l.failedConfig(c.before)), toRecord(l.failedConfig(c.after))})
+		recorded := l.asRecorded()
+		inputs(recorded.r, func(c failedCase) {
+			run(failedInput{c.name, transport, reset, toRecord(recorded.failedConfig(c.before)), toRecord(recorded.failedConfig(c.after))})
 		})
 	})
 
@@ -227,7 +228,7 @@ func compareFailed(t *testing.T, name, transport string, reset bool, report func
 		if c.Out.Always {
 			continue
 		}
-		before, after := argumentsOf(t, l.r, c.In.Before), argumentsOf(t, l.r, c.In.After)
+		before, after := argumentsOf(t, l.name, l.r, c.In.Before), argumentsOf(t, l.name, l.r, c.In.After)
 		_, wanted := first(l, before, after)
 		wanted, _ = l.withoutNew(wanted, nil)
 		for at, got := range afterFailures(l, before, after) {

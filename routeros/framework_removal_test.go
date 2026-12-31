@@ -152,7 +152,7 @@ func TestRemovalsAreTheSame(t *testing.T) {
 	found, reached, failed, compared := map[string]string{}, map[string]bool{}, map[string]error{}, 0
 	var wait sync.WaitGroup
 	free := make(chan struct{}, min(4, runtime.GOMAXPROCS(0))) // each provider needs memory
-	p := NewProvider()
+	p := comparedProvider()
 	for _, name := range comparedResources(p) {
 		if isCommand(p.ResourcesMap[name]) || slices.Contains(notInLifeTest, name) {
 			continue
@@ -231,7 +231,7 @@ type removalOutput struct {
 const allAttributes = "all attributes"
 
 func removalLife(t *testing.T, name, transport string, reset, framework bool) *life {
-	l := newLife(t, name, transport, framework)
+	l := newComparedLife(t, name, transport, framework)
 	if reset {
 		l.resetRemoved()
 	}
@@ -245,10 +245,10 @@ func removalLife(t *testing.T, name, transport string, reset, framework bool) *l
 
 func (l *life) remove(in removalInput) removalOutput {
 	l.start()
-	err := l.step(argumentsOf(l.t, l.r, in.Before))
+	err := l.step(argumentsOf(l.t, l.name, l.r, in.Before))
 	if err == nil {
 		l.router.sets = nil
-		err = l.step(argumentsOf(l.t, l.r, in.After))
+		err = l.step(argumentsOf(l.t, l.name, l.r, in.After))
 	}
 	return removalOutput{errorText(err), l.router.sets, l.router.rows}
 }
@@ -288,7 +288,8 @@ func (l *life) withComputedWhen(run func(attribute string, config [2]map[string]
 
 func compareRemovals(t *testing.T, name, transport string, reset bool, report func(attribute, difference string, err error)) {
 	framework := removalLife(t, name, transport, reset, true)
-	attributes := removals(framework.r)
+	inputs := framework.asRecorded()
+	attributes := removals(inputs.r)
 	selector := rowSelectors[resourceMenu(framework.r)]
 	sdk := sync.OnceValue(func() *life { return removalLife(t, name, transport, reset, false) })
 	cases := sdkCases(t, fmt.Sprintf("removals %s, reset %v", transport, reset), name,
@@ -300,14 +301,14 @@ func compareRemovals(t *testing.T, name, transport string, reset bool, report fu
 			}
 			each := func(attribute string, config [2]map[string]cty.Value) {
 				for _, row := range rows {
-					before, after := framework.config(config[0]), framework.config(config[1])
+					before, after := inputs.config(config[0]), inputs.config(config[1])
 					if selector != "" {
 						before, after = withAttribute(before, selector, cty.StringVal("a")), withAttribute(after, selector, cty.StringVal(row))
 					}
 					run(removalInput{attribute, toRecord(before), toRecord(after)})
 				}
 			}
-			framework.withComputedWhen(each)
+			inputs.withComputedWhen(each)
 			if len(attributes) != 0 {
 				for _, config := range together(attributes) {
 					each(allAttributes, config)

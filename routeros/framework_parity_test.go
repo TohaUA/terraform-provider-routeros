@@ -176,7 +176,14 @@ func listOfObjects(b snapshotBlock) string {
 func compareBlocks(t *testing.T, path string, got, want snapshotBlock) {
 	t.Helper()
 	report := func(path string, got, want any) {
-		if _, ok := newSinceRelease[path]; !ok {
+		_, known := newSinceRelease[path]
+		if name, attribute, ok := strings.Cut(path, "."); ok && !known {
+			if _, known = changeOf(name, attribute); !known && reflect.ValueOf(want).IsZero() {
+				reportNew(t, name+" "+attribute)
+				return
+			}
+		}
+		if !known {
 			t.Errorf("%s: got %+v, v2.24.0 has %+v", path, got, want)
 		}
 	}
@@ -233,6 +240,9 @@ func TestSchemaIsTheReleasedOne(t *testing.T) {
 				for name, want := range maps[1] {
 					block, ok := maps[0][name]
 					if !ok {
+						if sinceRecord[name].kind == isRemoved && kind == "resource" {
+							continue
+						}
 						t.Errorf("the %s %s is gone", kind, name)
 						continue
 					}

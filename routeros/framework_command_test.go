@@ -84,7 +84,7 @@ type command struct {
 }
 
 func newCommand(t *testing.T, name, transport string, framework bool) *command {
-	c := &command{life: newLife(t, name, transport, framework), client: &failingClient{recorder726: device726()}}
+	c := &command{life: newComparedLife(t, name, transport, framework), client: &failingClient{recorder726: device726()}}
 	c.client.transport = c.server.provider.Meta().(Client).GetTransport()
 	c.server.provider.SetMeta(c.client)
 	return c
@@ -92,7 +92,7 @@ func newCommand(t *testing.T, name, transport string, framework bool) *command {
 
 func (c *command) run(in commandInput) (out commandOutput) {
 	c.client.rows, c.client.fail, c.client.writes = []MikrotikItem{reportedValues(c.r, in.Round)}, in.Fail, nil
-	config := argumentsOf(c.t, c.r, in.Config)
+	config := argumentsOf(c.t, c.name, c.r, in.Config)
 	action, planned, private, err := c.plan(config)
 	if c.planned = planned; err == nil && action != "nothing" {
 		err = c.apply(planned, private, config)
@@ -110,8 +110,8 @@ const ofSDKState = "the state of the SDK"
 func TestCommandsSaveTheResultOfEachRun(t *testing.T) {
 	testClearProviderEnv(t)
 	commands := 0
-	for name, declared := range NewProvider().ResourcesMap {
-		if declared.Schema["result_json"] == nil || !sdkOnly.MatchString(name) {
+	for name, declared := range comparedProvider().ResourcesMap {
+		if declared.Schema["result_json"] == nil || !isCompared(name) {
 			continue
 		}
 		commands++
@@ -129,10 +129,12 @@ func TestCommandsSaveTheResultOfEachRun(t *testing.T) {
 				framework := newCommand(t, name, transport, true)
 				sdk := sync.OnceValue(func() *command { return newCommand(t, name, transport, false) })
 				cases := sdkCases(t, "commands "+transport, name, func(in commandInput) commandOutput { return sdk().run(in) }, func(run func(commandInput) commandOutput) {
+					recorded := framework.asRecorded()
 					step := func(at string, round int, fail bool, more map[string]cty.Value) {
 						all := maps.Clone(arguments)
+						maps.DeleteFunc(all, func(attribute string, _ cty.Value) bool { return recorded.r.Schema[attribute] == nil })
 						maps.Copy(all, more)
-						run(commandInput{at, round, fail, toRecord(framework.config(all))})
+						run(commandInput{at, round, fail, toRecord(recorded.config(all))})
 					}
 					step("create", 0, false, triggers("1"))
 					step("no change", 1, false, triggers("1"))
@@ -232,10 +234,10 @@ func TestReadOnlyAttributesSettle(t *testing.T) {
 	stale := schema.Stale
 	schema.Stale = nil // that is what happens here
 	defer func() { schema.Stale = stale }()
-	p := NewProvider()
+	p := comparedProvider()
 	for _, name := range comparedResources(p) {
 		if isCommand(p.ResourcesMap[name]) || slices.Contains(notInLifeTest, name) ||
-			maps.Equal(reportedValues(p.ResourcesMap[name], 0), reportedValues(p.ResourcesMap[name], 1)) {
+			maps.Equal(reportedValues(recordedDeclaration(t, name, p.ResourcesMap[name]), 0), reportedValues(recordedDeclaration(t, name, p.ResourcesMap[name]), 1)) {
 			continue
 		}
 		r := p.ResourcesMap[name]
@@ -254,10 +256,11 @@ func TestReadOnlyAttributesSettle(t *testing.T) {
 				_, out := settle(t, name, in, false)
 				return out
 			}, func(run func(lifeInput) readOnlyOutput) {
+				recorded := recordedDeclaration(t, name, r)
 				for seed, changes := 0, 0; seed < 40 && (seed < 4 || changes == 0); seed++ {
 					random := rand.New(rand.NewSource(int64(seed)))
-					config := randomConfig(random, r, cty.NilVal)
-					out := run(lifeInput{testNames[seed%2], seed/2%2 == 1, []recordedObject{toRecord(config), toRecord(randomConfig(random, r, config))}})
+					config := randomConfig(random, recorded, cty.NilVal)
+					out := run(lifeInput{testNames[seed%2], seed/2%2 == 1, []recordedObject{toRecord(config), toRecord(randomConfig(random, recorded, config))}})
 					if out.Updated != nil {
 						changes += sdkChanges(out)
 					}
@@ -291,13 +294,13 @@ type readOnlyOutput struct {
 
 // settle creates and changes an object while the router reports other values each time.
 func settle(t *testing.T, name string, in lifeInput, framework bool) (*life, readOnlyOutput) {
-	l := newLife(t, name, in.Transport, framework)
+	l := newComparedLife(t, name, in.Transport, framework)
 	if in.Reset {
 		l.resetRemoved()
 	}
 	var out readOnlyOutput
 	for round, recorded := range in.Configs {
-		config := argumentsOf(t, l.r, recorded)
+		config := argumentsOf(t, l.name, l.r, recorded)
 		l.router.always, l.router.sets = reportedValues(l.r, round), nil
 		for attribute, s := range l.r.Schema { // a default of the router
 			if s.Optional && s.Computed && s.Type == schema.TypeString {

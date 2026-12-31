@@ -1125,11 +1125,11 @@ func TestCertificateRemovalsAreTheSame(t *testing.T) {
 		Without   recordedObject `json:"without"`
 	}
 	const name = "routeros_system_certificate"
-	if !sdkOnly.MatchString(name) {
+	if !isCompared(name) {
 		return
 	}
 	life := func(in input, framework bool) (got []string) {
-		l := newLife(t, name, in.Transport, framework)
+		l := newComparedLife(t, name, in.Transport, framework)
 		if in.Reset {
 			l.resetRemoved()
 		}
@@ -1144,7 +1144,7 @@ func TestCertificateRemovalsAreTheSame(t *testing.T) {
 			}
 			return "", command != "add" && command != "set" && command != "remove"
 		}
-		with, without := argumentsOf(t, l.r, in.With), argumentsOf(t, l.r, in.Without)
+		with, without := argumentsOf(t, l.name, l.r, in.With), argumentsOf(t, l.name, l.r, in.Without)
 		_, planned, private, err := l.plan(with)
 		if err == nil {
 			err = l.apply(planned, private, with)
@@ -1176,7 +1176,7 @@ func TestCertificateRemovalsAreTheSame(t *testing.T) {
 		return got
 	}
 	cases := sdkCases(t, "certificate removals", name, func(in input) []string { return life(in, false) }, func(run func(input) []string) {
-		l := newLife(t, name, "REST", true)
+		l := newComparedLife(t, name, "REST", true).asRecorded()
 		for _, attribute := range slices.Sorted(maps.Keys(l.r.Schema)) {
 			s := l.r.Schema[attribute]
 			if !s.Optional || strings.HasPrefix(attribute, "___") {

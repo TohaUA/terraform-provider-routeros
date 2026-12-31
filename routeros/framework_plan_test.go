@@ -202,7 +202,7 @@ var planDifferences = map[string]string{
 // plan. A value of the router that is not known yet can be null in the plan of the SDK, which is not bound to it.
 func TestPlansAreTheSame(t *testing.T) {
 	testClearProviderEnv(t)
-	p := NewProvider()
+	p := comparedProvider()
 	serve := func(served servedNames) (tfprotov6.ProviderServer, map[string]*tfprotov6.Schema) {
 		server, err := newRouterServer(context.Background(), p, served)
 		if err != nil {
@@ -227,11 +227,13 @@ func TestPlansAreTheSame(t *testing.T) {
 		r := p.ResourcesMap[name]
 		types := r.ImpliedType().AttributeTypes()
 		cases := sdkCases(t, "plans", name, func(in planInput) planOutput {
-			action, planned := onSDK()(name, argumentsOf(t, r, in.Prior), argumentsOf(t, r, in.Config))
+			action, planned := onSDK()(name, stateOfRecord(t, name, r, in.Prior), argumentsOf(t, name, r, in.Config))
 			return planOutput{action, toRecord(planned)}
-		}, func(run func(planInput) planOutput) { planInputs(r, func(in planInput) { run(in) }) })
+		}, func(run func(planInput) planOutput) {
+			planInputs(recordedDeclaration(t, name, r), func(in planInput) { run(in) })
+		})
 		for _, c := range cases {
-			state, configured, tested := argumentsOf(t, r, c.In.Prior), argumentsOf(t, r, c.In.Config), c.In.Tested
+			state, configured, tested := stateOfRecord(t, name, r, c.In.Prior), argumentsOf(t, name, r, c.In.Config), c.In.Tested
 			want := cty.NullVal(r.ImpliedType())
 			if c.Out.Planned != nil {
 				want = fromRecord(t, map[string]any(c.Out.Planned), r.ImpliedType())
