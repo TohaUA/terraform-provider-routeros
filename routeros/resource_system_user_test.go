@@ -116,7 +116,7 @@ func TestAccUserTest_withoutPassword(t *testing.T) {
 resource "routeros_system_user" "open" {
   name     = "tf-acc-no-password"
   group    = "read"
-  address  = "192.0.2.1"
+  address  = "192.0.2.1/32"
   disabled = true
   comment  = "` + comment + `"
 }

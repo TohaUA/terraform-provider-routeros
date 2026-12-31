@@ -264,23 +264,29 @@ func TestAccUserSshKey_change(t *testing.T) {
 	const menu, name, address = "/user/ssh-keys", "routeros_system_user_sshkeys", "routeros_system_user_sshkeys.changed"
 	config := func(user, comment string) string {
 		return `
-resource "routeros_system_user" "keys" {
-  for_each            = toset(["tf-acc-key-a", "tf-acc-key-b"])
-  name                = each.key
+resource "routeros_system_user" "a" {
+  name                = "tf-acc-key-a"
+  group               = "read"
+  password            = "secret"
+  password_wo_version = 1
+}
+
+resource "routeros_system_user" "b" {
+  name                = "tf-acc-key-b"
   group               = "read"
   password            = "secret"
   password_wo_version = 1
 }
 
 resource "` + name + `" "changed" {
-  user = routeros_system_user.keys["` + user + `"].name
+  user = routeros_system_user.` + user + `.name
   key  = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ+a6XP3Bpt/sc7xoCxbGQUmFwwXNf5iYfCo+TTGHJ2n somebody@example"
   ` + comment + `
 }
 `
 	}
 	step := func(user, comment, want string) resource.TestStep {
-		return resource.TestStep{Config: config(user, comment), Check: testRow(menu, "user="+user, func(row MikrotikItem) error {
+		return resource.TestStep{Config: config(user, comment), Check: testRow(menu, "user=tf-acc-key-"+user, func(row MikrotikItem) error {
 			if row["comment"] != want {
 				return fmt.Errorf("the comment is %q, want %q", row["comment"], want)
 			}
@@ -292,8 +298,8 @@ resource "` + name + `" "changed" {
 		return s
 	}
 	testLiveSteps(t, menu, name,
-		step("tf-acc-key-a", "", ""),
-		replaced(step("tf-acc-key-a", `comment = "first"`, "first")),
-		replaced(step("tf-acc-key-b", `comment = "second"`, "second")),
+		step("a", "", ""),
+		replaced(step("a", `comment = "first"`, "first")),
+		replaced(step("b", `comment = "second"`, "second")),
 	)
 }

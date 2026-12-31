@@ -82,6 +82,7 @@ resource "` + name + `" "unset" {
 		})
 	}
 	testLiveSteps(t, menu, name,
+		resource.TestStep{Config: config("  select_from_vrf = \"\""), Check: unset("select-from-vrf")},
 		resource.TestStep{Config: config("  router_id = \"192.0.2.1\"\n  select_dynamic_id = \"any\"\n  select_from_vrf = \"main\"")},
 		resource.TestStep{Config: config("  select_dynamic_id = \"any\"\n  select_from_vrf = \"main\""), Check: resource.ComposeTestCheckFunc(
 			unset("id"), resource.TestMatchResourceAttr(address, "dynamic_id", regexp.MustCompile(`^\d+\.\d+\.\d+\.\d+$`)))},
