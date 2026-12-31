@@ -861,6 +861,26 @@ func TestImportedClockKeepsItsTimeAfterAnUpdate(t *testing.T) {
 	})
 }
 
+// After an import the state has no value where the router prints none. An empty configured value is sent once at most, and not
+// again with each change of an argument that only the provider uses: a needless set can restart the App.
+func TestImportedAppGetsNoNeedlessSet(t *testing.T) {
+	forEachUnsetTransport(t, "routeros_app", func(t *testing.T, core *unsetCore) {
+		row := MikrotikItem{".id": "*1", "name": "a", "custom": "true", "disabled": "true", "yaml": "name: a\nservices: {web: {image: b}}"}
+		core.router.rows = map[string]MikrotikItem{"*1": maps.Clone(row)}
+		core.router.hook = func(command string, args map[string]string) (string, bool) {
+			maps.DeleteFunc(args, func(_, value string) bool { return command == "set" && value == "" })
+			return "", false
+		}
+		core.upgradeState(map[string]any{"id": "*1", "name": "a", "custom": true, "disabled": true, "yaml": row["yaml"]})
+		for i, cleanup := range []bool{true, false, true} {
+			core.apply(unsetConfig{"yaml": cty.StringVal(row["yaml"]), "environment": cty.StringVal(""), "cleanup_on_destroy": cty.BoolVal(cleanup)})
+			if sets := core.router.setCount(); sets > 1 {
+				t.Fatalf("%d set commands after %d changes of cleanup_on_destroy", sets, i+1)
+			}
+		}
+	})
+}
+
 // systemLife is a life with a client instead of a router.
 func systemLife(t *testing.T, name string, client any) *life {
 	t.Helper()
