@@ -19,7 +19,7 @@ resource "routeros_system_user_group" "terraform" {
 ### Optional
 
 - `comment` (String)
-- `policy` (Set of String) A set of allowed policies.
+- `policy` (Set of String) A set of allowed policies. If the configuration does not set it, the policies of the group stay as they are.
 - `skin` (String) The name of the skin that will be used for WebFig.
 
 ### Read-Only

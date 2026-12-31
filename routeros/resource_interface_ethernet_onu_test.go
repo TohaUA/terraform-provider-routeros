@@ -321,3 +321,41 @@ resource "routeros_interface_ethernet_pon" "test" {
 		}}
 	}, nil)
 }
+
+// The state can have these from RouterOS 7.25. RouterOS 7.26 refuses them.
+func TestPonStatusOfTheRouterIsNotSent(t *testing.T) {
+	forEachOnuTransport(t, func(t *testing.T, core *unsetCore, base unsetConfig) {
+		core.router.hand(MikrotikItem{"status": "up", "olt-max-mtu": "1500"})
+		core.apply(base)
+		core.wantText("status", "up")
+		if value := generatedAttributes(ResourceInterfaceEthernetPon().Schema, core.state.AsValueMap())["status"]; !value.IsNull() {
+			t.Errorf("the generated configuration has status = %#v", value)
+		}
+		core.router.refuses("set", "status", "olt-max-mtu")
+		core.apply(withText(base, map[string]string{"vendor_id": "MTIK"}))
+		if got := core.router.row()["vendor-id"]; got != "MTIK" {
+			t.Errorf("the router has vendor-id=%q", got)
+		}
+
+		// A configured one still goes to the router, so nobody takes it for applied.
+		config := withText(base, map[string]string{"vendor_id": "MTIK", "status": "down"})
+		if _, err := core.tryApply(config); err == nil || !strings.Contains(err.Error(), "unknown parameter status") {
+			t.Errorf("error %v", err)
+		}
+	})
+}
+
+// A refused value must not stay in the state: a read keeps it, because RouterOS 7.26 does not print it, and the next plan is empty.
+func TestPonStatusIsRefusedAgain(t *testing.T) {
+	for name, value := range map[string]cty.Value{"status": cty.StringVal("up"), "olt_max_mtu": cty.NumberIntVal(1500)} {
+		t.Run(name, func(t *testing.T) {
+			forEachOnuTransport(t, func(t *testing.T, core *unsetCore, base unsetConfig) {
+				a := replacedArgument{name: name, wire: SnakeToKebab(name), base: base}
+				core.apply(base)
+				a.refuse(core.router)
+				a.wantRefusedTwice(core, a.with(unsetConfig{name: value}))
+				core.wantNoChange(base)
+			})
+		})
+	}
+}

@@ -25,9 +25,11 @@ func ResourceInterfaceVxlanVteps() *schema.Resource {
 		KeyHwOffloaded: PropHwOffloadedRo,
 		KeyInterface:   PropInterfaceRw,
 		"port": {
-			Type:             schema.TypeInt,
-			Optional:         true,
-			Description:      "Used UDP port number.",
+			Type:       schema.TypeInt,
+			Optional:   true,
+			Deprecated: refusedArgument("port of routeros_interface_vxlan"),
+			Description: "RouterOS 7.25 has no such property, so it cannot be used: RouterOS refuses every create or update that " +
+				"sends it. Use `port` of `routeros_interface_vxlan`.",
 			ValidateFunc:     Validation64k,
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
@@ -42,7 +44,7 @@ func ResourceInterfaceVxlanVteps() *schema.Resource {
 	return &schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: DefaultUpdate(resSchema),
+		UpdateContext: updateWithoutRemoved(resSchema),
 		DeleteContext: DefaultDelete(resSchema),
 
 		Importer: &schema.ResourceImporter{

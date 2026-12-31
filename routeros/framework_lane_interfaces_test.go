@@ -594,6 +594,17 @@ func TestEthernetRemovalsAreTheSame(t *testing.T) {
 				}
 				updated = updated || step == 1 && len(l.router.sets) != 0
 				rows, sets := l.withoutNew(l.router.rows, l.router.sets)
+				if step > 0 && name == "routeros_interface_ethernet_pon" {
+					// SDKv2 also sends the status of the router back, which RouterOS 7.26 refuses.
+					for _, set := range sets {
+						if value, sent := set["status"]; sent {
+							t.Errorf("status was sent as %q without a configuration", value)
+						}
+						if value, ok := rows["*1"]["status"]; ok {
+							set["status"] = value
+						}
+					}
+				}
 				steps = append(steps, fmt.Sprint(action, sets, rows["*1"]))
 			}
 			return steps, updated

@@ -26,6 +26,8 @@ func ResourceRoutingId() *schema.Resource {
 		MetaResourcePath: PropResourcePath("/routing/id"),
 		MetaId:           PropId(Id),
 		MetaTransformSet: PropTransformSet("router_id:id"),
+		// RouterOS refuses an empty ID, and takes an empty VRF for main.
+		MetaSetUnsetFields: PropSetUnsetFields("router_id", "select_dynamic_id", "select_from_vrf"),
 
 		KeyComment:  PropCommentRw,
 		KeyDisabled: PropDisabledRw,

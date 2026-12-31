@@ -31,13 +31,21 @@ var sinceRecord = map[string]changeSinceRecord{
 	"routeros_container tmpfs": {
 		kind: isChanged, reason: "a short form is the same as the reported one", test: "TestContainerTmpfsForms", was: suppressedBy(notConfigured),
 	},
+	"routeros_interface_ethernet_pon olt_max_mtu": {kind: isChanged, reason: "deprecated, because RouterOS 7.26 refuses it",
+		was: func(s *schema.Schema) { s.Deprecated = "" }},
+	"routeros_interface_ethernet_pon status": {kind: isChanged, reason: "deprecated, because RouterOS 7.26 refuses it",
+		was: func(s *schema.Schema) { s.Deprecated = "" }},
 	"routeros_interface_ethernet_switch cpu_flow_control": onByDefault,
+	"routeros_interface_vxlan_vteps port": {kind: isChanged, reason: "deprecated, because RouterOS does not have it",
+		was: func(s *schema.Schema) { s.Deprecated = "" }},
 	"routeros_ip_cloud ddns_enabled": {
 		kind: isChanged, reason: "the router always has a value, and refuses an empty one", test: "TestIpCloudWithoutDDNS", was: suppressedBy(BoolishStringEqual),
 	},
 	"routeros_ip_cloud update_time": {
 		kind: isChanged, reason: "RouterOS prints yes as true", test: "TestOtherFormIsNoChange", was: suppressedBy(AlwaysPresentNotUserProvided),
 	},
+	"routeros_ip_dhcp_client_option raw_value": {kind: isChanged, reason: "deprecated, because RouterOS refuses it",
+		was: func(s *schema.Schema) { s.Deprecated = "" }},
 	"routeros_ip_dhcp_relay delay_threshold": {
 		kind: isChanged, reason: "RouterOS prints 0s as none", test: "TestOtherFormIsNoChange", was: suppressedBy(TimeEqual),
 	},
@@ -58,7 +66,15 @@ var sinceRecord = map[string]changeSinceRecord{
 	"routeros_ipv6_dhcp_client rapid_commit":           onByDefault,
 	"routeros_ipv6_dhcp_server allow_dual_stack_queue": onByDefault,
 	"routeros_queue_type fq_codel_ecn":                 onByDefault,
-	"routeros_system_logging_action remember":          onByDefault,
+	"routeros_routing_id ___unset___": {kind: isNew, reason: "RouterOS refuses an empty ID",
+		was: func(s *schema.Schema) { s.Default = "" }},
+	"routeros_system_logging_action remember": onByDefault,
+	"routeros_system_user_sshkeys comment": {kind: isChanged, reason: "RouterOS cannot change a key",
+		was: func(s *schema.Schema) { s.ForceNew = false }},
+	"routeros_system_user_sshkeys user": {kind: isChanged, reason: "RouterOS cannot change a key",
+		was: func(s *schema.Schema) { s.ForceNew = false }},
+	"routeros_wifi_cap ___unset___": {kind: isChanged, reason: "RouterOS ignores an empty slaves-datapath",
+		was: func(s *schema.Schema) { *s = *PropSetUnsetFields("mld_datapath") }},
 }
 
 var onByDefault = changeSinceRecord{
@@ -116,6 +132,9 @@ func comparedProvider() *schema.Provider {
 			attributes[attribute] = &before
 		}
 	}
+	// The record has new users without a password, which are refused now. TestUserWithoutPassword has that.
+	user := p.ResourcesMap["routeros_system_user"]
+	user.CustomizeDiff, user.CreateContext = nil, DefaultCreate(user.Schema)
 	return p
 }
 

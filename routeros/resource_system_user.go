@@ -1,6 +1,11 @@
 package routeros
 
 import (
+	"context"
+	"fmt"
+
+	"github.com/hashicorp/go-cty/cty"
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
@@ -17,6 +22,20 @@ import (
     "name": "admin"
   }
 */
+
+// newUserPassword refuses a new user without the password argument, as RouterOS does. An empty one has to be written down, because
+// anybody can log in as such a user.
+func newUserPassword(config cty.Value, name string) error {
+	if !rawConfigAttr(config, "password").IsNull() { // or not known yet
+		return nil
+	}
+	user := "a new user"
+	if name != "" {
+		user = fmt.Sprintf("the new user %q", name)
+	}
+	return fmt.Errorf("%s has no password. Set password and password_wo_version, or password = \"\" if everybody may log in "+
+		"without a password", user)
+}
 
 // https://manual.mikrotik.com/docs/cli-reference/user/
 func ResourceUser() *schema.Resource {
@@ -63,21 +82,34 @@ func ResourceUser() *schema.Resource {
 			Optional:  true,
 			Sensitive: true,
 			WriteOnly: true,
-			Description: "User password. If not specified, it is left blank (hit [Enter] when logging in). Any characters are " +
-				"accepted, including spaces, symbols and UTF-8. This is a write-only attribute (not stored in plan or " +
+			Description: "User password. A new user needs it, an existing or imported one does not. `\"\"` creates a user who logs in " +
+				"without a password. Any characters are accepted, including spaces, symbols and UTF-8. This is a write-only attribute (not stored in plan or " +
 				"state); increment `password_wo_version` to update it.",
 		},
 		"password_wo_version": PropWriteOnlyVersion("password"),
 	}
 
 	return &schema.Resource{
-		CreateContext: DefaultCreate(resSchema),
+		CreateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+			// The plan lets a password pass that is not known yet, and it can turn out to be null.
+			if err := newUserPassword(d.GetRawConfig(), d.Get(KeyName).(string)); err != nil {
+				return diag.FromErr(err)
+			}
+			return ResourceCreate(ctx, resSchema, d, m)
+		},
 		ReadContext:   DefaultRead(resSchema),
 		UpdateContext: DefaultUpdate(resSchema),
 		DeleteContext: DefaultDelete(resSchema),
 
 		Importer: &schema.ResourceImporter{
 			StateContext: ImportStateCustomContext(resSchema),
+		},
+
+		CustomizeDiff: func(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
+			if d.Id() != "" {
+				return nil
+			}
+			return newUserPassword(d.GetRawConfig(), d.Get(KeyName).(string))
 		},
 
 		Schema: resSchema,

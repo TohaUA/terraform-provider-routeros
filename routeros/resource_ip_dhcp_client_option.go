@@ -29,13 +29,16 @@ func ResourceDhcpClientOption() *schema.Resource {
 			Optional:     true,
 			Computed:     true,
 			ComputedWhen: []string{"value"},
-			Description:  "raw_value is computed from value.",
+			Deprecated: "Only setting it is deprecated, reading it is fine: RouterOS computes it from value, and refuses every create " +
+				"or update that sends it.",
+			Description: "raw_value is computed from value. Do not set it: it is read-only on the router, which refuses each create or " +
+				"update that sends it.",
 		},
 	}
 	return &schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: DefaultUpdate(resSchema),
+		UpdateContext: updateWithoutRemoved(resSchema),
 		DeleteContext: DefaultDelete(resSchema),
 		Importer: &schema.ResourceImporter{
 			StateContext: ImportStateCustomContext(resSchema),

@@ -494,8 +494,8 @@ resource "routeros_routing_id" "test" {
 		importOf: "routeros_routing_id.test", importID: "name=upgrade-router-id",
 		change: [2]string{`2.10"`, `2.11"`},
 	}, {
-		// The router chooses the ID until the change sets one. The way back is no case: the router refuses an empty ID,
-		// which v2.24.0 sends too.
+		// The router chooses the ID until the change sets one. TestAccRoutingIdTest_unset has the way back,
+		// which v2.24.0 cannot do.
 		name: "routeros_routing_id",
 		config: `
 resource "routeros_routing_id" "dynamic" {

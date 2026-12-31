@@ -32,8 +32,8 @@ resource "routeros_ipv6_settings" "settings" {
   * l3-inner -- layer-3 hashing or inner layer-3 hashing if available
   * l4 -- layer-4 hashing of src IP, dst IP, IP protocol, src port, dst port.
 - `soft_max_neighbor_entries` (Number) Expected maximum number of IPv6/Neighbor entries which system should handle.
-- `stale_neighbor_detect_interval` (String) Interval at which the router checks stale IPv6 neighbor entries and probes them to verify that they are reachable.
-- `stale_neighbor_timeout` (String) Timeout after which stale IPv6/Neighbor entries should be purged.
+- `stale_neighbor_detect_interval` (String) Interval at which the router checks stale IPv6 neighbor entries and probes them to verify that they are reachable, in seconds (`30`) or as a time (`30s`).
+- `stale_neighbor_timeout` (String) Timeout after which stale IPv6/Neighbor entries should be purged, in seconds (`120`) or as a time (`2m`).
 
 ### Read-Only
 

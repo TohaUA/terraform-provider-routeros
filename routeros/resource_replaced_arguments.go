@@ -10,7 +10,7 @@ import (
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
-// Some arguments have a name that RouterOS 7 does not have in the menu. They are deprecated, and one rule holds for all of
+// Some arguments have a name that RouterOS 7 does not have in the menu, or only reports. They are deprecated, and one rule holds for all of
 // them. As long as the configuration sets one, an update sends it as it is, and RouterOS refuses the command, also if the
 // argument that replaces it is set. To leave it out would be worse: a firewall rule without its matcher matches everything.
 // Without it in the configuration nothing is sent, not even the value that an older RouterOS version left in the state.
@@ -19,8 +19,11 @@ import (
 // refusedArguments lists them for each menu.
 var refusedArguments = map[string][]string{
 	"/caps-man/channel":                {"width"},
+	"/interface/ethernet/pon":          {"olt_max_mtu", "status"}, // from RouterOS 7.26
+	"/interface/vxlan/vteps":           {"port"},
 	"/interface/wifi/interworking":     {"asra"},
 	"/ip/dhcp-client":                  {"use_reconfigure"},
+	"/ip/dhcp-client/option":           {"raw_value"},
 	"/ip/firewall/filter":              {"routing_table"},
 	"/ip/hotspot/profile":              {"https_redirect"},
 	"/ip/settings":                     {"route_cache"},
@@ -66,6 +69,15 @@ func withoutRemoved(s map[string]*schema.Schema, d *schema.ResourceData) map[str
 func updateWithoutRemoved(s map[string]*schema.Schema) schema.UpdateContextFunc {
 	return func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 		return ResourceUpdate(ctx, withoutRemoved(s, d), d, m)
+	}
+}
+
+// updateWithoutUnset sends the named attributes only if the configuration sets them. The state has what the router reports for
+// them, and to write that back is refused or does harm.
+func updateWithoutUnset(s map[string]*schema.Schema, names ...string) schema.UpdateContextFunc {
+	return func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+		skip := slices.DeleteFunc(slices.Clone(names), func(name string) bool { return isConfigured(d, name) })
+		return ResourceUpdate(ctx, schemaWithSkipFields(s, skip...), d, m)
 	}
 }
 

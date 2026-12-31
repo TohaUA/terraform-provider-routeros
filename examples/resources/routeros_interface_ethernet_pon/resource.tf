@@ -2,7 +2,7 @@
 # Manages an existing entry. Destroy only forgets Terraform state.
 resource "routeros_interface_ethernet_pon" "example" {
   name        = "pon1"
-  olt_max_mtu = 1500 # Not in the CLI reference of RouterOS 7.26.
+  olt_max_mtu = 1500 # RouterOS 7.25 only: 7.26 refuses it.
 }
 
 # RouterOS 7.26. How the port identifies itself to the network.

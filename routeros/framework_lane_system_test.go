@@ -783,7 +783,7 @@ func TestLaneSystemIsCovered(t *testing.T) {
 		"routeros_mac_bootstrap":                          "it needs a layer-2 segment, which only the layer-2 job has: see TestAccMacBootstrap, and TestResourceMacBootstrapChanges for the plans",
 		"routeros_move_items import":                      "it has no import",
 		"routeros_system_certificate_acme":                "it needs an ACME server that can reach the router",
-		"routeros_system_user_sshkeys change":             "the menu has no set command, so an update fails in v2.24.0 too",
+		"routeros_system_user_sshkeys change":             "the menu has no set command, so a change replaces the key. See TestAccUserSshKey_change",
 		"routeros_system_user_sshkeys import":             "the router does not show the key, so v2.24.0 replaces the object after its import",
 	})
 }

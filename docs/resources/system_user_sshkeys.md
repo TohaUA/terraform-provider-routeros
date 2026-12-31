@@ -16,11 +16,11 @@ resource "routeros_system_user_sshkeys" "test" {
 ### Required
 
 - `key` (String, Sensitive) Public key in the OpenSSH single-line format, for example `ssh-ed25519 AAAA...`. PEM blocks are not accepted.
-- `user` (String) username to which the SSH key is assigned.
+- `user` (String) username to which the SSH key is assigned. A change replaces the key.
 
 ### Optional
 
-- `comment` (String)
+- `comment` (String) Comment of the key. A change replaces the key.
 - `info` (String) Free-text label for the key.
 
 ### Read-Only

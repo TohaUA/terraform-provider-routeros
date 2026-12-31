@@ -30,8 +30,9 @@ func ResourceIpIpsecKey() *schema.Resource {
 		CreateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 			return ResourceCreateAndWait(ctxSetCrudMethod(ctx, crudGenerateKey), resSchema, d, m, d.Timeout(schema.TimeoutCreate))
 		},
-		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: DefaultUpdate(resSchema),
+		ReadContext: DefaultRead(resSchema),
+		// RouterOS refuses the size in an update. A change of it makes a new key.
+		UpdateContext: DefaultUpdate(schemaWithSkipFields(resSchema, "key_size")),
 		DeleteContext: DefaultDelete(resSchema),
 
 		Importer: &schema.ResourceImporter{
