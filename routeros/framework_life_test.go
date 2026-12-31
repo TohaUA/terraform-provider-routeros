@@ -105,6 +105,7 @@ func newLifeOf(t *testing.T, p *schema.Provider, name, transport string, framewo
 	served := servedNames{}
 	if framework {
 		served.resources = []string{name}
+		p.ResourcesMap[name] = reportsPlanOrRouter(p.ResourcesMap[name])
 	}
 	server, err := newRouterServer(context.Background(), p, served)
 	if err != nil {
