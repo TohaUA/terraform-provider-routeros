@@ -324,6 +324,9 @@ func newUnsetCore(t *testing.T, transport, typeName string, router *unsetRouter)
 
 func testRouterServer(t *testing.T, p *schema.Provider) *routerServer {
 	t.Helper()
+	for name, r := range p.ResourcesMap {
+		p.ResourcesMap[name] = reportsPlanOrRouter(r)
+	}
 	server, err := newRouterServer(context.Background(), p, frameworkNames())
 	if err != nil {
 		t.Fatal(err)
