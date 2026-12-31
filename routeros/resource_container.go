@@ -3,6 +3,7 @@ package routeros
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -546,7 +547,7 @@ func ResourceContainer() *schema.Resource {
 			}
 		}
 
-		if diags := stopContainer(ctx, resSchema, d, m); diags.HasError() {
+		if diags := stopContainer(ctx, resSchema, d, m, d.Timeout(schema.TimeoutUpdate)); diags.HasError() {
 			keepEnvPlanned(d, false)
 			return diags
 		}
@@ -579,7 +580,7 @@ func ResourceContainer() *schema.Resource {
 			// RouterOS can start the container by itself after a repull.
 			if state == "running" {
 				if !start {
-					if diags := stopContainer(ctx, resSchema, d, m); diags.HasError() {
+					if diags := stopContainer(ctx, resSchema, d, m, d.Timeout(schema.TimeoutUpdate)); diags.HasError() {
 						return diags
 					}
 				}
@@ -598,7 +599,7 @@ func ResourceContainer() *schema.Resource {
 
 	resDelete := func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 		// Stop container
-		if diags := stopContainer(ctx, resSchema, d, m); diags.HasError() {
+		if diags := stopContainer(ctx, resSchema, d, m, d.Timeout(schema.TimeoutDelete)); diags.HasError() {
 			return diags
 		}
 
@@ -734,9 +735,12 @@ func containerStateRefresh(s map[string]*schema.Schema, d *schema.ResourceData, 
 	}
 }
 
+// containerPulling are the states of a container whose image is not there yet.
+var containerPulling = []string{"pulling", "extracting", "downloading/extracting"}
+
 func startContainer(ctx context.Context, s map[string]*schema.Schema, d *schema.ResourceData, m interface{}, timeout time.Duration) diag.Diagnostics {
 	pullStateConf := &retry.StateChangeConf{
-		Pending: []string{"pulling", "extracting", "downloading/extracting"},
+		Pending: containerPulling,
 		Target:  []string{"stopped"},
 		Refresh: containerStateRefresh(s, d, m),
 		Timeout: timeout,
@@ -777,7 +781,8 @@ func startContainer(ctx context.Context, s map[string]*schema.Schema, d *schema.
 	return nil
 }
 
-func stopContainer(ctx context.Context, s map[string]*schema.Schema, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+// stopContainer first waits for a download that has not ended, at most for the time of pullTimeout. Nothing runs until then.
+func stopContainer(ctx context.Context, s map[string]*schema.Schema, d *schema.ResourceData, m interface{}, pullTimeout time.Duration) diag.Diagnostics {
 	metadata := GetMetadata(s)
 
 	res, err := ReadItems(&ItemId{metadata.IdType, d.Id()}, metadata.Path, m.(Client))
@@ -787,7 +792,21 @@ func stopContainer(ctx context.Context, s map[string]*schema.Schema, d *schema.R
 	if res == nil || len(*res) == 0 {
 		return nil
 	}
-	switch containerState((*res)[0]) {
+	state := containerState((*res)[0])
+	if slices.Contains(containerPulling, state) {
+		pullStateConf := &retry.StateChangeConf{
+			Pending: containerPulling,
+			Target:  []string{"stopped", "running", "starting", "starting-with-healthcheck", "stopping"},
+			Refresh: containerStateRefresh(s, d, m),
+			Timeout: pullTimeout,
+		}
+		pulled, err := pullStateConf.WaitForStateContext(ctx)
+		if err != nil {
+			return diag.FromErr(fmt.Errorf("error waiting for container instance (%s) to be pulled: %w", d.Id(), err))
+		}
+		state = containerState((*pulled.(*[]MikrotikItem))[0])
+	}
+	switch state {
 	// After a failed download nothing runs, and the container never gets the stopped state.
 	case "stopped", "download/extract failed":
 		return nil

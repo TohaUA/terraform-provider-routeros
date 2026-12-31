@@ -983,6 +983,63 @@ func TestContainerTimeouts(t *testing.T) {
 	})
 }
 
+// A container with running = false can change or go while its image is still on the way. Nothing runs then, and RouterOS takes a
+// stop, but the download goes on.
+func TestContainerChangesDuringTheDownload(t *testing.T) {
+	for name, tc := range map[string]struct {
+		end           string
+		update, destr []string
+		fails         bool
+	}{
+		"ends":               {end: "stopped", update: []string{"set"}, destr: []string{"remove"}},
+		"ends and it starts": {end: "running", update: []string{"stop", "set"}, destr: []string{"stop", "remove"}},
+		"fails":              {end: "download/extract failed", fails: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			forEachContainer(t, func(t *testing.T, core *unsetCore, commands *[]string) {
+				off := containerConfig(unsetConfig{"running": cty.False})
+				core.apply(off)
+				basic, reads := core.router.hook, 0
+				core.router.hook = func(command string, args map[string]string) (string, bool) {
+					switch {
+					case command == "stop" && reads < 5:
+						*commands = append(*commands, command)
+						return "", true
+					case command == "print":
+						if reads++; reads == 5 {
+							setContainerState(core.router.rows["*1"], tc.end)
+						}
+					}
+					return basic(command, args)
+				}
+				download := func() {
+					setContainerState(core.router.rows["*1"], "downloading/extracting")
+					*commands, reads = nil, 0
+				}
+				check := func(what string, err error, want []string) {
+					t.Helper()
+					if tc.fails {
+						if err == nil || !strings.Contains(err.Error(), "to be pulled") || !strings.Contains(err.Error(), tc.end) {
+							t.Errorf("%s: error = %v", what, err)
+						}
+					} else if err != nil {
+						t.Errorf("%s: %v", what, err)
+					}
+					if !slices.Equal(*commands, want) {
+						t.Errorf("%s sent %v, want %v", what, *commands, want)
+					}
+				}
+				download()
+				_, err := core.tryApply(containerConfig(unsetConfig{"running": cty.False, "hostname": cty.StringVal("new")}))
+				check("the update", err, tc.update)
+				download()
+				_, _, err = core.destroy()
+				check("the destroy", err, tc.destr)
+			})
+		})
+	}
+}
+
 func TestContainerRepullRetryAfterFailedDownload(t *testing.T) {
 	forEachContainer(t, func(t *testing.T, core *unsetCore, commands *[]string) {
 		core.apply(containerConfig(nil))
