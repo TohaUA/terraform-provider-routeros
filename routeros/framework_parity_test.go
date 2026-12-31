@@ -139,7 +139,61 @@ func announcedSchema(t *testing.T, served func(*schema.Provider) servedNames) sc
 
 // newSinceRelease are the paths that v2.24.0 did not have, or had with another value. An entry needs a reason: each is
 // something that an existing configuration or state can notice.
-var newSinceRelease = map[string]string{}
+var newSinceRelease = map[string]string{
+	"routeros_ipv6_firewall_mangle.src_prefix": "for snpt and dnpt",
+	"routeros_ipv6_firewall_mangle.dst_prefix": "for snpt and dnpt",
+
+	"routeros_ipv6_firewall.mangle.src_prefix":    "the resource has it",
+	"routeros_ipv6_firewall.mangle.dst_prefix":    "the resource has it",
+	"routeros_ipv6_firewall.mangle.hop_limit":     "the resource has it",
+	"routeros_ipv6_firewall.mangle.new_hop_limit": "the resource has it",
+
+	"routeros_wifi_steering.probe_delay_2g":                  "RouterOS 7.25 has it",
+	"routeros_wifi_steering.transition_request_count":        "RouterOS 7.25 has it",
+	"routeros_wifi_steering.transition_request_period":       "RouterOS 7.25 has it",
+	"routeros_wifi_steering.transition_threshold":            "RouterOS 7.25 has it",
+	"routeros_wifi_steering.transition_threshold_time":       "RouterOS 7.25 has it",
+	"routeros_wifi_steering.transition_time":                 "RouterOS 7.25 has it",
+	"routeros_wifi_access_list.days":                         "RouterOS 7.25 has it",
+	"routeros_wifi_access_list.multi_passphrase_group":       "RouterOS 7.25 has it",
+	"routeros_wifi_datapath.batman_adv":                      "new in RouterOS 7.26",
+	"routeros_interface_wifi_network.datapath_batman_adv":    "new in RouterOS 7.26",
+	"routeros_interface_wifi_radio_settings.default_country": "new in RouterOS 7.26",
+
+	"routeros_interface_ethernet.equipment_id":                  "new in RouterOS 7.26",
+	"routeros_interface_ethernet.hw_version":                    "new in RouterOS 7.26",
+	"routeros_interface_ethernet.loid":                          "new in RouterOS 7.26",
+	"routeros_interface_ethernet.loid_password":                 "new in RouterOS 7.26",
+	"routeros_interface_ethernet.loid_password_wo_version":      "new in RouterOS 7.26",
+	"routeros_interface_ethernet.omcc_version":                  "new in RouterOS 7.26",
+	"routeros_interface_ethernet.ploam_password":                "new in RouterOS 7.26",
+	"routeros_interface_ethernet.ploam_password_wo_version":     "new in RouterOS 7.26",
+	"routeros_interface_ethernet.registration_id":               "new in RouterOS 7.26",
+	"routeros_interface_ethernet.serial_number":                 "new in RouterOS 7.26",
+	"routeros_interface_ethernet.sw_version":                    "new in RouterOS 7.26",
+	"routeros_interface_ethernet.vendor_id":                     "new in RouterOS 7.26",
+	"routeros_interface_ethernet.___unset___":                   "internal",
+	"routeros_interface_ethernet_pon.disabled":                  "new in RouterOS 7.26",
+	"routeros_interface_ethernet_pon.equipment_id":              "new in RouterOS 7.26",
+	"routeros_interface_ethernet_pon.hw_version":                "new in RouterOS 7.26",
+	"routeros_interface_ethernet_pon.loid":                      "new in RouterOS 7.26",
+	"routeros_interface_ethernet_pon.loid_password":             "new in RouterOS 7.26",
+	"routeros_interface_ethernet_pon.loid_password_wo_version":  "new in RouterOS 7.26",
+	"routeros_interface_ethernet_pon.omcc_version":              "new in RouterOS 7.26",
+	"routeros_interface_ethernet_pon.ploam_password":            "new in RouterOS 7.26",
+	"routeros_interface_ethernet_pon.ploam_password_wo_version": "new in RouterOS 7.26",
+	"routeros_interface_ethernet_pon.registration_id":           "new in RouterOS 7.26",
+	"routeros_interface_ethernet_pon.serial_number":             "new in RouterOS 7.26",
+	"routeros_interface_ethernet_pon.sw_version":                "new in RouterOS 7.26",
+	"routeros_interface_ethernet_pon.vendor_id":                 "new in RouterOS 7.26",
+	"routeros_interface_ethernet_pon.___unset___":               "internal",
+
+	"routeros_wifi_steering.___ts___":             "internal",
+	"routeros_wifi_steering.___unset___":          "internal",
+	"routeros_wifi_access_list.___unset___":       "internal",
+	"routeros_wifi_datapath.___unset___":          "internal",
+	"routeros_interface_wifi_network.___unset___": "internal",
+}
 
 // A block that is Optional and Computed cannot be a block in the Framework, see tools/framework-parity/README.md.
 var blocksAsAttributes = map[string]bool{

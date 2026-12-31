@@ -297,7 +297,7 @@ func ResourceInterfaceEthernet() *schema.Resource {
 	}
 
 	addAPI725Fields(resSchema)
-	return &schema.Resource{
+	return addOnuInputs(&schema.Resource{
 		CreateContext: updateOnlyDeviceCreate(resSchema),
 		ReadContext:   updateOnlyDeviceRead(resSchema),
 		UpdateContext: updateOnlyDeviceUpdate(resSchema),
@@ -308,7 +308,7 @@ func ResourceInterfaceEthernet() *schema.Resource {
 		},
 
 		Schema: resSchema,
-	}
+	})
 }
 
 func updateOnlyDeviceCreate(s map[string]*schema.Schema) schema.CreateContextFunc {

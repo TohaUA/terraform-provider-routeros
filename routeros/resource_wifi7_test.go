@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -56,8 +58,9 @@ func TestWifi7ExistingSchemaCompatibility(t *testing.T) {
 					}
 					return result
 				}
-				old.(map[string]interface{})["default"] = bindings(old.(map[string]interface{})["default"])
-				shape["default"] = bindings(shape["default"])
+				before, after := bindings(old.(map[string]interface{})["default"]), bindings(shape["default"])
+				maps.DeleteFunc(after, func(name string, _ interface{}) bool { return before[name] == nil && fields[name] == nil })
+				old.(map[string]interface{})["default"], shape["default"] = before, after
 			}
 			encoded, _ := json.Marshal(shape)
 			var now interface{}
@@ -318,7 +321,9 @@ func TestWifi7PinnedWriteContracts(t *testing.T) {
 					wire = to
 				}
 			}
-			if !args[wire] {
+			new726 := slices.ContainsFunc(routerOS726Reference[r.Schema[MetaResourcePath].Default.(string)].Operations[routerOS726Documented],
+				func(f routerOS726Field) bool { return f.Wire == wire })
+			if !args[wire] && !new726 {
 				t.Errorf("%s: invented writable property %s", path, wire)
 			}
 		}
