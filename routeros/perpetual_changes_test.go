@@ -278,6 +278,8 @@ func TestIPv6AddressWithoutLengthIsA64(t *testing.T) {
 			{"", "2001:db8::1", "2001:db8::1/64", "::1"},
 			{"p", "::1", "2001:db8::1/64", "::12"},
 			{"p", "::12", "2001:db8::12/64", "::2"},
+			{"p", "::3:0:0:1", "2001:db8:0:1:3::1/64", "::1"},
+			{"", "2001:DB8::1", "2001:db8::1/64", "2001:DB8::2"},
 		} {
 			l := newLife(t, "routeros_ipv6_address", transport)
 			config := func(address string) cty.Value {
@@ -299,6 +301,15 @@ func TestIPv6AddressWithoutLengthIsA64(t *testing.T) {
 			}
 			if action, _, _, err := l.plan(config(tc.other)); err != nil || action == "nothing" {
 				t.Errorf("%+v over %s: the plan of the other address is %s, error %v", tc, transport, action, err)
+			}
+			if tc.pool != "" { // RouterOS must get the last part again, and not the address from the old pool
+				other := l.config(map[string]cty.Value{"interface": cty.StringVal("bridge"), "address": cty.StringVal(tc.configured), "from_pool": cty.StringVal("q")})
+				if err := l.step(other); err != nil {
+					t.Fatal(err)
+				}
+				if got := l.router.rows[entryOf(l)]["address"]; got != tc.configured {
+					t.Errorf("%+v over %s: the update of the pool sends the address %q", tc, transport, got)
+				}
 			}
 		}
 	}

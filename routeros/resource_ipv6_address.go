@@ -2,6 +2,7 @@ package routeros
 
 import (
 	"context"
+	"net/netip"
 	"strings"
 
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/customdiff"
@@ -63,9 +64,13 @@ func ResourceIPv6Address() *schema.Resource {
 					return false
 				}
 
-				// Without a prefix length RouterOS takes 64: "fc00:3::1" -> "fc00:3::1/64", and with a pool "::1" -> "fc00:3::1/64"
 				if !strings.Contains(new, "/") {
-					return old == new+"/64" || isConfigured(d, "from_pool") && strings.HasPrefix(new, "::") && strings.HasSuffix(old, new+"/64")
+					pool, before := rawConfigAttr(d.GetRawConfig(), "from_pool"), rawConfigAttr(d.GetRawState(), "from_pool")
+					if pool.IsNull() {
+						return isThe64Of(old, new, false)
+					}
+					// For another pool RouterOS must get the last part again, and not the address from the old pool.
+					return pool.IsKnown() && pool.RawEquals(before) && isThe64Of(old, new, true)
 				}
 
 				// k = address, old = fc00:3::5c30:77ff:fe61:33ac/64, new = fc00:3::/64
@@ -202,4 +207,22 @@ func leaves64(d *schema.ResourceData) bool {
 	}
 	_, length, ok := strings.Cut(address.AsString(), "/")
 	return ok && length != "64"
+}
+
+// isThe64Of says that RouterOS made reported from an address without a prefix length. It takes 64: "fc00:3::1" -> "fc00:3::1/64". With
+// a pool, the address has only the last 64 bits: "::1" -> "fc00:3::1/64".
+func isThe64Of(reported, address string, fromPool bool) bool {
+	prefix, err := netip.ParsePrefix(reported)
+	if err != nil || prefix.Bits() != 64 {
+		return false
+	}
+	host, err := netip.ParseAddr(address)
+	if err != nil {
+		return false
+	}
+	if prefix.Addr() == host {
+		return true
+	}
+	got, want := prefix.Addr().As16(), host.As16()
+	return fromPool && [8]byte(want[:8]) == [8]byte{} && [8]byte(got[8:]) == [8]byte(want[8:])
 }
