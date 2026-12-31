@@ -252,6 +252,38 @@ resource "routeros_routing_ospf_area" "values" {
 	}
 }
 
+// Without a radio RouterOS only takes a virtual interface, with the ID *0 as its master. It stores these two values, and has no
+// secondary frequency, rates or MCS for such an interface.
+func TestAccWirelessValuesOfAVirtualInterface(t *testing.T) {
+	testAccPreCheck(t)
+	skipWithoutWirelessPackage(t)
+	client := configureTestAccClient(t)
+	const profiles = "/interface/wireless/interworking-profiles"
+	profile, err := CreateItem(context.Background(), MikrotikItem{"name": "tf-acc-profile"}, profiles, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := DeleteItem(&ItemId{Id, profile.GetID(Id)}, profiles, client); err != nil {
+			t.Error(err)
+		}
+	})
+	arguments := func(helper, profile string) string {
+		return fmt.Sprintf(`
+  name                 = "tf-acc-virtual"
+  mode                 = "ap-bridge"
+  master_interface     = "*0"
+  mac_address          = "02:00:00:00:77:01"
+  disabled             = true
+  multicast_helper     = %q
+  interworking_profile = %q`, helper, profile)
+	}
+	testAccSteps(t, providerConfig, "routeros_interface_wireless", "/interface/wireless", "name=tf-acc-virtual",
+		accStep{arguments("dhcp", "tf-acc-profile"), MikrotikItem{"multicast-helper": "dhcp", "interworking-profile": "tf-acc-profile"}, ""},
+		accStep{arguments("full", "disabled"), MikrotikItem{"multicast-helper": "full", "interworking-profile": "disabled"}, ""},
+		accStep{arguments("dhcp", "disabled"), MikrotikItem{"multicast-helper": "dhcp"}, ""})
+}
+
 // CAPsMAN of the old wireless drivers is part of the optional wireless package.
 func skipWithoutWirelessPackage(t *testing.T) {
 	t.Helper()

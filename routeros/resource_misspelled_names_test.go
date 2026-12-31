@@ -3,6 +3,7 @@ package routeros
 import (
 	"encoding/json"
 	"maps"
+	"slices"
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
@@ -244,5 +245,24 @@ func TestLedThresholdInAnyForm(t *testing.T) {
 				t.Errorf("the state has %#v after a change on the router", got)
 			}
 		})
+	}
+}
+
+// The router in CI has no LED, and RouterOS requires one in a rule. So this only shows that the arguments have the name.
+func TestAccLedThresholdName(t *testing.T) {
+	testAccPreCheck(t)
+	client := configureTestAccClient(t)
+	for _, command := range []string{"add", "set"} {
+		var arguments []MikrotikItem
+		query := MikrotikItem{"request": "child", "path": "system,leds," + command}
+		if err := client.SendRequest(crudPost, &URL{Path: "/console/inspect"}, query, &arguments); err != nil {
+			t.Fatal(err)
+		}
+		has := func(name string) bool {
+			return slices.ContainsFunc(arguments, func(row MikrotikItem) bool { return row["name"] == name })
+		}
+		if !has("modem-signal-threshold") || has("modem-signal-treshold") {
+			t.Errorf("the arguments of %s are %v", command, arguments)
+		}
 	}
 }
