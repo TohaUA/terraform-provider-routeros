@@ -1017,7 +1017,7 @@ resource "routeros_ip_ssh_known_hosts" "commented" {
   comment = "known-host-upgrade"
 }
 `,
-		importOf: "routeros_ip_ssh_known_hosts.commented", importID: "comment=known-host-upgrade", // host=192.0.2.11 finds nothing
+		importOf: "routeros_ip_ssh_known_hosts.commented", importID: "comment=known-host-upgrade", // v2.24.0 finds nothing with host=192.0.2.11
 	},
 	{
 		name: "routeros_ip_ssh_server",
@@ -1085,8 +1085,8 @@ resource "routeros_ip_ipsec_key" "test" {
 }
 `,
 		importOf: "routeros_ip_ipsec_key.test", importID: "name=key-upgrade",
-	},
 		change: [2]string{`"key-upgrade"`, `"key-changed"`},
+	},
 	{
 		name: "routeros_ip_ipsec_mode_config",
 		config: `
