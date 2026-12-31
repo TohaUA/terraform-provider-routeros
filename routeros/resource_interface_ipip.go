@@ -11,7 +11,7 @@ func ResourceInterfaceIPIP() *schema.Resource {
 		MetaResourcePath: PropResourcePath("/interface/ipip"),
 		MetaId:           PropId(Id),
 
-		KeyActualMtu:     PropActualMtuRo,
+		KeyActualMtu:     computedWhen(PropActualMtuRo, KeyMtu),
 		KeyAllowFastPath: PropAllowFastPathRw,
 		KeyClampTcpMss:   PropClampTcpMssRw,
 		KeyComment:       PropCommentRw,

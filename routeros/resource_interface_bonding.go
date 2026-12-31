@@ -124,7 +124,7 @@ func ResourceInterfaceBonding() *schema.Resource {
 				"modes require specific link monitoring to work properly.",
 			ValidateFunc: validation.StringInSlice([]string{"arp", "mii", "none"}, false),
 		},
-		KeyMacAddress: PropMacAddressRo,
+		KeyMacAddress: computedWhen(PropMacAddressRo, "forced_mac_address", "slaves"),
 		"min_links": {
 			Type:         schema.TypeInt,
 			Optional:     true,

@@ -15,6 +15,7 @@ type servedNames struct{ resources, dataSources []string }
 var frameworkLanes = map[string]servedNames{
 	"interfaces": frameworkLaneInterfaces,
 	"pilot":      frameworkLanePilot,
+	"tunnels":    frameworkLaneTunnels,
 }
 
 func frameworkNames() servedNames {
