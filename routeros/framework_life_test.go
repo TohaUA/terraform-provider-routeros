@@ -24,6 +24,9 @@ import (
 var staleIsFine = []string{
 	// A DHCPv6 client starts to search on its own. RouterOS 7.25.3 reports a new rule as invalid for about a second.
 	"/ipv6/dhcp-client status", "/ipv6/firewall/filter invalid", "/ipv6/firewall/mangle invalid",
+	// Directly after a move to another interface, the router can report another address for a moment: 7.25.3 left out the prefix
+	// of the pool once. A move without EUI-64 ended with the old address in 800 of 800 cases, so the plan is right to keep it.
+	"/ipv6/address address",
 	"/interface/vlan running", "/interface/wireguard running", "/routing/bgp/vpn inactive", "/system/ntp/client status",
 	"/system/ntp/client freq_drift", "/system/ntp/client synced_server", "/system/ntp/client synced_stratum", "/system/ntp/client system_offset",
 }
