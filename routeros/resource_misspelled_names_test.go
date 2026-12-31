@@ -129,7 +129,7 @@ func TestMisspelledNamesAreInTheResetReference(t *testing.T) {
 func TestAccMisspelledNames(t *testing.T) {
 	for _, tc := range []struct {
 		typeName, menu, attribute, wire string
-		skip                            string
+		wireless                        bool
 		filter                          []string
 		required                        map[string]any
 		values                          []any
@@ -137,8 +137,8 @@ func TestAccMisspelledNames(t *testing.T) {
 	}{
 		{
 			typeName: "routeros_capsman_access_list", menu: "/caps-man/access-list", attribute: "mac_mask", wire: "mac-address-mask",
-			skip:   "the router in CI has no wireless package, so it has no /caps-man menu",
-			filter: []string{"comment=tf-acc-name"}, required: map[string]any{"comment": "tf-acc-name", "mac_address": "02:00:00:00:00:00"},
+			wireless: true,
+			filter:   []string{"comment=tf-acc-name"}, required: map[string]any{"comment": "tf-acc-name", "mac_address": "02:00:00:00:00:00"},
 			values: []any{"FF:FF:FF:00:00:00", "FF:FF:00:00:00:00"}, printed: []string{"FF:FF:FF:00:00:00", "FF:FF:00:00:00:00"},
 		},
 		{
@@ -165,8 +165,9 @@ func TestAccMisspelledNames(t *testing.T) {
 			return string(text)
 		}
 		t.Run(tc.typeName, func(t *testing.T) {
-			if tc.skip != "" {
-				t.Skip(tc.skip)
+			if tc.wireless {
+				testAccPreCheck(t)
+				skipWithoutWirelessPackage(t)
 			}
 			testAccResetCase(t, func(string) []resource.TestStep {
 				var steps []resource.TestStep
