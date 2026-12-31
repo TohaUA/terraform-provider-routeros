@@ -206,8 +206,15 @@ func ResourceApp() *schema.Resource {
 		}
 		d.SetId(row.GetID(Id))
 		wait := waitsForApp(d)
+		// RouterOS disables an App when its composition changes, also with disabled=no in the same command.
+		enable := d.HasChange("yaml") && !d.Get("disabled").(bool)
 		if ds := ResourceUpdate(ctx, request, d, m); ds.HasError() {
 			return ds
+		}
+		if enable {
+			if _, err := UpdateItem(&ItemId{Id, d.Id()}, "/app", MikrotikItem{"disabled": "no"}, m.(Client)); err != nil {
+				return diag.Errorf("the App has its new composition, but it could not be enabled again: %s", err)
+			}
 		}
 		return settle(ctx, d, m, wait)
 	}

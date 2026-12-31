@@ -47,6 +47,7 @@ func newTestAppRouter(t *testing.T, transport string) *testAppRouter {
 		}
 		r.mu.Lock()
 		defer r.mu.Unlock()
+		changed := false
 		for name, value := range args {
 			switch name {
 			case ".id":
@@ -59,6 +60,7 @@ func newTestAppRouter(t *testing.T, transport string) *testAppRouter {
 			case "name", "cleanup-on-destroy", "check-certificate":
 				return fakeReply{trap: "unknown parameter " + name}
 			case "yaml":
+				changed = changed || app["yaml"] != "" && app["yaml"] != value
 				app["yaml"] = value
 				if definition, err := decodeAppYAML(value); err == nil {
 					app["name"] = definition["name"].(string)
@@ -66,6 +68,9 @@ func newTestAppRouter(t *testing.T, transport string) *testAppRouter {
 			default:
 				app[name] = value
 			}
+		}
+		if changed { // measured on 7.25.3 and 7.26rc4, also with disabled=no in the same command
+			app["disabled"], app["running"], app["status"] = "true", "false", ""
 		}
 		return fakeReply{rows: []MikrotikItem{maps.Clone(app)}}
 	}
@@ -605,6 +610,30 @@ func TestAppCustomRename(t *testing.T) {
 		)
 		wantAppCommands(t, r, "add", "set", "remove")
 	})
+}
+
+func TestAppRunsAfterAChangeOfTheYAML(t *testing.T) {
+	for _, wait := range []bool{true, false} {
+		t.Run(fmt.Sprintf("wait=%t", wait), func(t *testing.T) {
+			testAppTransports(t, func(t *testing.T, r *testAppRouter) {
+				config := testAppCustom + fmt.Sprintf("wait_for_running = %t\ntimeouts {\n create = \"5s\"\n update = \"5s\"\n}\n", wait)
+				other := strings.Replace(config, "alpine", "busybox", 1)
+				testAppSteps(t,
+					resource.TestStep{Config: r.config(config + "disabled = false")},
+					resource.TestStep{
+						Config: r.config(other + "disabled = false"),
+						Check:  resource.TestCheckResourceAttr("routeros_app.test", "disabled", "false"),
+					},
+					resource.TestStep{Config: r.config(config + "disabled = true")},
+					resource.TestStep{
+						Config: r.config(other + "disabled = true"),
+						Check:  resource.TestCheckResourceAttr("routeros_app.test", "disabled", "true"),
+					},
+				)
+				wantAppCommands(t, r, "add", "set", "set", "set", "set", "remove")
+			})
+		})
+	}
 }
 
 func TestAppAdoptionDoesNotStopAnApp(t *testing.T) {
