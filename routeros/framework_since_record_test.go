@@ -61,12 +61,23 @@ var sinceRecord = map[string]changeSinceRecord{
 	"routeros_ip_ipsec_peer address": {
 		kind: isChanged, reason: "RouterOS adds /32 or /128", test: "TestOtherFormIsNoChange", was: suppressedBy(nil),
 	},
-	"routeros_ip_upnp show_dummy_rule":                 onByDefault,
+	"routeros_ip_upnp show_dummy_rule": onByDefault,
+	"routeros_ipv6_address address": {
+		kind: isChanged, reason: "RouterOS takes 64 for an address without a prefix length", test: "TestIPv6AddressWithoutLengthIsA64",
+		was: func(s *schema.Schema) {
+			suppress := s.DiffSuppressFunc
+			s.DiffSuppressFunc = func(k, old, new string, d *schema.ResourceData) bool {
+				return suppress(k, old, new, d) && (old == new || strings.Contains(new, "/") || strings.HasSuffix(old, new))
+			}
+		},
+	},
 	"routeros_ipv6_address advertise":                  onByDefault,
 	"routeros_ipv6_dhcp_client rapid_commit":           onByDefault,
 	"routeros_ipv6_dhcp_server allow_dual_stack_queue": onByDefault,
 	"routeros_queue_type fq_codel_ecn":                 onByDefault,
 	"routeros_routing_id ___unset___": {kind: isNew, reason: "RouterOS refuses an empty ID",
+		was: func(s *schema.Schema) { s.Default = "" }},
+	"routeros_system_led ___ts___": {kind: isNew, reason: "RouterOS has modem-signal-threshold, and not the misspelled name",
 		was: func(s *schema.Schema) { s.Default = "" }},
 	"routeros_system_logging_action remember": onByDefault,
 	"routeros_system_user_sshkeys comment": {kind: isChanged, reason: "RouterOS cannot change a key",

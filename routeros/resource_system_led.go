@@ -1,6 +1,10 @@
 package routeros
 
 import (
+	"maps"
+	"regexp"
+	"strconv"
+
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
@@ -21,6 +25,7 @@ func ResourceSystemLed() *schema.Resource {
 	resSchema := map[string]*schema.Schema{
 		MetaResourcePath: PropResourcePath("/system/leds"),
 		MetaId:           PropId(Id),
+		MetaTransformSet: PropTransformSet("modem_signal_treshold: modem-signal-threshold"),
 
 		KeyDefault:  PropDefaultRo,
 		KeyDisabled: PropDisabledRw,
@@ -40,7 +45,7 @@ func ResourceSystemLed() *schema.Resource {
 		"modem_signal_treshold": {
 			Type:             schema.TypeInt,
 			Optional:         true,
-			Description:      "The name of this attribute is misspelled: the RouterOS property is `modem-signal-threshold`, so this attribute cannot be used.",
+			Description:      "Signal strength threshold of the modem, from -113 to -51 (RouterOS `modem-signal-threshold`). Not tested on a device with a LED.",
 			ValidateFunc:     validation.IntBetween(-113, -51),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
@@ -71,4 +76,22 @@ func ResourceSystemLed() *schema.Resource {
 
 		Schema: resSchema,
 	}
+}
+
+var ledThreshold = regexp.MustCompile(`^-?\d+`)
+
+// normalizeLedRead takes only the number of modem-signal-threshold. No device has shown how RouterOS prints it, and with a unit, as in
+// -91dBm, the read would fail. Without a number the property is left out.
+func normalizeLedRead(item MikrotikItem, s map[string]*schema.Schema) MikrotikItem {
+	const property = "modem-signal-threshold"
+	value, present := item[property]
+	if path, ok := s[MetaResourcePath]; !present || !ok || path.Default != "/system/leds" {
+		return item
+	}
+	normalized := maps.Clone(item)
+	normalized[property] = ledThreshold.FindString(value)
+	if _, err := strconv.Atoi(normalized[property]); err != nil {
+		delete(normalized, property)
+	}
+	return normalized
 }

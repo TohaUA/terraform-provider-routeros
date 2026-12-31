@@ -30,6 +30,11 @@ var misspelledNames = []struct {
 		printed: "false", printedOther: "true",
 	},
 	{
+		typeName: "routeros_system_led", attribute: "modem_signal_treshold", wrong: "modem-signal-treshold", wire: "modem-signal-threshold",
+		value: cty.NumberIntVal(-91), other: cty.NumberIntVal(-80),
+		printed: "-91", printedOther: "-80",
+	},
+	{
 		typeName: "routeros_wifi_interworking", attribute: "3gpp_raw", wrong: "3gpp-raw", wire: "3gpp-info-raw",
 		required: unsetConfig{"name": cty.StringVal("test")},
 		value:    cty.StringVal("0a0b"), other: cty.StringVal("0c0d"),
@@ -205,4 +210,39 @@ func TestCapsManAccessListMacMaskIgnoresTheCase(t *testing.T) {
 		core.router.hand(MikrotikItem{"mac-address-mask": "FF:FF:FF:00:00:00"})
 		core.wantNoChange(config)
 	})
+}
+
+// No device has shown how RouterOS prints the threshold.
+func TestLedThresholdInAnyForm(t *testing.T) {
+	without := unsetConfig{"type": cty.StringVal("modem-signal")}
+	with := unsetConfig{"type": cty.StringVal("modem-signal"), "modem_signal_treshold": cty.NumberIntVal(-91)}
+	null := cty.NullVal(cty.Number)
+	for _, tc := range []struct {
+		printed string
+		want    cty.Value // in the state if it is not configured
+	}{
+		{"-91", cty.NumberIntVal(-91)}, {"-91dBm", cty.NumberIntVal(-91)}, {"-91 dBm", cty.NumberIntVal(-91)},
+		{"", null}, {"none", null}, {"-", null}, {"99999999999999999999", null},
+	} {
+		forEachUnsetTransport(t, "routeros_system_led", func(t *testing.T, core *unsetCore) {
+			core.apply(without)
+			core.wantNoChange(without) // the property is missing
+			core.router.hand(MikrotikItem{"modem-signal-threshold": tc.printed})
+			core.wantNoChange(without)
+			core.read()
+			if got := core.state.GetAttr("modem_signal_treshold"); !got.RawEquals(tc.want) {
+				t.Errorf("%q is %#v in the state, want %#v", tc.printed, got, tc.want)
+			}
+		})
+		forEachUnsetTransport(t, "routeros_system_led", func(t *testing.T, core *unsetCore) {
+			core.apply(with)
+			core.router.hand(MikrotikItem{"modem-signal-threshold": tc.printed})
+			core.wantNoChange(with)
+			core.router.hand(MikrotikItem{"modem-signal-threshold": "-80dBm"})
+			core.read()
+			if got := core.state.GetAttr("modem_signal_treshold"); !got.RawEquals(cty.NumberIntVal(-80)) {
+				t.Errorf("the state has %#v after a change on the router", got)
+			}
+		})
+	}
 }

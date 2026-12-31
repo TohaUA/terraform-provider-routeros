@@ -18,7 +18,7 @@ resource "routeros_system_led" "sfp1" {
 - `disabled` (Boolean)
 - `interface` (String) An option to set the interface to which the LED is connected.
 - `leds` (List of String) An option to set the LED name.
-- `modem_signal_treshold` (Number) The name of this attribute is misspelled: the RouterOS property is `modem-signal-threshold`, so this attribute cannot be used.
+- `modem_signal_treshold` (Number) Signal strength threshold of the modem, from -113 to -51 (RouterOS `modem-signal-threshold`). Not tested on a device with a LED.
 - `type` (String) An option to set the LED type.
 
 ### Read-Only
