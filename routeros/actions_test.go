@@ -20,7 +20,7 @@ import (
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
-// testActionServer is the mux server configured for a fake router over one transport.
+// testActionServer is the server configured for a fake router over one transport.
 type testActionServer struct {
 	tfprotov6.ProviderServer
 	t      *testing.T
@@ -38,7 +38,7 @@ func newTestActionServer(t *testing.T, transport string, router *fakeRouter) *te
 	t.Cleanup(func() { restartPollInterval = previous })
 
 	sdkProvider := NewProvider()
-	s := &testActionServer{ProviderServer: testMuxServer(t, sdkProvider), t: t, router: router, sdk: sdkProvider}
+	s := &testActionServer{ProviderServer: NewServer(sdkProvider), t: t, router: router, sdk: sdkProvider}
 	diags := testConfigureServer(t, s, map[string]any{
 		"hosturl": router.hostURL(t, transport), "username": "admin", "password": "secret", "rest_timeout": 1,
 	})
@@ -283,7 +283,7 @@ var testActionConfigs = map[string]map[string]any{
 func TestActionsNeedAConfiguredProvider(t *testing.T) {
 	testClearProviderEnv(t)
 	url, requests := testRESTRouter(t)
-	s := &testActionServer{ProviderServer: testMuxServer(t, NewProvider()), t: t}
+	s := &testActionServer{ProviderServer: NewServer(NewProvider()), t: t}
 
 	invokeAll := func(want string) {
 		for name, values := range testActionConfigs {
@@ -313,7 +313,7 @@ func TestActionsNeedAConfiguredProvider(t *testing.T) {
 func TestActionsValidate(t *testing.T) {
 	const removeAction = "routeros_interface_wifi_registration_table_remove"
 	testClearProviderEnv(t)
-	s := &testActionServer{ProviderServer: testMuxServer(t, NewProvider()), t: t}
+	s := &testActionServer{ProviderServer: NewServer(NewProvider()), t: t}
 
 	for _, tc := range []struct {
 		name, action string

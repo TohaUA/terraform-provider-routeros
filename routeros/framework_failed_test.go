@@ -7,7 +7,6 @@ import (
 	"io"
 	"log"
 	"maps"
-	"os"
 	"reflect"
 	"runtime"
 	"slices"
@@ -96,15 +95,11 @@ var failures = map[string]func(router *unsetRouter){
 
 // After a failed update the next one has to leave the same on the router with both libraries, also without a refresh. The Framework
 // may do better: SDKv2 forgets a removed text, so without a refresh it stays on the router. This tries every fourth change,
-// with one transport and setting. FAILED=each tries all of them, also with a refresh, which
-// needs SDK=live.
+// with one transport and setting. That is what the record has.
 func TestFailedUpdatesAreTheSame(t *testing.T) {
 	testClearProviderEnv(t)
 	defer log.SetOutput(log.Writer())
 	log.SetOutput(io.Discard)
-	if os.Getenv("FAILED") == "each" && sdkMode != "live" {
-		t.Fatal("FAILED=each needs SDK=live")
-	}
 
 	var mu sync.Mutex
 	found, compared := map[string]string{}, map[string]int{}
@@ -139,7 +134,7 @@ func TestFailedUpdatesAreTheSame(t *testing.T) {
 		t.Errorf("%s: %s", at, found[at])
 	}
 	for failure := range failures {
-		if !sdkIsPart && compared[failure] == 0 {
+		if compared[failure] == 0 {
 			t.Errorf("no update is compared for: %s", failure)
 		}
 	}
@@ -161,14 +156,6 @@ type failedOutput struct {
 }
 
 func compareFailed(t *testing.T, name, transport string, reset bool, report func(what, failure, difference string)) {
-	each := os.Getenv("FAILED") == "each"
-	start := func(framework bool) *life {
-		l := newComparedLife(t, name, transport, framework)
-		if reset {
-			l.resetRemoved()
-		}
-		return l
-	}
 	inputs := func(r *schema.Resource, run func(failedCase)) {
 		combination := uint32(slices.Index(testNames, transport)) * 2
 		if reset {
@@ -177,47 +164,33 @@ func compareFailed(t *testing.T, name, transport string, reset bool, report func
 		for _, c := range failedCases(r) {
 			hash := fnv.New32a()
 			_, _ = hash.Write([]byte(name + c.name))
-			if each || hash.Sum32()%16 == combination {
+			if hash.Sum32()%16 == combination {
 				run(c)
 			}
 		}
 	}
 	// first makes the change without a failure.
-	first := func(l *life, before, after cty.Value) (always bool, wanted map[string]MikrotikItem) {
-		if l.start(); l.step(before) != nil || l.read() != nil {
-			return false, nil
+	first := func(l *life, before, after cty.Value) map[string]MikrotikItem {
+		if l.start(); l.step(before) != nil || l.read() != nil || l.step(after) != nil {
+			return nil
 		}
-		action, _, _, err := l.plan(before)
-		if l.step(after) == nil {
-			wanted = l.router.rows
-		}
-		return err == nil && action != "nothing", wanted
+		return l.router.rows
 	}
 	afterFailures := func(l *life, before, after cty.Value) map[string]removalOutput {
 		results := map[string]removalOutput{}
 		for failure, fail := range failures {
-			for _, refresh := range []bool{false, true} {
-				if refresh && !each {
-					continue
-				}
-				l.start()
-				err := l.failedLife(before, after, fail, refresh)
-				results[fmt.Sprintf("%s, refresh %v", failure, refresh)] = removalOutput{errorText(err), l.router.sets, l.router.rows}
-			}
+			l.start()
+			err := l.failedLife(before, after, fail, false)
+			results[failure+", refresh false"] = removalOutput{errorText(err), l.router.sets, l.router.rows}
 		}
 		return results
 	}
 
-	l := start(true)
-	sdk := sync.OnceValue(func() *life { return start(false) })
-	cases := sdkCases(t, fmt.Sprintf("failed updates %s, reset %v", transport, reset), name, func(in failedInput) (out failedOutput) {
-		l := sdk()
-		before, after := argumentsOf(t, l.name, l.r, in.Before), argumentsOf(t, l.name, l.r, in.After)
-		if out.Always, _ = first(l, before, after); !out.Always {
-			out.After = afterFailures(l, before, after)
-		}
-		return out
-	}, func(run func(failedInput) failedOutput) {
+	l := newComparedLife(t, name, transport)
+	if reset {
+		l.resetRemoved()
+	}
+	cases := sdkCases(t, fmt.Sprintf("failed updates %s, reset %v", transport, reset), name, func(run func(failedInput) failedOutput) {
 		recorded := l.asRecorded()
 		inputs(recorded.r, func(c failedCase) {
 			run(failedInput{c.name, transport, reset, toRecord(recorded.failedConfig(c.before)), toRecord(recorded.failedConfig(c.after))})
@@ -229,8 +202,7 @@ func compareFailed(t *testing.T, name, transport string, reset bool, report func
 			continue
 		}
 		before, after := argumentsOf(t, l.name, l.r, c.In.Before), argumentsOf(t, l.name, l.r, c.In.After)
-		_, wanted := first(l, before, after)
-		wanted, _ = l.withoutNew(wanted, nil)
+		wanted, _ := l.withoutNew(first(l, before, after), nil)
 		for at, got := range afterFailures(l, before, after) {
 			failure, _, _ := strings.Cut(at, ",")
 			got.Rows, got.Sets = l.withoutNew(got.Rows, got.Sets)
@@ -314,37 +286,31 @@ func TestRefusedRemovalStaysInTheState(t *testing.T) {
 	for what, tc := range map[string]struct {
 		attribute     string
 		before, after cty.Value
-		sdkForgets    bool
 	}{
-		"an element of a map": {"channel", channel("band", "frequency"), channel("band"), false},
-		"a map":               {"channel", channel("band"), cty.NullVal(cty.Map(cty.String)), false},
-		"a number":            {"max_clients", cty.NumberIntVal(7), cty.NullVal(cty.Number), false},
-		"a bool":              {"hide_ssid", cty.True, cty.NullVal(cty.Bool), false},
-		"all of a map":        {"channel", channel("band"), cty.MapValEmpty(cty.String), false},
-		"a text":              {"comment", cty.StringVal("7"), cty.NullVal(cty.String), true},
+		"an element of a map": {"channel", channel("band", "frequency"), channel("band")},
+		"a map":               {"channel", channel("band"), cty.NullVal(cty.Map(cty.String))},
+		"a number":            {"max_clients", cty.NumberIntVal(7), cty.NullVal(cty.Number)},
+		"a bool":              {"hide_ssid", cty.True, cty.NullVal(cty.Bool)},
+		"all of a map":        {"channel", channel("band"), cty.MapValEmpty(cty.String)},
+		"a text":              {"comment", cty.StringVal("7"), cty.NullVal(cty.String)},
 	} {
 		for _, transport := range testNames {
-			for _, framework := range []bool{false, true} {
-				if tc.sdkForgets && !framework {
-					continue
+			t.Run(fmt.Sprintf("%s/%s", what, transport), func(t *testing.T) {
+				l := newLife(t, "routeros_wifi_configuration", transport)
+				config := func(value cty.Value) cty.Value {
+					return l.config(map[string]cty.Value{"name": cty.StringVal("a"), tc.attribute: value})
 				}
-				t.Run(fmt.Sprintf("%s/%s/framework=%t", what, transport, framework), func(t *testing.T) {
-					l := newLife(t, "routeros_wifi_configuration", transport, framework)
-					config := func(value cty.Value) cty.Value {
-						return l.config(map[string]cty.Value{"name": cty.StringVal("a"), tc.attribute: value})
-					}
-					l.start()
-					if err := l.failedLife(config(tc.before), config(tc.after), failures["rejected"], false); err != nil {
-						t.Fatal(err)
-					}
-					if len(l.router.sets) != 1 {
-						t.Errorf("the next apply sent %d updates, want 1", len(l.router.sets))
-					}
-					if action, _, _, err := l.plan(config(tc.after)); err != nil || action != "nothing" {
-						t.Errorf("the plan after it: %s, %v", action, err)
-					}
-				})
-			}
+				l.start()
+				if err := l.failedLife(config(tc.before), config(tc.after), failures["rejected"], false); err != nil {
+					t.Fatal(err)
+				}
+				if len(l.router.sets) != 1 {
+					t.Errorf("the next apply sent %d updates, want 1", len(l.router.sets))
+				}
+				if action, _, _, err := l.plan(config(tc.after)); err != nil || action != "nothing" {
+					t.Errorf("the plan after it: %s, %v", action, err)
+				}
+			})
 		}
 	}
 }
@@ -359,49 +325,46 @@ func TestRefusedChangeOfTheRowIsTriedAgain(t *testing.T) {
 			continue
 		}
 		for _, transport := range testNames {
-			for _, framework := range []bool{false, true} {
-				for failure, fail := range failures {
-					for _, refresh := range []bool{false, true} {
-						t.Run(fmt.Sprintf("%s/%s/framework=%t/%s/refresh=%t", name, transport, framework, failure, refresh), func(t *testing.T) {
-							l := newLife(t, name, transport, framework)
-							l.twoRows()
-							for _, row := range l.router.rows {
-								delete(row, "numbers") // only a command has it, and it names the entry
-							}
-							l.router.hook = func(_ string, args map[string]string) (string, bool) {
-								for id, row := range l.router.rows {
-									if args["numbers"] == row[KeyName] {
-										args[".id"] = id
-										delete(args, "numbers")
-									}
-								}
-								return "", false
-							}
-							arguments := map[string]cty.Value{}
-							for attribute, s := range l.r.Schema {
-								if s.Required {
-									arguments[attribute], _, _ = samples(s, s.AttributeType())
+			for failure, fail := range failures {
+				for _, refresh := range []bool{false, true} {
+					t.Run(fmt.Sprintf("%s/%s/%s/refresh=%t", name, transport, failure, refresh), func(t *testing.T) {
+						l := newLife(t, name, transport)
+						l.twoRows()
+						for _, row := range l.router.rows {
+							delete(row, "numbers") // only a command has it, and it names the entry
+						}
+						l.router.hook = func(_ string, args map[string]string) (string, bool) {
+							for id, row := range l.router.rows {
+								if args["numbers"] == row[KeyName] {
+									args[".id"] = id
+									delete(args, "numbers")
 								}
 							}
-							config := func(row string) cty.Value {
-								arguments[selector] = cty.StringVal(row)
-								return l.config(arguments)
+							return "", false
+						}
+						arguments := map[string]cty.Value{}
+						for attribute, s := range l.r.Schema {
+							if s.Required {
+								arguments[attribute], _, _ = samples(s, s.AttributeType())
 							}
-							if err := l.failedLife(config("a"), config("b"), fail, refresh); err != nil {
-								t.Fatal(err)
-							}
-							if id := l.state.GetAttr("id"); !id.RawEquals(cty.StringVal("*2")) {
-								t.Errorf("the state has the entry %#v, want *2", id)
-							}
-							if len(l.router.sets) != 1 || l.router.sets[0][".id"] != "*2" {
-								t.Errorf("the next apply sent %v, want one update of *2", l.router.sets)
-							}
-							// SDKv2 plans an update of some of these each time, also if nothing has failed.
-							if action, _, _, err := l.plan(config("b")); framework && (err != nil || action != "nothing") {
-								t.Errorf("the plan after it: %s, %v", action, err)
-							}
-						})
-					}
+						}
+						config := func(row string) cty.Value {
+							arguments[selector] = cty.StringVal(row)
+							return l.config(arguments)
+						}
+						if err := l.failedLife(config("a"), config("b"), fail, refresh); err != nil {
+							t.Fatal(err)
+						}
+						if id := l.state.GetAttr("id"); !id.RawEquals(cty.StringVal("*2")) {
+							t.Errorf("the state has the entry %#v, want *2", id)
+						}
+						if len(l.router.sets) != 1 || l.router.sets[0][".id"] != "*2" {
+							t.Errorf("the next apply sent %v, want one update of *2", l.router.sets)
+						}
+						if action, _, _, err := l.plan(config("b")); err != nil || action != "nothing" {
+							t.Errorf("the plan after it: %s, %v", action, err)
+						}
+					})
 				}
 			}
 		}

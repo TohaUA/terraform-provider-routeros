@@ -394,7 +394,7 @@ func TestInterfacesReadOnlyFollowsArgument(t *testing.T) {
 				argument == rowSelectors[resourceMenu(resource)] { // another row has other values
 				continue
 			}
-			l := newLife(t, name, "REST", true)
+			l := newLife(t, name, "REST")
 			prior := map[string]cty.Value{}
 			for attribute, s := range l.r.Schema {
 				if s.Required || s.ReadOnly() && !strings.HasPrefix(attribute, "___") {
@@ -458,58 +458,56 @@ func TestSwitchRuleKeepsRemovedPorts(t *testing.T) {
 		for _, attribute := range []string{"mirror_ports", "new_dst_ports"} {
 			property := SnakeToKebab(attribute)
 			for _, transport := range testNames {
-				for _, framework := range []bool{false, true} {
-					t.Run(fmt.Sprintf("%s/%s/%s/framework=%t", attribute, tc.name, transport, framework), func(t *testing.T) {
-						l := newLife(t, "routeros_interface_ethernet_switch_rule", transport, framework)
-						config := func(ports cty.Value, comment string) cty.Value {
-							return l.config(map[string]cty.Value{
-								"switch": cty.StringVal("switch1"), "ports": cty.ListVal([]cty.Value{cty.StringVal("ether1")}),
-								attribute: ports, "comment": cty.StringVal(comment),
-							})
-						}
-						run := func(config cty.Value) string {
-							t.Helper()
-							if err := l.read(); err != nil {
-								t.Fatal(err)
-							}
-							action, planned, private, err := l.plan(config)
-							if err == nil && action != "nothing" {
-								err = l.apply(planned, private, config)
-							}
-							if err != nil {
-								t.Fatal(err)
-							}
-							return action
-						}
-						run(config(tc.before, "a"))
-						// The comment changes too, so there is always an update.
-						if action := run(config(tc.after, "b")); action != "update" || len(l.router.sets) != 1 {
-							t.Fatalf("%s with %v", action, l.router.sets)
-						}
-						value, sent := l.router.sets[0][property]
-						if sent != tc.sent || value != "" {
-							t.Errorf("sent %t %q, want %t", sent, value, tc.sent)
-						}
-						for id, row := range l.router.rows {
-							if row["comment"] == "b" && row[property] != tc.ports {
-								t.Errorf("the router has the ports %q in %s, want %q", row[property], id, tc.ports)
-							}
-						}
-						if left := l.state.GetAttr(attribute); !left.IsNull() && left.LengthInt() != 0 {
-							t.Errorf("the state has %#v after the update", left)
-						}
+				t.Run(fmt.Sprintf("%s/%s/%s", attribute, tc.name, transport), func(t *testing.T) {
+					l := newLife(t, "routeros_interface_ethernet_switch_rule", transport)
+					config := func(ports cty.Value, comment string) cty.Value {
+						return l.config(map[string]cty.Value{
+							"switch": cty.StringVal("switch1"), "ports": cty.ListVal([]cty.Value{cty.StringVal("ether1")}),
+							attribute: ports, "comment": cty.StringVal(comment),
+						})
+					}
+					run := func(config cty.Value) string {
+						t.Helper()
 						if err := l.read(); err != nil {
 							t.Fatal(err)
 						}
-						read := l.state.GetAttr(attribute)
-						if tc.ports != "" && !read.RawEquals(ether2) || tc.ports == "" && !read.IsNull() && read.LengthInt() != 0 {
-							t.Errorf("the next read gives %#v", read)
+						action, planned, private, err := l.plan(config)
+						if err == nil && action != "nothing" {
+							err = l.apply(planned, private, config)
 						}
-						if again := run(config(tc.after, "b")); again != tc.again {
-							t.Errorf("the next plan: %s, want %s", again, tc.again)
+						if err != nil {
+							t.Fatal(err)
 						}
-					})
-				}
+						return action
+					}
+					run(config(tc.before, "a"))
+					// The comment changes too, so there is always an update.
+					if action := run(config(tc.after, "b")); action != "update" || len(l.router.sets) != 1 {
+						t.Fatalf("%s with %v", action, l.router.sets)
+					}
+					value, sent := l.router.sets[0][property]
+					if sent != tc.sent || value != "" {
+						t.Errorf("sent %t %q, want %t", sent, value, tc.sent)
+					}
+					for id, row := range l.router.rows {
+						if row["comment"] == "b" && row[property] != tc.ports {
+							t.Errorf("the router has the ports %q in %s, want %q", row[property], id, tc.ports)
+						}
+					}
+					if left := l.state.GetAttr(attribute); !left.IsNull() && left.LengthInt() != 0 {
+						t.Errorf("the state has %#v after the update", left)
+					}
+					if err := l.read(); err != nil {
+						t.Fatal(err)
+					}
+					read := l.state.GetAttr(attribute)
+					if tc.ports != "" && !read.RawEquals(ether2) || tc.ports == "" && !read.IsNull() && read.LengthInt() != 0 {
+						t.Errorf("the next read gives %#v", read)
+					}
+					if again := run(config(tc.after, "b")); again != tc.again {
+						t.Errorf("the next plan: %s, want %s", again, tc.again)
+					}
+				})
 			}
 		}
 	}
@@ -521,34 +519,32 @@ func TestSwitchRuleIgnoresConfiguredPorts(t *testing.T) {
 	ether2, ether3 := cty.SetVal([]cty.Value{cty.StringVal("ether2")}), cty.SetVal([]cty.Value{cty.StringVal("ether3")})
 	for _, attribute := range []string{"mirror_ports", "new_dst_ports"} {
 		for _, transport := range testNames {
-			for _, framework := range []bool{false, true} {
-				for _, tc := range []struct {
-					state cty.Value
-					want  string
-				}{{null, ""}, {ether2, "ether2"}} {
-					l := newLife(t, "routeros_interface_ethernet_switch_rule", transport, framework)
-					config := func(ports cty.Value, comment string) cty.Value {
-						return l.config(map[string]cty.Value{
-							"switch": cty.StringVal("switch1"), "ports": cty.ListVal([]cty.Value{cty.StringVal("ether1")}),
-							attribute: ports, "comment": cty.StringVal(comment),
-						})
+			for _, tc := range []struct {
+				state cty.Value
+				want  string
+			}{{null, ""}, {ether2, "ether2"}} {
+				l := newLife(t, "routeros_interface_ethernet_switch_rule", transport)
+				config := func(ports cty.Value, comment string) cty.Value {
+					return l.config(map[string]cty.Value{
+						"switch": cty.StringVal("switch1"), "ports": cty.ListVal([]cty.Value{cty.StringVal("ether1")}),
+						attribute: ports, "comment": cty.StringVal(comment),
+					})
+				}
+				for _, step := range [][2]cty.Value{{config(tc.state, "a"), config(tc.state, "a")}, {config(tc.state, "b"), config(ether3, "b")}} {
+					_, planned, private, err := l.plan(step[0])
+					if err == nil {
+						err = l.apply(planned, private, step[1])
 					}
-					for _, step := range [][2]cty.Value{{config(tc.state, "a"), config(tc.state, "a")}, {config(tc.state, "b"), config(ether3, "b")}} {
-						_, planned, private, err := l.plan(step[0])
-						if err == nil {
-							err = l.apply(planned, private, step[1])
-						}
-						if err != nil {
-							t.Fatal(err)
-						}
+					if err != nil {
+						t.Fatal(err)
 					}
-					if len(l.router.sets) != 1 {
-						t.Fatalf("sent %v", l.router.sets)
-					}
-					value, sent := l.router.sets[0][SnakeToKebab(attribute)]
-					if value != tc.want || sent != (tc.want != "") {
-						t.Errorf("%s over %s, framework %t, state %#v: sent %t %q", attribute, transport, framework, tc.state, sent, value)
-					}
+				}
+				if len(l.router.sets) != 1 {
+					t.Fatalf("sent %v", l.router.sets)
+				}
+				value, sent := l.router.sets[0][SnakeToKebab(attribute)]
+				if value != tc.want || sent != (tc.want != "") {
+					t.Errorf("%s over %s, state %#v: sent %t %q", attribute, transport, tc.state, sent, value)
 				}
 			}
 		}
@@ -577,8 +573,8 @@ func TestEthernetRemovalsAreTheSame(t *testing.T) {
 		}
 
 		// life sets the arguments, removes them and plans once more.
-		life := func(in lifeInput, framework bool) (steps []string, updated bool) {
-			l := newComparedLife(t, name, in.Transport, framework)
+		life := func(in lifeInput) (steps []string, updated bool) {
+			l := newComparedLife(t, name, in.Transport)
 			if in.Reset {
 				l.resetRemoved()
 			}
@@ -603,11 +599,8 @@ func TestEthernetRemovalsAreTheSame(t *testing.T) {
 			return steps, updated
 		}
 
-		cases := sdkCases(t, "ethernet removals", name, func(in lifeInput) []string {
-			steps, _ := life(in, false)
-			return steps
-		}, func(run func(lifeInput) []string) {
-			l := newComparedLife(t, name, "REST", true).asRecorded()
+		cases := sdkCases(t, "ethernet removals", name, func(run func(lifeInput) []string) {
+			l := newComparedLife(t, name, "REST").asRecorded()
 			for _, removed := range groups {
 				for sample := range 2 {
 					arguments := map[string]cty.Value{}
@@ -634,7 +627,7 @@ func TestEthernetRemovalsAreTheSame(t *testing.T) {
 		})
 		updated := map[bool]bool{}
 		for _, c := range cases {
-			framework, sent := life(c.In, true)
+			framework, sent := life(c.In)
 			updated[c.In.Reset] = updated[c.In.Reset] || sent
 			if !slices.Equal(c.Out, framework) {
 				t.Errorf("%s over %s, reset %t, first %v:\nSDKv2\n%s\nFramework\n%s", name, c.In.Transport, c.In.Reset, c.In.Configs[0],

@@ -14,7 +14,7 @@ import (
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
 )
 
-// Backend holds the values of a resource during one operation. internal/sdkadapter has the one around the SDK.
+// Backend holds the values of a resource during one operation.
 type Backend interface {
 	Id() string
 	SetId(id string)
@@ -73,7 +73,7 @@ type Values struct {
 	Removed []string
 }
 
-// values is the Backend without the SDK.
+// values is the Backend of a create, a read, an update and a delete.
 type values struct {
 	r        *Resource
 	id       string

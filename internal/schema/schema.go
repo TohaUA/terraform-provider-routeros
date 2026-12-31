@@ -1,8 +1,7 @@
 // Package schema describes resources and data sources without a Terraform SDK. The types have the names, the fields and the
 // meaning of those in terraform-plugin-sdk/v2/helper/schema that this provider uses, so a declaration reads the same.
 //
-// Two adapters serve a declaration: internal/sdkadapter through terraform-plugin-sdk, and internal/fwadapter through
-// terraform-plugin-framework. The second one plans with this package, see Resource.Plan.
+// internal/fwadapter serves a declaration with terraform-plugin-framework. It plans with this package, see Resource.Plan.
 package schema
 
 import (

@@ -268,7 +268,7 @@ func TestResourceIdentityImport(t *testing.T) {
 // Only the resources of the registry have an identity. #113 builds on the names of the attributes.
 func TestResourceIdentitySchemas(t *testing.T) {
 	testClearProviderEnv(t)
-	resp, err := testMuxServer(t, NewProvider()).GetResourceIdentitySchemas(context.Background(), &tfprotov6.GetResourceIdentitySchemasRequest{})
+	resp, err := NewServer(NewProvider()).GetResourceIdentitySchemas(context.Background(), &tfprotov6.GetResourceIdentitySchemasRequest{})
 	if err != nil || len(resp.Diagnostics) != 0 {
 		t.Fatalf("GetResourceIdentitySchemas() returned %v: %s", err, testDiagnosticText(resp.Diagnostics))
 	}

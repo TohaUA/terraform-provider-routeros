@@ -3,12 +3,12 @@ package routeros
 import (
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
 	"encoding/json"
-	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"reflect"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -22,16 +22,6 @@ import (
 // The comparisons with SDKv2 take its side from this record: each input, and what SDKv2 did with it. How to make it is in
 // tools/framework-parity/README.md. The differences that are intended are in lists beside the tests, never in the record.
 const sdkRecordFile = "testdata/sdkv2_record.json.gz"
-
-// SDK=live runs SDKv2 instead of reading the record. SDK=record does it too, and writes the record. SDK_ONLY limits both to
-// the resources that match.
-var (
-	sdkMode     = os.Getenv("SDK")
-	sdkOnly     = regexp.MustCompile(os.Getenv("SDK_ONLY"))
-	sdkIsPart   = os.Getenv("SDK_ONLY") != ""
-	sdkRecorded = map[string]*recordedResource{} // what this run has recorded
-	sdkRecordMu sync.Mutex
-)
 
 type recordedResource struct {
 	Commit     string                     `json:"commit"`
@@ -58,62 +48,37 @@ type sdkCase[I, O any] struct {
 }
 
 // sdkCases returns the cases of one comparison for a resource. generate calls run for each input, and it can depend on what
-// SDKv2 did. It runs with the record too, which must have the same inputs: otherwise the tests have changed since.
-func sdkCases[I, O any](t *testing.T, comparison, name string, sdk func(I) O, generate func(run func(I) O)) []sdkCase[I, O] {
+// SDKv2 did. The record must have the same inputs: otherwise the tests have changed since.
+func sdkCases[I, O any](t *testing.T, comparison, name string, generate func(run func(I) O)) []sdkCase[I, O] {
 	t.Helper()
-	if sdkMode == "" {
-		record, err := sdkRecord()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if record[name] == nil {
-			reportNew(t, name)
-			return nil
-		}
-		if record[name].Cases[comparison] == nil {
-			t.Errorf("%s: the record of SDKv2 has nothing for %s", name, comparison)
-			return nil
-		}
-		var cases []sdkCase[I, O]
-		if err := json.Unmarshal(record[name].Cases[comparison], &cases); err != nil {
-			t.Fatal(err)
-		}
-		count, same := 0, true
-		generate(func(in I) (out O) {
-			if count++; count > len(cases) {
-				return out
-			}
-			same = same && reflect.DeepEqual(asRecorded(t, in), cases[count-1].In)
-			return cases[count-1].Out
-		})
-		if !same || count != len(cases) {
-			t.Errorf("%s: the tests have other inputs for %s than the record of SDKv2. A new test case does not belong into these. "+
-				"A changed or removed attribute needs an entry in %s", name, comparison, sinceRecordPlace)
-		}
-		return cases
-	}
-
-	cases := []sdkCase[I, O]{}
-	generate(func(in I) O {
-		// A live result goes the way of a recorded one, so that both modes compare the same.
-		c := asRecorded(t, sdkCase[I, O]{In: in})
-		c.Out = sdk(c.In)
-		c = asRecorded(t, c)
-		cases = append(cases, c)
-		return c.Out
-	})
-	packed, err := json.Marshal(cases)
+	record, err := sdkRecord()
 	if err != nil {
 		t.Fatal(err)
 	}
-	sdkRecordMu.Lock()
-	defer sdkRecordMu.Unlock()
-	if sdkRecorded[name] == nil {
-		sdkRecorded[name] = &recordedResource{
-			Commit: os.Getenv("SDK_COMMIT"), Attributes: attributePaths(NewProvider().ResourcesMap[name].Schema, ""), Cases: map[string]json.RawMessage{},
-		}
+	if record[name] == nil {
+		reportNew(t, name)
+		return nil
 	}
-	sdkRecorded[name].Cases[comparison] = packed
+	if record[name].Cases[comparison] == nil {
+		t.Errorf("%s: the record of SDKv2 has nothing for %s", name, comparison)
+		return nil
+	}
+	var cases []sdkCase[I, O]
+	if err := json.Unmarshal(record[name].Cases[comparison], &cases); err != nil {
+		t.Fatal(err)
+	}
+	count, same := 0, true
+	generate(func(in I) (out O) {
+		if count++; count > len(cases) {
+			return out
+		}
+		same = same && reflect.DeepEqual(asRecorded(t, in), cases[count-1].In)
+		return cases[count-1].Out
+	})
+	if !same || count != len(cases) {
+		t.Errorf("%s: the tests have other inputs for %s than the record of SDKv2. A new test case does not belong into these. "+
+			"A changed or removed attribute needs an entry in %s", name, comparison, sinceRecordPlace)
+	}
 	return cases
 }
 
@@ -139,59 +104,18 @@ func asRecorded[T any](t *testing.T, value T) (recorded T) {
 	return recorded
 }
 
-// saveSDKRecord replaces the resources that this run has recorded.
-func saveSDKRecord() error {
-	if len(sdkRecorded) == 0 && servedIsRecorded {
-		return nil
-	}
-	if len(sdkRecorded) == 0 || os.Getenv("SDK_COMMIT") == "" {
-		return errors.New("nothing is recorded, or SDK_COMMIT is empty")
-	}
-	record, err := sdkRecord()
-	if errors.Is(err, os.ErrNotExist) {
-		record, err = map[string]*recordedResource{}, nil
-	}
-	if err != nil {
-		return err
-	}
-	resources := NewProvider().ResourcesMap
-	maps.DeleteFunc(record, func(name string, _ *recordedResource) bool { return resources[name] == nil })
-	maps.Copy(record, sdkRecorded)
-	packed, err := packRecord(record)
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(sdkRecordFile, packed, 0o600)
-}
-
-func packRecord(record any) ([]byte, error) {
-	var packed bytes.Buffer
-	writer, err := gzip.NewWriterLevel(&packed, gzip.BestCompression)
-	if err != nil {
-		return nil, err
-	}
-	if err := json.NewEncoder(writer).Encode(record); err != nil {
-		return nil, err
-	}
-	err = writer.Close()
-	return packed.Bytes(), err
-}
-
 // comparedResources are the resources of a comparison.
 func comparedResources(p *schema.Provider) []string {
 	return slices.DeleteFunc(everything(p).resources, func(name string) bool { return !isCompared(name) })
 }
 
 func isCompared(name string) bool {
-	return sdkOnly.MatchString(name) && (sdkMode != "" || sinceRecord[name].kind != isNew)
+	return sinceRecord[name].kind != isNew
 }
 
 // newAttributes are those that SDKv2 never served.
 func newAttributes(t *testing.T, name string, r *schema.Resource) (names []string) {
 	t.Helper()
-	if sdkMode != "" {
-		return nil
-	}
 	record, err := sdkRecord()
 	if err != nil {
 		t.Fatal(err)
@@ -207,10 +131,23 @@ func newAttributes(t *testing.T, name string, r *schema.Resource) (names []strin
 	return names
 }
 
-func TestSDKRecordIsComplete(t *testing.T) {
-	if sdkMode != "" {
-		t.Skip("this run does not read the record")
+// Nothing can make the records again: the provider has no SDKv2 any more. A test that fails is no reason to change them.
+func TestSDKRecordIsUnchanged(t *testing.T) {
+	for file, want := range map[string]string{
+		sdkRecordFile:    "287b289a03d9311a8b88b406eaac1764800da7255274280a3c509c94e6d1463c",
+		servedRecordFile: "b335885b31c65b06e10556c0ac3fb2d4d3342cd27fa762d92b374bcfe305a7e4",
+	} {
+		packed, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := fmt.Sprintf("%x", sha256.Sum256(packed)); got != want {
+			t.Errorf("%s has the SHA-256 %s, want %s", file, got, want)
+		}
 	}
+}
+
+func TestSDKRecordIsComplete(t *testing.T) {
 	record, err := sdkRecord()
 	if err != nil {
 		t.Fatal(err)

@@ -65,7 +65,7 @@ func newTestACMEServer(t *testing.T, transport string) *testACMEServer {
 		return fakeReply{}
 	})
 
-	s.ProviderServer = testMuxServer(t, NewProvider())
+	s.ProviderServer = NewServer(NewProvider())
 	s.schema = testProviderSchema(t, s).ResourceSchemas[testACMEType]
 	diags := testConfigureServer(t, s, map[string]any{
 		"hosturl": s.router.hostURL(t, transport), "username": "admin", "password": "secret", "rest_timeout": 1,

@@ -290,7 +290,7 @@ func announcedAttribute(block *tfprotov6.SchemaBlock, name string) *tfprotov6.Sc
 // Sensitive flags). A path names a nested attribute as "block.attribute".
 func TestSensitiveSecretsInventory(t *testing.T) {
 	p := Provider()
-	served := testProviderSchema(t, testMuxServer(t, p))
+	served := testProviderSchema(t, NewServer(p))
 
 	for _, tc := range []struct {
 		dataSource bool

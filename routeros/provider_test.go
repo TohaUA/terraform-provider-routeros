@@ -30,7 +30,7 @@ provider "routeros" {
 
 func init() {
 	testAccProvider = Provider()
-	// The mux wraps testAccProvider itself, so the checks below see the client Terraform configured.
+	// The server wraps testAccProvider itself, so the checks below see the client Terraform configured.
 	testAccProtoV6ProviderFactories = map[string]func() (tfprotov6.ProviderServer, error){
 		"routeros": func() (tfprotov6.ProviderServer, error) {
 			return NewServer(testAccProvider), nil

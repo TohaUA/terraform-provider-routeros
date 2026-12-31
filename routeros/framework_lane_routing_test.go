@@ -1574,12 +1574,9 @@ func TestRoutingValuesOfTheRouterFollowTheUpdate(t *testing.T) {
 			"0x00030001000000000001", "0x00030001000000000002",
 		},
 	} {
-		for _, c := range []struct {
-			transport string
-			framework bool
-		}{{"REST", false}, {"REST", true}, {"API", true}} { // the SDK keeps the old value over the native API
-			t.Run(fmt.Sprintf("%s.%s/%s/framework %v", tc.name, tc.attribute, c.transport, c.framework), func(t *testing.T) {
-				l := newLife(t, tc.name, c.transport, c.framework)
+		for _, transport := range testNames {
+			t.Run(fmt.Sprintf("%s.%s/%s", tc.name, tc.attribute, transport), func(t *testing.T) {
+				l := newLife(t, tc.name, transport)
 				for _, step := range []struct {
 					arguments arguments
 					reported  string

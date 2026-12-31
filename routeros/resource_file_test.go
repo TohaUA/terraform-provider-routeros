@@ -58,7 +58,7 @@ func newTestFileServer(t *testing.T, transport string) *testFileServer {
 		return fakeReply{}
 	})
 
-	s.ProviderServer = testMuxServer(t, NewProvider())
+	s.ProviderServer = NewServer(NewProvider())
 	providerSchema := testProviderSchema(t, s)
 	s.schema = providerSchema.ResourceSchemas["routeros_file"]
 

@@ -189,11 +189,11 @@ func TestRemovalsAreTheSame(t *testing.T) {
 		}
 	}
 	for at := range removalDiffers {
-		if !sdkIsPart && found[at] == "" {
+		if found[at] == "" {
 			t.Errorf("%s is in removalDiffers, but the libraries do the same", at)
 		}
 	}
-	if !sdkIsPart && !reached["routeros_interface_bridge_port hw with disabled"] {
+	if !reached["routeros_interface_bridge_port hw with disabled"] {
 		t.Error("no removal together with a change that makes the value unknown is compared")
 	}
 	notReached, used := map[string]bool{}, map[string]bool{}
@@ -209,11 +209,11 @@ func TestRemovalsAreTheSame(t *testing.T) {
 		}
 	}
 	for _, at := range removalNotReached {
-		if !sdkIsPart && !used[at] {
+		if !used[at] {
 			t.Errorf("%s is in removalNotReached, but its removal is compared", at)
 		}
 	}
-	t.Logf("%d removals with each library, with those that replace the object, %d of %d attributes not reached", compared, len(notReached), len(reached))
+	t.Logf("%d removals, with those that replace the object, %d of %d attributes not reached", compared, len(notReached), len(reached))
 }
 
 type removalInput struct {
@@ -230,8 +230,8 @@ type removalOutput struct {
 
 const allAttributes = "all attributes"
 
-func removalLife(t *testing.T, name, transport string, reset, framework bool) *life {
-	l := newComparedLife(t, name, transport, framework)
+func removalLife(t *testing.T, name, transport string, reset bool) *life {
+	l := newComparedLife(t, name, transport)
 	if reset {
 		l.resetRemoved()
 	}
@@ -287,13 +287,11 @@ func (l *life) withComputedWhen(run func(attribute string, config [2]map[string]
 }
 
 func compareRemovals(t *testing.T, name, transport string, reset bool, report func(attribute, difference string, err error)) {
-	framework := removalLife(t, name, transport, reset, true)
+	framework := removalLife(t, name, transport, reset)
 	inputs := framework.asRecorded()
 	attributes := removals(inputs.r)
 	selector := rowSelectors[resourceMenu(framework.r)]
-	sdk := sync.OnceValue(func() *life { return removalLife(t, name, transport, reset, false) })
 	cases := sdkCases(t, fmt.Sprintf("removals %s, reset %v", transport, reset), name,
-		func(in removalInput) removalOutput { return sdk().remove(in) },
 		func(run func(removalInput) removalOutput) {
 			rows := []string{""}
 			if selector != "" {

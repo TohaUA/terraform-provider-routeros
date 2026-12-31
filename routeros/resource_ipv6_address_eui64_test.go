@@ -1,7 +1,6 @@
 package routeros
 
 import (
-	"fmt"
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
@@ -33,34 +32,32 @@ func TestIPv6AddressFollowsTheInterfaceWithEUI64(t *testing.T) {
 		// Terraform accepts no unknown value for a configured one.
 		{"moved_with_a_configured_prefix", prefix, map[string]cty.Value{"interface": ether2}, false},
 	} {
-		for _, framework := range []bool{false, true} {
-			t.Run(fmt.Sprintf("%s/framework=%v", c.name, framework), func(t *testing.T) {
-				l := newLife(t, "routeros_ipv6_address", "REST", framework)
-				arguments := map[string]cty.Value{"interface": cty.StringVal("ether1"), "from_pool": cty.StringVal("pool"), "comment": cty.StringVal("a")}
-				for name, value := range c.config {
-					arguments[name] = value
+		t.Run(c.name, func(t *testing.T) {
+			l := newLife(t, "routeros_ipv6_address", "REST")
+			arguments := map[string]cty.Value{"interface": cty.StringVal("ether1"), "from_pool": cty.StringVal("pool"), "comment": cty.StringVal("a")}
+			for name, value := range c.config {
+				arguments[name] = value
+			}
+			state := l.config(arguments).AsValueMap()
+			state["id"], state["address"] = cty.StringVal("*1"), cty.StringVal(old)
+			for name, s := range l.r.Schema { // as in a state of v2.24.0
+				if s.Default != nil && state[name].IsNull() {
+					state[name] = defaultOf(s, l.r.ImpliedType().AttributeType(name))
 				}
-				state := l.config(arguments).AsValueMap()
-				state["id"], state["address"] = cty.StringVal("*1"), cty.StringVal(old)
-				for name, s := range l.r.Schema { // as in a state of v2.24.0
-					if s.Default != nil && state[name].IsNull() {
-						state[name] = defaultOf(s, l.r.ImpliedType().AttributeType(name))
-					}
-				}
-				l.state = cty.ObjectVal(state)
+			}
+			l.state = cty.ObjectVal(state)
 
-				for name, value := range c.change {
-					arguments[name] = value
-				}
-				action, planned, _, err := l.plan(l.config(arguments))
-				if err != nil {
-					t.Fatal(err)
-				}
-				address := planned.GetAttr("address")
-				if action != "update" || address.IsKnown() == c.unknown || !c.unknown && !address.RawEquals(cty.StringVal(old)) {
-					t.Errorf("%s with the address %#v, want an unknown one: %v", action, address, c.unknown)
-				}
-			})
-		}
+			for name, value := range c.change {
+				arguments[name] = value
+			}
+			action, planned, _, err := l.plan(l.config(arguments))
+			if err != nil {
+				t.Fatal(err)
+			}
+			address := planned.GetAttr("address")
+			if action != "update" || address.IsKnown() == c.unknown || !c.unknown && !address.RawEquals(cty.StringVal(old)) {
+				t.Errorf("%s with the address %#v, want an unknown one: %v", action, address, c.unknown)
+			}
+		})
 	}
 }

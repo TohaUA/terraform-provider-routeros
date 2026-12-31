@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
+	"github.com/hashicorp/go-cty/cty/msgpack"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -253,19 +254,23 @@ func conform(r *schema.Resource, values map[string]cty.Value) cty.Value {
 
 // The same with Terraform itself: the network is unknown in the plan, and turns out to be what it was.
 func TestUnknownValueInOutputKeepsTheOthers(t *testing.T) {
-	for _, fw := range []bool{false, true} {
+	for _, ofSDKv2 := range []bool{false, true} {
 		for _, extra := range []string{"", "comment = \"${terraform_data.nets.id}\""} {
-			t.Run(fmt.Sprintf("framework=%v extra=%v", fw, extra != ""), func(t *testing.T) {
+			t.Run(fmt.Sprintf("state of SDKv2=%v extra=%v", ofSDKv2, extra != ""), func(t *testing.T) {
 				router := &unsetRouter{rows: map[string]MikrotikItem{}, always: MikrotikItem{"output.default-prepend": "0", "output.filter-chain": ""}}
 				p := NewProvider()
 				client := router.client(t, "REST")
 				p.ConfigureContextFunc = func(context.Context, *schema.ResourceData) (any, diag.Diagnostics) { return client, nil }
-				with := func(framework bool) map[string]func() (tfprotov6.ProviderServer, error) {
+				with := func(server tfprotov6.ProviderServer) map[string]func() (tfprotov6.ProviderServer, error) {
 					return map[string]func() (tfprotov6.ProviderServer, error){
-						"routeros": func() (tfprotov6.ProviderServer, error) { return newStoppableServer(serverOf(t, p, framework)), nil },
+						"routeros": func() (tfprotov6.ProviderServer, error) { return server, nil },
 					}
 				}
-				old, now := with(false), with(fw)
+				now := with(newStoppableServer(newRouterServer(p)))
+				old := now
+				if ofSDKv2 {
+					old = with(savesLikeSDKv2{newStoppableServer(newRouterServer(p)), p.ResourcesMap["routeros_routing_bgp_template"]})
+				}
 				config := func(trigger string) string {
 					return fmt.Sprintf(`
 provider "routeros" {
@@ -297,4 +302,31 @@ resource "routeros_routing_bgp_template" "t" {
 			})
 		}
 	}
+}
+
+// savesLikeSDKv2 puts the zero value into the output block for each attribute that is not set, which is what SDKv2 saved.
+type savesLikeSDKv2 struct {
+	tfprotov6.ProviderServer
+	r *schema.Resource
+}
+
+func (s savesLikeSDKv2) ApplyResourceChange(ctx context.Context, req *tfprotov6.ApplyResourceChangeRequest) (*tfprotov6.ApplyResourceChangeResponse, error) {
+	resp, err := s.ProviderServer.ApplyResourceChange(ctx, req)
+	if err != nil {
+		return resp, err
+	}
+	state, err := msgpack.Unmarshal(resp.NewState.MsgPack, s.r.ImpliedType())
+	if err != nil || state.IsNull() || state.GetAttr("output").LengthInt() == 0 {
+		return resp, err
+	}
+	output := state.GetAttr("output").AsValueSlice()[0].AsValueMap()
+	for name, value := range output {
+		if value.IsNull() {
+			output[name] = map[cty.Type]cty.Value{cty.String: cty.StringVal(""), cty.Bool: cty.False, cty.Number: cty.Zero}[value.Type()]
+		}
+	}
+	state = withAttribute(state, "output", cty.ListVal([]cty.Value{cty.ObjectVal(output)}))
+	resp.NewState.MsgPack, err = msgpack.Marshal(state, s.r.ImpliedType())
+	resp.UnsafeToUseLegacyTypeSystem = true //nolint:staticcheck // SDKv2 set it, so Terraform accepts the zero values
+	return resp, err
 }

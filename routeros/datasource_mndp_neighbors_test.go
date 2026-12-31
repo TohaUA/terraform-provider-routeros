@@ -100,7 +100,7 @@ func TestDatasourceMNDPNeighborsWithoutHostURL(t *testing.T) {
 		return nil, nil
 	}
 
-	server := testMuxServer(t, NewProvider())
+	server := NewServer(NewProvider())
 	if diags := testConfigureServer(t, server, nil); len(diags) != 0 {
 		t.Fatalf("ConfigureProvider() returned diagnostics: %+v", diags[0])
 	}

@@ -6,7 +6,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
@@ -16,7 +15,7 @@ import (
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
-// planOf asks one library for a plan, as Terraform does: the proposed state has the prior value of a Computed attribute that
+// planOf asks for a plan, as Terraform does: the proposed state has the prior value of a Computed attribute that
 // is not configured.
 func planOf(t *testing.T, server tfprotov6.ProviderServer, announced *tfprotov6.SchemaBlock, name string, r *schema.Resource, prior, config cty.Value) (action string, planned cty.Value) {
 	t.Helper()
@@ -50,11 +49,11 @@ func planOf(t *testing.T, server tfprotov6.ProviderServer, announced *tfprotov6.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !resp.UnsafeToUseLegacyTypeSystem { //nolint:staticcheck // SDKv2 sets it
+	if !resp.UnsafeToUseLegacyTypeSystem { //nolint:staticcheck // see flagged
 		for _, refused := range refusedPlan(announced, prior, config, planned) {
 			t.Errorf("Terraform refuses the plan of %s: %s", name, refused)
 		}
-	} else if s, ok := server.(*routerServer); ok && !s.onSDK {
+	} else {
 		for _, lost := range flagged(r, announced, prior, config, planned) {
 			t.Errorf("the plan of %s: %s", name, lost)
 		}
@@ -203,30 +202,18 @@ var planDifferences = map[string]string{
 func TestPlansAreTheSame(t *testing.T) {
 	testClearProviderEnv(t)
 	p := comparedProvider()
-	serve := func(framework bool) (tfprotov6.ProviderServer, map[string]*tfprotov6.Schema) {
-		server := serverOf(t, p, framework)
-		resp, err := server.GetProviderSchema(context.Background(), &tfprotov6.GetProviderSchemaRequest{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return server, resp.ResourceSchemas
+	framework := newRouterServer(p)
+	announced, err := framework.GetProviderSchema(context.Background(), &tfprotov6.GetProviderSchemaRequest{})
+	if err != nil {
+		t.Fatal(err)
 	}
-	framework, ofFramework := serve(true)
-	onSDK := sync.OnceValue(func() func(name string, prior, config cty.Value) (string, cty.Value) {
-		server, announced := serve(false)
-		return func(name string, prior, config cty.Value) (string, cty.Value) {
-			return planOf(t, server, announced[name].Block, name, p.ResourcesMap[name], prior, config)
-		}
-	})
+	ofFramework := announced.ResourceSchemas
 
 	count, found := 0, map[string][]string{}
 	for _, name := range comparedResources(p) {
 		r := p.ResourcesMap[name]
 		types := r.ImpliedType().AttributeTypes()
-		cases := sdkCases(t, "plans", name, func(in planInput) planOutput {
-			action, planned := onSDK()(name, stateOfRecord(t, name, r, in.Prior), argumentsOf(t, name, r, in.Config))
-			return planOutput{action, toRecord(planned)}
-		}, func(run func(planInput) planOutput) {
+		cases := sdkCases(t, "plans", name, func(run func(planInput) planOutput) {
 			planInputs(recordedDeclaration(t, name, r), func(in planInput) { run(in) })
 		})
 		for _, c := range cases {
@@ -273,7 +260,7 @@ func TestPlansAreTheSame(t *testing.T) {
 			}
 		}
 	}
-	t.Logf("%d plans of each library", count)
+	t.Logf("%d plans", count)
 	for _, difference := range slices.Sorted(maps.Keys(found)) {
 		paths := found[difference]
 		t.Errorf("%s: %d attributes, such as %v", difference, len(paths), paths[:min(20, len(paths))])

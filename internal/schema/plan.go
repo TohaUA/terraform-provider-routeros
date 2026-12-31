@@ -536,7 +536,7 @@ func (p *planner) findBlock(block *Resource, olds []cty.Value, config cty.Value)
 	return cty.NilVal
 }
 
-// planDiff is the DiffBackend without the SDK.
+// planDiff is the DiffBackend.
 type planDiff struct {
 	*values
 	replace map[string]bool

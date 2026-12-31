@@ -1,36 +1,18 @@
-# Moving resources from terraform-plugin-sdk to terraform-plugin-framework
+# The provider on terraform-plugin-framework, compared with SDKv2
 
-Refs #113 and #114. The first part is the recipe for a lane, the second explains how it works and why.
+Refs #113 and #114. v2.24.0 and older releases were made with terraform-plugin-sdk/v2. The provider no longer has it. The tests compare
+the provider with records of what SDKv2 did, so that existing configurations and states keep working.
 
-## Move a resource or a data source
+## Add or change a resource
 
-1. Create `routeros/framework_lane_<lane>.go` once, with `var frameworkLane<Lane> = servedNames{...}`, and add the lane to
-   `frameworkLanes` in `routeros/framework_lanes.go`.
-2. Add the name to the list. The declaration of the resource stays as it is.
-3. Add an upgrade case to `routeros/framework_lane_<lane>_test.go`, next to `TestAccUpgrade<Lane>` and
-   `TestLane<Lane>IsCovered`. Copy `framework_lane_pilot_test.go`. Take the configuration of the acceptance test and add
-   some empty values (`comment = ""`, `disabled = false`, `limit = 0`). Add `importID` where an import works, and `importUpdates` if v2.24.0
-   itself updates attributes after its own import. `change` replaces a text of the configuration and checks an update by the
-   new code. If the test
-   router cannot have the object, give the reason in the map of `testLaneIsCovered`.
-4. Run the offline tests of the resource. They use the library that serves it, through `newUnsetCore` or
-   `testAccProtoV6ProviderFactories`, and they fail for a plan or a result that Terraform would refuse.
-5. Run it live over both transports:
-   `gh workflow run module_testing.yml --ref BRANCH -f run='^TestAcc(Upgrade<Lane>|<tests of the resources>)'`
+The declaration of a resource is the same as before, see `internal/schema`.
 
-   A run without `-f run` has the whole suite, and the upgrades of all lanes in four parts for each RouterOS version. With a filter
-   everything runs in one job, which stops after 50 minutes: an upgrade case takes about 20 seconds, so that is enough for one lane.
-
-Before and after, for a resource that needs nothing else:
-
-```diff
- var frameworkLaneExample = servedNames{
- 	resources: []string{
- 		"routeros_interface_list",
-+		"routeros_interface_list_member",
- 	},
- }
-```
+- A new resource, block or attribute, and a changed or removed one, need a line in `sinceRecord`. See "A change after the record".
+- `routeros/framework_lanes_test.go` has the names of v2.24.0. Each has an upgrade case in `routeros/framework_lane_<lane>_test.go`: an object
+  that v2.24.0 made has an empty plan with the new code. A new resource needs none, and does not go into these lists.
+- Run the live tests over both transports: `gh workflow run module_testing.yml --ref BRANCH -f run='^TestAcc<tests of the resource>'`.
+  With a filter everything runs in one job, which stops after 50 minutes. An upgrade case takes about 20 seconds. A run without a filter has
+  the whole suite, with the upgrades in four parts for each RouterOS version.
 
 ### When a check fails
 
@@ -48,77 +30,40 @@ Before and after, for a resource that needs nothing else:
 | an update depends on `HasChange` for a value that no router reported | the function sees the same view as with SDKv2, see "Planning" | compare `GetRawState` and `GetRawConfig` |
 | `Invalid Attribute/Block Name`, `Invalid attribute name` | the Framework allows no name that begins with a digit | nothing for an attribute of a resource itself, see "Names that begin with a digit". In a block or a data source such a name is refused |
 
-Never loosen a check to get a name through. `planDifferences` and `newSinceRelease` take a single attribute and a reason.
-
-### Known results of a move
-
-CI ran the whole suite with every resource and data source on the Framework, on top of v2.24.0. 242 live tests passed on 7.25.3.
-These tests failed and still do, so whoever moves the resource has to deal with them:
-
-| cause | resource and test | what to do |
-|---|---|---|
-| the test expects the form of the router right after an apply | `routeros_interface_6to4`, `routeros_interface_bridge_host`, `routeros_interface_pppoe_server_service`, `routeros_interface_wifi_network_radio`, `routeros_interface_wireguard_peer`, `routeros_ip_arp`, `routeros_ip_cloud`, `routeros_ip_firewall_addr_list`, `routeros_ip_hotspot_user`, `routeros_queue_simple`, `routeros_queue_tree`, `routeros_system_certificate`, `routeros_wifi_configuration`: their acceptance test. `routeros_container`: `TestContainerFormerNamesRemovedAfterImport` | only the test: check the value in a second step |
-| the plan has unknown values for another object | `routeros_ip_service`: `TestResetRemovedIPService` | only the test: after a change of `numbers` it expects the values of the other service |
-| the code tells null from `""` in the state | `routeros_file`: `TestFileContents`, `TestFileContentsWoAddedToEmptyFile`, `TestFilePlanWithUnknownValue` | real work in the resource. It protects a secret, so do not change the tests |
-| an update makes another object | `routeros_file`: `TestAccFileContentsWo` | `OtherObjectWhen` |
-| a read-only attribute is one read behind (`STALE`) | `/snmp engine_id`, `/system/clock gmt_offset`, `/system/package/update status` | `ComputedWhen` |
-| the same, but it changes on its own | `/interface/pppoe-server running`, `/ipv6/dhcp-client status`, `/ipv6/firewall/mangle invalid` | `staleIsFine`, if the resource shows no better reason |
-
-`routeros_mac_bootstrap`, `routeros_app`, `routeros_container`, `routeros_container_mounts`, `routeros_ip_ipsec_key` and
-`routeros_wireguard_keys` are not in `TestLivesAreTheSame` and `TestReadOnlyAttributesSettle`, so look at them by hand.
-In the tests nothing updates the resources in `noUpdateInLifeTest` and `noReadOnlyChange`, so look at those too.
-
-### Code that comes from an older branch
-
-A file that still imports the SDK types needs other import lines, and nothing else:
-
-```sh
-sed -i.bak -E 's#hashicorp/terraform-plugin-sdk/v2/(helper/(schema|validation|customdiff|retry)|diag)"#terraform-routeros/terraform-provider-routeros/internal/@\1"#; s#internal/@(helper/)?#internal/#' FILE
-```
-
-A test that calls `Diff`, `Apply`, `Data` or `InternalValidate` of the SDK wraps the resource: `onSDK(r).Diff(...)`,
-`dataOnSDK(r, state)`, `providerOnSDK(p)`. See `routeros/sdk_testing_test.go`.
+Never loosen a check to get a change through. `planDifferences` and `newSinceRelease` take a single attribute and a reason.
 
 ## The checks
 
 | check | where | what it proves |
 |---|---|---|
-| schema | `TestSchemaIsTheReleasedOne` | names, types, blocks, flags, limits, versions and identities are those of v2.24.0, for **every** name and with both libraries |
-| plans | `TestPlansAreTheSame` | both libraries plan the same action and value for every attribute: new, changed, removed, empty, null |
-| lives | `TestLivesAreTheSame` | create, change, change and plan with random configurations: both libraries plan the same action, send the same values and leave the same entry on the router of the tests |
-| removals | `TestRemovalsAreTheSame` | the removal of an attribute, also in a block, leaves the same on the router with both libraries. A difference needs a reason in `removalDiffers` |
-| failed updates | `TestFailedUpdatesAreTheSame` | after a refused update, or one whose reply got lost, the next one leaves the same on the router with both libraries, without a refresh, or what a successful update leaves. It tries every fourth change; `FAILED=each` with `SDK=live` tries all, also with a refresh. `TestRefusedChangeOfTheRowIsTriedAgain`: the same for a change to another entry |
+| schema | `TestSchemaIsTheReleasedOne` | names, types, blocks, flags, limits, versions and identities are those of v2.24.0, for **every** name |
+| plans | `TestPlansAreTheSame` | the same action and value as with SDKv2 in the plan for every attribute: new, changed, removed, empty, null |
+| lives | `TestLivesAreTheSame` | create, change, change and plan with random configurations: plan the same action as SDKv2, send the same values and leave the same entry on the router of the tests |
+| removals | `TestRemovalsAreTheSame` | the removal of an attribute, also in a block, leaves the same on the router as with SDKv2. A difference needs a reason in `removalDiffers` |
+| failed updates | `TestFailedUpdatesAreTheSame` | after a refused update, or one whose reply got lost, the next one leaves the same on the router as with SDKv2, without a refresh, or what a successful update leaves. It tries every fourth change. `TestRefusedChangeOfTheRowIsTriedAgain`: the same for a change to another entry |
 | commands | `TestCommandsSaveTheResultOfEachRun` | every command saves the result of each run, keeps the last one after a failed run, and shows an unknown result only if the command runs |
-| read-only attributes | `TestReadOnlyAttributesSettle` | if the router reports other values after an update, both libraries have the same ones in the state after the next read |
+| read-only attributes | `TestReadOnlyAttributesSettle` | if the router reports other values after an update, the state has the same ones as with SDKv2 after the next read |
+| data sources | `TestDataSourcesAreTheSame` | each data source sends the same requests and gives the same answer as with SDKv2 |
+| provider block | `TestProviderBlocksAreTheSame` | each provider block leads to the same errors and warnings, and to the same client |
+| no SDKv2 | `TestSDKIsGone` | no file imports terraform-plugin-sdk or terraform-plugin-mux, and the provider binary has neither them nor terraform-plugin-testing |
 | the plan during the apply | `TestKnownValuesStayInTheFinalPlan` | whatever an unknown argument turns out to be, the values that were known in the first plan stay the same, and the action does not change. The check does not reach two known exceptions, see the known differences |
 | Terraform's rules | `refusedPlan`, `refusedResult`, `flagged` | no plan or result that Terraform refuses. The flag stands only on a plan that needs it, never on a result, and no change is lost where Terraform does not look |
 | state | `TestUpgradeKeepsEveryValue` | the state of an older version still has each value after `UpgradeResourceState`, before any read |
 | upgrade, live | `TestAccUpgrade<Lane>` | an object of v2.24.0 from the registry has an empty plan with the new code, also after an import by v2.24.0. The pilots also start from v2.23.0 |
 
-`routeros/testdata/schema_v2.24.0.json.gz` is a record of the release. Do not generate it anew.
+`routeros/testdata/schema_v2.24.0.json.gz` is a record of the release. Nothing generates it anew.
 
-### The record of SDKv2
+### The records of SDKv2
 
-The checks plans, lives, removals, failed updates, commands and read-only attributes, and those of the `-run` below, compare the Framework with
-`routeros/testdata/sdkv2_record.json.gz`: each input, and what SDKv2 did with it. It comes from SDKv2 only. An intended difference
-is in a list beside its test, never in the record.
+- `routeros/testdata/sdkv2_record.json.gz`: each input of the checks plans, lives, removals, failed updates, commands, read-only attributes and a
+  few of single resources, and what SDKv2 did with it. Each resource in it names the commit that it was made from.
+- `routeros/testdata/sdkv2_record_served.json.gz`: the requests and answers of SDKv2 for each data source and for the provider block.
 
-Each resource in the record names the commit that it was made from. For all of them, from the root of the repository:
+Both come from SDKv2 only. An intended difference is in a list beside its test, never in the record.
 
-```sh
-SDK=record SDK_COMMIT=$(git rev-parse HEAD) go test ./routeros -timeout 40m \
-  -run 'AreTheSame$|TestCommandsSave|TestReadOnlyAttributesSettle|TestOtherRow|Moves?Offline$'
-```
-
-- The commit must have the code that is recorded, so commit a change of the provider first.
-- After a change of a few resources, add for example `SDK_ONLY='^routeros_(app|container)'`. The rest of the record stays. Keep
-  the whole `-run`: a resource gets a new entry for all the checks together.
-- The record is saved only if the tests pass. The same code gives the same bytes.
-- `routeros/testdata/sdkv2_record_served.json.gz` has the answers of SDKv2 for each data source and for the provider block. The
-  same command makes it. For it alone use `-run 'TestDataSourcesAreTheSame|TestProviderBlocksAreTheSame'`.
-- `SDK=live` compares with SDKv2 itself, without the record. `FAILED=each` needs it.
-
-Once terraform-plugin-sdk is gone, the record cannot be made anew.
+**Nothing can make them again**, because SDKv2 is gone. `TestSDKRecordIsUnchanged` has their SHA-256. If a comparison fails, look at the
+provider and at `sinceRecord`, not at the record. The code that made them is in the history, in the parent of the commit that removed
+`internal/sdkadapter`.
 
 ### A change after the record
 
@@ -171,7 +116,7 @@ What no check covers:
   `routeros_system_certificate_acme`, `routeros_interface_wireguard`, `routeros_ipv6_address` and `routeros_tool_romon`.
 - A read-only attribute in a block that already exists: `ComputedWhen` and `STALE` do not work there, so it is old until the
   next refresh.
-- A `CustomizeDiff` that looks at a removed attribute runs before its reset, with both libraries.
+- A `CustomizeDiff` that looks at a removed attribute runs before its reset, as with SDKv2.
 - A failed update of a resource with more than one command, or of one that is in `noUpdateInLifeTest` or `notInLifeTest`, and an ID that
   changes with the row.
 - `TestLivesAreTheSame` runs only a few random configurations for each resource, so it can miss a removal that differs.
@@ -193,7 +138,7 @@ Known differences, found with more random configurations than the tests run:
 
 An unknown argument that decides about a replacement can turn the update of the first plan into a replacement during the apply,
 which Terraform refuses: `interface` of `routeros_tool_romon_port` if it becomes `all`, and `expected_tls_fingerprint` of
-`routeros_mac_bootstrap` if it does not match. The decision is in their `CustomizeDiff`, which both libraries run:
+`routeros_mac_bootstrap` if it does not match. The decision is in their `CustomizeDiff`:
 v2.24.0 plans the same.
 
 A set of blocks finds the prior block by its configured values, so with an unknown one in it the final plan can differ. The only
@@ -201,14 +146,10 @@ such blocks are `sign` and `sign_via_scep` of `routeros_system_certificate`, whi
 
 ## How it works
 
-**One declaration, two adapters.** `internal/schema` has our own `Schema`, `Resource`, `ResourceData`, `ResourceDiff` and
-`Set`. They have the names and the meaning of the SDK types that this provider uses, and do not import the SDK.
-`internal/diag`, `validation`, `customdiff` and `retry` do the same for the helpers. `internal/sdkadapter` serves a
-declaration with SDKv2 and goes away with #114. `internal/fwadapter` serves it with the Framework: one generic resource and
-one generic data source, which leave every decision to `internal/schema`.
-
-A second set of helpers with Framework attributes would need a copy of the serializer and of about 1,100 suppressions while
-both live, six lanes would edit it at once, and every resource would be written anew.
+**The declarations.** `internal/schema` has our own `Schema`, `Resource`, `ResourceData`, `ResourceDiff` and
+`Set`. They have the names and the meaning of the SDKv2 types that this provider used, and do not import SDKv2.
+`internal/diag`, `validation`, `customdiff` and `retry` do the same for the helpers. `internal/fwadapter` serves a declaration with the
+Framework: one generic resource and one generic data source, which leave every decision to `internal/schema`.
 
 **Planning** (`internal/schema/plan.go`). Terraform allows less from the Framework than from SDKv2. The planned value has to
 be the configured one, or the prior one if both are not null, or anything if the attribute is Computed and not configured.
@@ -258,7 +199,7 @@ of objects or a map where the plan has some values from the state and others fro
 (`output` of the BGP connection and template) becomes an attribute of the same type. The block syntax still works for it, see
 [Attributes as Blocks](https://developer.hashicorp.com/terraform/language/attr-as-blocks).
 
-**`routerServer`** stands around both libraries and works on the protocol: the record of what the configuration sets, the
+**`routerServer`** stands around the Framework and works on the protocol: the record of what the configuration sets, the
 resets, the warning before a destroy, the check for `hosturl`, the generated configuration, and the limits of blocks, which
 the Framework does not announce. It alone uses the private data. The Framework cannot decode what SDKv2 or `routerServer`
 stored there, so `privateFilter` hides it.

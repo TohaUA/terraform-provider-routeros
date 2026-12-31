@@ -205,7 +205,7 @@ func testMacBootstrapConfig(changes map[string]any) map[string]any {
 }
 
 func TestResourceMacBootstrapValidation(t *testing.T) {
-	server := testMuxServer(t, NewProvider())
+	server := NewServer(NewProvider())
 	s := testProviderSchema(t, server).ResourceSchemas["routeros_mac_bootstrap"]
 
 	for _, tc := range []struct {
@@ -261,7 +261,7 @@ func TestResourceMacBootstrapValidation(t *testing.T) {
 func TestResourceMacBootstrapChanges(t *testing.T) {
 	testClearProviderEnv(t)
 	calls := stubMacBootstrap(t, macboot.BootstrapResult{}, errors.New("a bootstrap was started"))
-	server := testMuxServer(t, NewProvider())
+	server := NewServer(NewProvider())
 	if diags := testConfigureServer(t, server, nil); len(diags) != 0 {
 		t.Fatalf("ConfigureProvider() returned diagnostics: %+v", diags[0])
 	}

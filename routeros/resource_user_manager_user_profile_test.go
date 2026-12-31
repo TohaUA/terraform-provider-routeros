@@ -21,28 +21,26 @@ func userManagerPreCheck(t *testing.T) {
 
 // RouterOS has no `set` in this menu, so an update can only fail.
 func TestUserManagerUserProfileIsReplaced(t *testing.T) {
-	for _, framework := range []bool{false, true} {
-		for _, argument := range []string{"profile", "user"} {
-			t.Run(fmt.Sprintf("%s/framework=%t", argument, framework), func(t *testing.T) {
-				l := newLife(t, "routeros_user_manager_user_profile", "REST", framework)
-				arguments := map[string]cty.Value{"profile": cty.StringVal("a"), "user": cty.StringVal("a")}
-				config := l.config(arguments)
-				_, planned, private, err := l.plan(config)
-				if err == nil {
-					err = l.apply(planned, private, config)
-				}
-				if err != nil {
-					t.Fatal(err)
-				}
-				if action, _, _, err := l.plan(config); action != "nothing" || err != nil {
-					t.Errorf("the second plan: %s, error %v", action, err)
-				}
-				arguments[argument] = cty.StringVal("b")
-				if action, _, _, err := l.plan(l.config(arguments)); action != "replace" || err != nil {
-					t.Errorf("a change of %s: %s, error %v", argument, action, err)
-				}
-			})
-		}
+	for _, argument := range []string{"profile", "user"} {
+		t.Run(argument, func(t *testing.T) {
+			l := newLife(t, "routeros_user_manager_user_profile", "REST")
+			arguments := map[string]cty.Value{"profile": cty.StringVal("a"), "user": cty.StringVal("a")}
+			config := l.config(arguments)
+			_, planned, private, err := l.plan(config)
+			if err == nil {
+				err = l.apply(planned, private, config)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if action, _, _, err := l.plan(config); action != "nothing" || err != nil {
+				t.Errorf("the second plan: %s, error %v", action, err)
+			}
+			arguments[argument] = cty.StringVal("b")
+			if action, _, _, err := l.plan(l.config(arguments)); action != "replace" || err != nil {
+				t.Errorf("a change of %s: %s, error %v", argument, action, err)
+			}
+		})
 	}
 }
 

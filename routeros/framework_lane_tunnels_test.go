@@ -591,7 +591,7 @@ var tunnelsFollowers = []struct {
 
 func TestTunnelsFollowers(t *testing.T) {
 	for _, tc := range tunnelsFollowers {
-		l := newLife(t, tc.name, "REST", true)
+		l := newLife(t, tc.name, "REST")
 		arguments := map[string]cty.Value{}
 		for name, s := range l.r.Schema {
 			if s.Required {

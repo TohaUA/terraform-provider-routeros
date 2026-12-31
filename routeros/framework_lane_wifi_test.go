@@ -791,8 +791,8 @@ func testMoveOffline(t *testing.T, typeName, transport string, rows map[string]M
 			t.Fatalf("the plan is %q, want %q, error %v", action, want, err)
 		}
 	}
-	create := func(in input, framework bool) output {
-		l := newComparedLife(t, typeName, transport, framework)
+	create := func(in input) output {
+		l := newComparedLife(t, typeName, transport)
 		l.router.rows, l.router.always = map[string]MikrotikItem{}, in.Printed
 		for id, row := range in.Rows {
 			l.router.rows[id] = maps.Clone(row)
@@ -802,15 +802,15 @@ func testMoveOffline(t *testing.T, typeName, transport string, rows map[string]M
 		apply(l, config, "nothing")
 		return asRecorded(t, output{toRecord(l.state), l.private, l.router.rows, l.router.sets})
 	}
-	framework := newComparedLife(t, typeName, transport, true)
+	framework := newComparedLife(t, typeName, transport)
 	in := asRecorded(t, input{rows, printed, toRecord(framework.asRecorded().config(before))})
 	cases := sdkCases(t, fmt.Sprintf("move %s, %d rows", transport, len(rows)), typeName,
-		func(in input) output { return create(in, false) }, func(run func(input) output) { run(in) })
+		func(run func(input) output) { run(in) })
 	if len(cases) != 1 {
 		t.Fatalf("%d cases", len(cases))
 	}
 	sdk := cases[0].Out
-	created := create(in, true)
+	created := create(in)
 	oldRows, oldSets := framework.withoutNew(created.Rows, created.Sets)
 	if !reflect.DeepEqual(oldRows, sdk.Rows) || !reflect.DeepEqual(oldSets, sdk.Sets) {
 		t.Errorf("a create by the Framework leaves %v, by the SDK %v", oldRows, sdk.Rows)
@@ -917,7 +917,7 @@ func TestCapsManInterfaceMasterFollowsAnUpdate(t *testing.T) {
 	testClearProviderEnv(t)
 	for _, transport := range testNames {
 		t.Run(transport, func(t *testing.T) {
-			l := newLife(t, "routeros_capsman_interface", transport, true)
+			l := newLife(t, "routeros_capsman_interface", transport)
 			update := func(masterInterface string, master bool) {
 				t.Helper()
 				l.router.always = MikrotikItem{"master": strconv.FormatBool(master)}
@@ -1053,49 +1053,41 @@ func TestCapsManRatesRemovesBasic(t *testing.T) {
 	testClearProviderEnv(t)
 	for _, transport := range testNames {
 		t.Run(transport, func(t *testing.T) {
-			var sent [2][]MikrotikItem
-			var rows [2]map[string]MikrotikItem
-			for i, library := range []string{"SDK", "Framework"} {
-				l := newLife(t, "routeros_capsman_rates", transport, library == "Framework")
-				l.router.rows = map[string]MikrotikItem{}
-				apply := func(arguments map[string]cty.Value, want string) {
-					t.Helper()
-					arguments["name"] = cty.StringVal("a")
-					config := l.config(arguments)
-					action, planned, private, err := l.plan(config)
-					if err == nil && action != "nothing" {
-						err = l.apply(planned, private, config)
-					}
-					if err != nil || action != want {
-						t.Fatalf("%s: the plan is %q, want %q, error %v", library, action, want, err)
-					}
+			l := newLife(t, "routeros_capsman_rates", transport)
+			l.router.rows = map[string]MikrotikItem{}
+			apply := func(arguments map[string]cty.Value, want string) {
+				t.Helper()
+				arguments["name"] = cty.StringVal("a")
+				config := l.config(arguments)
+				action, planned, private, err := l.plan(config)
+				if err == nil && action != "nothing" {
+					err = l.apply(planned, private, config)
 				}
-				supported := cty.SetVal([]cty.Value{cty.StringVal("mcs-3")})
-				apply(map[string]cty.Value{"basic": cty.SetVal([]cty.Value{cty.StringVal("9Mbps")})}, "create")
-				if err := l.read(); err != nil {
-					t.Fatal(err)
+				if err != nil || action != want {
+					t.Fatalf("the plan is %q, want %q, error %v", action, want, err)
 				}
-				apply(map[string]cty.Value{"ht_supported_mcs": supported}, "update")
-				if basic := l.state.GetAttr("basic"); !schema.IsZero(basic) {
-					t.Errorf("%s: basic is %#v after the update", library, basic)
-				}
-				apply(map[string]cty.Value{"ht_supported_mcs": supported}, "nothing")
-				if err := l.read(); err != nil {
-					t.Fatal(err)
-				}
-				if basic := l.state.GetAttr("basic"); !basic.RawEquals(cty.SetValEmpty(cty.String)) {
-					t.Errorf("%s: basic is %#v after the refresh", library, basic)
-				}
-				apply(map[string]cty.Value{"ht_supported_mcs": supported}, "nothing")
-				sent[i], rows[i] = l.router.sets, l.router.rows
 			}
-			if len(sent[0]) != 1 || !reflect.DeepEqual(sent[0], sent[1]) || !reflect.DeepEqual(rows[0], rows[1]) {
-				t.Errorf("the SDK sends %v and leaves %v, the Framework %v and %v", sent[0], rows[0], sent[1], rows[1])
+			supported := cty.SetVal([]cty.Value{cty.StringVal("mcs-3")})
+			apply(map[string]cty.Value{"basic": cty.SetVal([]cty.Value{cty.StringVal("9Mbps")})}, "create")
+			if err := l.read(); err != nil {
+				t.Fatal(err)
 			}
-			for _, row := range rows[1] {
-				if row["basic"] != "" {
-					t.Errorf("the router still has %v", row)
-				}
+			apply(map[string]cty.Value{"ht_supported_mcs": supported}, "update")
+			if basic := l.state.GetAttr("basic"); !schema.IsZero(basic) {
+				t.Errorf("basic is %#v after the update", basic)
+			}
+			apply(map[string]cty.Value{"ht_supported_mcs": supported}, "nothing")
+			if err := l.read(); err != nil {
+				t.Fatal(err)
+			}
+			if basic := l.state.GetAttr("basic"); !basic.RawEquals(cty.SetValEmpty(cty.String)) {
+				t.Errorf("basic is %#v after the refresh", basic)
+			}
+			apply(map[string]cty.Value{"ht_supported_mcs": supported}, "nothing")
+			row := MikrotikItem{".id": "*1", "name": "a", "ht-supported-mcs": "mcs-3", "basic": ""}
+			sent := []MikrotikItem{row} // as with SDKv2
+			if !reflect.DeepEqual(l.router.sets, sent) || !reflect.DeepEqual(l.router.row(), row) {
+				t.Errorf("sent %v, want %v, and the router has %v, want %v", l.router.sets, sent, l.router.row(), row)
 			}
 		})
 	}

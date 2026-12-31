@@ -44,7 +44,7 @@ func testPlanCreate(t *testing.T, server tfprotov6.ProviderServer, typeName stri
 
 func TestProviderWithoutHostURL(t *testing.T) {
 	testClearProviderEnv(t)
-	server := testMuxServer(t, NewProvider())
+	server := NewServer(NewProvider())
 	if diags := testConfigureServer(t, server, nil); len(diags) != 0 {
 		t.Fatalf("ConfigureProvider() returned diagnostics: %+v", diags[0])
 	}
@@ -107,7 +107,7 @@ func TestProviderWithoutUsername(t *testing.T) {
 	testClearProviderEnv(t)
 	url, requests := testRESTRouter(t)
 
-	got := testDiagnosticText(testConfigureServer(t, testMuxServer(t, NewProvider()), map[string]any{"hosturl": url}))
+	got := testDiagnosticText(testConfigureServer(t, NewServer(NewProvider()), map[string]any{"hosturl": url}))
 	if !strings.Contains(got, "username is not set") || !strings.Contains(got, "ROS_USERNAME") {
 		t.Errorf("diagnostics = %q, want an error about the username", got)
 	}
@@ -123,7 +123,7 @@ func TestProviderHostURLFromEnvironment(t *testing.T) {
 	t.Setenv("ROS_USERNAME", "admin")
 
 	sdkProvider := NewProvider()
-	if diags := testConfigureServer(t, testMuxServer(t, sdkProvider), nil); testHasErrorDiagnostic(diags) {
+	if diags := testConfigureServer(t, NewServer(sdkProvider), nil); testHasErrorDiagnostic(diags) {
 		t.Fatalf("ConfigureProvider() returned an error: %s", testDiagnosticText(diags))
 	}
 	if _, ok := sdkProvider.Meta().(*RestClient); !ok {

@@ -92,7 +92,7 @@ func TestDigitNames(t *testing.T) {
 	} {
 		for _, transport := range testNames {
 			t.Run(tc.name+"/"+tc.attribute+"/"+transport, func(t *testing.T) {
-				l := newLife(t, tc.name, transport, true)
+				l := newLife(t, tc.name, transport)
 				if !slices.ContainsFunc(l.announced.Attributes, func(a *tfprotov6.SchemaAttribute) bool { return a.Name == tc.attribute }) {
 					t.Fatalf("Terraform does not see %s", tc.attribute)
 				}
@@ -177,41 +177,21 @@ func TestDigitNamesThatAreRefused(t *testing.T) {
 		"only the name with a _":   {map[string]*schema.Schema{"_3x": text}, `"_3x" cannot be told from "3x"`, ""},
 		"a name with a _ as usual": {map[string]*schema.Schema{"_x3": text}, "", ""},
 	} {
-		for _, kind := range []string{"resource", "data source", "SDK"} {
+		for _, kind := range []string{"resource", "data source"} {
 			t.Run(name+"/"+kind, func(t *testing.T) {
 				p := NewProvider()
 				attributes, want := p.ResourcesMap["routeros_ip_pool"].Schema, tc.want
-				switch kind {
-				case "data source":
+				if kind == "data source" {
 					attributes, want = p.DataSourcesMap["routeros_ip_addresses"].Schema, tc.dataSource
-				case "SDK":
-					want = ""
 				}
 				maps.Copy(attributes, tc.added)
-				server := serverOf(t, p, kind != "SDK")
-				get := server.GetProviderSchema
-				if kind == "SDK" {
-					get = server.fullProviderServer.GetProviderSchema // routerServer puts the digits back, which is for the Framework
-				}
-				resp, err := get(context.Background(), &tfprotov6.GetProviderSchemaRequest{})
+				resp, err := newRouterServer(p).GetProviderSchema(context.Background(), &tfprotov6.GetProviderSchemaRequest{})
 				if err != nil {
 					t.Fatal(err)
 				}
 				got := testDiagnosticText(resp.Diagnostics)
 				if want == "" && got != "" || !strings.Contains(got, want) {
 					t.Errorf("got %q, want %q", got, want)
-				}
-				if kind != "SDK" {
-					return
-				}
-				announced := map[string]bool{}
-				for _, a := range resp.ResourceSchemas["routeros_ip_pool"].Block.Attributes {
-					announced[a.Name] = true
-				}
-				for added, s := range tc.added {
-					if _, isBlock := s.Elem.(*schema.Resource); !isBlock && !announced[added] {
-						t.Errorf("SDKv2 serves the resource, but Terraform does not see %s", added)
-					}
 				}
 			})
 		}

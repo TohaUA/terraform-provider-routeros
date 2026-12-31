@@ -127,9 +127,6 @@ func find(r *schema.Resource, attribute string) *schema.Schema {
 }
 
 func TestSinceRecordIsTrue(t *testing.T) {
-	if sdkMode != "" {
-		t.Skip("this run does not read the record")
-	}
 	record, err := sdkRecord()
 	if err != nil {
 		t.Fatal(err)
@@ -232,7 +229,7 @@ func TestNewSinceRecord(t *testing.T) {
 }
 
 func checkNew(t *testing.T, name, attribute, transport string, reset bool, chosen []cty.Value) error {
-	l := newLife(t, name, transport, true)
+	l := newLife(t, name, transport)
 	if reset {
 		l.resetRemoved()
 	}

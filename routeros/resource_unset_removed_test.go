@@ -341,7 +341,7 @@ func testRouterServer(t *testing.T, p *schema.Provider) *routerServer {
 	return newRouterServer(p)
 }
 
-// announced returns the schema that Terraform gets, from the library that serves the resource.
+// announced returns the schema that Terraform gets.
 func (c *unsetCore) announced() *tfprotov6.SchemaBlock {
 	c.t.Helper()
 	if c.schema != nil {
@@ -522,22 +522,18 @@ func stringMap(values map[string]string) cty.Value {
 	return cty.MapVal(elements)
 }
 
-// forEachUnsetTransport runs the test with both libraries, whichever serves the resource in a release.
 func forEachUnsetTransport(t *testing.T, typeName string, test func(t *testing.T, core *unsetCore)) {
 	t.Helper()
 	for _, transport := range testNames {
-		for library, framework := range map[string]bool{"SDK": false, "Framework": true} {
-			t.Run(transport+"/"+library, func(t *testing.T) {
-				// RouterOS prints this one for every configuration profile and interface.
-				router := &unsetRouter{always: MikrotikItem{"security.connect-priority": "0"}}
-				if !strings.HasSuffix(typeName, "_configuration") && typeName != "routeros_wifi" {
-					router.always = nil
-				}
-				core := newUnsetCore(t, transport, typeName, router)
-				core.server = serverOf(t, core.server.provider, framework)
-				test(t, core)
-			})
-		}
+		t.Run(transport, func(t *testing.T) {
+			// RouterOS prints this one for every configuration profile and interface.
+			router := &unsetRouter{always: MikrotikItem{"security.connect-priority": "0"}}
+			if !strings.HasSuffix(typeName, "_configuration") && typeName != "routeros_wifi" {
+				router.always = nil
+			}
+			core := newUnsetCore(t, transport, typeName, router)
+			test(t, core)
+		})
 	}
 }
 

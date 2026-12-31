@@ -249,7 +249,7 @@ func (r *menuRouter) serveREST(w http.ResponseWriter, req *http.Request) {
 	}
 }
 
-// testTerraform calls the mux server the way Terraform does.
+// testTerraform calls the server the way Terraform does.
 type testTerraform struct {
 	tfprotov6.ProviderServer
 	t          *testing.T
@@ -263,7 +263,7 @@ func newTestTerraform(t *testing.T, transport string, sdkProvider *schema.Provid
 	testClearProviderEnv(t)
 
 	router := newMenuRouter(t, menus)
-	server := testMuxServer(t, sdkProvider)
+	server := NewServer(sdkProvider)
 	diags := testConfigureServer(t, server, map[string]any{
 		"hosturl": router.hostURL(t, transport), "username": "admin", "password": "secret", "suppress_syso_del_warn": true,
 	})
@@ -723,7 +723,7 @@ func TestListResourceNamesTheObjectInAnError(t *testing.T) {
 
 func TestListResourceNeedsAConfiguredProvider(t *testing.T) {
 	testClearProviderEnv(t)
-	server := testMuxServer(t, NewProvider())
+	server := NewServer(NewProvider())
 	tf := &testTerraform{ProviderServer: server, t: t, schemas: testProviderSchema(t, server)}
 
 	results := tf.list("routeros_ip_pool", nil, false, 100)

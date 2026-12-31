@@ -95,7 +95,7 @@ func providerBlocks() map[string]providerBlock {
 	return blocks
 }
 
-func configureBlock(t *testing.T, block providerBlock, framework bool) (out providerAnswer) {
+func configureBlock(t *testing.T, block providerBlock) (out providerAnswer) {
 	t.Helper()
 	isolateClientGlobals(t)
 	testClearProviderEnv(t)
@@ -129,7 +129,7 @@ func configureBlock(t *testing.T, block providerBlock, framework bool) (out prov
 	}
 
 	p := NewProvider()
-	server := newStoppableServer(serverOf(t, p, framework))
+	server := newStoppableServer(newRouterServer(p))
 	value := testProviderConfigValue(t, testProviderSchema(t, server).Provider, values)
 	config, err := tfprotov6.NewDynamicValue(value.Type(), value)
 	if err != nil {
@@ -171,23 +171,12 @@ func configureBlock(t *testing.T, block providerBlock, framework bool) (out prov
 func TestProviderBlocksAreTheSame(t *testing.T) {
 	recorded := readServedRecord(t).Provider
 	blocks := providerBlocks()
-	if sdkMode != "" {
-		recorded = map[string]providerAnswer{}
-		for name, block := range blocks {
-			t.Run("SDK "+name, func(t *testing.T) {
-				recorded[name] = asRecorded(t, configureBlock(t, block, false))
-			})
-		}
-	}
-	if sdkMode == "record" {
-		saveServedRecord(t, func(record *servedRecord) { record.Provider = recorded })
-	}
 	if len(recorded) != len(blocks) {
 		t.Errorf("the test has %d provider blocks, and the record of SDKv2 has %d", len(blocks), len(recorded))
 	}
 	for name, block := range blocks {
 		t.Run(name, func(t *testing.T) {
-			if got := asRecorded(t, configureBlock(t, block, true)); !reflect.DeepEqual(got, recorded[name]) {
+			if got := asRecorded(t, configureBlock(t, block)); !reflect.DeepEqual(got, recorded[name]) {
 				t.Errorf("got  %s\nSDK  %s", inShort(got), inShort(recorded[name]))
 			}
 		})

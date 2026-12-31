@@ -131,7 +131,7 @@ func checkReports(r *schema.Resource, hasRouter bool) *schema.Resource {
 	wrap := func(f func(context.Context, *schema.ResourceData, any) diag.Diagnostics) func(context.Context, *schema.ResourceData, any) diag.Diagnostics {
 		return func(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 			diags := f(ctx, d, m)
-			if diags.HasError() || d.Id() == "" || strings.Contains(fmt.Sprintf("%T", d.Backend), "sdkadapter") {
+			if diags.HasError() || d.Id() == "" {
 				return diags
 			}
 			planned, reported := d.GetRawPlan(), r.State(d).State

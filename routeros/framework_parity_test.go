@@ -118,15 +118,15 @@ func releasedSchema(t *testing.T) schemaSnapshot {
 	return snapshot
 }
 
-// everything is all the names, so a test can serve them with one library, whatever the lanes say.
+// everything is all the names.
 func everything(p *schema.Provider) servedNames {
 	return servedNames{slices.Sorted(maps.Keys(p.ResourcesMap)), slices.Sorted(maps.Keys(p.DataSourcesMap))}
 }
 
-func announcedSchema(t *testing.T, framework bool) schemaSnapshot {
+func announcedSchema(t *testing.T) schemaSnapshot {
 	t.Helper()
 	p := NewProvider()
-	snapshot, err := snapshotOf(context.Background(), serverOf(t, p, framework))
+	snapshot, err := snapshotOf(context.Background(), newRouterServer(p))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,42 +270,35 @@ func union[V any](a, b map[string]V) map[string]V {
 	return all
 }
 
-// Every resource and data source is compared with both libraries, also those that no lane has moved yet.
+// Every resource and data source is compared with v2.24.0.
 func TestSchemaIsTheReleasedOne(t *testing.T) {
 	testClearProviderEnv(t)
 	released := releasedSchema(t)
-	for library, framework := range map[string]bool{"SDK": false, "Framework": true} {
-		t.Run(library, func(t *testing.T) {
-			got := announcedSchema(t, framework)
-			for name := range union(got.Identities, released.Identities) {
-				if kind := sinceRecord[name].kind; kind == isNew || kind == isRemoved {
-					delete(got.Identities, name)
-					delete(released.Identities, name)
+	got := announcedSchema(t)
+	for name := range union(got.Identities, released.Identities) {
+		if kind := sinceRecord[name].kind; kind == isNew || kind == isRemoved {
+			delete(got.Identities, name)
+			delete(released.Identities, name)
+		}
+	}
+	if !reflect.DeepEqual(got.Identities, released.Identities) {
+		t.Errorf("identities: got %v, v2.24.0 has %v", got.Identities, released.Identities)
+	}
+	for kind, maps := range map[string][2]map[string]snapshotBlock{
+		"resource":    {got.Resources, released.Resources},
+		"data source": {got.DataSources, released.DataSources},
+	} {
+		for name, want := range maps[1] {
+			block, ok := maps[0][name]
+			if !ok {
+				if sinceRecord[name].kind == isRemoved && kind == "resource" {
+					continue
 				}
+				t.Errorf("the %s %s is gone", kind, name)
+				continue
 			}
-			if !reflect.DeepEqual(got.Identities, released.Identities) {
-				t.Errorf("identities: got %v, v2.24.0 has %v", got.Identities, released.Identities)
-			}
-			for kind, maps := range map[string][2]map[string]snapshotBlock{
-				"resource":    {got.Resources, released.Resources},
-				"data source": {got.DataSources, released.DataSources},
-			} {
-				for name, want := range maps[1] {
-					block, ok := maps[0][name]
-					if !ok {
-						if sinceRecord[name].kind == isRemoved && kind == "resource" {
-							continue
-						}
-						t.Errorf("the %s %s is gone", kind, name)
-						continue
-					}
-					if library == "Framework" {
-						want = onFramework(name, want)
-					}
-					compareBlocks(t, kind, name, block, want)
-				}
-			}
-		})
+			compareBlocks(t, kind, name, block, onFramework(name, want))
+		}
 	}
 }
 

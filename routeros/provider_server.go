@@ -132,7 +132,6 @@ func (s *stoppableServer) StopProvider(ctx context.Context, req *tfprotov6.StopP
 type routerServer struct {
 	fullProviderServer
 	provider *schema.Provider
-	onSDK    bool // only in a test that compares with terraform-plugin-sdk
 
 	writes sync.Map // the *menuWrites of each menu
 }

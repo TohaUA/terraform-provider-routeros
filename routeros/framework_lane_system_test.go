@@ -551,7 +551,7 @@ resource "routeros_port" "signals" {
 
 // The manual: "setting a new password clears the flag" expired.
 func TestNewPasswordClearsExpired(t *testing.T) {
-	l := newLife(t, "routeros_system_user", "REST", true)
+	l := newLife(t, "routeros_system_user", "REST")
 	l.router.hook = func(_ string, arguments map[string]string) (string, bool) {
 		if arguments["password"] == "second" {
 			for _, row := range l.router.rows {
@@ -836,7 +836,7 @@ func TestScriptRunIsInThePlan(t *testing.T) {
 	})
 }
 
-// An imported clock has no applied time. With the Framework it stays so after an update of another attribute, and the first
+// An imported clock has no applied time. It stays so after an update of another attribute, and the first
 // configured time is not written. SDKv2, as in v2.24.0, takes the time of the router for the applied one in that update, so it
 // writes the configured one later.
 func TestImportedClockKeepsItsTimeAfterAnUpdate(t *testing.T) {
@@ -853,8 +853,8 @@ func TestImportedClockKeepsItsTimeAfterAnUpdate(t *testing.T) {
 				written = append(written, value)
 			}
 		}
-		if framework := !core.server.onSDK; framework && len(written) != 0 || !framework && !slices.Equal(written, []string{"12:00:00"}) {
-			t.Errorf("Framework %t: the times %v were written", framework, written)
+		if len(written) != 0 {
+			t.Errorf("the times %v were written", written)
 		}
 		core.wantText("time", "12:00:00")
 		core.wantNoChange(zone)
@@ -1125,8 +1125,8 @@ func TestCertificateRemovalsAreTheSame(t *testing.T) {
 	if !isCompared(name) {
 		return
 	}
-	life := func(in input, framework bool) (got []string) {
-		l := newComparedLife(t, name, in.Transport, framework)
+	life := func(in input) (got []string) {
+		l := newComparedLife(t, name, in.Transport)
 		if in.Reset {
 			l.resetRemoved()
 		}
@@ -1153,7 +1153,7 @@ func TestCertificateRemovalsAreTheSame(t *testing.T) {
 			err = l.read()
 		}
 		if err != nil {
-			t.Fatalf("%s, framework %t: %v", in.Attribute, framework, err)
+			t.Fatalf("%s: %v", in.Attribute, err)
 		}
 		note("removed")
 		action, planned, private, err := l.plan(without)
@@ -1175,8 +1175,8 @@ func TestCertificateRemovalsAreTheSame(t *testing.T) {
 		note("%s, error %s", action, errorText(err))
 		return got
 	}
-	cases := sdkCases(t, "certificate removals", name, func(in input) []string { return life(in, false) }, func(run func(input) []string) {
-		l := newComparedLife(t, name, "REST", true).asRecorded()
+	cases := sdkCases(t, "certificate removals", name, func(run func(input) []string) {
+		l := newComparedLife(t, name, "REST").asRecorded()
 		for _, attribute := range slices.Sorted(maps.Keys(l.r.Schema)) {
 			s := l.r.Schema[attribute]
 			if !s.Optional || strings.HasPrefix(attribute, "___") {
@@ -1209,7 +1209,7 @@ func TestCertificateRemovalsAreTheSame(t *testing.T) {
 		}
 	})
 	for _, c := range cases {
-		if got := life(c.In, true); !slices.Equal(got, c.Out) {
+		if got := life(c.In); !slices.Equal(got, c.Out) {
 			t.Errorf("%s over %s, reset %t, renamed %t\nFramework:\n%s\nSDK:\n%s", c.In.Attribute, c.In.Transport, c.In.Reset, c.In.Renamed,
 				strings.Join(got, "\n"), strings.Join(c.Out, "\n"))
 		}

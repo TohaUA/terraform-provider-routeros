@@ -67,92 +67,90 @@ func TestUserGroupAuthsFollowTheVersion(t *testing.T) {
 		return cty.SetVal(values)
 	}
 	for _, transport := range testNames {
-		for _, framework := range []bool{false, true} {
-			t.Run(fmt.Sprintf("%s/framework=%t", transport, framework), func(t *testing.T) {
-				l := newLife(t, name, transport, framework)
-				l.router.rows = map[string]MikrotikItem{}
-				version, unknown := "7.25.3", []string{"allowed-auth-methods", "offered-eap-methods"}
-				l.router.hook = func(command string, args map[string]string) (string, bool) {
-					if command == "add" || command == "set" {
-						for _, name := range unknown {
-							if _, ok := args[name]; ok {
-								return "unknown parameter " + name, true
-							}
+		t.Run(transport, func(t *testing.T) {
+			l := newLife(t, name, transport)
+			l.router.rows = map[string]MikrotikItem{}
+			version, unknown := "7.25.3", []string{"allowed-auth-methods", "offered-eap-methods"}
+			l.router.hook = func(command string, args map[string]string) (string, bool) {
+				if command == "add" || command == "set" {
+					for _, name := range unknown {
+						if _, ok := args[name]; ok {
+							return "unknown parameter " + name, true
 						}
 					}
-					return "", false
 				}
-				connect := func() {
-					switch client := l.server.provider.Meta().(type) {
-					case *RestClient:
-						client.Version = version
-					case *ApiClient:
-						client.Version = version
-					default:
-						t.Fatalf("client %T", client)
+				return "", false
+			}
+			connect := func() {
+				switch client := l.server.provider.Meta().(type) {
+				case *RestClient:
+					client.Version = version
+				case *ApiClient:
+					client.Version = version
+				default:
+					t.Fatalf("client %T", client)
+				}
+			}
+			run := func(want string, arguments map[string]cty.Value) {
+				t.Helper()
+				arguments["name"] = cty.StringVal("a")
+				config := l.config(arguments)
+				err := l.read()
+				var action string
+				if err == nil {
+					var planned cty.Value
+					var private []byte
+					if action, planned, private, err = l.plan(config); err == nil && action != "nothing" {
+						err = l.apply(planned, private, config)
 					}
 				}
-				run := func(want string, arguments map[string]cty.Value) {
-					t.Helper()
-					arguments["name"] = cty.StringVal("a")
-					config := l.config(arguments)
-					err := l.read()
-					var action string
-					if err == nil {
-						var planned cty.Value
-						var private []byte
-						if action, planned, private, err = l.plan(config); err == nil && action != "nothing" {
-							err = l.apply(planned, private, config)
-						}
-					}
-					if err != nil || action != want {
-						t.Fatalf("%s, error %v, want %s", action, err, want)
-					}
+				if err != nil || action != want {
+					t.Fatalf("%s, error %v, want %s", action, err, want)
 				}
-				row := func() MikrotikItem {
-					l.router.mu.Lock()
-					defer l.router.mu.Unlock()
-					for _, row := range l.router.rows {
-						return row
-					}
-					t.Fatal("no row")
-					return nil
+			}
+			row := func() MikrotikItem {
+				l.router.mu.Lock()
+				defer l.router.mu.Unlock()
+				for _, row := range l.router.rows {
+					return row
 				}
-				first := func() map[string]cty.Value {
-					return map[string]cty.Value{"outer_auths": words("pap", "eap-tls", "eap-ttls"), "inner_auths": words("ttls-pap")}
-				}
+				t.Fatal("no row")
+				return nil
+			}
+			first := func() map[string]cty.Value {
+				return map[string]cty.Value{"outer_auths": words("pap", "eap-tls", "eap-ttls"), "inner_auths": words("ttls-pap")}
+			}
 
-				connect()
-				run("create", first())
-				if got := row(); sortedWords(got["outer-auths"]) != "eap-tls,eap-ttls,pap" || got["inner-auths"] != "ttls-pap" {
-					t.Fatalf("7.25.3 has %v", got)
-				}
-				run("nothing", first())
+			connect()
+			run("create", first())
+			if got := row(); sortedWords(got["outer-auths"]) != "eap-tls,eap-ttls,pap" || got["inner-auths"] != "ttls-pap" {
+				t.Fatalf("7.25.3 has %v", got)
+			}
+			run("nothing", first())
 
-				version, unknown = "7.26", []string{"outer-auths", "inner-auths"}
-				old := row()
-				delete(old, "outer-auths")
-				delete(old, "inner-auths")
-				old["allowed-auth-methods"], old["offered-eap-methods"] = "pap,eap-tls,eap-ttls-pap", "tls,ttls"
-				connect()
-				run("nothing", first())
+			version, unknown = "7.26", []string{"outer-auths", "inner-auths"}
+			old := row()
+			delete(old, "outer-auths")
+			delete(old, "inner-auths")
+			old["allowed-auth-methods"], old["offered-eap-methods"] = "pap,eap-tls,eap-ttls-pap", "tls,ttls"
+			connect()
+			run("nothing", first())
 
-				run("update", map[string]cty.Value{"outer_auths": words("pap", "eap-peap"), "inner_auths": words("peap-mschap2")})
-				if got := row(); sortedWords(got["allowed-auth-methods"]) != "eap-peap-mschap2,pap" || got["offered-eap-methods"] != "peap" {
-					t.Errorf("7.26 has %v after the update", got)
-				}
-				run("nothing", map[string]cty.Value{"outer_auths": words("pap", "eap-peap"), "inner_auths": words("peap-mschap2")})
-				run("update", map[string]cty.Value{"outer_auths": words("pap", "eap-peap")})
-				if got := row(); got["allowed-auth-methods"] != "pap" || got["offered-eap-methods"] != "peap" {
-					t.Errorf("7.26 has %v after the removal of inner_auths", got)
-				}
-				row()["allowed-auth-methods"] = "chap" // at the console
-				run("update", map[string]cty.Value{"outer_auths": words("pap", "eap-peap")})
-				if got := row(); got["allowed-auth-methods"] != "pap" {
-					t.Errorf("7.26 has %v after the repair", got)
-				}
-			})
-		}
+			run("update", map[string]cty.Value{"outer_auths": words("pap", "eap-peap"), "inner_auths": words("peap-mschap2")})
+			if got := row(); sortedWords(got["allowed-auth-methods"]) != "eap-peap-mschap2,pap" || got["offered-eap-methods"] != "peap" {
+				t.Errorf("7.26 has %v after the update", got)
+			}
+			run("nothing", map[string]cty.Value{"outer_auths": words("pap", "eap-peap"), "inner_auths": words("peap-mschap2")})
+			run("update", map[string]cty.Value{"outer_auths": words("pap", "eap-peap")})
+			if got := row(); got["allowed-auth-methods"] != "pap" || got["offered-eap-methods"] != "peap" {
+				t.Errorf("7.26 has %v after the removal of inner_auths", got)
+			}
+			row()["allowed-auth-methods"] = "chap" // at the console
+			run("update", map[string]cty.Value{"outer_auths": words("pap", "eap-peap")})
+			if got := row(); got["allowed-auth-methods"] != "pap" {
+				t.Errorf("7.26 has %v after the repair", got)
+			}
+		})
 	}
 }
 

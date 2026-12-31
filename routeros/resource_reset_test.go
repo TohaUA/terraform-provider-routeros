@@ -48,7 +48,7 @@ func (c *unsetCore) planWarnings(config unsetConfig) string {
 }
 
 // destroy is a `terraform destroy` in a new provider process. It returns the warnings of the plan and of the apply. Like
-// Terraform, it goes through the mux server, and keeps the state if the apply fails.
+// Terraform, it goes through the whole server, and keeps the state if the apply fails.
 func (c *unsetCore) destroy() (planned, applied string, err error) {
 	c.t.Helper()
 	c.server.writes.Clear()

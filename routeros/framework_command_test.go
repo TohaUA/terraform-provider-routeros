@@ -7,7 +7,6 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
@@ -83,8 +82,8 @@ type command struct {
 	planned cty.Value
 }
 
-func newCommand(t *testing.T, name, transport string, framework bool) *command {
-	c := &command{life: newComparedLife(t, name, transport, framework), client: &failingClient{recorder726: device726()}}
+func newCommand(t *testing.T, name, transport string) *command {
+	c := &command{life: newComparedLife(t, name, transport), client: &failingClient{recorder726: device726()}}
 	c.client.transport = c.server.provider.Meta().(Client).GetTransport()
 	c.server.provider.SetMeta(c.client)
 	return c
@@ -126,9 +125,8 @@ func TestCommandsSaveTheResultOfEachRun(t *testing.T) {
 				triggers := func(value string) map[string]cty.Value {
 					return map[string]cty.Value{"triggers": stringMap(map[string]string{"run": value})}
 				}
-				framework := newCommand(t, name, transport, true)
-				sdk := sync.OnceValue(func() *command { return newCommand(t, name, transport, false) })
-				cases := sdkCases(t, "commands "+transport, name, func(in commandInput) commandOutput { return sdk().run(in) }, func(run func(commandInput) commandOutput) {
+				framework := newCommand(t, name, transport)
+				cases := sdkCases(t, "commands "+transport, name, func(run func(commandInput) commandOutput) {
 					recorded := framework.asRecorded()
 					step := func(at string, round int, fail bool, more map[string]cty.Value) {
 						all := maps.Clone(arguments)
@@ -217,7 +215,7 @@ func TestCommandsSaveTheResultOfEachRun(t *testing.T) {
 			})
 		}
 	}
-	if commands == 0 && !sdkIsPart {
+	if commands == 0 {
 		t.Error("no command")
 	}
 }
@@ -252,10 +250,7 @@ func TestReadOnlyAttributesSettle(t *testing.T) {
 				}
 				return changes
 			}
-			cases := sdkCases(t, "read-only attributes", name, func(in lifeInput) readOnlyOutput {
-				_, out := settle(t, name, in, false)
-				return out
-			}, func(run func(lifeInput) readOnlyOutput) {
+			cases := sdkCases(t, "read-only attributes", name, func(run func(lifeInput) readOnlyOutput) {
 				recorded := recordedDeclaration(t, name, r)
 				for seed, changes := 0, 0; seed < 40 && (seed < 4 || changes == 0); seed++ {
 					random := rand.New(rand.NewSource(int64(seed)))
@@ -269,7 +264,7 @@ func TestReadOnlyAttributesSettle(t *testing.T) {
 
 			changes := 0
 			for _, c := range cases {
-				l, out := settle(t, name, c.In, true)
+				l, out := settle(t, name, c.In)
 				if c.Out.Updated == nil || out.Updated == nil {
 					continue
 				}
@@ -293,8 +288,8 @@ type readOnlyOutput struct {
 }
 
 // settle creates and changes an object while the router reports other values each time.
-func settle(t *testing.T, name string, in lifeInput, framework bool) (*life, readOnlyOutput) {
-	l := newComparedLife(t, name, in.Transport, framework)
+func settle(t *testing.T, name string, in lifeInput) (*life, readOnlyOutput) {
+	l := newComparedLife(t, name, in.Transport)
 	if in.Reset {
 		l.resetRemoved()
 	}
