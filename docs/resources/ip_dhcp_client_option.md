@@ -19,7 +19,7 @@ resource "routeros_ip_dhcp_client_option" "option" {
 
 ### Optional
 
-- `raw_value` (String) raw_value is computed from value.
+- `raw_value` (String, Deprecated) raw_value is computed from value. Do not set it: it is read-only on the router, which refuses each create or update that sends it.
 - `value` (String) The value of the DHCP client option.
 
 ### Read-Only

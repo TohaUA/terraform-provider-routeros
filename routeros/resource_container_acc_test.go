@@ -113,6 +113,7 @@ func TestAccContainerRun(t *testing.T) {
 	for _, name := range testNames {
 		t.Run(name, func(t *testing.T) {
 			config := func(trigger, env string) string {
+				tmpfs := map[string]string{"1": "/scratch:16M", "2": "/scratch:16777216:01777"}[trigger] // the short form gets another mode
 				return providerConfig + fmt.Sprintf(testAccContainerLists, "list", false) + fmt.Sprintf(`
 resource "routeros_interface_veth" "test" {
   name    = "veth-tf-acc"
@@ -130,7 +131,7 @@ resource "routeros_container" "test" {
   envlists          = [routeros_container_envs.a.name]
   %s
   hosts             = { db = "192.0.2.9" }
-  tmpfs             = ["/scratch:16777216:01777"]
+  tmpfs             = [%q]
   memory_max        = "256M"
   shm_size          = "32M"
   restart_policy    = "on-failure"
@@ -145,7 +146,7 @@ resource "routeros_container" "test" {
 
   depends_on = [routeros_container_mounts.b]
 }
-`, env, trigger)
+`, env, tmpfs, trigger)
 			}
 			const env, envWo = `env = { B = "x=y", C = "two words" }`, "env_wo = \"B=tf-acc-secret,C=two words\"\n  env_wo_version = 1"
 			resource.Test(t, resource.TestCase{

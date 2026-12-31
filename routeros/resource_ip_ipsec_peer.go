@@ -1,6 +1,8 @@
 package routeros
 
 import (
+	"net/netip"
+
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
@@ -31,6 +33,7 @@ func ResourceIpIpsecPeer() *schema.Resource {
 			Description: "If the remote peer's address matches this prefix, then the peer configuration is used in authentication " +
 				"and establishment of Phase 1. If several peer's addresses match several configuration entries, the most " +
 				"specific one (i.e. the one with the largest netmask) will be used.",
+			DiffSuppressFunc: samePrefix,
 		},
 		KeyComment:  PropCommentRw,
 		KeyDisabled: PropDisabledRw,
@@ -76,7 +79,7 @@ func ResourceIpIpsecPeer() *schema.Resource {
 		"responder": {
 			Type:         schema.TypeBool,
 			Computed:     true,
-			ComputedWhen: []string{"passive"},
+			ComputedWhen: []string{"address", "passive"},
 			Description: "Whether this peer will act as a responder only (listen to incoming requests) and not " +
 				"initiate a connection.",
 		},
@@ -103,4 +106,16 @@ func ResourceIpIpsecPeer() *schema.Resource {
 
 		Schema: resSchema,
 	}
+}
+
+// samePrefix hides that RouterOS reports an address without a prefix length as 192.0.2.1/32 or 2001:db8::1/128.
+func samePrefix(_, old, new string, _ *schema.ResourceData) bool {
+	parse := func(s string) netip.Prefix {
+		if address, err := netip.ParseAddr(s); err == nil && address.Zone() == "" {
+			return netip.PrefixFrom(address, address.BitLen())
+		}
+		prefix, _ := netip.ParsePrefix(s)
+		return prefix
+	}
+	return old == new || parse(old).IsValid() && parse(old) == parse(new)
 }

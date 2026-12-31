@@ -2,11 +2,13 @@ package routeros
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 )
 
 const testUserAddress2 = "routeros_system_user_sshkeys.test"
@@ -237,4 +239,67 @@ func TestResourceUserSshKeysInfoForceNewAndDiffSuppress(t *testing.T) {
 			t.Fatalf("read info = %#v, want laptop", got)
 		}
 	})
+}
+
+// RouterOS has no command to change a key.
+func TestUserSshKeyIsReplaced(t *testing.T) {
+	forEachUnsetTransport(t, "routeros_system_user_sshkeys", func(t *testing.T, core *unsetCore) {
+		config := func(user, comment string) unsetConfig {
+			return unsetConfig{"user": cty.StringVal(user), "key": cty.StringVal("ssh-ed25519 AAAA"), "comment": cty.StringVal(comment)}
+		}
+		core.apply(config("a", "first"))
+		core.wantNoChange(config("a", "first"))
+		for change, config := range map[string]unsetConfig{
+			"comment": config("a", "second"), "user": config("b", "first"),
+			"removed comment": {"user": cty.StringVal("a"), "key": cty.StringVal("ssh-ed25519 AAAA")},
+		} {
+			if !core.replaces(config) {
+				t.Errorf("%s: the plan does not replace the key", change)
+			}
+		}
+	})
+}
+
+func TestAccUserSshKey_change(t *testing.T) {
+	const menu, name, address = "/user/ssh-keys", "routeros_system_user_sshkeys", "routeros_system_user_sshkeys.changed"
+	config := func(user, comment string) string {
+		return `
+resource "routeros_system_user" "a" {
+  name                = "tf-acc-key-a"
+  group               = "read"
+  password            = "secret"
+  password_wo_version = 1
+}
+
+resource "routeros_system_user" "b" {
+  name                = "tf-acc-key-b"
+  group               = "read"
+  password            = "secret"
+  password_wo_version = 1
+}
+
+resource "` + name + `" "changed" {
+  user = routeros_system_user.` + user + `.name
+  key  = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ+a6XP3Bpt/sc7xoCxbGQUmFwwXNf5iYfCo+TTGHJ2n somebody@example"
+  ` + comment + `
+}
+`
+	}
+	step := func(user, comment, want string) resource.TestStep {
+		return resource.TestStep{Config: config(user, comment), Check: testRow(menu, "user=tf-acc-key-"+user, func(row MikrotikItem) error {
+			if row["comment"] != want {
+				return fmt.Errorf("the comment is %q, want %q", row["comment"], want)
+			}
+			return nil
+		})}
+	}
+	replaced := func(s resource.TestStep) resource.TestStep {
+		s.ConfigPlanChecks.PreApply = []plancheck.PlanCheck{plancheck.ExpectResourceAction(address, plancheck.ResourceActionReplace)}
+		return s
+	}
+	testLiveSteps(t, menu, name,
+		step("a", "", ""),
+		replaced(step("a", `comment = "first"`, "first")),
+		replaced(step("b", `comment = "second"`, "second")),
+	)
 }

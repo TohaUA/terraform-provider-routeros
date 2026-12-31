@@ -40,8 +40,10 @@ var staleIsFine = []string{
 	// 7.26rc4. Reads shortly after the move of a new address can have it too. An address that was there for longer was the same as
 	// before in each read after 28324 moves, so the plan keeps it. TestAccInterfaceIPv6AddressTest_eui64 has the updates that change it.
 	"/ipv6/address address",
-	// A DHCPv6 client starts to search on its own. RouterOS 7.25.3 reports a new rule as invalid for about a second.
-	"/ipv6/dhcp-client status", "/ipv6/firewall/filter invalid", "/ipv6/firewall/mangle invalid",
+	"/ipv6/dhcp-client status", // it starts to search on its own
+	// RouterOS applies firewall rules once a second. In a probe on 7.25.3 and 7.26rc4 a rule that was added up to 1.5 s after another
+	// change of its table was invalid for up to a second, and one added after 3 s never was.
+	"/ip/firewall/nat invalid", "/ipv6/firewall/filter invalid", "/ipv6/firewall/mangle invalid", "/ipv6/firewall/nat invalid",
 	// CAPsMAN creates its certificates up to a second after the update. In a probe on 7.25.3 and 7.26rc4 no later change of its
 	// settings changed the names.
 	"/interface/wifi/capsman generated_ca_certificate",

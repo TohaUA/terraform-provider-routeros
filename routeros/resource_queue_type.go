@@ -230,9 +230,10 @@ func ResourceQueueType() *schema.Resource {
 			DiffSuppressFunc: TimeEqualU(time.Nanosecond),
 		},
 		"fq_codel_ecn": {
-			Type:        schema.TypeBool,
-			Optional:    true,
-			Description: "An option is used to mark packets instead of dropping them.",
+			Type:             schema.TypeBool,
+			Optional:         true,
+			Description:      "An option is used to mark packets instead of dropping them.",
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"fq_codel_flows": {
 			Type:             schema.TypeInt,

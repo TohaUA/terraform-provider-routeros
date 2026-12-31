@@ -45,6 +45,7 @@ func ResourceIpDnsForwarders() *schema.Resource {
 			Optional: true,
 			Description: "Specifies whether to validate the DoH server, when one is being used. Will use the `/certificate` " +
 				"list in order to verify server validity.",
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 	}
 

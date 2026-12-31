@@ -98,6 +98,7 @@ func ResourceInterfaceEthernetSwitch() *schema.Resource {
 				"special CPU port is not congested and sends out Pause Frames when link capacity is exceeded to make " +
 				"sure the port is not oversaturated, this feature is called CPU Flow Control. Without this feature " +
 				"packets that might be crucial for routing or management purposes might get dropped.",
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		KeyInvalid: PropInvalidRo,
 		"l3_hw_offloading": {

@@ -3,6 +3,7 @@ package routeros
 import (
 	"encoding/json"
 	"maps"
+	"slices"
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
@@ -28,6 +29,11 @@ var misspelledNames = []struct {
 		row:      MikrotikItem{"nat-events": "false"},
 		value:    cty.StringVal("false"), other: cty.StringVal("true"),
 		printed: "false", printedOther: "true",
+	},
+	{
+		typeName: "routeros_system_led", attribute: "modem_signal_treshold", wrong: "modem-signal-treshold", wire: "modem-signal-threshold",
+		value: cty.NumberIntVal(-91), other: cty.NumberIntVal(-80),
+		printed: "-91", printedOther: "-80",
 	},
 	{
 		typeName: "routeros_wifi_interworking", attribute: "3gpp_raw", wrong: "3gpp-raw", wire: "3gpp-info-raw",
@@ -205,4 +211,58 @@ func TestCapsManAccessListMacMaskIgnoresTheCase(t *testing.T) {
 		core.router.hand(MikrotikItem{"mac-address-mask": "FF:FF:FF:00:00:00"})
 		core.wantNoChange(config)
 	})
+}
+
+// No device has shown how RouterOS prints the threshold.
+func TestLedThresholdInAnyForm(t *testing.T) {
+	without := unsetConfig{"type": cty.StringVal("modem-signal")}
+	with := unsetConfig{"type": cty.StringVal("modem-signal"), "modem_signal_treshold": cty.NumberIntVal(-91)}
+	null := cty.NullVal(cty.Number)
+	for _, tc := range []struct {
+		printed string
+		want    cty.Value // in the state if it is not configured
+	}{
+		{"-91", cty.NumberIntVal(-91)}, {"-91dBm", cty.NumberIntVal(-91)}, {"-91 dBm", cty.NumberIntVal(-91)},
+		{"", null}, {"none", null}, {"-", null}, {"99999999999999999999", null},
+	} {
+		forEachUnsetTransport(t, "routeros_system_led", func(t *testing.T, core *unsetCore) {
+			core.apply(without)
+			core.wantNoChange(without) // the property is missing
+			core.router.hand(MikrotikItem{"modem-signal-threshold": tc.printed})
+			core.wantNoChange(without)
+			core.read()
+			if got := core.state.GetAttr("modem_signal_treshold"); !got.RawEquals(tc.want) {
+				t.Errorf("%q is %#v in the state, want %#v", tc.printed, got, tc.want)
+			}
+		})
+		forEachUnsetTransport(t, "routeros_system_led", func(t *testing.T, core *unsetCore) {
+			core.apply(with)
+			core.router.hand(MikrotikItem{"modem-signal-threshold": tc.printed})
+			core.wantNoChange(with)
+			core.router.hand(MikrotikItem{"modem-signal-threshold": "-80dBm"})
+			core.read()
+			if got := core.state.GetAttr("modem_signal_treshold"); !got.RawEquals(cty.NumberIntVal(-80)) {
+				t.Errorf("the state has %#v after a change on the router", got)
+			}
+		})
+	}
+}
+
+// The router in CI has no LED, and RouterOS requires one in a rule. So this only shows that the arguments have the name.
+func TestAccLedThresholdName(t *testing.T) {
+	testAccPreCheck(t)
+	client := configureTestAccClient(t)
+	for _, command := range []string{"add", "set"} {
+		var arguments []MikrotikItem
+		query := MikrotikItem{"request": "child", "path": "system,leds," + command}
+		if err := client.SendRequest(crudPost, &URL{Path: "/console/inspect"}, query, &arguments); err != nil {
+			t.Fatal(err)
+		}
+		has := func(name string) bool {
+			return slices.ContainsFunc(arguments, func(row MikrotikItem) bool { return row["name"] == name })
+		}
+		if !has("modem-signal-threshold") || has("modem-signal-treshold") {
+			t.Errorf("the arguments of %s are %v", command, arguments)
+		}
+	}
 }

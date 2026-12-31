@@ -16,11 +16,8 @@ permissions:
 # source repository tells them apart. A dispatch has no pull_request payload
 # and always runs here, so it falls back to github.repository and still lands
 # with a pull request from a branch of this repository.
-#
-# Editing only the title or text of a pull request also starts a run. It has
-# nothing to test, so it gets its own group and does not cancel a real run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}${{ github.event.action == 'edited' && !github.event.changes.base && '-text' || '' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 on:
@@ -51,9 +48,13 @@ on:
   # RouterOS suite runs once the pull request is marked ready for review.
   # No path filter here either: a required check that never runs blocks the
   # merge forever. The job "changes" below decides what has to run.
-  # "edited" is there for a changed base branch, which sends no other event.
+  # "edited" is not in the list on purpose. It also comes for a new title or
+  # text, and GitHub asks the newest run of this workflow for the required
+  # check: a run that tests nothing hides the result of the real one, and the
+  # merge is refused. A changed base branch sends nothing else, so close and
+  # reopen the pull request after it.
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, edited]
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - 'main'
       - 'devel'
@@ -97,7 +98,6 @@ jobs:
           )
 
           [ "$GITHUB_EVENT_NAME" = pull_request ] || decide true "Not a pull request: run everything."
-          [ "$TEXT_EDIT" = false ] || decide false "Only the title or text was edited: nothing to run."
 
           # One line per file. A renamed file also has its old path, which counts too.
           files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" \
@@ -115,14 +115,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_FILES: ${{ github.event.pull_request.changed_files }}
-          TEXT_EDIT: ${{ github.event.action == 'edited' && !github.event.changes.base }}
 
   # Needs no router: acceptance tests skip themselves without TF_ACC. Runs for
   # documentation too, because it checks the docs and a test reads them.
   unit:
     name: Unit tests
     needs: changes
-    if: github.event.action != 'edited' || github.event.changes.base
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -411,7 +409,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.relevant == 'true' && github.event_name != 'schedule' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest
-    # A full run takes 25 to 40 minutes, depending on the runner; the test binary's own limit is 50, and
+    # The longest part takes about 30 minutes, depending on the runner; the test binary's own limit is 50, and
     # the OpenTofu tests after it have 5.
     timeout-minutes: 70
     strategy:
@@ -420,9 +418,14 @@ jobs:
         routeros: ['7.25.3', '7.26rc4']
         # The upgrades from the released provider take about 20 seconds for each resource, so they run beside the other
         # tests. With a manual filter one job is enough.
+        # "tests 2" has the tests whose names begin with the letters in SECOND_HALF below, and "tests" has all the others.
         # "packages" installs the extra RouterOS packages and runs the tests that the other parts skip without them. A
         # router with these packages is not the normal one, so no other test runs there.
-        part: ${{ fromJSON(inputs.packages && '["packages"]' || github.event.inputs.run && '["tests"]' || '["tests", "upgrade 1/4", "upgrade 2/4", "upgrade 3/4", "upgrade 4/4", "packages"]') }}
+        part: ${{ fromJSON(inputs.packages && '["packages"]' || github.event.inputs.run && '["tests"]' || '["tests", "tests 2", "upgrade 1/4", "upgrade 2/4", "upgrade 3/4", "upgrade 4/4", "packages"]') }}
+        exclude:
+          # "tests" is narrowed there and has everything.
+          - routeros: '7.26rc4'
+            part: 'tests 2'
         include:
           - routeros: '7.25.3'
             sha256: 'aa13e8edd7d6f3d0b3688f920dced84e0f0b6bca2d58c9167870f5c9093692f8'
@@ -643,9 +646,11 @@ jobs:
               echo "The filter '$TEST_RUN' matched no tests."
               exit 1
             fi
+          elif [ "$PART" = 'tests 2' ]; then
+            go test -count=1 -parallel=1 -timeout 50m -v -run "$SECOND_HALF" ./routeros
           else
             # The unit job runs the long tests that need no router.
-            go test -count=1 -parallel=1 -timeout 50m -v -skip '^(TestAccUpgrade|Test(Lives|Plans|Removals)AreTheSame$|TestKnownValuesStayInTheFinalPlan$)' ./routeros
+            go test -count=1 -parallel=1 -timeout 50m -v -skip "$SECOND_HALF"'|^(TestAccUpgrade|Test(Lives|Plans|Removals)AreTheSame$|TestKnownValuesStayInTheFinalPlan$)' ./routeros
           fi
         env:
           ROS_HOSTURL: https://127.0.0.1
@@ -655,8 +660,10 @@ jobs:
           ROS_INSECURE: true
           TF_ACC: 1
           # A manual filter wins; otherwise a matrix entry may narrow itself.
-          TEST_RUN: ${{ github.event.inputs.run || (matrix.part != 'tests' && '^TestAccUpgrade') || matrix.only }}
+          TEST_RUN: ${{ github.event.inputs.run || (startsWith(matrix.part, 'upgrade') && '^TestAccUpgrade') || matrix.only }}
+          PART: ${{ matrix.part }}
           UPGRADE_PART: ${{ matrix.part }}
+          SECOND_HALF: '^TestAcc[IRS]'
 
       # tools/schema-drift -capture reads the console's command tree. This
       # checks on a real RouterOS the answers it relies on, and compares the
@@ -743,10 +750,9 @@ jobs:
   # Only a run that can stand for the whole suite may report "CI passed". A
   # manual run can be narrowed to one test and reports on the same commit as the
   # pull request. So does a draft, whose result must not count in the time
-  # between "ready for review" and the end of the full run. An edited title or
-  # text runs no test, so it must not replace the result of the real run.
+  # between "ready for review" and the end of the full run.
   ci-passed:
-    name: ${{ (github.event_name == 'push' || (github.event_name == 'pull_request' && !github.event.pull_request.draft && (github.event.action != 'edited' || github.event.changes.base))) && 'CI passed' || 'CI finished (not for merging)' }}
+    name: ${{ (github.event_name == 'push' || (github.event_name == 'pull_request' && !github.event.pull_request.draft)) && 'CI passed' || 'CI finished (not for merging)' }}
     needs: [changes, unit, layer2-bootstrap, build]
     if: always()
     runs-on: ubuntu-latest
@@ -764,9 +770,6 @@ jobs:
           if [ "$RELEVANT" = false ]; then
             may_skip='layer2-bootstrap build'
           fi
-          if [ "$TEXT_EDIT" = true ]; then
-            may_skip='unit layer2-bootstrap build'
-          fi
 
           echo "May be skipped: ${may_skip:-none}"
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
@@ -778,4 +781,3 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
           RELEVANT: ${{ needs.changes.outputs.relevant }}
           DRAFT: ${{ github.event.pull_request.draft }}
-          TEXT_EDIT: ${{ github.event.action == 'edited' && !github.event.changes.base }}

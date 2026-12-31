@@ -88,7 +88,7 @@ func ResourceIPConnectionTracking() *schema.Resource {
 			Type:             schema.TypeString,
 			Optional:         true,
 			Description:      "Whether to pick up already established connections. When it is disabled, a packet from the middle of a TCP connection that is not in the connection list is invalid.",
-			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+			DiffSuppressFunc: boolishIfConfigured,
 		},
 		"max_entries": {
 			Type: schema.TypeString,

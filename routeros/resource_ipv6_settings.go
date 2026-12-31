@@ -1,8 +1,13 @@
 package routeros
 
 import (
+	"context"
+	"maps"
 	"regexp"
+	"strconv"
+	"time"
 
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
@@ -29,6 +34,21 @@ import (
   "stale-neighbor-timeout": "60"
 }
 */
+
+// secondsClient sends the times of this menu as a number of seconds. RouterOS takes nothing else here.
+type secondsClient struct{ unsetClient }
+
+func (c secondsClient) SendRequest(method crudMethod, url *URL, item MikrotikItem, result interface{}) error {
+	item = maps.Clone(item)
+	for _, wire := range []string{"stale-neighbor-detect-interval", "stale-neighbor-timeout"} {
+		if value, ok := item[wire]; ok {
+			if d, err := ParseDuration(value, time.Second); err == nil && d%time.Second == 0 {
+				item[wire] = strconv.FormatInt(int64(d/time.Second), 10)
+			}
+		}
+	}
+	return c.Client.SendRequest(method, url, item, result)
+}
 
 // https://manual.mikrotik.com/docs/cli-reference/ipv6/settings/
 func ResourceIpv6Settings() *schema.Resource {
@@ -127,23 +147,28 @@ func ResourceIpv6Settings() *schema.Resource {
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"stale_neighbor_detect_interval": {
-			Type:             schema.TypeString,
-			Optional:         true,
-			Description:      "Interval at which the router checks stale IPv6 neighbor entries and probes them to verify that they are reachable.",
+			Type:     schema.TypeString,
+			Optional: true,
+			Description: "Interval at which the router checks stale IPv6 neighbor entries and probes them to verify that they are reachable, " +
+				"in seconds (`30`) or as a time (`30s`).",
 			DiffSuppressFunc: TimeEqual,
 		},
 		"stale_neighbor_timeout": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "Timeout after which stale IPv6/Neighbor entries should be purged.",
+			Description:      "Timeout after which stale IPv6/Neighbor entries should be purged, in seconds (`120`) or as a time (`2m`).",
 			DiffSuppressFunc: TimeEqual,
 		},
 	}
 
 	return &schema.Resource{
-		CreateContext: DefaultSystemCreate(resSchema),
-		ReadContext:   DefaultSystemRead(resSchema),
-		UpdateContext: DefaultSystemUpdate(resSchema),
+		CreateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+			return SystemResourceCreateUpdate(ctx, resSchema, d, secondsClient{unsetClient{Client: m.(Client)}})
+		},
+		ReadContext: DefaultSystemRead(resSchema),
+		UpdateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+			return SystemResourceCreateUpdate(ctx, resSchema, d, secondsClient{unsetClient{Client: m.(Client)}})
+		},
 		DeleteContext: DefaultSystemDelete(resSchema),
 
 		Importer: &schema.ResourceImporter{

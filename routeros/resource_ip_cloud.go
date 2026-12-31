@@ -40,7 +40,7 @@ func ResourceIpCloud() *schema.Resource {
 		"ddns_enabled": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			DiffSuppressFunc: BoolishStringEqual,
+			DiffSuppressFunc: boolishIfConfigured,
 			Description: "Whether the router registers its DNS name (`dns_name`) with the cloud server and keeps it pointing to " +
 				"the public address of the router:" +
 				"\n  * auto (default) - DDNS is on only while Back To Home is enabled;" +
@@ -99,7 +99,7 @@ func ResourceIpCloud() *schema.Resource {
 			Description: "Whether the router sets its clock from the cloud server when it starts. It does so only while the NTP " +
 				"client is disabled, also with `ddns_enabled = \"auto\"`. If set to `no`, the cloud service never updates " +
 				"the clock.",
-			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+			DiffSuppressFunc: boolishIfConfigured,
 		},
 		"vpn_prefer_relay_code": {
 			Type:     schema.TypeString,
@@ -130,4 +130,9 @@ func ResourceIpCloud() *schema.Resource {
 
 		Schema: resSchema,
 	}
+}
+
+// boolishIfConfigured also hides that the router always has a value. RouterOS refuses an empty one.
+func boolishIfConfigured(k, old, new string, d *schema.ResourceData) bool {
+	return AlwaysPresentNotUserProvided(k, old, new, d) || BoolishStringEqual(k, old, new, d)
 }

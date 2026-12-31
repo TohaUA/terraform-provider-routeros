@@ -74,6 +74,7 @@ func ResourceDhcpServerLease() *schema.Resource {
 			Optional: true,
 			Description: "Creates a single simple queue entry for both IPv4 and IPv6 addresses, uses the MAC address " +
 				"and DUID for identification.",
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"always_broadcast": {
 			Type:        schema.TypeBool,

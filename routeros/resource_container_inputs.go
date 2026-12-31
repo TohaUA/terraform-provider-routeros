@@ -106,6 +106,52 @@ func configuredLists(d *schema.ResourceData, name string) (names []string, known
 	return names, true
 }
 
+// sameTmpfs hides that RouterOS reports a short form such as /tmp:64M as directory:bytes:mode. Every `set` of a form without a mode
+// gives the directory another one: RouterOS reads the octal mode that it has as a decimal number.
+func sameTmpfs(k, old, new string, d *schema.ResourceData) bool {
+	if notConfigured(k, old, new, d) {
+		return true
+	}
+	before, _ := d.GetChange("tmpfs")
+	configured, known := configuredLists(d, "tmpfs")
+	current := listNames(before)
+	if !known || len(configured) != len(current) {
+		return false
+	}
+	for _, reported := range current {
+		i := slices.IndexFunc(configured, func(wanted string) bool { return isTmpfs(reported, wanted) })
+		if i < 0 {
+			return false
+		}
+		configured = slices.Delete(configured, i, i+1)
+	}
+	return true
+}
+
+// isTmpfs says that the router reports the file system that is configured as wanted. What wanted leaves out can be anything.
+func isTmpfs(reported, wanted string) bool {
+	has, wants := strings.Split(reported, ":"), strings.Split(wanted, ":")
+	if len(has) != 3 || len(wants) > 3 || strings.Trim(has[0], "/") != strings.Trim(wants[0], "/") {
+		return false
+	}
+	if len(wants) > 1 && has[1] != wants[1] {
+		size, err := ParseByteValues(wants[1])
+		if err != nil || has[1] != strconv.FormatUint(size, 10) && (size != 0 || has[1] != "unlimited") {
+			return false
+		}
+	}
+	return len(wants) < 3 || has[2] == wants[2] || !strings.HasPrefix(wants[2], "0") && "0"+octal(wants[2]) == has[2]
+}
+
+// octal converts a decimal number, which is what RouterOS takes a mode without a leading zero for.
+func octal(number string) string {
+	mode, err := strconv.ParseUint(number, 10, 32)
+	if err != nil {
+		return ""
+	}
+	return strconv.FormatUint(mode, 8)
+}
+
 func argumentsProperty(text, description string) *schema.Schema {
 	return &schema.Schema{
 		Type:             schema.TypeList,

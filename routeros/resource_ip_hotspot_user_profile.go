@@ -1,6 +1,11 @@
 package routeros
 
 import (
+	"context"
+
+	"github.com/hashicorp/go-cty/cty"
+
+	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
@@ -44,9 +49,10 @@ func ResourceIpHotspotUserProfile() *schema.Resource {
 		MetaSetUnsetFields: PropSetUnsetFields("insert_queue_before", "parent_queue", "queue_type"),
 
 		"add_mac_cookie": {
-			Type:        schema.TypeBool,
-			Optional:    true,
-			Description: "Allows to add mac cookie for users.",
+			Type:             schema.TypeBool,
+			Optional:         true,
+			Description:      "Allows to add mac cookie for users.",
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"address_list": {
 			Type:     schema.TypeString,
@@ -129,7 +135,7 @@ func ResourceIpHotspotUserProfile() *schema.Resource {
 		"mac_cookie_timeout": {
 			Type:             schema.TypeString,
 			Optional:         true,
-			Description:      "Selects mac-cookie timeout from last login or logout.",
+			Description:      "Selects mac-cookie timeout from last login or logout. RouterOS turns `add_mac_cookie` on when it gets a timeout, so the provider does not send it together with `add_mac_cookie = false`.",
 			DiffSuppressFunc: TimeEqual,
 		},
 		KeyName: PropName("Descriptive name of the profile."),
@@ -224,10 +230,29 @@ func ResourceIpHotspotUserProfile() *schema.Resource {
 		},
 	}
 
+	// Any mac-cookie-timeout switches add-mac-cookie on, also if the same command has add-mac-cookie=no before it.
+	withoutTimeout := schemaWithSkipFields(resSchema, "mac_cookie_timeout")
+	sent := func(d *schema.ResourceData) map[string]*schema.Schema {
+		cookie := rawConfigAttr(d.GetRawPlan(), "add_mac_cookie")
+		newTimeout := isConfigured(d, "mac_cookie_timeout") && d.HasChange("mac_cookie_timeout")
+		if cookie.RawEquals(cty.False) && (isConfigured(d, "add_mac_cookie") || !newTimeout) {
+			return withoutTimeout
+		}
+		return resSchema
+	}
+
 	return &schema.Resource{
-		CreateContext: DefaultCreate(resSchema),
-		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: DefaultUpdate(resSchema),
+		CreateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+			return DefaultCreate(sent(d))(ctx, d, m)
+		},
+		ReadContext: DefaultRead(resSchema),
+		UpdateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+			settings := sent(d)
+			if resets, ok := ctx.Value(updateResetKey{}).(MikrotikItem); ok && settings[MetaSkipFields] != nil {
+				delete(resets, "mac-cookie-timeout")
+			}
+			return DefaultUpdate(settings)(ctx, d, m)
+		},
 		DeleteContext: DefaultDelete(resSchema),
 
 		Importer: &schema.ResourceImporter{

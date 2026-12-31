@@ -60,6 +60,7 @@ func ResourceDhcpServer() *schema.Resource {
 			Optional: true,
 			Description: "Creates a single simple queue entry for both IPv4 and IPv6 addresses, uses the MAC address and " +
 				"DUID for identification. Requires IPv6 DHCP Server to have this option enabled as well to work properly.",
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"always_broadcast": {
 			Type:        schema.TypeBool,
@@ -98,6 +99,7 @@ func ResourceDhcpServer() *schema.Resource {
 				"to assign a lease it will send ICMP and ARP messages to detect whether such address in the network " +
 				"already exist. If any of above get reply address is considered already used. Conflict detection must " +
 				"be disabled when any kind of DHCP client limitation per port or per mac is used.",
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		KeyComment: PropCommentRw,
 		"delay_threshold": {
@@ -162,9 +164,10 @@ func ResourceDhcpServer() *schema.Resource {
 			ValidateFunc: ValidationIpAddress,
 		},
 		"use_framed_as_classless": {
-			Type:        schema.TypeBool,
-			Optional:    true,
-			Description: "Forward RADIUS Framed-Route as a DHCP Classless-Static-Route to DHCP-client.",
+			Type:             schema.TypeBool,
+			Optional:         true,
+			Description:      "Forward RADIUS Framed-Route as a DHCP Classless-Static-Route to DHCP-client.",
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"use_radius": {
 			Type:             schema.TypeString,

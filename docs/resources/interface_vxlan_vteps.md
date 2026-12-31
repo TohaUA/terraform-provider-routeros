@@ -25,7 +25,7 @@ resource "routeros_interface_vxlan_vteps" "test" {
 
 - `comment` (String)
 - `disabled` (Boolean)
-- `port` (Number) Used UDP port number.
+- `port` (Number, Deprecated) RouterOS 7.25 has no such property, so it cannot be used: RouterOS refuses every create or update that sends it. Use `port` of `routeros_interface_vxlan`.
 - `remote_ip` (String) The IPv4 or IPv6 destination address of remote VTEP.
 
 ### Read-Only

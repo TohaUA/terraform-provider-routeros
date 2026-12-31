@@ -34,7 +34,7 @@ func ResourceUserGroup() *schema.Resource {
 					"ssh", "telnet", "test", "tikapp", "web", "winbox", "write",
 				}, false, true),
 			},
-			Description: "A set of allowed policies.",
+			Description: "A set of allowed policies. If the configuration does not set it, the policies of the group stay as they are.",
 			DiffSuppressFunc: func(k, oldValue, newValue string, d *schema.ResourceData) bool {
 				// cty.SetVal([]cty.Value{cty.StringVal("!api"), cty.StringVal("!ftp"), ... })
 				if len(oldValue) > 0 && oldValue[0] == '!' && newValue == "" {
@@ -57,7 +57,8 @@ func ResourceUserGroup() *schema.Resource {
 	return &schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: DefaultUpdate(resSchema),
+		// Without the attribute the serializer would refuse each policy that the state has.
+		UpdateContext: updateWithoutUnset(resSchema, "policy"),
 		DeleteContext: DefaultDelete(resSchema),
 
 		Importer: &schema.ResourceImporter{

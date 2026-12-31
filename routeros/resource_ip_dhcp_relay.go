@@ -1,6 +1,8 @@
 package routeros
 
 import (
+	"time"
+
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
@@ -19,10 +21,19 @@ func ResourceDhcpRelay() *schema.Resource {
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"delay_threshold": {
-			Type:             schema.TypeString,
-			Optional:         true,
-			Description:      "If secs field in DHCP packet is smaller than delay-threshold, then this packet is ignored.",
-			DiffSuppressFunc: TimeEqual,
+			Type:        schema.TypeString,
+			Optional:    true,
+			Description: "If secs field in DHCP packet is smaller than delay-threshold, then this packet is ignored.",
+			DiffSuppressFunc: func(k, old, new string, d *schema.ResourceData) bool {
+				// RouterOS reports a time under a second as none.
+				none := func(s string) string {
+					if t, err := ParseDuration(s, time.Second); err == nil && t < time.Second {
+						return "none"
+					}
+					return s
+				}
+				return TimeEqual(k, none(old), none(new), d)
+			},
 		},
 		KeyDisabled: PropDisabledRw,
 		"dhcp_server": {

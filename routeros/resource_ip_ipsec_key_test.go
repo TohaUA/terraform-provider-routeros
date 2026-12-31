@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
@@ -47,4 +48,21 @@ resource "routeros_ip_ipsec_key" "test" {
   key_size = 2048
 }
 `, providerConfig)
+}
+
+func TestIpIpsecKeyIsRenamed(t *testing.T) {
+	forEachUnsetTransport(t, "routeros_ip_ipsec_key", func(t *testing.T, core *unsetCore) {
+		config := func(name string) unsetConfig {
+			return unsetConfig{"name": cty.StringVal(name), "key_size": cty.NumberIntVal(2048)}
+		}
+		core.router.rows["*1"] = MikrotikItem{".id": "*1", "name": "a", "key-size": "2048"}
+		core.state = core.object(config("a"))
+		core.setState("id", "*1")
+		core.router.refuses("set", "key-size")
+		core.apply(config("b"))
+		if got := core.router.row()["name"]; got != "b" {
+			t.Errorf("the key has the name %q", got)
+		}
+		core.wantNoChange(config("b"))
+	})
 }
