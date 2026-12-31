@@ -17,11 +17,10 @@ import (
 	"github.com/go-routeros/routeros/v3/proto"
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/go-cty/cty/msgpack"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
-	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
 const routingRulePath = "/routing/rule"
@@ -262,7 +261,7 @@ func (f *fakeRuleTable) takeCommands() []fakeRuleCommand {
 // routingRuleServer drives the resource through the plugin protocol, the way Terraform does.
 type routingRuleServer struct {
 	t      *testing.T
-	server tfprotov5.ProviderServer
+	server tfprotov6.ProviderServer
 	ty     cty.Type
 }
 
@@ -270,10 +269,9 @@ const routingRuleType = "routeros_routing_rule"
 
 func newRoutingRuleServer(t *testing.T, table *fakeRuleTable, transport string) *routingRuleServer {
 	t.Helper()
-	res := ResourceRoutingRule()
-	p := &schema.Provider{ResourcesMap: map[string]*schema.Resource{routingRuleType: res}}
+	p := Provider()
 	p.SetMeta(table.client(t, transport))
-	return &routingRuleServer{t: t, server: providerOnSDK(p).GRPCProvider(), ty: res.ImpliedType()}
+	return &routingRuleServer{t: t, server: testRouterServer(t, p), ty: p.ResourcesMap[routingRuleType].ImpliedType()}
 }
 
 func (s *routingRuleServer) object(attrs map[string]any) cty.Value {
@@ -295,16 +293,16 @@ func (s *routingRuleServer) object(attrs map[string]any) cty.Value {
 	return cty.ObjectVal(values)
 }
 
-func (s *routingRuleServer) encode(v cty.Value) *tfprotov5.DynamicValue {
+func (s *routingRuleServer) encode(v cty.Value) *tfprotov6.DynamicValue {
 	s.t.Helper()
 	b, err := msgpack.Marshal(v, s.ty)
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	return &tfprotov5.DynamicValue{MsgPack: b}
+	return &tfprotov6.DynamicValue{MsgPack: b}
 }
 
-func (s *routingRuleServer) decode(v *tfprotov5.DynamicValue) cty.Value {
+func (s *routingRuleServer) decode(v *tfprotov6.DynamicValue) cty.Value {
 	s.t.Helper()
 	res, err := msgpack.Unmarshal(v.MsgPack, s.ty)
 	if err != nil {
@@ -313,7 +311,7 @@ func (s *routingRuleServer) decode(v *tfprotov5.DynamicValue) cty.Value {
 	return res
 }
 
-func (s *routingRuleServer) check(err error, diags []*tfprotov5.Diagnostic) {
+func (s *routingRuleServer) check(err error, diags []*tfprotov6.Diagnostic) {
 	s.t.Helper()
 	if err != nil {
 		s.t.Fatal(err)
@@ -323,10 +321,10 @@ func (s *routingRuleServer) check(err error, diags []*tfprotov5.Diagnostic) {
 	}
 }
 
-func routingRuleErrors(diags []*tfprotov5.Diagnostic) string {
+func routingRuleErrors(diags []*tfprotov6.Diagnostic) string {
 	var lines []string
 	for _, d := range diags {
-		if d.Severity == tfprotov5.DiagnosticSeverityError {
+		if d.Severity == tfprotov6.DiagnosticSeverityError {
 			lines = append(lines, d.Summary+d.Detail)
 		}
 	}
@@ -339,8 +337,8 @@ func (s *routingRuleServer) upgrade(state map[string]any) cty.Value {
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	resp, err := s.server.UpgradeResourceState(context.Background(), &tfprotov5.UpgradeResourceStateRequest{
-		TypeName: routingRuleType, RawState: &tfprotov5.RawState{JSON: b},
+	resp, err := s.server.UpgradeResourceState(context.Background(), &tfprotov6.UpgradeResourceStateRequest{
+		TypeName: routingRuleType, RawState: &tfprotov6.RawState{JSON: b},
 	})
 	s.check(err, resp.Diagnostics)
 	return s.decode(resp.UpgradedState)
@@ -348,7 +346,7 @@ func (s *routingRuleServer) upgrade(state map[string]any) cty.Value {
 
 func (s *routingRuleServer) refresh(state cty.Value) cty.Value {
 	s.t.Helper()
-	resp, err := s.server.ReadResource(context.Background(), &tfprotov5.ReadResourceRequest{
+	resp, err := s.server.ReadResource(context.Background(), &tfprotov6.ReadResourceRequest{
 		TypeName: routingRuleType, CurrentState: s.encode(state),
 	})
 	s.check(err, resp.Diagnostics)
@@ -364,7 +362,7 @@ func (s *routingRuleServer) plan(state, config cty.Value) (planned cty.Value, pr
 			proposed[computed] = state.GetAttr(computed)
 		}
 	}
-	resp, err := s.server.PlanResourceChange(context.Background(), &tfprotov5.PlanResourceChangeRequest{
+	resp, err := s.server.PlanResourceChange(context.Background(), &tfprotov6.PlanResourceChangeRequest{
 		TypeName: routingRuleType, PriorState: s.encode(state), Config: s.encode(config),
 		ProposedNewState: s.encode(cty.ObjectVal(proposed)),
 	})
@@ -389,7 +387,7 @@ func (s *routingRuleServer) apply(state, config cty.Value) (cty.Value, string) {
 	if planned.RawEquals(state) {
 		s.t.Fatal("the plan is empty")
 	}
-	resp, err := s.server.ApplyResourceChange(context.Background(), &tfprotov5.ApplyResourceChangeRequest{
+	resp, err := s.server.ApplyResourceChange(context.Background(), &tfprotov6.ApplyResourceChangeRequest{
 		TypeName: routingRuleType, PriorState: s.encode(state), PlannedState: s.encode(planned), Config: s.encode(config),
 		PlannedPrivate: private,
 	})

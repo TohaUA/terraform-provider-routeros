@@ -5,12 +5,14 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/go-routeros/routeros/v3"
 	"github.com/go-routeros/routeros/v3/proto"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-log/tflogtest"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
@@ -273,11 +275,22 @@ func TestRedactJSON(t *testing.T) {
 	}
 }
 
+// announcedAttribute finds an attribute in the schema that Terraform gets.
+func announcedAttribute(block *tfprotov6.SchemaBlock, name string) *tfprotov6.SchemaAttribute {
+	for _, attribute := range block.Attributes {
+		if attribute.Name == name {
+			return attribute
+		}
+	}
+	return nil
+}
+
 // Attributes that carry a secret. Each must stay Sensitive, or its value shows
 // in plan output and is logged in clear (the redaction set is built from the
 // Sensitive flags). A path names a nested attribute as "block.attribute".
 func TestSensitiveSecretsInventory(t *testing.T) {
 	p := Provider()
+	served := testProviderSchema(t, testMuxServer(t, p))
 
 	for _, tc := range []struct {
 		dataSource bool
@@ -340,22 +353,26 @@ func TestSensitiveSecretsInventory(t *testing.T) {
 			// Terraform core decides what is hidden, from the core schema. A
 			// Computed-only list becomes one attribute there and takes only
 			// its own Sensitive flag, so a nested flag alone has no effect.
-			core := onSDK(res).CoreConfigSchema()
+			announced := served.ResourceSchemas
+			if tc.dataSource {
+				announced = served.DataSourceSchemas
+			}
+			core := announced[tc.name].Block
 			for _, block := range parts[:len(parts)-1] {
-				if attr, ok := core.Attributes[block]; ok {
+				if attr := announcedAttribute(core, block); attr != nil {
 					if !attr.Sensitive {
 						t.Errorf("%s.%s is one attribute in the core schema and is not Sensitive, so %s shows in plan output",
 							tc.name, block, tc.path)
 					}
 					return
 				}
-				nested, ok := core.BlockTypes[block]
-				if !ok {
+				i := slices.IndexFunc(core.BlockTypes, func(b *tfprotov6.SchemaNestedBlock) bool { return b.TypeName == block })
+				if i < 0 {
 					t.Fatalf("%s has no core block %q", tc.name, block)
 				}
-				core = &nested.Block
+				core = core.BlockTypes[i].Block
 			}
-			if attr, ok := core.Attributes[parts[len(parts)-1]]; !ok || !attr.Sensitive {
+			if attr := announcedAttribute(core, parts[len(parts)-1]); attr == nil || !attr.Sensitive {
 				t.Errorf("%s.%s is not Sensitive in the core schema", tc.name, tc.path)
 			}
 		})

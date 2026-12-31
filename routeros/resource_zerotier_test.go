@@ -13,11 +13,11 @@ const (
 )
 
 func TestZerotierIdentityIsSensitive(t *testing.T) {
-	attributes := onSDK(ResourceZerotier()).CoreConfigSchema().Attributes
-	if !attributes["identity"].Sensitive {
+	block := testProviderSchema(t, testMuxServer(t, Provider())).ResourceSchemas["routeros_zerotier"].Block
+	if !announcedAttribute(block, "identity").Sensitive {
 		t.Error("identity holds the secret key and is not Sensitive")
 	}
-	if attributes["identity_public"].Sensitive {
+	if announcedAttribute(block, "identity_public").Sensitive {
 		t.Error("identity_public has no secret and is Sensitive")
 	}
 }
