@@ -2,6 +2,7 @@ package routeros
 
 import (
 	"maps"
+	"slices"
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
@@ -218,19 +219,8 @@ resource "routeros_snmp_community" "minimal" {
 func TestAccUpgradeInterfaces(t *testing.T) { testUpgrades(t, interfacesUpgrades) }
 
 func TestLaneInterfacesIsCovered(t *testing.T) {
-	const noUserManager = "the test router does not have the user-manager package, and its installation needs a reboot"
-	testLaneIsCovered(t, frameworkLaneInterfaces, interfacesUpgrades, map[string]string{
-		"routeros_user_manager_advanced":           noUserManager,
-		"routeros_user_manager_attribute":          noUserManager,
-		"routeros_user_manager_database":           noUserManager,
-		"routeros_user_manager_limitation":         noUserManager,
-		"routeros_user_manager_profile":            noUserManager,
-		"routeros_user_manager_profile_limitation": noUserManager,
-		"routeros_user_manager_router":             noUserManager,
-		"routeros_user_manager_settings":           noUserManager,
-		"routeros_user_manager_user":               noUserManager,
-		"routeros_user_manager_user_group":         noUserManager,
-		"routeros_user_manager_user_profile":       noUserManager,
+	testLaneIsCovered(t, frameworkLaneInterfaces, slices.Concat(interfacesUpgrades, userManagerUpgrades), map[string]string{
+		"routeros_user_manager_user_profile change": "RouterOS has no set in this menu, so every update fails, as with v2.24.0",
 	})
 }
 
