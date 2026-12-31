@@ -72,7 +72,7 @@ func (r flatResource) Diff(ctx context.Context, state *InstanceState, config *Re
 	if configured == cty.NilVal {
 		configured = r.config(config.raw)
 	}
-	plan, err := r.Resource.Plan(ctx, prior, configured, meta)
+	plan, err := r.Plan(ctx, prior, configured, meta)
 	if err != nil || plan.Unchanged {
 		return nil, err
 	}
