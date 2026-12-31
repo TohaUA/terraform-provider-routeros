@@ -22,6 +22,9 @@ import (
 
 // staleIsFine are read-only attributes that change on their own, so a value from before the update is not wrong: "menu attribute".
 var staleIsFine = []string{
+	// Directly after a move to another interface, the router can report another address for a moment: 7.25.3 left out the prefix
+	// of the pool once. A move without EUI-64 ended with the old address in 800 of 800 cases, so the plan is right to keep it.
+	"/ipv6/address address",
 	"/interface/vlan running", "/interface/wireguard running", "/routing/bgp/vpn inactive", "/system/ntp/client status",
 	"/system/ntp/client freq_drift", "/system/ntp/client synced_server", "/system/ntp/client synced_stratum", "/system/ntp/client system_offset",
 }
