@@ -29,13 +29,14 @@ func ResourceDhcpClientOption() *schema.Resource {
 			Optional:     true,
 			Computed:     true,
 			ComputedWhen: []string{"value"},
-			Description:  "raw_value is computed from value.",
+			Description: "raw_value is computed from value. Do not set it: it is read-only on the router, which refuses each create or " +
+				"update that sends it.",
 		},
 	}
 	return &schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
-		UpdateContext: DefaultUpdate(resSchema),
+		UpdateContext: updateWithoutUnset(resSchema, "raw_value"),
 		DeleteContext: DefaultDelete(resSchema),
 		Importer: &schema.ResourceImporter{
 			StateContext: ImportStateCustomContext(resSchema),

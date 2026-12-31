@@ -46,6 +46,7 @@ resource "routeros_ip_dhcp_client_option" "test" {
 }
 `,
 		importOf: "routeros_ip_dhcp_client_option.test", importID: "name=client-option-upgrade",
+		change: [2]string{"s'upgrade'", "s'changed'"},
 	},
 	{
 		name: "routeros_ip_dhcp_client_option",

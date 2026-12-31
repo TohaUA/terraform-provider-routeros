@@ -3,6 +3,7 @@ package routeros
 import (
 	"testing"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
@@ -43,4 +44,24 @@ resource "routeros_ip_dhcp_client_option" "test_dhcp" {
   }
 
 `
+}
+
+// raw-value is read-only on the router.
+func TestDhcpClientOptionValueIsChanged(t *testing.T) {
+	forEachUnsetTransport(t, "routeros_ip_dhcp_client_option", func(t *testing.T, core *unsetCore) {
+		config := func(value string) unsetConfig {
+			return unsetConfig{"name": cty.StringVal("a"), "code": cty.NumberIntVal(60), "value": cty.StringVal(value)}
+		}
+		core.router.always = MikrotikItem{"raw-value": "61"}
+		core.router.refuses("set", "raw-value")
+		core.apply(config("'a'"))
+		core.router.always = MikrotikItem{"raw-value": "62"}
+		core.apply(config("'b'"))
+		core.wantText("raw_value", "62")
+		core.wantNoChange(config("'b'"))
+		renamed := config("'b'")
+		renamed["name"] = cty.StringVal("b")
+		core.apply(renamed)
+		core.wantText("raw_value", "62")
+	})
 }
