@@ -31,6 +31,12 @@ func TestOtherFormIsNoChange(t *testing.T) {
 		{"routeros_ip_ipsec_peer", "address", "192.0.2.0/24", "192.0.2.0/25", false},
 		{"routeros_ip_ipsec_peer", "address", "vpn.example.com", "192.0.2.1/32", false},
 		{"routeros_ip_ipsec_peer", "address", "vpn.example.com", "vpn.example.org", false},
+		{"routeros_ip_dhcp_relay", "delay_threshold", "0s", "none", true},
+		{"routeros_ip_dhcp_relay", "delay_threshold", "0", "none", true},
+		{"routeros_ip_dhcp_relay", "delay_threshold", "500ms", "none", true},
+		{"routeros_ip_dhcp_relay", "delay_threshold", "90s", "1m30s", true},
+		{"routeros_ip_dhcp_relay", "delay_threshold", "1s", "none", false},
+		{"routeros_ip_dhcp_relay", "delay_threshold", "none", "1s", false},
 	} {
 		for _, transport := range testNames {
 			l := newLife(t, tc.resource, transport)
@@ -170,5 +176,12 @@ func TestAccOtherFormIsNoChange(t *testing.T) {
 			accStep{"name = \"other-form\"\naddress = \"192.0.2.1\"", MikrotikItem{"address": "192.0.2.1/32"}, ""},
 			accStep{"name = \"other-form\"\naddress = \"2001:DB8:0::2\"", MikrotikItem{"address": "2001:db8::2/128"}, ""},
 			accStep{"name = \"other-form\"\naddress = \"192.0.2.0/24\"", MikrotikItem{"address": "192.0.2.0/24"}, ""})
+	})
+	t.Run("dhcp_relay", func(t *testing.T) {
+		const relay = "name = \"other-form\"\ninterface = \"bridge\"\ndhcp_server = \"192.0.2.1\"\ndelay_threshold = "
+		testAccSteps(t, providerConfig, "routeros_ip_dhcp_relay", "/ip/dhcp-relay", "name=other-form",
+			accStep{relay + `"0s"`, MikrotikItem{"delay-threshold": "none"}, ""},
+			accStep{relay + `"10s"`, MikrotikItem{"delay-threshold": "10s"}, ""},
+			accStep{relay + `"0s"`, MikrotikItem{"delay-threshold": "none"}, ""})
 	})
 }

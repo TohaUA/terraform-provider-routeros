@@ -37,6 +37,9 @@ var sinceRecord = map[string]changeSinceRecord{
 	"routeros_ip_cloud update_time": {
 		kind: isChanged, reason: "RouterOS prints yes as true", test: "TestOtherFormIsNoChange", was: suppressedBy(AlwaysPresentNotUserProvided),
 	},
+	"routeros_ip_dhcp_relay delay_threshold": {
+		kind: isChanged, reason: "RouterOS prints 0s as none", test: "TestOtherFormIsNoChange", was: suppressedBy(TimeEqual),
+	},
 	"routeros_ip_firewall_connection_tracking loose_tcp_tracking": {
 		kind: isChanged, reason: "RouterOS prints yes as true", test: "TestOtherFormIsNoChange", was: suppressedBy(AlwaysPresentNotUserProvided),
 	},
