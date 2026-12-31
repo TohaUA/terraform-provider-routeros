@@ -315,6 +315,23 @@ func TestIPv6AddressWithoutLengthIsA64(t *testing.T) {
 	}
 }
 
+func TestIPv6AddressWithoutLengthStaysAdvertised(t *testing.T) {
+	for _, transport := range testNames {
+		l := newLife(t, "routeros_ipv6_address", transport)
+		config := l.config(map[string]cty.Value{"interface": cty.StringVal("bridge"), "address": cty.StringVal("2001:db8::1")})
+		if err := l.step(config); err != nil {
+			t.Fatal(err)
+		}
+		maps.Copy(l.router.rows[entryOf(l)], MikrotikItem{"address": "2001:db8::1/64", "advertise": "true"})
+		if err := l.read(); err != nil {
+			t.Fatal(err)
+		}
+		if _, planned, _, err := l.plan(config); err != nil || !planned.GetAttr("advertise").RawEquals(cty.True) {
+			t.Errorf("over %s: advertise is %#v in the plan, error %v", transport, planned.GetAttr("advertise"), err)
+		}
+	}
+}
+
 // Every update without ddns_enabled sent an empty value, which RouterOS refuses.
 func TestIpCloudWithoutDDNS(t *testing.T) {
 	for _, transport := range testNames {
@@ -462,4 +479,19 @@ func TestAccIPv6AddressLeavesThe64(t *testing.T) {
 		accStep{address(":2/64"), MikrotikItem{"advertise": "true"}, ""},
 		accStep{address(":3"), MikrotikItem{"advertise": "true"}, ""},
 		accStep{address(":2/48"), MikrotikItem{"advertise": "false"}, ""})
+}
+
+// The address has only the last part, and the router takes the rest from the pool and 64 for the length.
+func TestAccIPv6AddressFromAPoolWithoutLength(t *testing.T) {
+	pools := providerConfig
+	for name, prefix := range map[string]string{"one": "2001:db8:33::/48", "two": "2001:db8:34::/48"} {
+		pools += fmt.Sprintf("\nresource \"routeros_ipv6_pool\" %q {\n  name = \"bare-%s\"\n  prefix = %q\n  prefix_length = 64\n}\n", name, name, prefix)
+	}
+	address := func(s, pool string) string {
+		return "comment = \"bare\"\ninterface = \"bridge\"\naddress = \"" + s + "\"\nfrom_pool = routeros_ipv6_pool." + pool + ".name"
+	}
+	testAccSteps(t, pools, "routeros_ipv6_address", "/ipv6/address", "comment=bare",
+		accStep{address("::3:0:0:1", "one"), MikrotikItem{"from-pool": "bare-one", "advertise": "true"}, ""},
+		accStep{address("::1", "one"), MikrotikItem{"from-pool": "bare-one"}, ""},
+		accStep{address("::1", "two"), MikrotikItem{"from-pool": "bare-two"}, ""})
 }
