@@ -135,6 +135,8 @@ and prints the line to add.
     `samples: []cty.Value{cty.StringVal("on"), cty.StringVal("off")}`. In a new block or resource, the attribute gets its own line for them.
   - If the test cannot check it, as in a command or if it needs another argument (`RequiredWith`), write a test and name it:
     `test: "TestExample"`.
+  - If `TestLivesAreTheSame` shows an update of the new attribute where SDKv2 has none, the router already has a value that no
+    configuration knows, so users see a change after an upgrade. `AlwaysPresentNotUserProvided` as `DiffSuppressFunc` hides it.
   - The test does not know which other arguments change a read-only attribute. Say so with `ComputedWhen`.
   - It does not see a new attribute that gives another one a permanent change, or a `DiffSuppressFunc` that hides a removal. Test these.
 - **A changed attribute** needs an entry of the kind `isChanged`, with `was`, which makes the old declaration from the new one. The
