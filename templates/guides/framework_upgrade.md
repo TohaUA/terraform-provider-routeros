@@ -128,6 +128,9 @@ A configuration that showed a change in every plan with v2.24.0 can still do so.
   into the state directly after an apply. Now it comes with the next refresh. An example is `public_key` of a
   `routeros_interface_wireguard_peer` with spaces around it. The next plan still shows no change of the resource, but an output
   with such a value can change.
+- **An output with a whole object can change once.** Some resources and data sources have new attributes, for example
+  `hop_limit` in the mangle rules of the data source `routeros_ipv6_firewall`. If an output holds such an object as a whole, the
+  first plan adds them to the output. Nothing changes on the router.
 - **A removed argument can be null in the state**, where it was `""`, `0` or `false`. If an expression needs a value, use
   `coalesce()` or compare with `null`. For example, `basic` of `routeros_capsman_rates` is null after its removal, and an empty
   set after the next refresh.

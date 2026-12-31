@@ -37,7 +37,12 @@ func firewallRead(name, fixtures string, sections ...string) upgradeCase {
 	}
 	var values []string
 	for _, section := range sections {
-		values = append(values, "data."+name+".test."+section)
+		value := "data." + name + ".test." + section
+		if name == "routeros_ipv6_firewall" && section == "mangle" {
+			// v2.24.0 does not have these, so an output with the whole rule gets them in the first plan.
+			value = "[for rule in " + value + ` : { for k, v in rule : k => v if !contains(["dst_prefix", "hop_limit", "new_hop_limit", "src_prefix"], k) }]`
+		}
+		values = append(values, value)
 		arguments += "\n  " + section + " {\n    filter = { comment = \"upgrade\" }\n  }"
 	}
 	return systemRead(name, arguments, "["+strings.Join(values, ", ")+"]", fixtures, fmt.Sprintf(`
