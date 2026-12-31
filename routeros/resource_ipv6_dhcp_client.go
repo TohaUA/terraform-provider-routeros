@@ -125,7 +125,7 @@ func ResourceIPv6DhcpClient() *schema.Resource {
 			Description: "The IP address of the gateway which is assigned by DHCP server.",
 		},
 		KeyInterface: PropInterfaceRw,
-		KeyInvalid:   computedWhen(PropInvalidRo, KeyInterface),
+		KeyInvalid:   computedWhen(PropInvalidRo, KeyInterface, KeyDisabled),
 		"pool_name": {
 			Type:        schema.TypeString,
 			Optional:    true,

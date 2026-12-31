@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/go-cty/cty"
+	"github.com/hashicorp/go-cty/cty/convert"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 )
@@ -204,6 +206,18 @@ resource "routeros_ipv6_dhcp_server" "disabled" {
 }
 `,
 		change: [2]string{"disabled      = false", "disabled      = true"},
+	}, {
+		// The reply to this update often reports the server as invalid.
+		name: "routeros_ipv6_dhcp_server",
+		config: `
+resource "routeros_ipv6_dhcp_server" "enabled" {
+  name          = "upgrade-v6-server-enabled"
+  interface     = "ether4"
+  address_pool  = "static-only"
+  disabled      = true
+}
+`,
+		change: [2]string{"disabled      = true", "disabled      = false"},
 	},
 	{
 		name: "routeros_ipv6_dhcp_server_binding",
@@ -922,6 +936,17 @@ resource "routeros_ipv6_firewall_mangle" "minimal" {
 		importOf: "routeros_ipv6_firewall_mangle.minimal", importID: "chain=upgrade-v6-mangle-min",
 	},
 	{
+		// The router sets passthrough itself when the new action knows it.
+		name: "routeros_ipv6_firewall_mangle",
+		config: `
+resource "routeros_ipv6_firewall_mangle" "action" {
+  chain  = "upgrade-v6-mangle-action"
+  action = "accept"
+}
+`,
+		change: [2]string{`action = "accept"`, "action = \"mark-connection\"\n  new_connection_mark = \"upgrade-mark-action\""},
+	},
+	{
 		name: "routeros_routing_bgp_connection",
 		config: `
 resource "routeros_routing_bgp_instance" "for_connection" {
@@ -1500,6 +1525,86 @@ resource "routeros_routing_bgp_template" "unknown" {
 				},
 			})
 		})
+	}
+}
+
+// The router gives these attributes another value when an update changes the argument. The old value must not stay in the state.
+func TestRoutingValuesOfTheRouterFollowTheUpdate(t *testing.T) {
+	type arguments = map[string]cty.Value
+	text := cty.StringVal
+	for _, tc := range []struct {
+		name, attribute, property string
+		before, after             arguments
+		old, new                  string // of the router
+	}{
+		{
+			"routeros_ipv6_firewall_mangle", "passthrough", "passthrough",
+			arguments{"chain": text("forward"), "action": text("accept")},
+			arguments{"chain": text("forward"), "action": text("mark-connection"), "new_connection_mark": text("a")}, "", "true",
+		},
+		{
+			"routeros_ipv6_route", "immediate_gw", "immediate-gw",
+			arguments{"gateway": text("2001:db8::1"), "disabled": cty.True},
+			arguments{"gateway": text("2001:db8::1"), "disabled": cty.False}, "", "2001:db8::1%bridge",
+		},
+		{
+			"routeros_ipv6_neighbor_discovery", "invalid", "invalid",
+			arguments{"interface": text("bridge"), "disabled": cty.True},
+			arguments{"interface": text("bridge"), "disabled": cty.False}, "true", "false",
+		},
+		{ // the interface is gone
+			"routeros_ipv6_address", "invalid", "invalid",
+			arguments{"interface": text("*9"), "address": text("2001:db8::1/64"), "disabled": cty.False},
+			arguments{"interface": text("*9"), "address": text("2001:db8::1/64"), "disabled": cty.True}, "true", "false",
+		},
+		{ // the interface is gone
+			"routeros_ipv6_dhcp_server", "invalid", "invalid",
+			arguments{"interface": text("*9"), "name": text("a"), "address_pool": text("static-only"), "disabled": cty.False},
+			arguments{"interface": text("*9"), "name": text("a"), "address_pool": text("static-only"), "disabled": cty.True}, "true", "false",
+		},
+		{
+			"routeros_ipv6_dhcp_client", "invalid", "invalid",
+			arguments{"interface": text("bridge"), "request": cty.ListVal([]cty.Value{text("address")}), "disabled": cty.True},
+			arguments{"interface": text("bridge"), "request": cty.ListVal([]cty.Value{text("address")}), "disabled": cty.False}, "", "false",
+		},
+		{
+			"routeros_ipv6_dhcp_client", "duid", "duid",
+			arguments{"interface": text("bridge"), "request": cty.ListVal([]cty.Value{text("address")}), "use_interface_duid": cty.False},
+			arguments{"interface": text("bridge"), "request": cty.ListVal([]cty.Value{text("address")}), "use_interface_duid": cty.True},
+			"0x00030001000000000001", "0x00030001000000000002",
+		},
+	} {
+		for _, c := range []struct {
+			transport string
+			framework bool
+		}{{"REST", false}, {"REST", true}, {"API", true}} { // the SDK keeps the old value over the native API
+			t.Run(fmt.Sprintf("%s.%s/%s/framework %v", tc.name, tc.attribute, c.transport, c.framework), func(t *testing.T) {
+				l := newLife(t, tc.name, c.transport, c.framework)
+				for _, step := range []struct {
+					arguments arguments
+					reported  string
+				}{{tc.before, tc.old}, {tc.after, tc.new}} {
+					l.router.hook = func(_ string, sent map[string]string) (string, bool) { // it computes the value itself, whatever the update sends
+						delete(sent, tc.property)
+						if sent != nil && step.reported != "" {
+							sent[tc.property] = step.reported
+						}
+						return "", false
+					}
+					_, planned, private, err := l.plan(l.config(step.arguments))
+					if err == nil {
+						err = l.apply(planned, private, l.config(step.arguments))
+					}
+					if err != nil {
+						t.Fatal(err)
+					}
+				}
+				got, err := convert.Convert(l.state.GetAttr(tc.attribute), cty.String)
+				if err != nil || !got.RawEquals(text(tc.new)) {
+					t.Errorf("%s is %#v after the update, error %v", tc.attribute, got, err)
+				}
+			})
+		}
 	}
 }
 

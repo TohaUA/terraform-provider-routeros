@@ -322,9 +322,10 @@ func ResourceIPv6FirewallMangle() *schema.Resource {
 			Description: "Matches packets of specified size or size range in bytes.",
 		},
 		"passthrough": {
-			Type:     schema.TypeBool,
-			Optional: true,
-			Computed: true,
+			Type:         schema.TypeBool,
+			Optional:     true,
+			Computed:     true,
+			ComputedWhen: []string{"action"},
 			Description: "Whether to let the packet to pass further (like action passthrough) into the " +
 				"firewall or not (property only valid some actions).",
 		},
