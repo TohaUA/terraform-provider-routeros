@@ -48,7 +48,7 @@ var knownFailures = []knownFailure{}
 var (
 	skipMessage = regexp.MustCompile(`package|installed`)
 	testSwitch  = regexp.MustCompile(`^ROS_[A-Z0-9_]+_TESTS$`)
-	otherReason = regexp.MustCompile(`TF_ACC|disposable RouterOS|real hardware|WiFi interface|RouterOS 7\.\d+ router|ROS_VERSION|terraform binary|no BGP sessions|session the router closed|no replacement|another CI job runs it`)
+	otherReason = regexp.MustCompile(`TF_ACC|disposable RouterOS|real hardware|WiFi interface|RouterOS 7\.\d+ router|ROS_VERSION|terraform binary|no BGP sessions|session the router closed|no replacement|another CI job runs it|does not read the record`)
 )
 
 func main() {
