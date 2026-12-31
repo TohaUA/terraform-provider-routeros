@@ -104,9 +104,9 @@ create or update does not turn on `cleanup_on_destroy` in state, so the replacem
 does not run cleanup. The next successful apply turns it on.
 
 With `cleanup_on_destroy = true`, Terraform removes a custom App only after the
-router reports it as disabled with an empty `app_size` and `data_size`, which is how
-the RouterOS 7.25 manual describes a finished cleanup. If that does not happen within
-the delete timeout (5 minutes), the destroy fails and the entry stays.
+router has finished the cleanup: the App is disabled, its status is empty again and it
+has no containers. `app_size` and `data_size` can keep their last values. If the cleanup
+does not end within the delete timeout (5 minutes), the destroy fails and the entry stays.
 
 An enabled App creates firewall and NAT objects on its own: one destination NAT rule
 for each mapped port, a source NAT masquerade rule for the internal network, and a

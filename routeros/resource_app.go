@@ -423,18 +423,19 @@ func enableApp(ctx context.Context, d *schema.ResourceData, c Client) error {
 	return err
 }
 
-// cleanupApp runs /app/cleanup and waits for the state that the manual gives for
-// a cleaned App: disabled, with empty sizes. The sizes matter for an App that
-// was disabled before, because its flags do not change. Until then the entry
-// must stay, as nothing else leads to the data.
+// cleanupApp runs /app/cleanup and waits for its end. RouterOS 7.25.3 and 7.26rc4 show the status `stopping`, then `cleanup`,
+// and no status when the data is gone. The flags are not enough: a disabled App has the same ones, but still has its
+// containers. The sizes say nothing, as they keep their last value. Until the end the entry must stay, as nothing else
+// leads to the data.
 func cleanupApp(ctx context.Context, d *schema.ResourceData, c Client) error {
 	var rows []MikrotikItem
 	if err := c.SendRequest(crudExecute, &URL{Path: "/app/cleanup"}, MikrotikItem{"numbers": d.Id()}, &rows); err != nil {
 		return err
 	}
-	empty := func(size string) bool { return size == "" || size == "0" }
 	_, err := waitForApp(ctx, d, c, "finish /app/cleanup", func(row MikrotikItem) bool {
-		return BoolFromMikrotikJSON(row["disabled"]) && !BoolFromMikrotikJSON(row["running"]) && empty(row["app-size"]) && empty(row["data-size"])
+		// Each service is service:container:image, and the container is `none` without one.
+		hasContainers := strings.Contains(row["container-command-lines"], ":app-")
+		return BoolFromMikrotikJSON(row["disabled"]) && !BoolFromMikrotikJSON(row["running"]) && row["status"] == "" && !hasContainers
 	})
 	return err
 }

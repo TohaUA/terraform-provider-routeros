@@ -3,6 +3,7 @@ package routeros
 import (
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -91,9 +92,11 @@ services:
   worker:
     image: docker.io/library/alpine:3.22
     privileged: true
-    command: ["/bin/sh", "-c", "while true; do sleep 60; done"]
+    command: ["/bin/sh", "-c", "echo test > /data/file; while true; do sleep 60; done"]
     environment:
       ROUTER: "[networkRouterIP]"
+    volumes:
+      - data:/data
 YAML
 }
 `, disabled, description)
@@ -141,6 +144,29 @@ YAML
 				}
 				return fmt.Errorf("App did not reach running state within five minutes")
 			}
+			// dataFiles counts the files of the App on the disk. The list can be some seconds late.
+			dataFiles := func(want int) resource.TestCheckFunc {
+				return func(*terraform.State) error {
+					found := -1
+					for range 15 {
+						rows, err := ReadItems(nil, "/file", testAccProvider.Meta().(Client))
+						if err != nil {
+							return err
+						}
+						found = 0
+						for _, row := range *rows {
+							if strings.HasSuffix(row["name"], "/tf-acc-app-running7251/data/file") {
+								found++
+							}
+						}
+						if found == want {
+							return nil
+						}
+						time.Sleep(time.Second)
+					}
+					return fmt.Errorf("the App has %d data files, not %d", found, want)
+				}
+			}
 			action := func(name string) string {
 				return fmt.Sprintf(`
 resource "routeros_app_%s" "%s" {
@@ -150,7 +176,7 @@ resource "routeros_app_%s" "%s" {
 			}
 			resource.Test(t, resource.TestCase{
 				PreCheck: func() { testSetTransportEnv(t, transport) }, ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
-				CheckDestroy: testCheckResourceDestroy("/app", "routeros_app"),
+				CheckDestroy: resource.ComposeTestCheckFunc(testCheckResourceDestroy("/app", "routeros_app"), dataFiles(0)),
 				Steps: []resource.TestStep{
 					{Config: base(false), Check: resource.ComposeTestCheckFunc(
 						resource.TestCheckResourceAttr("routeros_app.test", "running", "true"),
@@ -169,6 +195,8 @@ resource "routeros_app_%s" "%s" {
 					{Config: base(false) + action("restart") + action("update"), Check: waitRunning},
 					{Config: base(true)},
 					{Config: base(true) + action("cleanup")},
+					// The destroy cleans up an App that runs and has data.
+					{Config: base(false), Check: resource.ComposeTestCheckFunc(waitRunning, dataFiles(1))},
 				},
 			})
 		})
