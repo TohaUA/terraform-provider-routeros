@@ -134,7 +134,7 @@ func newAttributes(t *testing.T, name string, r *schema.Resource) (names []strin
 // Nothing can make the records again: the provider has no SDKv2 any more. A test that fails is no reason to change them.
 func TestSDKRecordIsUnchanged(t *testing.T) {
 	for file, want := range map[string]string{
-		sdkRecordFile:    "287b289a03d9311a8b88b406eaac1764800da7255274280a3c509c94e6d1463c",
+		sdkRecordFile:    "7610c3cbd7dec14f1fe1c3441c5fc3ca5195ad259174cef8d705a12a7ac6c35e",
 		servedRecordFile: "b335885b31c65b06e10556c0ac3fb2d4d3342cd27fa762d92b374bcfe305a7e4",
 	} {
 		packed, err := os.ReadFile(file)

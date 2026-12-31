@@ -621,8 +621,8 @@ func TestUnsetRemovedEveryAttribute(t *testing.T) {
 						base = unsetConfig{"chain": cty.StringVal("example"), "action": cty.StringVal("accept")}
 					case "/tool/netwatch":
 						base["host"] = cty.StringVal("192.0.2.1")
-					case "/interface/ethernet", "/interface/ethernet/pon":
-						base = maps.Clone(onuResources[typeName])
+					case "/interface/ethernet/pon":
+						base = maps.Clone(onuBase)
 						core.router.rows["*1"] = MikrotikItem{".id": "*1", "name": "ether1", "default-name": "ether1"}
 					case "/interface/wifi/access-list", "/interface/wifi/network":
 						base = unsetConfig{"comment": cty.StringVal("example")}
@@ -1164,7 +1164,6 @@ func TestUnsetOnRemovalCoversSchema(t *testing.T) {
 	// The plan has always hidden the removal of nearly every attribute of these. Only the new ones need a decision.
 	onlyNew := map[string][]string{
 		// The version argument unsets a password.
-		"/interface/ethernet":            {"loid_password", "loid_password_wo_version", "ploam_password", "ploam_password_wo_version"},
 		"/interface/ethernet/pon":        {"disabled", "loid_password", "loid_password_wo_version", "ploam_password", "ploam_password_wo_version"},
 		"/interface/wifi/network":        nil,
 		"/interface/wifi/radio/settings": nil,

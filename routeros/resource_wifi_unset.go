@@ -26,8 +26,6 @@ var unsetOnRemoval = map[string][]string{
 	"/ipv6/firewall/mangle": {"hop_limit", "jump_target", "new_hop_limit"},
 	"/ipv6/firewall/nat":    {"hop_limit"},
 	"/tool/netwatch":        {"http_codes"},
-	"/interface/ethernet": {"equipment_id", "hw_version", "loid", "omcc_version", "registration_id",
-		"serial_number", "sw_version", "vendor_id"},
 	"/interface/ethernet/pon": {"equipment_id", "hw_version", "loid", "omcc_version", "registration_id",
 		"serial_number", "sw_version", "vendor_id"},
 	"/interface/wifi/access-list":    {"days", "multi_passphrase_group"},
