@@ -6,7 +6,7 @@ import (
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
-const refusedBy726 = " RouterOS 7.26 and later refuse it: remove it from the configuration before you upgrade the router."
+const refusedBy726 = " RouterOS 7.26 and later have it only in the monitor command and refuse it here: do not use it once the router has such a version."
 
 // ResourceInterfaceEthernetPon manages /interface/ethernet/pon on RouterOS 7.25.1+.
 // https://manual.mikrotik.com/docs/7.25/cli-reference/interface/ethernet/pon/
@@ -23,6 +23,6 @@ func ResourceInterfaceEthernetPon() *schema.Resource {
 		r.Schema[name].Description += refusedBy726
 		r.Schema[name].Deprecated = strings.TrimSpace(refusedBy726)
 	}
-	r.UpdateContext = schema.UpdateContextFunc(api725Guard(schema.CreateContextFunc(updateWithoutUnset(r.Schema, "status", "olt_max_mtu"))))
+	r.UpdateContext = schema.UpdateContextFunc(api725Guard(schema.CreateContextFunc(updateWithoutRemoved(r.Schema))))
 	return addOnuInputs(r, KeyDisabled)
 }

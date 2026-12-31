@@ -344,3 +344,18 @@ func TestPonStatusOfTheRouterIsNotSent(t *testing.T) {
 		}
 	})
 }
+
+// A refused value must not stay in the state: a read keeps it, because RouterOS 7.26 does not print it, and the next plan is empty.
+func TestPonStatusIsRefusedAgain(t *testing.T) {
+	for name, value := range map[string]cty.Value{"status": cty.StringVal("up"), "olt_max_mtu": cty.NumberIntVal(1500)} {
+		t.Run(name, func(t *testing.T) {
+			forEachOnuTransport(t, func(t *testing.T, core *unsetCore, base unsetConfig) {
+				a := replacedArgument{name: name, wire: SnakeToKebab(name), base: base}
+				core.apply(base)
+				a.refuse(core.router)
+				a.wantRefusedTwice(core, a.with(unsetConfig{name: value}))
+				core.wantNoChange(base)
+			})
+		})
+	}
+}

@@ -134,8 +134,8 @@ Some resources have new attributes. An output that holds such a resource as a wh
 output "pon" {
   # value = routeros_interface_ethernet_pon.uplink # fails now
   value = {
-    name   = routeros_interface_ethernet_pon.uplink.name
-    status = routeros_interface_ethernet_pon.uplink.status
+    name         = routeros_interface_ethernet_pon.uplink.name
+    equipment_id = routeros_interface_ethernet_pon.uplink.equipment_id
   }
 }
 ```

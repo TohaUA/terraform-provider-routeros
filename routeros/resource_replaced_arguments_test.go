@@ -127,7 +127,8 @@ func TestReplacedArgumentsAreDeprecated(t *testing.T) {
 	}
 	for menu, names := range refusedArguments {
 		for _, name := range names {
-			if !listed[menu+name] && name != "authentication_key" {
+			// TestReplacedOspfKeyIsRefused and TestPonStatusIsRefusedAgain have the others.
+			if !listed[menu+name] && name != "authentication_key" && menu != "/interface/ethernet/pon" {
 				t.Errorf("%s %s has no test", menu, name)
 			}
 			delete(listed, menu+name)

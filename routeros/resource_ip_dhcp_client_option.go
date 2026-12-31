@@ -29,8 +29,8 @@ func ResourceDhcpClientOption() *schema.Resource {
 			Optional:     true,
 			Computed:     true,
 			ComputedWhen: []string{"value"},
-			Deprecated: "RouterOS computes it from value, and refuses every create or update that sends it. Remove it from the " +
-				"configuration.",
+			Deprecated: "Only setting it is deprecated, reading it is fine: RouterOS computes it from value, and refuses every create " +
+				"or update that sends it.",
 			Description: "raw_value is computed from value. Do not set it: it is read-only on the router, which refuses each create or " +
 				"update that sends it.",
 		},

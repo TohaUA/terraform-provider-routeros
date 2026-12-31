@@ -10,7 +10,7 @@ import (
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
 
-// Some arguments have a name that RouterOS 7 does not have in the menu. They are deprecated, and one rule holds for all of
+// Some arguments have a name that RouterOS 7 does not have in the menu, or only reports. They are deprecated, and one rule holds for all of
 // them. As long as the configuration sets one, an update sends it as it is, and RouterOS refuses the command, also if the
 // argument that replaces it is set. To leave it out would be worse: a firewall rule without its matcher matches everything.
 // Without it in the configuration nothing is sent, not even the value that an older RouterOS version left in the state.
@@ -19,6 +19,7 @@ import (
 // refusedArguments lists them for each menu.
 var refusedArguments = map[string][]string{
 	"/caps-man/channel":                {"width"},
+	"/interface/ethernet/pon":          {"olt_max_mtu", "status"}, // from RouterOS 7.26
 	"/interface/vxlan/vteps":           {"port"},
 	"/interface/wifi/interworking":     {"asra"},
 	"/ip/dhcp-client":                  {"use_reconfigure"},
