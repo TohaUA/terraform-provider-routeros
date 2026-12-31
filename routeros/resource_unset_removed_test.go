@@ -512,17 +512,28 @@ func stringMap(values map[string]string) cty.Value {
 	return cty.MapVal(elements)
 }
 
+// forEachUnsetTransport runs the test with both libraries, whichever serves the resource in a release.
 func forEachUnsetTransport(t *testing.T, typeName string, test func(t *testing.T, core *unsetCore)) {
 	t.Helper()
 	for _, transport := range testNames {
-		t.Run(transport, func(t *testing.T) {
-			// RouterOS prints this one for every configuration profile and interface.
-			router := &unsetRouter{always: MikrotikItem{"security.connect-priority": "0"}}
-			if !strings.HasSuffix(typeName, "_configuration") && typeName != "routeros_wifi" {
-				router.always = nil
+		for library, served := range map[string]servedNames{"SDK": {}, "Framework": {resources: []string{typeName}}} {
+			if library == "Framework" && refusedByFramework[typeName] != "" {
+				continue
 			}
-			test(t, newUnsetCore(t, transport, typeName, router))
-		})
+			t.Run(transport+"/"+library, func(t *testing.T) {
+				// RouterOS prints this one for every configuration profile and interface.
+				router := &unsetRouter{always: MikrotikItem{"security.connect-priority": "0"}}
+				if !strings.HasSuffix(typeName, "_configuration") && typeName != "routeros_wifi" {
+					router.always = nil
+				}
+				core := newUnsetCore(t, transport, typeName, router)
+				var err error
+				if core.server, err = newRouterServer(context.Background(), core.server.provider, served); err != nil {
+					t.Fatal(err)
+				}
+				test(t, core)
+			})
+		}
 	}
 }
 
@@ -798,7 +809,7 @@ func TestUnsetRemovedUnknownValues(t *testing.T) {
 				core.router.hand(MikrotikItem{"channel.width": "20mhz"})
 				core.read()
 
-				// The SDK plans a map with one unknown element as unknown, the Framework only the element.
+				// Both libraries plan a map with one unknown element as unknown.
 				planned, _ := core.plan(config(tc.planned))
 				if got := planned.GetAttr("channel"); got.IsWhollyKnown() {
 					t.Errorf("planned %#v, want an unknown value", got)
