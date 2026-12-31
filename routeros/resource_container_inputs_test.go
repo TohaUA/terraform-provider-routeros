@@ -419,6 +419,7 @@ func TestContainerFormerNamesRemovedAfterImport(t *testing.T) {
 		core.wantEmptyPlan(config)
 		config["comment"] = cty.StringVal("new")
 		core.apply(config)
+		core.read()
 		core.wantText("envlist", "e,f")
 		core.wantNoChange(config)
 		core.apply(containerConfig(unsetConfig{"comment": cty.StringVal("new")}))

@@ -2,6 +2,7 @@ package routeros
 
 import (
 	"context"
+	"slices"
 
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
@@ -116,6 +117,23 @@ policy = ["ftp", "read", "write"]
 		},
 
 		DeleteContext: DefaultDelete(resSchema),
+
+		// With a launch_trigger, every update runs the script.
+		CustomizeDiff: func(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
+			runs := d.Get("launch_trigger").(string) != "" || !d.NewValueKnown("launch_trigger")
+			// HasChange does not see a change from null to unknown.
+			changes := slices.ContainsFunc([]string{KeyComment, "dont_require_permissions", "launch_trigger", KeyName, "policy", "source"},
+				func(name string) bool { return d.HasChange(name) || !d.NewValueKnown(name) })
+			if d.Id() == "" || !runs || !changes {
+				return nil
+			}
+			for _, name := range []string{"last_started", "run_count"} {
+				if err := d.SetNewComputed(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		},
 
 		Importer: &schema.ResourceImporter{
 			StateContext: ImportStateCustomContext(resSchema),

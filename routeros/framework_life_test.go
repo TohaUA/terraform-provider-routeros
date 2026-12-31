@@ -30,6 +30,7 @@ var staleIsFine = []string{
 	"/interface/vlan running", "/interface/wireguard running",
 	"/radius status",
 	"/routing/bgp/vpn inactive", "/system/ntp/client status",
+	"/certificate expires_after", // counts down
 	"/system/ntp/client freq_drift", "/system/ntp/client synced_server", "/system/ntp/client synced_stratum", "/system/ntp/client system_offset",
 	"/interface/bonding running",             // it follows the links of the slaves
 	"/interface/pppoe-server running",        // an update disconnects the client for a moment

@@ -69,6 +69,21 @@ func ResourceApp() *schema.Resource {
 	for _, name := range []string{"running", "custom", "from_app_store"} {
 		s[name] = api725Property(api725Field{Wire: SnakeToKebab(name), Kind: "bool", ReadOnly: true})
 	}
+	// Any setting can change what the router reports, and an update waits until a deployed App runs.
+	var settings []string
+	for name, field := range s {
+		if field.Optional && !slices.Contains([]string{MetaResourcePath, MetaId, "name", "cleanup_on_destroy", "wait_for_running"}, name) {
+			settings = append(settings, name)
+		}
+	}
+	for name, field := range s {
+		if field.Computed && !field.Optional && !slices.Contains([]string{"adopted", "app_store_url", "custom", "from_app_store"}, name) {
+			field.ComputedWhen = settings
+			if slices.Contains([]string{"category", "default_network", "description", "project_page"}, name) {
+				field.ComputedWhen = []string{"yaml"} // they come from the composition
+			}
+		}
+	}
 
 	// /app/add and /app/set accept none of these; name is still read back.
 	request := maps.Clone(s)
@@ -457,6 +472,12 @@ func ResourceAppSettings() *schema.Resource {
 	}
 	for _, name := range []string{"assumed_router_ip", "assumed_lan_bridge", "assumed_media_path", "assumed_download_path", "certificate_status", "certificate"} {
 		s[name] = api725Property(api725Field{Wire: SnakeToKebab(name), Kind: "string", ReadOnly: true})
+	}
+	for name, settings := range map[string][]string{
+		"assumed_router_ip": {"router_ip"}, "assumed_lan_bridge": {"lan_bridge"},
+		"assumed_media_path": {"disk", "media_path"}, "assumed_download_path": {"disk", "download_path", "media_path"},
+	} {
+		s[name].ComputedWhen = settings
 	}
 	return &schema.Resource{
 		Description: "Manage global App storage, networking, and registry settings on RouterOS 7.25.1 or later with the container package. Does not run the interactive setup wizard or format disks. Destroy leaves settings on the router. Import with any non-empty ID.",

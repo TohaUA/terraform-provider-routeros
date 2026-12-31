@@ -45,9 +45,10 @@ func ResourceContainer() *schema.Resource {
 			"mounts", "mountlists", "envlist", "envlists", "cmd_args", "entrypoint_args", "env", "env_wo", "env_wo_version", "hosts", "labels", "repull_triggers"),
 
 		"arch": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "The architecture of the container image",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"repull_triggers"},
+			Description:  "The architecture of the container image",
 		},
 		"auto_restart_interval": {
 			Type:             schema.TypeString,
@@ -63,9 +64,10 @@ func ResourceContainer() *schema.Resource {
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"check_update_result": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "Result of the last `/container/check-update`: `none`, `checking`, `up-to-date` or `update-available`. RouterOS reports it from version 7.26. The provider does not start the check.",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"repull_triggers"},
+			Description:  "Result of the last `/container/check-update`: `none`, `checking`, `up-to-date` or `update-available`. RouterOS reports it from version 7.26. The provider does not start the check.",
 		},
 		"cmd": {
 			Type:             schema.TypeString,
@@ -182,9 +184,10 @@ func ResourceContainer() *schema.Resource {
 			Description:      "The RouterOS setting `ignore-remote-image-change`, which the RouterOS manual does not explain.",
 		},
 		"image_id": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "Identifier of the image.",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"repull_triggers"},
+			Description:  "Identifier of the image.",
 		},
 		"interface": {
 			Type:        schema.TypeString,
@@ -249,9 +252,10 @@ func ResourceContainer() *schema.Resource {
 			Description: "Assign a name to the container",
 		},
 		"os": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "The OS of the container image",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"repull_triggers"},
+			Description:  "The OS of the container image",
 		},
 		"privileged": {
 			Type:             schema.TypeBool,
@@ -375,9 +379,10 @@ func ResourceContainer() *schema.Resource {
 			Description:      "Swap limit. If `routeros_container_config` also has a limit, the lower one applies. The router needs swap space.",
 		},
 		"tag": {
-			Type:        schema.TypeString,
-			Computed:    true,
-			Description: "The tag of the container image",
+			Type:         schema.TypeString,
+			Computed:     true,
+			ComputedWhen: []string{"repull_triggers"},
+			Description:  "The tag of the container image",
 		},
 		"tmpfs": {
 			Type:             schema.TypeSet,
@@ -397,6 +402,17 @@ func ResourceContainer() *schema.Resource {
 			Computed:    true,
 			Description: "The working directory for cmd entrypoint",
 		},
+	}
+
+	// Every update stops the container, and starts it again if it runs.
+	var settings []string
+	for name, field := range resSchema {
+		if (field.Optional || field.Required) && !field.WriteOnly && name != MetaId && name != MetaResourcePath {
+			settings = append(settings, name)
+		}
+	}
+	for _, name := range []string{"healthcheck_status", "memory_current", "restart_count", "status"} {
+		resSchema[name].ComputedWhen = settings
 	}
 
 	resRead := func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {

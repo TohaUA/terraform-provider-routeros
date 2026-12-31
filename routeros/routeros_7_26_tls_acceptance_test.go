@@ -321,12 +321,16 @@ resource "routeros_system_certificate" "curve" {
   }
 }
 `
-	step := resource.TestStep{Config: config, Check: resource.ComposeTestCheckFunc(
-		resource.TestCheckResourceAttr(address, "key_size", "prime256v1"),
+	signed := []resource.TestCheckFunc{
 		resource.TestCheckResourceAttr(address, "key_type", "ec"),
 		resource.TestCheckResourceAttrSet(address, "fingerprint"),
-	)}
-	steps := []resource.TestStep{step, {Config: config, PlanOnly: true}}
+	}
+	steps := []resource.TestStep{
+		{Config: config, Check: resource.ComposeTestCheckFunc(signed...)},
+		// The state has the name of the router after the refresh.
+		{Config: config, Check: resource.ComposeTestCheckFunc(append(signed, resource.TestCheckResourceAttr(address, "key_size", "prime256v1"))...)},
+		{Config: config, PlanOnly: true},
+	}
 	if strings.HasPrefix(os.Getenv("ROS_VERSION"), "7.25") {
 		steps = []resource.TestStep{{Config: config, ExpectError: regexp.MustCompile(`"secp256r1" requires RouterOS 7\.26 or later`)}}
 	}
