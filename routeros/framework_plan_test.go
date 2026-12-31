@@ -158,9 +158,9 @@ var planDifferences = map[string]string{
 	"routeros_capsman_interface.rates zeroed":         "empty inline map",
 	"routeros_capsman_interface.security zeroed":      "empty inline map",
 
-	// This test removes from_pool as well, which no valid configuration does. The router takes the prefix from it, so the
-	// address is unknown then. The SDK plans to keep the old one.
-	"routeros_ipv6_address.address removed": "the router changes it with from_pool",
+	// This test removes from_pool and eui_64 as well. The router makes the address from them, so it is unknown then. The SDK
+	// has no ComputedWhen and plans to keep the old one.
+	"routeros_ipv6_address.address removed": "the router changes it with from_pool and eui_64",
 }
 
 // The plans of both libraries for every attribute of every resource: the same action, and for a configured value the same

@@ -97,6 +97,41 @@ resource "routeros_ipv6_pool" "eui_moved" {
 }
 `,
 		change: [2]string{`"bridge"`, `"ether4"`},
+	}, {
+		// Without EUI-64 the plan promises that the address stays.
+		name: "routeros_ipv6_address",
+		config: `
+resource "routeros_ipv6_address" "pool_moved" {
+  interface = "bridge"
+  from_pool = routeros_ipv6_pool.pool_moved.name
+  advertise = true
+  eui_64    = false
+}
+
+resource "routeros_ipv6_pool" "pool_moved" {
+  name          = "upgrade-v6-pool-moved"
+  prefix        = "2001:db8:27::/48"
+  prefix_length = 64
+}
+`,
+		change: [2]string{`interface = "bridge"`, `interface = "ether4"`},
+	}, {
+		name: "routeros_ipv6_address",
+		config: `
+resource "routeros_ipv6_address" "eui_off" {
+  interface = "bridge"
+  from_pool = routeros_ipv6_pool.eui_off.name
+  advertise = true
+  eui_64    = true
+}
+
+resource "routeros_ipv6_pool" "eui_off" {
+  name          = "upgrade-v6-eui-off"
+  prefix        = "2001:db8:28::/48"
+  prefix_length = 64
+}
+`,
+		change: [2]string{`eui_64    = true`, `eui_64    = false`},
 	},
 	{
 		name: "routeros_ipv6_address",
