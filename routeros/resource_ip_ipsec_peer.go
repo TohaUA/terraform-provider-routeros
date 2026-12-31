@@ -79,7 +79,7 @@ func ResourceIpIpsecPeer() *schema.Resource {
 		"responder": {
 			Type:         schema.TypeBool,
 			Computed:     true,
-			ComputedWhen: []string{"passive"},
+			ComputedWhen: []string{"address", "passive"},
 			Description: "Whether this peer will act as a responder only (listen to incoming requests) and not " +
 				"initiate a connection.",
 		},

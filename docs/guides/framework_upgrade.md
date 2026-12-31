@@ -285,7 +285,7 @@ names and IDs. Check these first.
 | `routeros_ip_firewall_mangle`, `routeros_ipv6_firewall_mangle` | `passthrough` | `action` |
 | `routeros_ip_hotspot_service_port` | `id`, `disabled`, `ports` | `name` |
 | `routeros_ip_hotspot_walled_garden_ip` | `invalid` | `disabled`, `server` |
-| `routeros_ip_ipsec_peer` | `responder` | `passive` |
+| `routeros_ip_ipsec_peer` | `responder` | `address`, `passive` |
 | `routeros_ip_ipsec_policy` | `active`, `invalid` | `disabled`, `dst_address`, `peer`, `src_address`, `template`, `tunnel` |
 | `routeros_ip_route`, `routeros_ipv6_route` | `immediate_gw` | `blackhole`, `disabled`, `gateway`, `target_scope` |
 | `routeros_ip_route`, `routeros_ipv6_route` | `active`, `ecmp`, `inactive` | `blackhole`, `check_gateway`, `disabled`, `distance`, `dst_address`, `gateway`, `pref_src`, `routing_table`, `scope`, `target_scope` |
