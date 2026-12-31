@@ -416,18 +416,7 @@ const chrMissing = `
 /interface/ethernet/pon serial-number
 /interface/ethernet/pon sw-version
 /interface/ethernet/pon vendor-id
-/interface/wifi/access-list days
-/interface/wifi/access-list multi-passphrase-group
-/interface/wifi/datapath batman-adv
 /interface/wifi/interworking 3gpp-info-raw
-/interface/wifi/network datapath.batman-adv
-/interface/wifi/radio/settings default-country
-/interface/wifi/steering 2g-probe-delay
-/interface/wifi/steering transition-request-count
-/interface/wifi/steering transition-request-period
-/interface/wifi/steering transition-threshold
-/interface/wifi/steering transition-threshold-time
-/interface/wifi/steering transition-time
 `
 
 // Runs in CI against CHR. It checks the console answers the capture relies on; CHR itself has no PoE

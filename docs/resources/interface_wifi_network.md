@@ -35,6 +35,7 @@ resource "routeros_interface_wifi_network" "example" {
 - `aaa_username_format` (String) RouterOS `aaa.username-format` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
 - `beacon_interval` (String) RouterOS `beacon-interval` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
 - `comment` (String) RouterOS `comment` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
+- `datapath_batman_adv` (String) The batman-adv interface to add the WiFi interface to, or `none`. Requires RouterOS 7.26 or later. Removing it from the configuration unsets it on the router, and the plan shows it. An imported value, or one that the router already had when you added it, can stay on the router: set `""` to unset it.
 - `datapath_bridge` (String) RouterOS `datapath.bridge` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
 - `datapath_bridge_cost` (Number) RouterOS `datapath.bridge-cost` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
 - `datapath_bridge_horizon` (Number) RouterOS `datapath.bridge-horizon` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.

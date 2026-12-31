@@ -147,6 +147,24 @@ var newSinceRelease = map[string]string{
 	"routeros_ipv6_firewall.mangle.dst_prefix":    "the resource has it",
 	"routeros_ipv6_firewall.mangle.hop_limit":     "the resource has it",
 	"routeros_ipv6_firewall.mangle.new_hop_limit": "the resource has it",
+
+	"routeros_wifi_steering.probe_delay_2g":                  "RouterOS 7.25 has it",
+	"routeros_wifi_steering.transition_request_count":        "RouterOS 7.25 has it",
+	"routeros_wifi_steering.transition_request_period":       "RouterOS 7.25 has it",
+	"routeros_wifi_steering.transition_threshold":            "RouterOS 7.25 has it",
+	"routeros_wifi_steering.transition_threshold_time":       "RouterOS 7.25 has it",
+	"routeros_wifi_steering.transition_time":                 "RouterOS 7.25 has it",
+	"routeros_wifi_access_list.days":                         "RouterOS 7.25 has it",
+	"routeros_wifi_access_list.multi_passphrase_group":       "RouterOS 7.25 has it",
+	"routeros_wifi_datapath.batman_adv":                      "new in RouterOS 7.26",
+	"routeros_interface_wifi_network.datapath_batman_adv":    "new in RouterOS 7.26",
+	"routeros_interface_wifi_radio_settings.default_country": "new in RouterOS 7.26",
+
+	"routeros_wifi_steering.___ts___":             "internal",
+	"routeros_wifi_steering.___unset___":          "internal",
+	"routeros_wifi_access_list.___unset___":       "internal",
+	"routeros_wifi_datapath.___unset___":          "internal",
+	"routeros_interface_wifi_network.___unset___": "internal",
 }
 
 // A block that is Optional and Computed cannot be a block in the Framework, see tools/framework-parity/README.md.

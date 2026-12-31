@@ -618,11 +618,16 @@ func TestUnsetRemovedEveryAttribute(t *testing.T) {
 						base = unsetConfig{"chain": cty.StringVal("example"), "action": cty.StringVal("accept")}
 					case "/tool/netwatch":
 						base["host"] = cty.StringVal("192.0.2.1")
+					case "/interface/wifi/access-list", "/interface/wifi/network":
+						base = unsetConfig{"comment": cty.StringVal("example")}
+					case "/interface/wifi/radio/settings":
+						base = unsetConfig{"wifi_band": cty.StringVal("5GHz")}
+						core.router.rows["*1"] = MikrotikItem{}
 					}
 					config := maps.Clone(base)
 					var wires []string
 					for _, name := range unsetOnRemoval[path] {
-						wire := SnakeToKebab(name)
+						wire := wireName(core.resource.Schema, name)
 						wires = append(wires, wire)
 						switch f := core.resource.Schema[name]; f.Type {
 						case schema.TypeString:
@@ -635,6 +640,9 @@ func TestUnsetRemovedEveryAttribute(t *testing.T) {
 							config[name] = cty.ListVal([]cty.Value{cty.StringVal("2412"), cty.StringVal("2437")})
 						case schema.TypeSet:
 							config[name] = cty.SetVal([]cty.Value{cty.NumberIntVal(1), cty.NumberIntVal(2)})
+							if name == "days" {
+								config[name] = cty.SetVal([]cty.Value{cty.StringVal("mon"), cty.StringVal("sun")})
+							}
 						case schema.TypeMap:
 							config[name] = stringMap(map[string]string{"config": "profile", "some_key": "value"})
 							wires = append(wires, wire+".some-key")
@@ -651,7 +659,11 @@ func TestUnsetRemovedEveryAttribute(t *testing.T) {
 					core.wantNoChange(without)
 
 					// During an apply the SDK brings back a value whose removal the suppression hides.
-					without["comment"] = cty.StringVal("changed")
+					if path == "/interface/wifi/radio/settings" {
+						without["wifi_band"] = cty.StringVal("2.4GHz")
+					} else {
+						without["comment"] = cty.StringVal("changed")
+					}
 					core.apply(without)
 					args, unset := core.router.lastSet(t)
 					if len(unset) != 0 {
@@ -1062,9 +1074,9 @@ func TestUnsetRemovedExplicitEmptyValues(t *testing.T) {
 
 // A resource that is not in the table gets the record, for a later opt-in, and otherwise the answers of the SDK, byte for byte.
 func TestUnsetRemovedOtherResources(t *testing.T) {
-	forEachUnsetTransport(t, "routeros_wifi_steering", func(t *testing.T, core *unsetCore) {
-		core.apply(unsetConfig{"name": cty.StringVal("example"), "rrm": cty.True, "wnm": cty.True})
-		if got, want := string(core.private), `{"routeros_configured":["rrm","wnm"]}`; got != want {
+	forEachUnsetTransport(t, "routeros_wifi_interworking", func(t *testing.T, core *unsetCore) {
+		core.apply(unsetConfig{"name": cty.StringVal("example"), "esr": cty.True, "internet": cty.True})
+		if got, want := string(core.private), `{"routeros_configured":["esr","internet"]}`; got != want {
 			t.Errorf("private data = %s, want %s", got, want)
 		}
 
@@ -1077,7 +1089,7 @@ func TestUnsetRemovedOtherResources(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if keys := recordedKeys(got.PlannedPrivate); !slices.Equal(keys, []string{"rrm", "wnm"}) {
+		if keys := recordedKeys(got.PlannedPrivate); !slices.Equal(keys, []string{"esr", "internet"}) {
 			t.Errorf("the plan recorded %v", keys)
 		}
 		got.PlannedPrivate = want.PlannedPrivate
@@ -1137,6 +1149,17 @@ func TestUnsetOnRemovalCoversSchema(t *testing.T) {
 			"packet_count", "packet_interval", "packet_size", "port", "record_type", "start_delay", "startup_delay", "thr_avg",
 			"thr_http_time", "thr_jitter", "thr_loss_count", "thr_loss_percent", "thr_max", "thr_stdev", "thr_tcp_conn_time",
 			"timeout", "type"},
+		"/interface/wifi/access-list": {"disabled", "vlan_id"},
+		"/interface/wifi/steering":    {"disabled"},
+	}
+	// The plan hides the removal of every attribute that comes from the catalog.
+	for _, path := range []string{"/interface/wifi/network", "/interface/wifi/radio/settings"} {
+		for _, f := range routerOS725Reference[path] {
+			if !f.ReadOnly {
+				hidden[path] = append(hidden[path], api725Name(f.Wire))
+			}
+		}
+		slices.Sort(hidden[path])
 	}
 	menus := 0
 	for typeName, r := range Provider().ResourcesMap {

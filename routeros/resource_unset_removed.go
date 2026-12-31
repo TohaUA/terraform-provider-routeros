@@ -732,7 +732,7 @@ func (c unsetClient) GetRouterOSBuild() string {
 }
 
 func (c unsetClient) SendRequest(method crudMethod, url *URL, item MikrotikItem, result interface{}) error {
-	if method == crudUpdate {
+	if method == crudUpdate || method == crudPost { // the settings of a menu without rows are set with a POST
 		item = maps.Clone(item)
 		for _, wire := range c.wires {
 			delete(item, wire)

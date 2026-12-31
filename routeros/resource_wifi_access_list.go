@@ -54,7 +54,18 @@ func ResourceWifiAccessList() *schema.Resource {
 			Optional:    true,
 			Description: "An option that specifies whether to deny forwarding data between clients connected to the same interface.",
 		},
-		KeyComment:  PropCommentRw,
+		KeyComment: PropCommentRw,
+		"days": {
+			Type:     schema.TypeSet,
+			Optional: true,
+			MinItems: 1,
+			Elem: &schema.Schema{
+				Type:         schema.TypeString,
+				ValidateFunc: validation.StringInSlice([]string{"sun", "mon", "tue", "wed", "thu", "fri", "sat"}, false),
+			},
+			Description:      "Days of the week on which `time` matches: `sun`, `mon`, `tue`, `wed`, `thu`, `fri`, `sat`." + removedWithoutEmpty + ".",
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
+		},
 		KeyDisabled: PropDisabledRw,
 		"interface": {
 			Type:        schema.TypeString,
@@ -86,6 +97,13 @@ func ResourceWifiAccessList() *schema.Resource {
 			Type:        schema.TypeInt,
 			Computed:    true,
 			Description: "Number of times this entry was matched.",
+		},
+		"multi_passphrase_group": {
+			Type:     schema.TypeString,
+			Optional: true,
+			Description: "Name of the multi-passphrase group for the matched clients, see `routeros_wifi_security_multi_passphrase`." +
+				removedWithRecord,
+			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		KeyPlaceBefore: PropPlaceBefore,
 		"passphrase": {
@@ -119,7 +137,9 @@ func ResourceWifiAccessList() *schema.Resource {
 		KeyVlanId: PropVlanIdRw("VLAN ID to use for VLAN tagging or `none`.", false),
 	}
 
-	return &schema.Resource{
+	resSchema[MetaSetUnsetFields] = PropSetUnsetFields("multi_passphrase_group")
+
+	return unsetWifiInputs(&schema.Resource{
 		CreateContext: DefaultCreate(resSchema),
 		ReadContext:   DefaultRead(resSchema),
 		UpdateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
@@ -140,5 +160,5 @@ func ResourceWifiAccessList() *schema.Resource {
 		},
 
 		Schema: resSchema,
-	}
+	})
 }
