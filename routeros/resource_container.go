@@ -443,11 +443,11 @@ func ResourceContainer() *schema.Resource {
 		// The `running` field is excluded from the default read (MetaSkipFields), so the state is
 		// synchronized here. RouterOS returns the container state in the `running` field ("true"/"false"),
 		// older versions returned a `status` field instead.
+		running := item["status"] == "running"
 		if v, ok := item["running"]; ok {
-			d.Set("running", BoolFromMikrotikJSON(v))
-		} else {
-			d.Set("running", item["status"] == "running")
+			running = BoolFromMikrotikJSON(v)
 		}
+		d.Set("running", running || healthChecked(item) || BoolFromMikrotikJSON(item["starting-with-healthcheck"]))
 
 		tag, ok := d.Get("tag").(string)
 		if ok && tag != "" {
@@ -625,6 +625,12 @@ func ResourceContainer() *schema.Resource {
 	}, containerAddedFields)
 }
 
+// healthChecked says that a container with a health check runs. RouterOS reports the result of the check instead of `running`.
+// An unhealthy container goes on running, unless stop_on_unhealthy is set. Then RouterOS reports it as stopped.
+func healthChecked(item MikrotikItem) bool {
+	return BoolFromMikrotikJSON(item["healthy"]) || BoolFromMikrotikJSON(item["unhealthy"])
+}
+
 func containerState(item MikrotikItem) string {
 	switch {
 	case BoolFromMikrotikJSON(item["download/extract failed"]):
@@ -641,7 +647,7 @@ func containerState(item MikrotikItem) string {
 		return "downloading/extracting"
 	case BoolFromMikrotikJSON(item["extracting"]):
 		return "extracting"
-	case BoolFromMikrotikJSON(item["running"]):
+	case BoolFromMikrotikJSON(item["running"]), healthChecked(item):
 		return "running"
 	case BoolFromMikrotikJSON(item["stopped"]):
 		return "stopped"
@@ -681,7 +687,7 @@ func startContainer(ctx context.Context, s map[string]*schema.Schema, d *schema.
 		return diag.FromErr(err)
 	}
 
-	item := MikrotikItem{"number": d.Id()}
+	item := MikrotikItem{".id": d.Id()}
 
 	// Start container
 	var resUrl = &URL{
@@ -727,7 +733,7 @@ func stopContainer(ctx context.Context, s map[string]*schema.Schema, d *schema.R
 		return nil
 	}
 
-	item := MikrotikItem{"number": d.Id()}
+	item := MikrotikItem{".id": d.Id()}
 
 	var resUrl = &URL{
 		Path: s[MetaResourcePath].Default.(string),

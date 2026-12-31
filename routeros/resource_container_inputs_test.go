@@ -257,7 +257,10 @@ func containerRow(core *unsetCore, commands *[]string) {
 		}
 		switch command {
 		case "start", "stop":
-			setContainerState(router.rows[args["number"]], map[string]string{"start": "running", "stop": "stopped"}[command])
+			if _, ok := args["number"]; ok {
+				return "unknown parameter number", true
+			}
+			setContainerState(router.rows[args[".id"]], map[string]string{"start": "running", "stop": "stopped"}[command])
 			return "", true
 		case "add":
 			args["stopped"] = "true"

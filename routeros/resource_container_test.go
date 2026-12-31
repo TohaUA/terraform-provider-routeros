@@ -256,6 +256,21 @@ func TestContainerState(t *testing.T) {
 			want: "running",
 		},
 		{
+			name: "a successful health check",
+			item: MikrotikItem{"healthy": "true"},
+			want: "running",
+		},
+		{
+			name: "a failed health check does not stop the container",
+			item: MikrotikItem{"unhealthy": "true", "healthcheck-status": "failed with exit code 1, tries 2/2, output: "},
+			want: "running",
+		},
+		{
+			name: "stopping overrides healthy",
+			item: MikrotikItem{"stopping": "true", "healthy": "true"},
+			want: "stopping",
+		},
+		{
 			name: "running yes",
 			item: MikrotikItem{"running": "yes"},
 			want: "running",
@@ -493,8 +508,8 @@ func TestContainerCreateLifecycle(t *testing.T) {
 			if startCall.path != wantStartPath {
 				t.Errorf("crudStart path = %q, want %q", startCall.path, wantStartPath)
 			}
-			if startCall.item["number"] != "*1" {
-				t.Errorf("crudStart item = %v, want number=*1", startCall.item)
+			if startCall.item[".id"] != "*1" {
+				t.Errorf("crudStart item = %v, want .id=*1", startCall.item)
 			}
 		})
 	}
@@ -1236,8 +1251,8 @@ func TestContainerWaitRESTWire(t *testing.T) {
 		if d.Id() != "*1" || d.Get("running") != true {
 			t.Fatalf("post-create state unexpected: id=%q running=%v", d.Id(), d.Get("running"))
 		}
-		if startBody["number"] != "*1" {
-			t.Errorf("POST /rest/container/start body = %v, want number=*1", startBody)
+		if startBody[".id"] != "*1" {
+			t.Errorf("POST /rest/container/start body = %v, want .id=*1", startBody)
 		}
 
 		if diags := res.DeleteContext(context.Background(), d, client); diags.HasError() {
@@ -1246,8 +1261,8 @@ func TestContainerWaitRESTWire(t *testing.T) {
 		if d.Id() != "" {
 			t.Errorf("id = %q, want empty after delete", d.Id())
 		}
-		if stopBody["number"] != "*1" {
-			t.Errorf("POST /rest/container/stop body = %v, want number=*1", stopBody)
+		if stopBody[".id"] != "*1" {
+			t.Errorf("POST /rest/container/stop body = %v, want .id=*1", stopBody)
 		}
 
 		wantPrefixes := []string{
