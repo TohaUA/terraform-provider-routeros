@@ -777,7 +777,7 @@ func TestIPFirewallFilterOrderUnit(t *testing.T) {
 						t.Fatalf("diff: %v", err)
 					}
 					after, diags := flat(res).Apply(ctx, state, diff, client)
-					if !diags.HasError() {
+					if !diags.HasError() || isWrongReport(diags) {
 						t.Fatal("expected error diagnostic on partial move failure")
 					}
 					if !tc.readFn && after != nil && after.Attributes["place_before"] != "" {

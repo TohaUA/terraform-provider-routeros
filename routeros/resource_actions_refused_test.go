@@ -34,7 +34,7 @@ func applyVersion(t *testing.T, res *schema.Resource, id, version string, client
 		attrs["id"] = cty.StringVal(id)
 	}
 	after, diags := flat(res).Apply(context.Background(), state, &InstanceDiff{Planned: cty.ObjectVal(attrs), RawConfig: config}, client)
-	if !diags.HasError() || after == nil {
+	if !diags.HasError() || isWrongReport(diags) || after == nil {
 		t.Fatalf("state %v, diagnostics %v, want a state and an error", after, diags)
 	}
 

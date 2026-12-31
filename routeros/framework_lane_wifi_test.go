@@ -814,7 +814,7 @@ func testMoveOffline(t *testing.T, typeName, transport string, rows map[string]M
 		t.Errorf("a create by the Framework leaves %v, by the SDK %v", created.Rows, sdk.Rows)
 	} else {
 		a, b := argumentsOf(t, framework.r, created.State), argumentsOf(t, framework.r, sdk.State)
-		for name := range framework.r.Schema {
+		for name := range framework.r.ImpliedType().AttributeTypes() {
 			if !samePlan(a.GetAttr(name), b.GetAttr(name)) {
 				t.Errorf("after a create %s is %#v in the state, SDK %#v", name, a.GetAttr(name), b.GetAttr(name))
 			}

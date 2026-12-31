@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -141,7 +142,7 @@ func reportsThePlan(r *schema.Resource) *schema.Resource {
 					(sameValue(r, d, name, got, want) || s.StateFunc != nil && s.StateFunc(want.AsString()) == got.AsString()) {
 					continue
 				}
-				diags = append(diags, diag.Errorf("the function reports another value for %s than the plan has", name)...)
+				diags = append(diags, diag.Errorf("%s: %s", wrongReport, name)...)
 			}
 			return diags
 		}
@@ -153,6 +154,13 @@ func reportsThePlan(r *schema.Resource) *schema.Resource {
 		checked.UpdateContext = wrap(r.UpdateContext)
 	}
 	return &checked
+}
+
+const wrongReport = "the function reports another value than the plan has"
+
+// isWrongReport is for a test that wants another error.
+func isWrongReport(diags diag.Diagnostics) bool {
+	return slices.ContainsFunc(diags, func(d diag.Diagnostic) bool { return strings.HasPrefix(d.Summary, wrongReport) })
 }
 
 func (r flatResource) Refresh(ctx context.Context, state *InstanceState, meta any) (*InstanceState, diag.Diagnostics) {
