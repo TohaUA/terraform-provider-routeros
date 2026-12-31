@@ -233,7 +233,11 @@ func compareFailed(t *testing.T, name, transport string, reset bool, report func
 		for at, got := range afterFailures(l, before, after) {
 			failure, _, _ := strings.Cut(at, ",")
 			got.Rows, got.Sets = l.withoutNew(got.Rows, got.Sets)
-			want := c.Out.After[at]
+			want, ok := c.Out.After[at]
+			if !ok {
+				report(c.In.Change, failure, at+": the record of SDKv2 has no result for it")
+				continue
+			}
 			if want.Error == "" && got.Error == errNoFailure.Error() { // SDKv2 can plan an update that changes nothing
 				got.Error = ""
 			}

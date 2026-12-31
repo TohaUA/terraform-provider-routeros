@@ -332,7 +332,11 @@ func compareRemovals(t *testing.T, name, transport string, reset bool, report fu
 		case c.Out.Error != "":
 			return "", errors.New(c.Out.Error)
 		case !reflect.DeepEqual(c.Out.Rows, got.Rows):
-			return fmt.Sprintf("row %q: %s", fmt.Sprint(c.In.After[selector]), sentDifference(c.Out.Sets, got.Sets)), nil
+			difference := sentDifference(c.Out.Sets, got.Sets)
+			if selector != "" {
+				difference = fmt.Sprintf("row %q: %s", c.In.After[selector], difference)
+			}
+			return difference, nil
 		}
 		return "", nil
 	}

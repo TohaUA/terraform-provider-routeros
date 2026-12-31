@@ -434,13 +434,17 @@ func (l *life) record(config cty.Value) (step lifeStep) {
 func sameStep(t *testing.T, at string, sdk lifeStep, l *life, config cty.Value) string {
 	framework := l.record(config)
 	for _, property := range clearedByFramework[l.name] {
-		for _, rows := range []map[string]MikrotikItem{sdk.Rows, framework.Rows, l.router.rows} { // not again in the next step
-			for _, row := range rows {
-				maps.DeleteFunc(row, func(name, value string) bool { return name == property && value == "" })
+		drop := func(item, sdk MikrotikItem) {
+			if _, ok := sdk[property]; !ok && item[property] == "" {
+				delete(item, property)
 			}
 		}
-		for _, sent := range append(slices.Clone(sdk.Sets), framework.Sets...) {
-			maps.DeleteFunc(sent, func(name, value string) bool { return name == property && value == "" })
+		for id := range framework.Rows {
+			drop(framework.Rows[id], sdk.Rows[id])
+			drop(l.router.rows[id], sdk.Rows[id]) // or the next step has it again
+		}
+		for i := range min(len(framework.Sets), len(sdk.Sets)) {
+			drop(framework.Sets[i], sdk.Sets[i])
 		}
 	}
 	framework.Rows, framework.Sets = l.withoutNew(framework.Rows, framework.Sets)
