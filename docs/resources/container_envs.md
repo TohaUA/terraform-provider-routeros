@@ -35,7 +35,7 @@ resource "routeros_container_envs" "token" {
 
 - `disabled` (Boolean)
 - `value` (String) Value of the environment variable. It is not marked sensitive, so a secret placed here appears in plan output and state. Use `value_wo` for a secret. An import always reads the value of the router into this attribute.
-- `value_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Value of the environment variable that is a secret. This is a write-only attribute (not stored in plan or state); increment `value_wo_version` to update it. Requires Terraform 1.11 or later.
+- `value_wo` (String, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Value of the environment variable that is a secret. This is a write-only attribute (not stored in plan or state); increment `value_wo_version` to update it. Requires Terraform 1.11 or later.
 - `value_wo_version` (Number) Increment this value to update the write-only `value_wo` attribute on the router. The first version is 1 or higher. After a failed update of the value, the state has -1, and the next apply sends it again.
 
 ### Read-Only

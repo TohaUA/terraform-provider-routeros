@@ -42,10 +42,10 @@ func ResourceContainerEnvs() *schema.Resource {
 				"appears in plan output and state. Use `value_wo` for a secret. An import always reads the value of the router " +
 				"into this attribute.",
 		},
+		// Not Sensitive: that would break outputs with the whole resource, and Terraform never stores or shows the value anyway.
 		"value_wo": {
 			Type:         schema.TypeString,
 			Optional:     true,
-			Sensitive:    true,
 			WriteOnly:    true,
 			ExactlyOneOf: []string{"value", "value_wo"},
 			RequiredWith: []string{"value_wo_version"},
@@ -81,6 +81,11 @@ func writeEnv(write schema.CreateContextFunc) schema.CreateContextFunc {
 			// Both can be null only if the plan did not know them.
 			d.Partial(true)
 			return diag.Errorf("one of `value,value_wo` must be specified")
+		}
+		if !secret.IsNull() && d.Get(version) == 0 {
+			// Without a version in the state, a read would save the secret.
+			d.Partial(true)
+			return diag.Errorf("`value_wo` needs `value_wo_version`, and the plan does not have it: remove it from ignore_changes")
 		}
 		if secret.IsNull() || !d.HasChange(version) {
 			return append(write(ctx, d, m), forgetSecretEnv(d)...)

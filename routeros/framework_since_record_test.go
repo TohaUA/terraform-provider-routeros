@@ -28,6 +28,16 @@ const (
 //
 //	"routeros_ip_pool example": {kind: isNew, reason: "RouterOS 7.27 has it"},
 var sinceRecord = map[string]changeSinceRecord{
+	"routeros_container_envs ___skip___":       {kind: isNew, reason: "internal"},
+	// Terraform 1.17.3 shows "(write-only attribute)" for it in a plan, although it is not Sensitive.
+	"routeros_container_envs value_wo":         {kind: isNew, reason: "a secret stays out of the plan and the state", test: "TestContainerEnvSecret"},
+	"routeros_container_envs value_wo_version": {kind: isNew, reason: "a secret stays out of the plan and the state", test: "TestContainerEnvSecret"},
+	"routeros_container_envs value": {kind: isChanged, reason: "value_wo can take its place", test: "TestContainerEnvUpgrade",
+		was: func(s *schema.Schema) { s.Required, s.Optional, s.ExactlyOneOf = true, false, nil }},
+	"routeros_interface_wifi_network steering_transition_request_count": {
+		kind: isChanged, reason: "RouterOS also has the value unlimited", test: "TestWifiNetworkTransitionCount",
+		was: func(s *schema.Schema) { s.Type, s.ValidateFunc = schema.TypeInt, nil },
+	},
 	"routeros_container tmpfs": {
 		kind: isChanged, reason: "a short form is the same as the reported one", test: "TestContainerTmpfsForms", was: suppressedBy(notConfigured),
 	},

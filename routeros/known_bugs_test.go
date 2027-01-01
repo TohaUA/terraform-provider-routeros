@@ -127,6 +127,32 @@ func TestContainerEnvSecretAfterAFailedUpdate(t *testing.T) {
 	}
 }
 
+func TestContainerEnvSecretWithAnIgnoredVersion(t *testing.T) {
+	forEachUnsetTransport(t, "routeros_container_envs", func(t *testing.T, core *unsetCore) {
+		core.apply(envConfig(false, unsetConfig{"value": cty.StringVal("plain")}))
+		core.ignoreChanges = []string{"value_wo_version"}
+		if _, err := core.tryApply(envConfig(false, secretEnv("hidden", 1))); err == nil || !strings.Contains(err.Error(), "ignore_changes") {
+			t.Errorf("error = %v", err)
+		}
+		if got := core.router.row()["value"]; got != "plain" {
+			t.Errorf("the router has %q", got)
+		}
+		if got := core.state.GetAttr("value"); !got.RawEquals(cty.StringVal("plain")) {
+			t.Errorf("the state has %#v", got)
+		}
+	})
+}
+
+func TestOnlyTheValueOfAVariableIsHiddenInErrors(t *testing.T) {
+	const text = "invalid value 0x0g at code 43"
+	if got := hideSensitiveValues(text, MikrotikItem{"code": "43", "value": "0x0g"}); got != text {
+		t.Errorf("a DHCP option: %s", got)
+	}
+	if got := hideSensitiveValues(text, MikrotikItem{"key": "A", "value": "0x0g"}); strings.Contains(got, "0x0g") {
+		t.Errorf("a variable: %s", got)
+	}
+}
+
 func TestContainerEnvValueIsNotLogged(t *testing.T) {
 	if words := redactAPIWords([]string{"/container/envs/add", "=key=A", "=value=hidden"}); slices.Contains(words, "=value=hidden") {
 		t.Errorf("the API log has %v", words)
@@ -247,11 +273,6 @@ func TestAccContainerEnvSecret(t *testing.T) {
 				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				CheckDestroy:             testCheckResourceDestroy("/container/envs", "routeros_container_envs"),
 				Steps: []resource.TestStep{
-					step("value_wo = \"example-one\"\n  value_wo_version = 1", "example-one", hidden),
-					step("value_wo = \"example-two\"\n  value_wo_version = 2", "example-two", hidden),
-					step(`value = "UTC"`, "UTC", resource.TestCheckResourceAttr(name, "value", "UTC")),
-					{ResourceName: name, ImportState: true, ImportStateVerify: true},
-					step("value_wo = \"example-three\"\n  value_wo_version = 1", "example-three", hidden),
 					{
 						Config: providerConfig + `
 resource "routeros_container_envs" "test" {
@@ -260,6 +281,11 @@ resource "routeros_container_envs" "test" {
 }`,
 						ExpectError: regexp.MustCompile("value,value_wo"),
 					},
+					step("value_wo = \"example-one\"\n  value_wo_version = 1", "example-one", hidden),
+					step("value_wo = \"example-two\"\n  value_wo_version = 2", "example-two", hidden),
+					step(`value = "UTC"`, "UTC", resource.TestCheckResourceAttr(name, "value", "UTC")),
+					{ResourceName: name, ImportState: true, ImportStateVerify: true},
+					step("value_wo = \"example-three\"\n  value_wo_version = 1", "example-three", hidden),
 				},
 			})
 		})

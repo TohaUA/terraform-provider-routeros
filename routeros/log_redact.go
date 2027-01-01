@@ -234,6 +234,11 @@ func hideSensitiveValues(text string, item MikrotikItem) string {
 		if value == "" || !isSensitiveName(name) {
 			continue
 		}
+		// Only a container variable, which also has a key, can hold a secret in `value`. For a DHCP option, for example, the
+		// error has to show it.
+		if name == "value" && item["key"] == "" {
+			continue
+		}
 		values = append(values, value)
 		for _, pair := range strings.Split(value, ",") {
 			if _, part, _ := strings.Cut(pair, "="); strings.ContainsFunc(part, isWordRune) {
