@@ -28,7 +28,7 @@ const (
 //
 //	"routeros_ip_pool example": {kind: isNew, reason: "RouterOS 7.27 has it"},
 var sinceRecord = map[string]changeSinceRecord{
-	"routeros_container_envs ___skip___":       {kind: isNew, reason: "internal"},
+	"routeros_container_envs ___skip___": {kind: isNew, reason: "internal"},
 	// Terraform 1.17.3 shows "(write-only attribute)" for it in a plan, although it is not Sensitive.
 	"routeros_container_envs value_wo":         {kind: isNew, reason: "a secret stays out of the plan and the state", test: "TestContainerEnvSecret"},
 	"routeros_container_envs value_wo_version": {kind: isNew, reason: "a secret stays out of the plan and the state", test: "TestContainerEnvSecret"},
