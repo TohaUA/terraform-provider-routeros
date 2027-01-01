@@ -43,19 +43,6 @@ func ResourceIPv6Address() *schema.Resource {
 				"[See docs](https://manual.mikrotik.com/docs/cli-reference/ipv6/address/)",
 			AtLeastOneOf: []string{"address", "from_pool"},
 			DiffSuppressFunc: func(k, old, new string, d *schema.ResourceData) bool {
-				// This check is very dirty, be careful!
-				/* eui_64 == true or from_pool != ""
-
-				  After applying this test step, the plan was not empty.
-
-				  # routeros_ipv6_address.test_v6_address will be updated in-place
-				  ~ resource "routeros_ipv6_address" "test_v6_address" {
-					~ address          = "fc00:3::5c30:77ff:fe61:33ac/64" -> "fc00:3::/64"
-					id               = "*1D"
-					# (9 unchanged attributes hidden)
-				}
-				*/
-
 				if old == new {
 					return true
 				}
@@ -73,35 +60,7 @@ func ResourceIPv6Address() *schema.Resource {
 					return pool.IsKnown() && pool.RawEquals(before) && isThe64Of(old, new, true)
 				}
 
-				// k = address, old = fc00:3::5c30:77ff:fe61:33ac/64, new = fc00:3::/64
-
-				// eui_64: true, address: "fc00:3::/64" ===> "fc00:3::/64" -> "fc00:3::5c30:77ff:fe61:33ac/64"
-				addr := strings.SplitN(new, "/", 2)
-				if len(addr) == 2 {
-					addr[1] = "/" + addr[1]
-				}
-
-				if len(addr) == 2 && len(old) >= len(new) {
-					if old[:len(addr[0])] == addr[0] && old[len(old)-len(addr[1]):] == addr[1] {
-						return true
-					}
-				}
-
-				/*
-					/ipv6/pool/print
-					# NAME   PREFIX       PREFIX-LENGTH
-					0 pool1  fc00:3::/62             64
-				*/
-
-				// from_pool: pool1, address: "::1/64" ===>  "::1/64" -> "fc00:3::1/64"
-				if len(old) >= len(new) && strings.HasSuffix(old, new) {
-					return true
-				}
-
-				// eui_64: true, from_pool: pool1, address: "::1/64" ===> "::1/64" -> "fc00:3::5c30:77ff:fe61:33ac/64"
-				// N.B. We consider this a configuration error until such a configuration is encountered by someone.
-				// eui_64: true and from_pool: pool1 ===> "" -> ""
-				return false
+				return isCompletedFrom(old, new, mayBeSet(d, "eui_64"), mayBeSet(d, "from_pool"))
 			},
 		},
 		"advertise": {
@@ -207,6 +166,38 @@ func leaves64(d *schema.ResourceData) bool {
 	}
 	_, length, ok := strings.Cut(address.AsString(), "/")
 	return ok && length != "64"
+}
+
+// mayBeSet is true for an argument that the configuration sets, and for one that is not known yet. False counts as not set.
+func mayBeSet(d *schema.ResourceData, name string) bool {
+	value := rawConfigAttr(d.GetRawConfig(), name)
+	return !value.IsNull() && (!value.IsKnown() || !schema.IsZero(value))
+}
+
+// isCompletedFrom says that reported is the configured address, or what RouterOS made from it:
+//
+//	eui_64:    "fc00:3::/64" -> "fc00:3::5c30:77ff:fe61:33ac/64"
+//	from_pool: "::1/64"      -> "fc00:3::1/64"
+func isCompletedFrom(reported, configured string, eui64, fromPool bool) bool {
+	got, err := netip.ParsePrefix(reported)
+	if err != nil {
+		return false
+	}
+	want, err := netip.ParsePrefix(configured)
+	if err != nil || got.Bits() != want.Bits() {
+		return false
+	}
+	return got == want || eui64 && got.Masked() == want ||
+		fromPool && want.Masked().Addr().IsUnspecified() && hostBits(got) == hostBits(want)
+}
+
+// hostBits returns the address with zeros for the prefix.
+func hostBits(prefix netip.Prefix) [16]byte {
+	host, network := prefix.Addr().As16(), prefix.Masked().Addr().As16()
+	for i := range host {
+		host[i] ^= network[i]
+	}
+	return host
 }
 
 // isThe64Of says that RouterOS made reported from an address without a prefix length. It takes 64: "fc00:3::1" -> "fc00:3::1/64". With

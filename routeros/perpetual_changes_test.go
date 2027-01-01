@@ -364,7 +364,11 @@ func testAccSteps(t *testing.T, provider, typeName, menu, filter string, steps .
 			var test []resource.TestStep
 			for _, step := range steps {
 				// With the same IPv6 address, RouterOS refused the create over REST after the run over the API: already have such address.
-				step.arguments = strings.ReplaceAll(step.arguments, "TRANSPORT", map[string]string{"API": "77", "REST": "78"}[transport])
+				own := strings.NewReplacer("TRANSPORT", map[string]string{"API": "77", "REST": "78"}[transport])
+				step.arguments, step.want = own.Replace(step.arguments), maps.Clone(step.want)
+				for name, value := range step.want {
+					step.want[name] = own.Replace(value)
+				}
 				test = append(test, resource.TestStep{
 					Config: provider + "\nresource \"" + typeName + "\" \"test\" {\n" + step.arguments + "\n}\n",
 					Check: func(state *terraform.State) error {

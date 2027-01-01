@@ -444,6 +444,9 @@ func sameStep(t *testing.T, at string, sdk lifeStep, l *life, config cty.Value) 
 		}
 	}
 	framework.Rows, framework.Sets = l.withoutNew(framework.Rows, framework.Sets)
+	if sdk.Error == errorNoLongerExists.Error()+": " && strings.Contains(framework.Error, " has no entry with the name ") {
+		framework.Error = sdk.Error // see noSuchName, the text says more
+	}
 	switch {
 	case sdk.Error != framework.Error:
 		t.Errorf("%s: error %q, SDK %q", at, framework.Error, sdk.Error)

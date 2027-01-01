@@ -45,9 +45,10 @@ func ResourceUser() *schema.Resource {
 		MetaSkipFields:   PropSkipFields("last_logged_in"),
 
 		"address": {
-			Type:        schema.TypeString,
-			Optional:    true,
-			Description: "Host or network address from which the user is allowed to log in.",
+			Type:             schema.TypeString,
+			Optional:         true,
+			Description:      "Host or network address from which the user is allowed to log in.",
+			DiffSuppressFunc: samePrefixes,
 		},
 		KeyComment:  PropCommentRw,
 		KeyDisabled: PropDisabledRw,

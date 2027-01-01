@@ -2,6 +2,8 @@ package routeros
 
 import (
 	"net/netip"
+	"slices"
+	"strings"
 
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
@@ -118,4 +120,9 @@ func samePrefix(_, old, new string, _ *schema.ResourceData) bool {
 		return prefix
 	}
 	return old == new || parse(old).IsValid() && parse(old) == parse(new)
+}
+
+// samePrefixes does the same for a list with commas.
+func samePrefixes(key, old, new string, d *schema.ResourceData) bool {
+	return slices.EqualFunc(strings.Split(old, ","), strings.Split(new, ","), func(a, b string) bool { return samePrefix(key, a, b, d) })
 }
