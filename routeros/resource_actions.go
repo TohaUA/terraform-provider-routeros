@@ -253,7 +253,7 @@ func ResourceRead(ctx context.Context, s map[string]*schema.Schema, d *schema.Re
 	d.SetId((*res)[0].GetID(metadata.IdType))
 
 	diags := MikrotikResourceDataToTerraform((*res)[0], s, d)
-	return append(diags, clearMissing(s, (*res)[0], d)...)
+	return append(diags, clearMissing(s, (*res)[0], d, m)...)
 }
 
 // updateFailed returns the error of an update and puts the old versions of the write-only secrets back. The router does

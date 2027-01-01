@@ -1,6 +1,7 @@
 package routeros
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -14,6 +15,7 @@ import (
 //
 // A probe on 7.25.3 and 7.26rc4, over the API and REST, has set each of these to one or more values, mostly with the default among
 // them. RouterOS printed every value it accepted, and nothing after an unset. Add an attribute only after the same check.
+// The keys of inline maps use the same lists. protectWifi7Inputs already clears some of these attributes, but not the keys.
 var clearedWhenMissing = map[string][]string{
 	"/interface/wifi": {"aaa", "arp", "channel", "configuration", "datapath", "disable_running_check", "interworking", "l2mtu", "mtu",
 		"security", "steering"},
@@ -33,12 +35,13 @@ var clearedWhenMissing = map[string][]string{
 		"transition_threshold", "transition_threshold_time", "transition_time", "wnm"},
 }
 
-// unprovenElements are the keys of inline maps without such a proof. RouterOS can hide the two secrets.
-var unprovenElements = []string{"passphrase", "eap_password", "multi_passphrase_group", "owe_transition_interface", "hw_protection_threshold"}
-
 // clearMissing takes the attributes of clearedWhenMissing that row does not have out of the state. row is the whole entry, as
 // print returns it. A map that still has one element needs nothing: a read fills it only with what the router prints.
-func clearMissing(s map[string]*schema.Schema, row MikrotikItem, d *schema.ResourceData) diag.Diagnostics {
+func clearMissing(s map[string]*schema.Schema, row MikrotikItem, d *schema.ResourceData, m any) diag.Diagnostics {
+	menu := s[MetaResourcePath].Default.(string)
+	if clearedWhenMissing[menu] == nil || beforeProbed(m) {
+		return nil
+	}
 	printed := map[string]bool{}
 	for wire := range row {
 		name, _, _ := strings.Cut(wire, ".")
@@ -46,8 +49,8 @@ func clearMissing(s map[string]*schema.Schema, row MikrotikItem, d *schema.Resou
 	}
 
 	var diags diag.Diagnostics
-	for _, name := range clearedWhenMissing[s[MetaResourcePath].Default.(string)] {
-		if s[name] == nil || printed[wireName(s, name)] || s[name].Type == schema.TypeMap && !provenMap(name, d.Get(name)) {
+	for _, name := range clearedWhenMissing[menu] {
+		if s[name] == nil || printed[wireName(s, name)] || !provesClearing(name, d.Get(name)) {
 			continue
 		}
 		if err := d.Set(name, nil); err != nil {
@@ -57,11 +60,39 @@ func clearMissing(s map[string]*schema.Schema, row MikrotikItem, d *schema.Resou
 	return diags
 }
 
-func provenMap(name string, value any) bool {
-	for key := range value.(map[string]any) {
-		if slices.Contains(unprovenElements, key) || (name == "aaa" || name == "interworking") && key != "config" {
-			return false
-		}
+// beforeProbed says that the router is known to be older than the versions of the probe.
+func beforeProbed(m any) bool {
+	vc, ok := m.(versionedClient)
+	if !ok {
+		return false
 	}
-	return true
+	version, err := parseRouterOSVersion(vc.GetRouterOSVersion())
+	minimum, _ := parseRouterOSVersion("7.25")
+	return err == nil && version < minimum
+}
+
+// provesClearing says that RouterOS would print the old value if it still had it. An empty value can be an unset, and the plan takes
+// a false or a 0 for the same as nothing. An element of an inline map needs the proof of its own menu.
+func provesClearing(name string, old any) bool {
+	filled := func(values []any) bool {
+		return slices.ContainsFunc(values, func(value any) bool { return value != "" })
+	}
+	switch old := old.(type) {
+	case map[string]any:
+		for key := range old {
+			if key == "2g_probe_delay" {
+				key = "probe_delay_2g"
+			}
+			if key != "config" && !slices.Contains(clearedWhenMissing["/interface/wifi/"+name], key) {
+				return false
+			}
+		}
+		return filled(slices.Collect(maps.Values(old)))
+	case []any:
+		return filled(old)
+	case *schema.Set:
+		return filled(old.List())
+	default:
+		return old != "" && old != false && old != 0 && old != 0.0
+	}
 }
