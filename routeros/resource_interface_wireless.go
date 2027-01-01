@@ -182,7 +182,7 @@ func ResourceInterfaceWireless() *schema.Resource {
 			Type:             schema.TypeString,
 			Optional:         true,
 			Description:      "ARP Mode.",
-			ValidateFunc:     validation.StringInSlice([]string{"disabled", "enabled", "proxy-arp", "reply-only"}, false),
+			ValidateFunc:     validation.StringInSlice([]string{"disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"}, false),
 			DiffSuppressFunc: AlwaysPresentNotUserProvided,
 		},
 		"arp_timeout": {

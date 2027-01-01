@@ -120,7 +120,7 @@ resource "routeros_interface_wifi_network" "example" {
 - `steering_2g_probe_delay` (Boolean) RouterOS `steering.2g-probe-delay` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
 - `steering_neighbor_group` (Set of String) RouterOS `steering.neighbor-group` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
 - `steering_rrm` (Boolean) RouterOS `steering.rrm` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
-- `steering_transition_request_count` (Number) RouterOS `steering.transition-request-count` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
+- `steering_transition_request_count` (String) Number of unsolicited transition requests to a client: a number or `unlimited`.
 - `steering_transition_request_period` (String) RouterOS `steering.transition-request-period` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
 - `steering_transition_threshold` (Number) RouterOS `steering.transition-threshold` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.
 - `steering_transition_threshold_time` (String) RouterOS `steering.transition-threshold-time` property. See the linked RouterOS 7.25 CLI reference for its syntax and device requirements.

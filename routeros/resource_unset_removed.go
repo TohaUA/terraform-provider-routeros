@@ -498,6 +498,13 @@ func (s *routerServer) planRemovals(ctx context.Context, req *tfprotov6.PlanReso
 					req.TypeName, prior.GetAttr("id").AsString(), strings.Join(kept, ", "), noReset)))
 		}
 	}
+	if kept := keptElements(r, names, recorded, prior, config); !extra.ResetRemovedAttributes && len(resp.RequiresReplace) == 0 && len(kept) != 0 {
+		resp.Diagnostics = append(resp.Diagnostics, protoWarning(
+			"Keys removed from an inline map keep their values on the router",
+			fmt.Sprintf("%s, ID %s: %s. To change a value, set the key in the configuration. The provider setting "+
+				"reset_removed_attributes resets a removed key if MikroTik documents its default.",
+				req.TypeName, prior.GetAttr("id").AsString(), strings.Join(kept, ", "))))
+	}
 	final := planned
 	planned = r.PlanUnknown(planned, config, func(name string) bool {
 		value := final.GetAttr(name)
@@ -530,6 +537,26 @@ func (s *routerServer) planRemovals(ctx context.Context, req *tfprotov6.PlanReso
 	}
 
 	return resp, changed, err
+}
+
+// keptElements returns the recorded elements that a map in the configuration does not have any more, and that stay on the router
+// because the suppression hides them. A map that is removed as a whole is a removed attribute, see docs/index.md.
+func keptElements(r *schema.Resource, names, recorded []string, prior, config cty.Value) []string {
+	menu, held, configured := resourceMenu(r), heldKeys(prior, names), setKeys(config, names)
+
+	var kept []string
+	for _, key := range recorded {
+		name, _, isElement := strings.Cut(key, ".")
+		if !isElement || !held.has(key) || r.Schema[name].DiffSuppressFunc == nil || config.GetAttr(name).IsNull() ||
+			slices.Contains(recordedSkips[menu], name) || slices.Contains(unsetOnRemoval[menu], name) {
+			continue
+		}
+		if !configuresProperty(r, config, configured, key) && !atReset(r, prior, key, held[key]) {
+			kept = append(kept, key)
+		}
+	}
+
+	return kept
 }
 
 // ApplyResourceChange records what the configuration has set. The plan cannot do it: Terraform plans with the values that

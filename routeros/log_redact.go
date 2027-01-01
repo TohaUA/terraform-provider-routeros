@@ -52,6 +52,8 @@ func loadSensitiveNames() {
 		// Read-only properties of a container that repeat its environment variables. The schema does not have them.
 		sensitiveNames["env-current"] = struct{}{}
 		sensitiveNames["config-json"] = struct{}{}
+		// The router name of value_wo of routeros_container_envs.
+		sensitiveNames["value"] = struct{}{}
 
 		// A sensitive attribute renamed in the drift table is sent under its router name.
 		for _, attrs := range driftAttributeSlice {
