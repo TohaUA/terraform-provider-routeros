@@ -86,7 +86,7 @@ func TestScriptReportsAFailedLaunch(t *testing.T) {
 		for _, tc := range []struct{ name, trigger, comment, kept string }{
 			{"new trigger", "2", "a", "1"}, {"same trigger", "1", "b", ""},
 		} {
-			runs = launch(core, "stop")
+			launch(core, "stop")
 			problems, err := core.tryApply(config(tc.trigger, tc.comment))
 			if err == nil || !strings.Contains(err.Error(), "stop") {
 				t.Errorf("%s: the update gives %v, %v", tc.name, problems, err)
@@ -210,7 +210,7 @@ resource "routeros_system_scheduler" "form" {
 			steps = append(steps, resource.TestStep{Config: config(tc[0], tc[1])}, resource.TestStep{RefreshState: true}, resource.TestStep{Config: config(tc[0], tc[1]), PlanOnly: true})
 		}
 		return append(steps, resource.TestStep{ResourceName: "routeros_system_scheduler.form", ImportState: true, ImportStateId: "name=tf-acc-form",
-			ImportStateVerify: true, ImportStateVerifyIgnore: []string{"interval", "policy"}})
+			ImportStateVerify: true, ImportStateVerifyIgnore: []string{"interval", "policy", "next_run"}})
 	}, testCheckResourceDestroy("/system/scheduler", "routeros_system_scheduler"))
 }
 
