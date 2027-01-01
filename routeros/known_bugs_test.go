@@ -105,25 +105,33 @@ func TestContainerEnvEmptyValue(t *testing.T) {
 }
 
 func TestContainerEnvSecretAfterAFailedUpdate(t *testing.T) {
-	for _, lost := range []bool{true, false} {
-		forEachUnsetTransport(t, "routeros_container_envs", func(t *testing.T, core *unsetCore) {
-			core.apply(envConfig(false, unsetConfig{"value": cty.StringVal("plain")}))
-			core.router.lost, core.router.reject = lost, !lost
-			if _, err := core.tryApply(envConfig(false, secretEnv("hidden", 1))); err == nil {
-				t.Fatal("the update did not fail")
-			} else if strings.Contains(err.Error(), "hidden") {
-				t.Errorf("the error has the secret: %v", err)
-			}
-			core.router.lost, core.router.reject = false, false
-			core.read()
-			if text := fmt.Sprintf("%#v", core.state); strings.Contains(text, "hidden") {
-				t.Errorf("the state has the secret: %s", text)
-			}
-			core.apply(envConfig(false, secretEnv("hidden", 1)))
-			if got := core.router.row()["value"]; got != "hidden" {
-				t.Errorf("the router has %q", got)
-			}
-		})
+	for name, before := range map[string]unsetConfig{
+		"from a value": {"value": cty.StringVal("plain")}, "from a secret": secretEnv("first", 1),
+	} {
+		for _, lost := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s, lost %v", name, lost), func(t *testing.T) {
+				forEachUnsetTransport(t, "routeros_container_envs", func(t *testing.T, core *unsetCore) {
+					next := envConfig(false, secretEnv("hidden", 2))
+					core.apply(envConfig(false, before))
+					core.router.lost, core.router.reject = lost, !lost
+					if _, err := core.tryApply(next); err == nil {
+						t.Fatal("the update did not fail")
+					} else if strings.Contains(err.Error(), "hidden") {
+						t.Errorf("the error has the secret: %v", err)
+					}
+					core.router.lost, core.router.reject = false, false
+					core.read()
+					if text := fmt.Sprintf("%#v", core.state); strings.Contains(text, "hidden") || strings.Contains(text, "first") {
+						t.Errorf("the state has the secret: %s", text)
+					}
+					core.apply(next)
+					if got := core.router.row()["value"]; got != "hidden" {
+						t.Errorf("the router has %q", got)
+					}
+					core.wantNoChange(next)
+				})
+			})
+		}
 	}
 }
 
