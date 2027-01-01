@@ -88,6 +88,8 @@ func (r *unsetRouter) execute(command string, args, query map[string]string) (ro
 	case "remove":
 		delete(r.rows, args[".id"])
 		return nil, ""
+	case "run": // a script
+		return nil, ""
 	case "print":
 		for _, id := range slices.Sorted(maps.Keys(r.rows)) {
 			row, printed := r.rows[id], maps.Clone(r.always)

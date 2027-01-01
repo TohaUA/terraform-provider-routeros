@@ -2,6 +2,7 @@ package routeros
 
 import (
 	"context"
+	"fmt"
 	"slices"
 
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/diag"
@@ -71,9 +72,10 @@ policy = ["ftp", "read", "write"]
 `,
 		},
 		"launch_trigger": {
-			Type:        schema.TypeString,
-			Optional:    true,
-			Description: "Changing the attribute value causes the script to run.",
+			Type:     schema.TypeString,
+			Optional: true,
+			Description: "Changing the attribute value causes the script to run. While it is set, every other change of the resource runs the " +
+				"script too. The apply waits for the script, and fails if the script does.",
 		},
 		"run_count": {
 			Type:        schema.TypeString,
@@ -95,11 +97,8 @@ policy = ["ftp", "read", "write"]
 				return diags
 			}
 
-			if d.Get("launch_trigger").(string) != "" {
-				startScript(ctx, resSchema, d, m)
-			}
-
-			return ResourceRead(ctx, resSchema, d, m)
+			diags = launchScript(ctx, d, m)
+			return append(ResourceRead(ctx, resSchema, d, m), diags...)
 		},
 
 		ReadContext: DefaultRead(resSchema),
@@ -109,11 +108,8 @@ policy = ["ftp", "read", "write"]
 				return diags
 			}
 
-			if d.Get("launch_trigger").(string) != "" {
-				startScript(ctx, resSchema, d, m)
-			}
-
-			return ResourceRead(ctx, resSchema, d, m)
+			diags = launchScript(ctx, d, m)
+			return append(ResourceRead(ctx, resSchema, d, m), diags...)
 		},
 
 		DeleteContext: DefaultDelete(resSchema),
@@ -143,19 +139,32 @@ policy = ["ftp", "read", "write"]
 	}
 }
 
-func startScript(ctx context.Context, s map[string]*schema.Schema, d *schema.ResourceData, m interface{}) diag.Diagnostics {
-	// Start the script.
-	var resUrl = &URL{
-		Path: s[MetaResourcePath].Default.(string),
+// launchScript runs the script if it has a launch_trigger. After an error the state does not keep the trigger of this apply, so the
+// next one tries again.
+func launchScript(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+	if d.Get("launch_trigger").(string) == "" {
+		return nil
 	}
-	if m.(Client).GetTransport() == TransportREST {
-		resUrl.Path += "/run"
+	err := m.(Client).SendRequest(crudExecute, &URL{Path: "/system/script/run"}, MikrotikItem{Id.String(): d.Id()}, nil)
+	if err == nil {
+		return nil
+	}
+	if commandStateOf(err) == commandUnknown {
+		return diag.Diagnostics{{
+			Severity: diag.Warning,
+			Summary:  "The result of the script is unknown",
+			Detail: fmt.Sprintf("RouterOS got the command to run the script %q, but did not report the end of it: %s. The script can still "+
+				"be running. It does not run again until launch_trigger or another argument changes.", d.Get(KeyName), commandCause(err)),
+		}}
 	}
 
-	err := m.(Client).SendRequest(crudStart, resUrl, MikrotikItem{Id.String(): d.Id()}, nil)
-	if err != nil {
-		return diag.FromErr(err)
+	var before any // also if the trigger is the same: a change of another argument has run the script
+	if old, now := d.GetChange("launch_trigger"); old != now && old != "" {
+		before = old
 	}
-
-	return nil
+	diags := diag.Errorf("the script %q is saved, but running it failed: %s", d.Get(KeyName), commandCause(err))
+	if err := d.Set("launch_trigger", before); err != nil {
+		diags = append(diags, diag.FromErr(err)...)
+	}
+	return diags
 }

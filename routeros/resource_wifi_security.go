@@ -1,8 +1,11 @@
 package routeros
 
 import (
+	"context"
+	"fmt"
 	"regexp"
 
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
@@ -55,9 +58,10 @@ func ResourceWifiSecurity() *schema.Resource {
 			Optional: true,
 			Elem: &schema.Schema{
 				Type:         schema.TypeString,
-				ValidateFunc: validation.StringInSlice([]string{"wpa-psk", "wpa2-psk", "wpa2-psk-sha2", "wpa-eap", "wpa2-eap", "wpa3-psk", "owe", "wpa3-eap", "wpa3-eap-192"}, false),
+				ValidateFunc: validation.StringInSlice([]string{"wpa-psk", "wpa2-psk", "wpa2-psk-sha2", "wpa-eap", "wpa2-eap", "wpa3-psk", "wpa3-psk-gd", "owe", "wpa3-eap", "wpa3-eap-192"}, false),
 			},
-			Description: "Authentication types to enable on the interface.",
+			Description: "Authentication types to enable on the interface. `wpa3-psk-gd` requires RouterOS 7.26 or later, which no longer " +
+				"enables it together with `wpa3-psk` on 802.11be devices.",
 		},
 		KeyComment: PropCommentRw,
 		"connect_group": {
@@ -251,6 +255,20 @@ func ResourceWifiSecurity() *schema.Resource {
 		ReadContext:   DefaultRead(resSchema),
 		UpdateContext: DefaultUpdate(resSchema),
 		DeleteContext: DefaultDelete(resSchema),
+
+		CustomizeDiff: func(_ context.Context, d *schema.ResourceDiff, m interface{}) error {
+			types := rawConfigAttr(d.GetRawConfig(), "authentication_types")
+			if !before726(m) || types.IsNull() || !types.IsKnown() {
+				return nil
+			}
+			for _, value := range types.AsValueSlice() {
+				if value.RawEquals(cty.StringVal("wpa3-psk-gd")) {
+					return fmt.Errorf("authentication_types: wpa3-psk-gd requires RouterOS %s or later; connected router runs %s",
+						tlsVersions726Minimum, m.(versionedClient).GetRouterOSVersion())
+				}
+			}
+			return nil
+		},
 
 		Importer: &schema.ResourceImporter{
 			StateContext: ImportStateCustomContext(resSchema),

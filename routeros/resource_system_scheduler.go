@@ -1,6 +1,7 @@
 package routeros
 
 import (
+	"github.com/hashicorp/go-cty/cty"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/validation"
 )
@@ -21,6 +22,7 @@ func ResourceSystemScheduler() *schema.Resource {
 			Computed: true,
 			Description: "Interval between two script executions, if time interval is set to zero, the script is only " +
 				"executed at its start time, otherwise it is executed repeatedly at the time interval is specified.",
+			DiffSuppressFunc: TimeEqual,
 		},
 		KeyName: PropNameForceNewRw,
 		"next_run": {
@@ -46,6 +48,7 @@ func ResourceSystemScheduler() *schema.Resource {
 				ValidateFunc: validation.StringInSlice([]string{"ftp", "reboot", "read", "write", "policy", "test",
 					"password", "sniff", "sensitive", "romon", "dude"}, false),
 			},
+			DiffSuppressFunc: samePolicies,
 			Description: `List of applicable policies:
     * dude - Policy that grants rights to log in to dude server.  
     * ftp - Policy that grants full rights to log in remotely via FTP, to read/write/erase files and to transfer files from/to the router. Should be used together with read/write policies.  
@@ -97,4 +100,16 @@ policy = ["ftp", "read", "write"]
 
 		Schema: resSchema,
 	}
+}
+
+// samePolicies ignores the order of the policies, because RouterOS prints them in its own. A set would need another type.
+func samePolicies(_, _, _ string, d *schema.ResourceData) bool {
+	before, configured := rawConfigAttr(d.GetRawState(), "policy"), rawConfigAttr(d.GetRawConfig(), "policy")
+	if before.IsNull() || configured.IsNull() || !configured.IsWhollyKnown() {
+		return false
+	}
+	if before.LengthInt() == 0 || configured.LengthInt() == 0 { // SetVal needs an element
+		return before.LengthInt() == configured.LengthInt()
+	}
+	return cty.SetVal(before.AsValueSlice()).RawEquals(cty.SetVal(configured.AsValueSlice()))
 }
