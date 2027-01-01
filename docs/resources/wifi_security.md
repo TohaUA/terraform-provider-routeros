@@ -34,7 +34,7 @@ resource "routeros_wifi_security" "security1" {
 
 > **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
 
-- `authentication_types` (Set of String) Authentication types to enable on the interface.
+- `authentication_types` (Set of String) Authentication types to enable on the interface. `wpa3-psk-gd` requires RouterOS 7.26 or later, which no longer enables it together with `wpa3-psk` on 802.11be devices.
 - `beacon_protection` (String) Beacon integrity protection: enabled or disabled. Requires the beacon-protection radio capability. An explicit empty string restores the driver default.
 - `comment` (String)
 - `connect_group` (String) APs within the same connect group do not allow more than 1 client device with the same MAC address.
