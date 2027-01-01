@@ -145,6 +145,25 @@ func appliedKeys(r *schema.Resource, empty []string, planned, config cty.Value, 
 	return applied
 }
 
+// ignoredEmptyKeys returns the keys with an empty value in the configuration of an update that its plan has not seen, because of
+// ignore_changes. The plan has no value for them either, so there is nothing to send. empty are the keys of emptyKeysField.
+func ignoredEmptyKeys(prior, planned, config cty.Value, names, empty []string) []string {
+	if prior.IsNull() {
+		return nil
+	}
+	plannedKeys := setKeys(planned, names)
+
+	var ignored []string
+	for key, value := range setKeys(config, names) {
+		name, _, _ := strings.Cut(key, ".")
+		if schema.IsZero(value) && !plannedKeys.configures(key) && planned.GetAttr(name).IsKnown() && !slices.Contains(empty, key) {
+			ignored = append(ignored, key)
+		}
+	}
+
+	return ignored
+}
+
 // resourceDataOf returns what a suppression needs to compare values: object takes the place of the configuration.
 func resourceDataOf(r *schema.Resource, object cty.Value) *schema.ResourceData {
 	return r.NewData(schema.Values{Config: object})
@@ -596,7 +615,13 @@ func (s *routerServer) ApplyResourceChange(ctx context.Context, req *tfprotov6.A
 		ctx = fwadapter.WithRemoved(ctx, append(removed, resets...))
 	}
 
-	resp, err := s.applyWrite(ctx, r, req)
+	write := *req
+	if ignored := ignoredEmptyKeys(prior, planned, config, names, privateKeys(req.PlannedPrivate, emptyKeysField)); len(ignored) != 0 {
+		if write.Config, err = packState(r, withoutKeys(config, planned, ignored)); err != nil {
+			return nil, err
+		}
+	}
+	resp, err := s.applyWrite(ctx, r, &write)
 	if err != nil {
 		return resp, err
 	}

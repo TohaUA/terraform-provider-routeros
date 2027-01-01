@@ -116,6 +116,57 @@ func TestIgnoredArgumentIsNotSent(t *testing.T) {
 	})
 }
 
+// The same for an empty value: in the apply it looks like one that the plan has seen, and that the router does not print.
+// An argument of protectWifi7Inputs, such as max_clients, has 0 in the state then. That is the ignored value, so it still goes out.
+func TestIgnoredEmptyValueIsNotSent(t *testing.T) {
+	for _, ignored := range []bool{true, false} {
+		t.Run(fmt.Sprintf("ignored=%t", ignored), func(t *testing.T) {
+			forEachUnsetTransport(t, "routeros_wifi_configuration", func(t *testing.T, core *unsetCore) {
+				core.apply(unsetConfig{"name": cty.StringVal("a")})
+				if ignored {
+					core.ignoreChanges = []string{"antenna_gain", "hide_ssid"}
+				}
+				config := unsetConfig{"name": cty.StringVal("a"), "comment": cty.StringVal("b"), "antenna_gain": cty.NumberIntVal(0), "hide_ssid": cty.False}
+				core.apply(config)
+				args, _ := core.router.lastSet(t)
+				if args["comment"] != "b" {
+					t.Errorf("the update sent %v", args)
+				}
+				for _, name := range []string{"antenna-gain", "hide-ssid"} {
+					if value, ok := args[name]; ok == ignored {
+						t.Errorf("sent: %t, %s=%q", ok, name, value)
+					}
+				}
+				core.wantNoChange(config)
+			})
+		})
+	}
+}
+
+// An unknown eui_64 can turn out to be true, which keeps the completed address, or false, which does not.
+func TestAddressWithUnknownEUI64(t *testing.T) {
+	for _, final := range []cty.Value{cty.False, cty.True, cty.NullVal(cty.Bool)} {
+		t.Run(fmt.Sprintf("%#v", final), func(t *testing.T) {
+			forEachUnsetTransport(t, "routeros_ipv6_address", func(t *testing.T, core *unsetCore) {
+				config := func(eui64 cty.Value) unsetConfig {
+					return unsetConfig{"interface": cty.StringVal("ether1"), "advertise": cty.False, "eui_64": eui64, "address": cty.StringVal("fc00:3::/64")}
+				}
+				core.apply(config(cty.True))
+				changeRows(core, MikrotikItem{"address": "fc00:3::5c30:77ff:fe61:33ac/64"})
+				core.read()
+				first, _ := core.plan(config(cty.UnknownVal(cty.Bool)))
+				last, _ := core.plan(config(final))
+				for _, refused := range refusedResult("the final plan", first, last) {
+					t.Error(refused)
+				}
+				if _, err := core.tryApply(config(final)); err != nil {
+					t.Error(err)
+				}
+			})
+		})
+	}
+}
+
 func TestMissingNameKeepsTheResource(t *testing.T) {
 	for typeName, r := range Provider().ResourcesMap {
 		if rowSelectors[resourceMenu(r)] != KeyName {

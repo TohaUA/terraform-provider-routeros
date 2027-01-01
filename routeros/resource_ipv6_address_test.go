@@ -153,3 +153,32 @@ resource "routeros_ipv6_address" "eui64" {
 		})
 	}
 }
+
+// Whether RouterOS completes the address is only known in the apply.
+func TestAccInterfaceIPv6AddressTest_unknownEUI64(t *testing.T) {
+	config := func(eui64 bool) string {
+		return providerConfig + fmt.Sprintf(`
+resource "terraform_data" "eui64" {
+  input = %t
+}
+
+resource "routeros_ipv6_address" "unknown" {
+  interface = "bridge"
+  address   = "2001:db8:45::/64"
+  advertise = false
+  eui_64    = terraform_data.eui64.output
+}
+`, eui64)
+	}
+	address := func(want string) resource.TestCheckFunc {
+		return resource.TestMatchResourceAttr("routeros_ipv6_address.unknown", "address", regexp.MustCompile("^"+want+"$"))
+	}
+	testAccResetCase(t, func(string) []resource.TestStep {
+		return []resource.TestStep{
+			{Config: config(true)},
+			{RefreshState: true, Check: address("2001:db8:45:.+ff:fe.+/64")},
+			{Config: config(false)},
+			{RefreshState: true, Check: address("2001:db8:45::/64")},
+		}
+	}, testCheckResourceDestroy("/ipv6/address", "routeros_ipv6_address"))
+}

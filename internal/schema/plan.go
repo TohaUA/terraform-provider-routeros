@@ -86,13 +86,18 @@ func (r *Resource) Plan(ctx context.Context, prior, config cty.Value, meta any) 
 	result := Plan{Planned: r.PlanUnknown(cty.ObjectVal(planned), config, diff.changes)}
 	if !config.IsWhollyKnown() {
 		// DiffSuppressFunc can keep a removed value because another argument replaces it. An unknown one may turn out to be null.
+		open := map[string]bool{}
 		without := planner{d: r.NewData(Values{State: prior, Config: cty.UnknownAsNull(config)})}
 		for name, s := range r.Schema {
 			before, configured := attribute(prior, name), config.GetAttr(name)
-			if configured.IsNull() && s.DiffSuppressFunc != nil && !s.WriteOnly &&
+			if configured.IsWhollyKnown() && s.DiffSuppressFunc != nil && !s.WriteOnly &&
 				!p.plan(s, name, before, configured, false).RawEquals(without.plan(s, name, before, configured, false)) {
 				result.Planned = withAttr(result.Planned, name, cty.UnknownVal(s.AttributeType()))
+				open[name] = true
 			}
+		}
+		if len(open) != 0 {
+			result.Planned = r.PlanUnknown(result.Planned, config, func(name string) bool { return open[name] || diff.changes(name) })
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(r.Schema)) {
