@@ -2,6 +2,7 @@ package routeros
 
 import (
 	"fmt"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -79,6 +80,20 @@ func isEmpty(propName string, schemaProp *schema.Schema, d *schema.ResourceData,
 	default:
 		panic("[isEmpty] wrong resource type: " + schemaProp.Type.String())
 	}
+}
+
+// isIgnoredWithoutValue says that ignore_changes ignores the configured value, and that the state has none. In an apply, Terraform
+// gives the whole configuration to the provider, so only the plan shows that there is nothing to send.
+func isIgnoredWithoutValue(d *schema.ResourceData, name string) bool {
+	return !d.GetRawPlan().IsNull() && !d.HasChange(name) &&
+		!schema.IsZero(rawConfigAttr(d.GetRawConfig(), name)) && schema.IsZero(rawConfigAttr(d.GetRawPlan(), name))
+}
+
+func isZeroField(value any) bool {
+	if set, ok := value.(*schema.Set); ok {
+		return set.Len() == 0
+	}
+	return value == nil || reflect.ValueOf(value).IsZero()
 }
 
 // loadTransformSet Converting the metadata of the 'MetaTransformSet' field into a map for forward and reverse
@@ -239,16 +254,25 @@ func TerraformResourceDataToMikrotik(s map[string]*schema.Schema, d *schema.Reso
 		}
 		// fmt.Println()
 
+		if isIgnoredWithoutValue(d, terraformSnakeName) {
+			continue
+		}
+
 		// An unchanged sensitive value that configuration does not declare is never
 		// written back. State cannot be trusted to hold the secret: RouterOS reads a
 		// stored secret back as a mask to an account without the `sensitive` policy,
 		// and the check above only skips a value that is empty, so an apply that
 		// touched such an entry for any other reason sent the mask and replaced a
 		// working credential with it. A declared value still goes out, and so does a
-		// removal, which changes the value and has to clear the secret.
-		if terraformMetadata.Optional && terraformMetadata.Sensitive && !d.HasChange(terraformSnakeName) &&
-			rawConfigAttr(rawConfig, terraformSnakeName).IsNull() {
-			continue
+		// removal, which changes the value and has to clear the secret. With
+		// ignore_changes the configuration has another value than the state. A command
+		// still needs that one: RouterOS keeps no value for it, so it cannot be a mask.
+		if terraformMetadata.Optional && terraformMetadata.Sensitive && !d.HasChange(terraformSnakeName) {
+			configured := rawConfigAttr(rawConfig, terraformSnakeName)
+			if configured.IsNull() || s["result_json"] == nil && configured.Type() == cty.String && configured.IsKnown() &&
+				configured.AsString() != d.Get(terraformSnakeName) {
+				continue
+			}
 		}
 
 		// terraformSnakeName = fast_forward, schemaPropData = true
@@ -352,6 +376,11 @@ func TerraformResourceDataToMikrotik(s map[string]*schema.Schema, d *schema.Reso
 						continue
 					}
 
+					// ignore_changes ignores the configured value, and there is none in the state.
+					if !d.HasChange(fieldNameInState) && !schema.IsZero(ctyList.GetAttr(fieldName)) && isZeroField(value) {
+						continue
+					}
+
 					// Same guard as for top-level fields: an unchanged sensitive value that configuration
 					// does not declare is never written back, since state may hold the mask RouterOS
 					// returns instead of the secret.
@@ -382,12 +411,12 @@ func TerraformResourceDataToMikrotik(s map[string]*schema.Schema, d *schema.Reso
 				// policy = ["api", "read", "winbox"] -> ["api", "read"]
 				// old = ... read, !telnet, !rommon, api, !local, winbox
 				// new = api, read
+				// The values come from the plan: the configuration also has those that ignore_changes ignores.
 				var res []string
-				if attr := rawConfigAttr(rawConfig, terraformSnakeName); !attr.IsNull() && attr.IsKnown() {
-					for _, v := range attr.AsValueSet().Values() {
-						res = append(res, v.AsString())
-					}
+				for _, v := range value.(*schema.Set).List() {
+					res = append(res, v.(string))
 				}
+				slices.Sort(res)
 
 				old, _ := d.GetChange(terraformSnakeName)
 				for _, v := range old.(*schema.Set).List() {

@@ -52,9 +52,7 @@ func ResourceInterfaceEthernetSwitchPortIsolation() *schema.Resource {
 
 		// Resource not found.
 		if len(*res) == 0 {
-			d.SetId("")
-			ColorizedDebug(ctx, fmt.Sprintf(ErrorMsgPatch, err))
-			return diag.FromErr(errorNoLongerExists)
+			return noSuchName(ctx, d, metadata.Path)
 		}
 
 		d.SetId((*res)[0].GetID(Id))

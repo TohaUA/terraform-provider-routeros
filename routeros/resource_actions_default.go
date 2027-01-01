@@ -80,9 +80,7 @@ func DefaultCreateUpdate(s map[string]*schema.Schema) func(context.Context, *sch
 
 		// Resource not found.
 		if len(*res) == 0 {
-			d.SetId("")
-			ColorizedDebug(ctx, fmt.Sprintf(ErrorMsgPatch, err))
-			return diag.FromErr(errorNoLongerExists)
+			return noSuchName(ctx, d, metadata.Path)
 		}
 
 		d.SetId((*res)[0].GetID(Id))
@@ -100,4 +98,13 @@ func DefaultCreateUpdate(s map[string]*schema.Schema) func(context.Context, *sch
 
 		return ResourceRead(ctx, s, d, m)
 	}
+}
+
+// noSuchName is the error if the router has no entry with the configured name. Nothing was sent, so the state keeps the entry that
+// the resource had before.
+func noSuchName(ctx context.Context, d *schema.ResourceData, path string) diag.Diagnostics {
+	d.Partial(true)
+	err := fmt.Errorf("%s has no entry with the name %q", path, d.Get(KeyName))
+	ColorizedDebug(ctx, fmt.Sprintf(ErrorMsgPatch, err))
+	return diag.FromErr(err)
 }
