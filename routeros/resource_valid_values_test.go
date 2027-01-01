@@ -83,6 +83,7 @@ func TestHardwareValidatorsFollowRouterOS(t *testing.T) {
 		{wireless, "vht_basic_mcs", mcs, []string{"`mcs0-8`"}},
 		{wireless, "vht_supported_mcs", mcs, []string{"`mcs0-8`"}},
 		{wireless, "interworking_profile", []string{"disabled", "profile1", "enabled"}, nil}, // a profile can have the name enabled
+		{wireless, "arp", []string{"disabled", "enabled", "local-proxy-arp", "proxy-arp", "reply-only"}, []string{"proxy"}},
 		{wireless, "multicast_helper", []string{"default", "dhcp", "disabled", "full"}, nil},
 		{wireless, "basic_rates_b", rates, []string{"5Mbps"}},
 		{wireless, "supported_rates_b", rates, []string{"5Mbps"}},
@@ -252,7 +253,7 @@ resource "routeros_routing_ospf_area" "values" {
 	}
 }
 
-// Without a radio RouterOS only takes a virtual interface, with the ID *0 as its master. It stores these two values, and has no
+// Without a radio RouterOS only takes a virtual interface, with the ID *0 as its master. It stores these values, and has no
 // secondary frequency, rates or MCS for such an interface.
 func TestAccWirelessValuesOfAVirtualInterface(t *testing.T) {
 	testAccPreCheck(t)
@@ -280,6 +281,8 @@ func TestAccWirelessValuesOfAVirtualInterface(t *testing.T) {
 	}
 	testAccSteps(t, providerConfig, "routeros_interface_wireless", "/interface/wireless", "name=tf-acc-virtual",
 		accStep{arguments("dhcp", "tf-acc-profile"), MikrotikItem{"multicast-helper": "dhcp", "interworking-profile": "tf-acc-profile"}, ""},
+		accStep{arguments("dhcp", "disabled") + "\n  arp = \"local-proxy-arp\"", MikrotikItem{"arp": "local-proxy-arp"}, ""},
+		accStep{arguments("dhcp", "disabled") + "\n  arp = \"reply-only\"", MikrotikItem{"arp": "reply-only"}, ""},
 		accStep{arguments("full", "disabled"), MikrotikItem{"multicast-helper": "full", "interworking-profile": "disabled"}, ""},
 		accStep{arguments("dhcp", "disabled"), MikrotikItem{"multicast-helper": "dhcp"}, ""})
 }

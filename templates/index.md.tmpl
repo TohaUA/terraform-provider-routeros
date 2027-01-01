@@ -132,6 +132,9 @@ without this feature, or if the router already had the value when you added the 
 apply another change of the resource while the attribute is still in the configuration. If you removed
 an attribute while `reset_removed_attributes` was off, the first plan after you turn it on resets it.
 
+If you remove only a key of an inline map, such as `datapath` of `routeros_capsman_configuration`, a warning in the plan
+names the key while `reset_removed_attributes` is off. The warning needs the same record.
+
 Not covered by `reset_removed_attributes`: write-only attributes, and single attributes inside a nested
 block. A removal that the plan already shows stays as it is. Four Wi-Fi resources unset removed
 attributes in any case, see [Wi-Fi 7](guides/wifi7.md). So do `routeros_ipv6_firewall_mangle`,

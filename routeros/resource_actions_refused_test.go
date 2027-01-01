@@ -49,6 +49,9 @@ func TestRefusedUpdateKeepsSecretVersion(t *testing.T) {
 		if name == "routeros_mac_bootstrap" {
 			continue // its update writes nothing to the router
 		}
+		if name == "routeros_container_envs" {
+			continue // it refuses a version without a secret, see TestContainerEnvSecretAfterAFailedUpdate
+		}
 		res := resources[name]
 		for _, version := range slices.Sorted(maps.Keys(res.Schema)) {
 			if !strings.HasSuffix(version, "_wo_version") || res.Schema[version].ForceNew {

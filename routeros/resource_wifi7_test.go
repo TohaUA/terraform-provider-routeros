@@ -47,6 +47,9 @@ func TestWifi7ExistingSchemaCompatibility(t *testing.T) {
 				t.Errorf("%s.%s removed", name, field)
 				continue
 			}
+			if name+"."+field == "routeros_interface_wifi_network.steering_transition_request_count" {
+				continue // now a text, see TestWifiNetworkTransitionCount
+			}
 			shape := wifi7SchemaShape(f)
 			if field == MetaTransformSet {
 				// The existing helper builds this string from a Go map; ordering
