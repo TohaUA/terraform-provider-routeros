@@ -176,7 +176,7 @@ resource "routeros_ipv6_address" "unknown" {
 	testAccResetCase(t, func(string) []resource.TestStep {
 		return []resource.TestStep{
 			{Config: config(true)},
-			{RefreshState: true, Check: address("2001:db8:45::.+/64")},
+			{RefreshState: true, Check: address("2001:db8:45:.+ff:fe.+/64")},
 			{Config: config(false)},
 			{RefreshState: true, Check: address("2001:db8:45::/64")},
 		}
