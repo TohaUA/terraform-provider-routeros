@@ -33,10 +33,40 @@ var clearedWhenMissing = map[string][]string{
 		"sae_anti_clogging_threshold", "sae_max_failure_rate", "sae_pwe", "wps"},
 	"/interface/wifi/steering": {"neighbor_group", "probe_delay_2g", "rrm", "transition_request_count", "transition_request_period",
 		"transition_threshold", "transition_threshold_time", "transition_time", "wnm"},
+
+	// RouterOS prints the distance and the scopes of every enabled route. It leaves them out only if the route is disabled.
+	"/ip/route":                  {"blackhole", "check_gateway", "distance", "gateway", "pref_src", "scope", "target_scope", "vrf_interface"},
+	"/ipv6/route":                {"blackhole", "check_gateway", "distance", "gateway", "pref_src", "scope", "target_scope", "vrf_interface"},
+	"/routing/bfd/configuration": {"address_list", "addresses", "forbid_bfd", "interfaces", "min_rx", "min_tx", "multiplier", "vrf"},
+	"/routing/bgp/connection": append([]string{"local", "local.address", "local.port", "remote", "remote.address", "remote.allowed_as",
+		"remote.as", "remote.port"}, clearedBGP...),
+	"/routing/bgp/evpn":        {"export", "export.route_targets", "import", "import.route_targets", "rd", "vni", "vrf"},
+	"/routing/bgp/instance":    {"always_compare_med", "as", "cluster_id", "ignore_as_path_len", "router_id", "routing_table", "vrf"},
+	"/routing/bgp/template":    append([]string{"as", "routing_table"}, clearedBGP...),
+	"/routing/id":              {"router_id", "select_dynamic_id", "select_from_vrf"},
+	"/routing/ospf/area":       {"default_cost", "no_summaries", "nssa_translate"},
+	"/routing/ospf/area/range": {"cost"},
+	"/routing/ospf/instance": {"domain_id", "domain_tag", "in_filter_chain", "mpls_te_address", "mpls_te_area", "originate_default", "out_filter_chain",
+		"out_filter_select", "redistribute", "routing_table"},
+	"/routing/ospf/interface-template":       {"auth", "auth_id", "interfaces", "networks", "passive", "prefix_list", "use_bfd"},
+	"/routing/pimsm/igmp-interface-template": {"interfaces"},
+	"/routing/pimsm/interface-template":      {"interfaces", "source_addresses"},
+	"/routing/rule":                          {"dst_address", "interface", "min_prefix", "routing_mark", "src_address"},
 }
 
+// clearedBGP is what connections and templates have in common. A setting in a block has the name of the block first.
+var clearedBGP = []string{"address_families", "cisco_vpls_nlri_len_fmt", "hold_time", "keepalive_time", "multihop", "nexthop_choice",
+	"save_to", "templates", "use_bfd", "vrf",
+	"input", "input.accept_communities", "input.accept_ext_communities", "input.accept_large_communities", "input.accept_nlri",
+	"input.affinity", "input.allow_as", "input.filter", "input.filter_communities", "input.filter_ext_communities",
+	"input.filter_large_communities", "input.filter_nlri", "input.filter_unknown", "input.limit_process_routes_ipv4",
+	"input.limit_process_routes_ipv6",
+	"output", "output.add_path", "output.affinity", "output.as_override", "output.default_originate", "output.default_prepend",
+	"output.filter_chain", "output.filter_select", "output.keep_sent_attributes", "output.network",
+	"output.no_client_to_client_reflection", "output.no_early_cut", "output.redistribute", "output.remove_private_as"}
+
 // clearMissing takes the attributes of clearedWhenMissing that row does not have out of the state. row is the whole entry, as
-// print returns it. A map that still has one element needs nothing: a read fills it only with what the router prints.
+// print returns it. A map or a block that still has one element needs nothing: a read fills it only with what the router prints.
 func clearMissing(s map[string]*schema.Schema, row MikrotikItem, d *schema.ResourceData, m any) diag.Diagnostics {
 	menu := s[MetaResourcePath].Default.(string)
 	if clearedWhenMissing[menu] == nil || beforeProbed(m) {
@@ -50,7 +80,7 @@ func clearMissing(s map[string]*schema.Schema, row MikrotikItem, d *schema.Resou
 
 	var diags diag.Diagnostics
 	for _, name := range clearedWhenMissing[menu] {
-		if s[name] == nil || printed[wireName(s, name)] || !provesClearing(name, d.Get(name)) {
+		if s[name] == nil || printed[wireName(s, name)] || !provesClearing(menu, name, d.Get(name)) {
 			continue
 		}
 		if err := d.Set(name, nil); err != nil {
@@ -72,11 +102,8 @@ func beforeProbed(m any) bool {
 }
 
 // provesClearing says that RouterOS would print the old value if it still had it. An empty value can be an unset, and the plan takes
-// a false or a 0 for the same as nothing. An element of an inline map needs the proof of its own menu.
-func provesClearing(name string, old any) bool {
-	filled := func(values []any) bool {
-		return slices.ContainsFunc(values, func(value any) bool { return value != "" })
-	}
+// a false or a 0 for the same as nothing. An element of an inline map needs the proof of its own menu, and every setting of a block that is not empty needs its own proof.
+func provesClearing(menu, name string, old any) bool {
 	switch old := old.(type) {
 	case map[string]any:
 		for key := range old {
@@ -87,12 +114,36 @@ func provesClearing(name string, old any) bool {
 				return false
 			}
 		}
-		return filled(slices.Collect(maps.Values(old)))
+		return isFilled(slices.Collect(maps.Values(old)))
 	case []any:
-		return filled(old)
-	case *schema.Set:
-		return filled(old.List())
+		if len(old) == 1 {
+			if block, ok := old[0].(map[string]any); ok {
+				proof := false
+				for key, value := range block {
+					if !isFilled(value) {
+						continue
+					}
+					if !slices.Contains(clearedWhenMissing[menu], name+"."+key) {
+						return false
+					}
+					proof = true
+				}
+				return proof
+			}
+		}
+		return isFilled(old)
 	default:
-		return old != "" && old != false && old != 0 && old != 0.0
+		return isFilled(old)
+	}
+}
+
+func isFilled(value any) bool {
+	switch value := value.(type) {
+	case []any:
+		return slices.ContainsFunc(value, func(element any) bool { return element != "" })
+	case *schema.Set:
+		return isFilled(value.List())
+	default:
+		return value != nil && value != "" && value != false && value != 0 && value != 0.0
 	}
 }
