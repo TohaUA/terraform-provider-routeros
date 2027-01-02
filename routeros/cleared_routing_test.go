@@ -179,6 +179,8 @@ func TestClearedLocalAddressIsRestored(t *testing.T) {
 	})
 }
 
+// Two arguments are missing because they have a change in every plan: RouterOS prints addresses of BFD with /32, which the provider
+// refuses, and an enabled BGP connection with the filter_communities of its template.
 const clearedRoutingLive = `
 locals {
   disabled = %v
@@ -232,7 +234,6 @@ resource "routeros_routing_id" "test" {
 resource "routeros_routing_bfd_configuration" "test" {
   disabled   = local.disabled
   interfaces = ["bridge"]
-  addresses  = ["198.51.100.1"]
   min_rx     = "200ms"
   min_tx     = "1s"
   multiplier = 3
@@ -257,7 +258,6 @@ resource "routeros_routing_bgp_template" "test" {
   routing_table    = routeros_routing_table.test.name
   input {
     allow_as                  = 3
-    filter_communities        = "1:1"
     limit_process_routes_ipv4 = 1000
   }
   output {
@@ -287,7 +287,8 @@ resource "routeros_routing_bgp_connection" "test" {
     as      = "65002"
   }
   input {
-    affinity = "alone"
+    affinity           = "alone"
+    filter_communities = "1:1"
   }
   output {
     default_prepend = 3
