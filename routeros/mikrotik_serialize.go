@@ -210,11 +210,11 @@ func TerraformResourceDataToMikrotik(s map[string]*schema.Schema, d *schema.Reso
 			_, hasVersionAttr := s[versionAttr]
 			isCreate := d.Id() == "" || d.IsNewResource()
 			versionChanged := hasVersionAttr && d.HasChange(versionAttr)
-			if !isCreate && !versionChanged {
+			rawVal := rawConfigAttr(rawConfig, terraformSnakeName)
+			if !isCreate && !versionChanged && (rawVal.IsNull() || !restoresOSPFAuth(s, terraformSnakeName, d)) {
 				continue
 			}
 
-			rawVal := rawConfigAttr(rawConfig, terraformSnakeName)
 			if !rawConfig.IsNull() && rawConfig.Type().IsObjectType() && rawConfig.Type().HasAttribute(terraformSnakeName) {
 				if v, diags := d.GetRawConfigAt(cty.GetAttrPath(terraformSnakeName)); !diags.HasError() {
 					rawVal = v

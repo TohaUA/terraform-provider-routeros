@@ -117,7 +117,7 @@ func ResourceRoutingBgpConnection() *schema.Resource {
 		"inactive": {
 			Type:         schema.TypeBool,
 			Computed:     true,
-			ComputedWhen: []string{KeyDisabled},
+			ComputedWhen: []string{KeyDisabled, "local", "remote"},
 		},
 		"input": {
 			Type:        schema.TypeList,

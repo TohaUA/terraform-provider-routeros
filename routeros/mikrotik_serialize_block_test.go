@@ -30,6 +30,7 @@ func blockTestApplyUpdate(t *testing.T, res *schema.Resource, state *InstanceSta
 	cfg map[string]interface{}) (item MikrotikItem, recovered any) {
 	t.Helper()
 
+	res.ReadContext = nil // an update reads what the plan had as unknown, such as inactive, and there is no router here
 	res.UpdateContext = func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 		func() {
 			defer func() { recovered = recover() }()

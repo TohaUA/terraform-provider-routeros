@@ -48,6 +48,9 @@ func testTextSet(values ...string) cty.Value {
 // What was unset on the router outside Terraform is a change, and the next apply puts it back.
 func TestClearedSettingsAreRestored(t *testing.T) {
 	for typeName, r := range Provider().ResourcesMap {
+		if !strings.HasPrefix(resourceMenu(r), "/interface/wifi") {
+			continue // see TestClearedRoutingSettingsAreRestored
+		}
 		for _, name := range clearedWhenMissing[resourceMenu(r)] {
 			if r.Schema[name] == nil {
 				t.Errorf("%s has no %s", typeName, name)
@@ -62,32 +65,53 @@ func TestClearedSettingsAreRestored(t *testing.T) {
 				continue
 			}
 			t.Run(typeName+"/"+name, func(t *testing.T) {
-				forEachUnsetTransport(t, typeName, func(t *testing.T, core *unsetCore) {
-					core.router.always = nil
-					base := unsetConfig{"name": cty.StringVal("a")}
-					config := maps.Clone(base)
-					config[name] = value
-					core.apply(config)
-					core.wantNoChange(config)
-					want := maps.Clone(core.router.row())
-
-					clearRow(core, "name")
-					core.read()
-					if core.state.GetAttr(name).IsNull() { // protectWifi7Inputs has a 0 or a false for some, which the plan then removes
-						core.wantNoChange(base)
-					}
-					if planned, _ := core.plan(config); planned.RawEquals(core.state) {
-						t.Fatalf("the plan is empty, the state has %#v", core.state.GetAttr(name))
-					}
-					core.apply(config)
-					if got := core.router.row(); !maps.Equal(got, want) {
-						t.Errorf("the router has %v, want %v", got, want)
-					}
-					core.wantNoChange(config)
+				testClearedIsRestored(t, typeName, name, func(*unsetCore) (base, more unsetConfig) {
+					return unsetConfig{"name": cty.StringVal("a")}, unsetConfig{name: value}
 				})
 			})
 		}
 	}
+}
+
+func testClearedIsRestored(t *testing.T, typeName, name string, configs func(core *unsetCore) (base, more unsetConfig)) {
+	forEachUnsetTransport(t, typeName, func(t *testing.T, core *unsetCore) {
+		core.router.always = nil
+		base, more := configs(core)
+		config := maps.Clone(base)
+		maps.Copy(config, more)
+		core.apply(base)
+		keep := slices.Collect(maps.Keys(core.router.row()))
+		keep = slices.DeleteFunc(keep, func(wire string) bool { return slices.Contains(clearedWires(core, name), wire) })
+		core.apply(config)
+		core.wantNoChange(config)
+		want := maps.Clone(core.router.row())
+
+		clearRow(core, keep...)
+		if maps.Equal(core.router.row(), want) {
+			t.Fatalf("nothing to clear in %v", want)
+		}
+		core.read()
+		if r := core.resource.Schema[name]; core.state.GetAttr(name).IsNull() && r.Default == nil && !r.Required { // protectWifi7Inputs has a 0 or a false for some, which the plan then removes
+			core.wantNoChange(base)
+		}
+		if planned, _ := core.plan(config); planned.RawEquals(core.state) {
+			t.Fatalf("the plan is empty, the state has %#v", core.state.GetAttr(name))
+		}
+		core.apply(config)
+		if got := core.router.row(); !maps.Equal(got, want) {
+			t.Errorf("the router has %v, want %v", got, want)
+		}
+		core.wantNoChange(config)
+	})
+}
+
+// clearedWires are the router names of an attribute with a default, which are also in the row of the base configuration.
+func clearedWires(core *unsetCore, name string) []string {
+	r := core.resource
+	if r.Schema[name].Default == nil && !r.Schema[name].Required {
+		return nil
+	}
+	return []string{wireName(r.Schema, name)}
 }
 
 func clearRow(core *unsetCore, keep ...string) {
@@ -257,60 +281,82 @@ resource "routeros_wifi" "test" {
 `
 
 func TestAccClearedWifiSettings(t *testing.T) {
-	menus := map[string]string{
-		"routeros_wifi_channel": "/interface/wifi/channel", "routeros_wifi_security": "/interface/wifi/security",
-		"routeros_wifi_datapath": "/interface/wifi/datapath", "routeros_wifi_steering": "/interface/wifi/steering",
-		"routeros_wifi_configuration": "/interface/wifi/configuration", "routeros_wifi": "/interface/wifi",
+	filters := map[string]string{}
+	for _, typeName := range []string{"routeros_wifi", "routeros_wifi_channel", "routeros_wifi_configuration", "routeros_wifi_datapath",
+		"routeros_wifi_security", "routeros_wifi_steering"} {
+		filters[typeName+".test"] = "name=tf-acc-cleared"
 	}
+	testAccCleared(t, clearedWifi, filters, resource.TestStep{ResourceName: "routeros_wifi_security.test", ImportState: true,
+		ImportStateId: "name=tf-acc-cleared", ImportStateVerify: true})
+}
+
+// settingsOf leaves out what RouterOS reports about the entry, such as .about and inactive: it changes on its own.
+func settingsOf(r *schema.Resource, row MikrotikItem) MikrotikItem {
+	settings := maps.Clone(row)
+	maps.DeleteFunc(settings, func(wire, _ string) bool {
+		attribute := r.Schema[KebabToSnake(wire)]
+		return strings.HasPrefix(wire, ".") && wire != ".id" || attribute != nil && attribute.Computed && !attribute.Optional
+	})
+	return settings
+}
+
+// testAccCleared creates config, unsets every listed setting of the resources on the router, and wants the plan to show each
+// resource and the apply to restore it. filters has a query that finds the entry of each resource.
+func testAccCleared(t *testing.T, config string, filters map[string]string, more ...resource.TestStep) {
 	testAccResetCase(t, func(string) []resource.TestStep {
-		config := providerConfig + clearedWifi
+		config := providerConfig + config
 		before := map[string]MikrotikItem{}
-		remember := func(menu string) resource.TestCheckFunc {
-			return testRow(menu, "name=tf-acc-cleared", func(row MikrotikItem) error { before[menu] = row; return nil })
-		}
-		restored := func(menu string) resource.TestCheckFunc {
-			return testRow(menu, "name=tf-acc-cleared", func(row MikrotikItem) error {
-				if !maps.Equal(row, before[menu]) {
-					return fmt.Errorf("%s has %v, want %v", menu, row, before[menu])
-				}
-				return nil
-			})
+		resources := Provider().ResourcesMap
+		of := func(address string) *schema.Resource {
+			typeName, _, _ := strings.Cut(address, ".")
+			return resources[typeName]
 		}
 		clearAll := func() {
 			client, err := testAccActionClient()
 			if err != nil {
 				t.Fatal(err)
 			}
-			for menu, row := range before {
-				unset := MikrotikItem{}
+			for address, row := range before {
+				r, unset := of(address), MikrotikItem{}
+				menu := resourceMenu(r)
 				for _, name := range clearedWhenMissing[menu] {
+					block, element, inBlock := strings.Cut(name, ".")
 					for wire := range row {
-						if prop, _, _ := strings.Cut(wire, "."); prop == SnakeToKebab(name) {
+						prop, _, _ := strings.Cut(wire, ".")
+						isElement := r.Schema[block].Type == schema.TypeMap && prop == SnakeToKebab(block)
+						if isElement || inBlock && wire == block+"."+SnakeToKebab(element) || !inBlock && wire == wireName(r.Schema, name) {
 							unset["!"+wire] = ""
 						}
 					}
 				}
 				if len(unset) == 0 {
-					t.Errorf("%s printed nothing to clear: %v", menu, row)
+					t.Errorf("%s printed nothing to clear: %v", address, row)
 					continue
 				}
 				if _, err := UpdateItem(&ItemId{Id, row.GetID(Id)}, menu, unset, client); err != nil {
-					t.Errorf("%s: %v", menu, err)
+					t.Errorf("%s: %v", address, err)
 				}
 			}
 		}
 		var saved, same []resource.TestCheckFunc
 		var changes []plancheck.PlanCheck
-		for typeName, menu := range menus {
-			saved, same = append(saved, remember(menu)), append(same, restored(menu))
-			changes = append(changes, plancheck.ExpectResourceAction(typeName+".test", plancheck.ResourceActionUpdate))
+		for address, filter := range filters {
+			menu := resourceMenu(of(address))
+			saved = append(saved, testRow(menu, filter, func(row MikrotikItem) error { before[address] = row; return nil }))
+			same = append(same, testRow(menu, filter, func(row MikrotikItem) error {
+				got, want := settingsOf(of(address), row), settingsOf(of(address), before[address])
+				if !maps.Equal(got, want) {
+					return fmt.Errorf("%s has %v, want %v", address, got, want)
+				}
+				return nil
+			}))
+			changes = append(changes, plancheck.ExpectResourceAction(address, plancheck.ResourceActionUpdate))
 		}
-		return []resource.TestStep{
-			{Config: config, Check: resource.ComposeTestCheckFunc(saved...)},
+		return append([]resource.TestStep{
+			{Config: config, Check: resource.ComposeAggregateTestCheckFunc(saved...)},
 			{Config: config, PlanOnly: true},
-			{PreConfig: clearAll, Config: config, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: changes}, Check: resource.ComposeTestCheckFunc(same...)},
+			{PreConfig: clearAll, Config: config, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: changes}, Check: resource.ComposeAggregateTestCheckFunc(same...)},
 			{Config: config, PlanOnly: true},
-			{ResourceName: "routeros_wifi_security.test", ImportState: true, ImportStateId: "name=tf-acc-cleared", ImportStateVerify: true},
-		}
+		}, more...)
 	}, nil)
 }
