@@ -433,22 +433,23 @@ func TestAccClearedRoutingSettings(t *testing.T) {
 	}
 }
 
-// A connection without a remote side is inactive, so the update that restores it changes inactive too.
-func TestAccClearedBGPRemote(t *testing.T) {
+// A connection without one of its addresses is inactive, so the update that restores the address changes inactive too.
+func TestAccClearedBGPAddress(t *testing.T) {
 	config := providerConfig + `
 resource "routeros_routing_bgp_instance" "test" {
-  name = "tf-acc-remote"
+  name = "tf-acc-address"
   as   = "65001"
 }
 resource "routeros_routing_bgp_connection" "test" {
-  name     = "tf-acc-remote"
+  name     = "tf-acc-address"
   as       = "65001"
   instance = routeros_routing_bgp_instance.test.name
   local {
-    role = "ebgp"
+    address = "192.0.2.1"
+    role    = "ebgp"
   }
   remote {
-    address = "192.0.2.77"
+    address = "192.0.2.77/32"
     as      = "65002"
   }
 }
@@ -456,21 +457,25 @@ resource "routeros_routing_bgp_connection" "test" {
 	const menu, address = "/routing/bgp/connection", "routeros_routing_bgp_connection.test"
 	testAccResetCase(t, func(string) []resource.TestStep {
 		var id string
-		clearRemote := func() {
-			client, err := testAccActionClient()
-			if err == nil {
-				_, err = UpdateItem(&ItemId{Id, id}, menu, MikrotikItem{"!remote.address": "", "!remote.as": ""}, client)
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-		return []resource.TestStep{
-			{Config: config, Check: testRow(menu, "name=tf-acc-remote", func(row MikrotikItem) error { id = row.GetID(Id); return nil })},
+		steps := []resource.TestStep{
+			{Config: config, Check: testRow(menu, "name=tf-acc-address", func(row MikrotikItem) error { id = row.GetID(Id); return nil })},
 			{RefreshState: true, Check: resource.TestCheckResourceAttr(address, "inactive", "false")},
-			{PreConfig: clearRemote, RefreshState: true, ExpectNonEmptyPlan: true, Check: resource.TestCheckResourceAttr(address, "inactive", "true")},
-			{Config: config, Check: resource.TestCheckResourceAttr(address, "inactive", "false")},
-			{Config: config, PlanOnly: true},
 		}
+		for _, wire := range []string{"remote.address", "local.address"} {
+			unset := func() {
+				client, err := testAccActionClient()
+				if err == nil {
+					_, err = UpdateItem(&ItemId{Id, id}, menu, MikrotikItem{"!" + wire: ""}, client)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			steps = append(steps,
+				resource.TestStep{PreConfig: unset, RefreshState: true, ExpectNonEmptyPlan: true, Check: resource.TestCheckResourceAttr(address, "inactive", "true")},
+				resource.TestStep{Config: config, Check: resource.TestCheckResourceAttr(address, "inactive", "false")},
+				resource.TestStep{Config: config, PlanOnly: true})
+		}
+		return steps
 	}, nil)
 }
