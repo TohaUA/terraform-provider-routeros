@@ -36,7 +36,7 @@ var clearedRoutingValues = map[string]string{
 	"address_families": "ipv6", "add_path": "ip", "affinity": "alone", "auth": "md5", "cisco_vpls_nlri_len_fmt": "bits", "default_originate": "always",
 	"domain_id": "1:1", "dst_address": "198.51.100.0/24", "hold_time": "1m", "keepalive_time": "20s", "min_rx": "1s", "min_tx": "1s", "nexthop_choice": "force-self",
 	"originate_default": "always", "redistribute": "connected", "routing_mark": "main", "src_address": "198.51.100.0/24", "select_dynamic_id": "any",
-	"networks": "198.51.100.0/24", "addresses": "198.51.100.0/24", "filter_unknown": "true", "source_addresses": "192.0.2.1",
+	"networks": "198.51.100.0/24", "addresses": "198.51.100.1", "filter_unknown": "true", "source_addresses": "192.0.2.1",
 }
 
 func clearedRoutingValue(name string, attrType cty.Type) cty.Value {
@@ -230,10 +230,9 @@ resource "routeros_routing_id" "test" {
   select_dynamic_id = "any"
 }
 resource "routeros_routing_bfd_configuration" "test" {
-  comment    = "tf-acc-cleared"
   disabled   = local.disabled
   interfaces = ["bridge"]
-  addresses  = ["198.51.100.0/24"]
+  addresses  = ["198.51.100.1"]
   min_rx     = "200ms"
   min_tx     = "1s"
   multiplier = 3
@@ -417,6 +416,9 @@ func TestAccClearedRoutingSettings(t *testing.T) {
 		filters[typeName+".test"] = "comment=tf-acc-cleared"
 		if strings.Contains(typeName, "pimsm") {
 			filters[typeName+".test"] = "instance=tf-acc-cleared"
+		}
+		if strings.Contains(typeName, "bfd") {
+			filters[typeName+".test"] = "multiplier=3"
 		}
 	}
 	for _, disabled := range []bool{true, false} {
