@@ -290,6 +290,16 @@ func TestAccClearedWifiSettings(t *testing.T) {
 		ImportStateId: "name=tf-acc-cleared", ImportStateVerify: true})
 }
 
+// settingsOf leaves out what RouterOS reports about the entry, such as .about and inactive: it changes on its own.
+func settingsOf(r *schema.Resource, row MikrotikItem) MikrotikItem {
+	settings := maps.Clone(row)
+	maps.DeleteFunc(settings, func(wire, _ string) bool {
+		attribute := r.Schema[KebabToSnake(wire)]
+		return strings.HasPrefix(wire, ".") && wire != ".id" || attribute != nil && attribute.Computed && !attribute.Optional
+	})
+	return settings
+}
+
 // testAccCleared creates config, unsets every listed setting of the resources on the router, and wants the plan to show each
 // resource and the apply to restore it. filters has a query that finds the entry of each resource.
 func testAccCleared(t *testing.T, config string, filters map[string]string, more ...resource.TestStep) {
@@ -334,8 +344,9 @@ func testAccCleared(t *testing.T, config string, filters map[string]string, more
 			menu := resourceMenu(of(address))
 			saved = append(saved, testRow(menu, filter, func(row MikrotikItem) error { before[address] = row; return nil }))
 			same = append(same, testRow(menu, filter, func(row MikrotikItem) error {
-				if !maps.Equal(row, before[address]) {
-					return fmt.Errorf("%s has %v, want %v", address, row, before[address])
+				got, want := settingsOf(of(address), row), settingsOf(of(address), before[address])
+				if !maps.Equal(got, want) {
+					return fmt.Errorf("%s has %v, want %v", address, got, want)
 				}
 				return nil
 			}))
