@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 
 	"github.com/terraform-routeros/terraform-provider-routeros/internal/schema"
 )
@@ -104,6 +105,78 @@ func TestClearedRoutingSettingsAreRestored(t *testing.T) {
 			})
 		}
 	}
+}
+
+// RouterOS refuses auth without a key, and the key is not in the state.
+func TestClearedOSPFAuthIsRestoredWithItsKey(t *testing.T) {
+	forEachUnsetTransport(t, "routeros_routing_ospf_interface_template", func(t *testing.T, core *unsetCore) {
+		core.router.hook = func(command string, args map[string]string) (string, bool) {
+			if row := core.router.rows["*1"]; command == "set" && args["auth"] != "" && args["auth-key"] == "" && row["auth-key"] == "" {
+				return "failure: auth-key must be specified", true
+			}
+			return "", false
+		}
+		config := unsetConfig{"area": cty.StringVal("a"), "auth": cty.StringVal("md5"), "auth_id": cty.NumberIntVal(5), "auth_key": cty.StringVal("example-only")}
+		core.apply(config)
+		want := core.router.row()
+		core.router.hand(MikrotikItem{"!auth": "", "!auth-id": "", "!auth-key": ""})
+		core.read()
+		core.apply(config)
+		if got := core.router.row(); !maps.Equal(got, want) {
+			t.Errorf("the router has %v, want %v", got, want)
+		}
+		core.wantNoChange(config)
+
+		config["comment"] = cty.StringVal("changed")
+		core.apply(config)
+		if args, _ := core.router.lastSet(t); args["auth-key"] != "" {
+			t.Error("an unrelated update sent the key")
+		}
+	})
+}
+
+// The template has no attribute for input.accept-communities, so this one says nothing about the filter.
+func TestUnknownSettingOfABlockDoesNotHideTheOthers(t *testing.T) {
+	forEachUnsetTransport(t, "routeros_routing_bgp_template", func(t *testing.T, core *unsetCore) {
+		elements := map[string]cty.Value{}
+		for key, elementType := range core.block.AttributeType("input").ElementType().AttributeTypes() {
+			elements[key] = cty.NullVal(elementType)
+		}
+		elements["filter"] = cty.StringVal("a")
+		config := unsetConfig{"name": cty.StringVal("a"), "as": cty.StringVal("65001"), "input": cty.ListVal([]cty.Value{cty.ObjectVal(elements)})}
+		core.apply(config)
+		core.router.hand(MikrotikItem{"!input.filter": "", "input.accept-communities": "1:1"})
+		core.read()
+		core.apply(config)
+		if got := core.router.row()["input.filter"]; got != "a" {
+			t.Errorf("the router has the filter %q", got)
+		}
+		core.wantNoChange(config)
+	})
+}
+
+// local is not in the list: the role that is left makes the read replace the block.
+func TestClearedLocalAddressIsRestored(t *testing.T) {
+	forEachUnsetTransport(t, "routeros_routing_bgp_connection", func(t *testing.T, core *unsetCore) {
+		config := maps.Clone(clearedRouting["routeros_routing_bgp_connection"])
+		for _, block := range core.announced().BlockTypes {
+			config[block.TypeName] = cty.ListValEmpty(core.block.AttributeType(block.TypeName).ElementType())
+		}
+		elements := map[string]cty.Value{}
+		for key, elementType := range core.block.AttributeType("local").ElementType().AttributeTypes() {
+			elements[key] = cty.NullVal(elementType)
+		}
+		elements["role"], elements["address"] = cty.StringVal("ebgp"), cty.StringVal("192.0.2.1")
+		config["local"] = cty.ListVal([]cty.Value{cty.ObjectVal(elements)})
+		core.apply(config)
+		core.router.hand(MikrotikItem{"!local.address": "", "!local.port": ""})
+		core.read()
+		core.apply(config)
+		if row := core.router.row(); row["local.address"] != "192.0.2.1" || row["local.port"] != "179" {
+			t.Errorf("the router has %v", row)
+		}
+		core.wantNoChange(config)
+	})
 }
 
 const clearedRoutingLive = `
@@ -292,6 +365,51 @@ resource "routeros_routing_pimsm_igmp_interface_template" "test" {
   interfaces = ["bridge"]
 }
 `
+
+// The key goes with the authentication, as if somebody turned it off.
+func TestAccClearedOSPFAuth(t *testing.T) {
+	config := providerConfig + `
+resource "routeros_routing_ospf_instance" "test" {
+  name      = "tf-acc-auth"
+  router_id = "192.0.2.9"
+}
+resource "routeros_routing_ospf_area" "test" {
+  name     = "tf-acc-auth"
+  instance = routeros_routing_ospf_instance.test.name
+}
+resource "routeros_routing_ospf_interface_template" "test" {
+  comment  = "tf-acc-auth"
+  area     = routeros_routing_ospf_area.test.name
+  networks = ["198.51.100.0/24"]
+  auth     = "md5"
+  auth_id  = 5
+  auth_key = "example-only"
+}
+`
+	const menu = "/routing/ospf/interface-template"
+	testAccResetCase(t, func(string) []resource.TestStep {
+		var before MikrotikItem
+		clearAuth := func() {
+			client, err := testAccActionClient()
+			if err == nil {
+				_, err = UpdateItem(&ItemId{Id, before.GetID(Id)}, menu, MikrotikItem{"!auth": "", "!auth-id": "", "!auth-key": ""}, client)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		return []resource.TestStep{
+			{Config: config, Check: testRow(menu, "comment=tf-acc-auth", func(row MikrotikItem) error { before = row; return nil })},
+			{PreConfig: clearAuth, Config: config, Check: testRow(menu, "comment=tf-acc-auth", func(row MikrotikItem) error {
+				if !maps.Equal(row, before) {
+					return fmt.Errorf("the template does not have all of its settings back: %d of %d", len(row), len(before))
+				}
+				return nil
+			})},
+			{Config: config, PlanOnly: true},
+		}
+	}, nil)
+}
 
 func TestAccClearedRoutingSettings(t *testing.T) {
 	filters := map[string]string{"routeros_ip_route.blackhole": "comment=tf-acc-cleared-hole"}

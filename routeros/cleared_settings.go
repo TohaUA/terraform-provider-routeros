@@ -34,11 +34,13 @@ var clearedWhenMissing = map[string][]string{
 	"/interface/wifi/steering": {"neighbor_group", "probe_delay_2g", "rrm", "transition_request_count", "transition_request_period",
 		"transition_threshold", "transition_threshold_time", "transition_time", "wnm"},
 
-	// RouterOS prints the distance and the scopes of every enabled route. It leaves them out only if the route is disabled.
-	"/ip/route":                  {"blackhole", "check_gateway", "distance", "gateway", "pref_src", "scope", "target_scope", "vrf_interface"},
-	"/ipv6/route":                {"blackhole", "check_gateway", "distance", "gateway", "pref_src", "scope", "target_scope", "vrf_interface"},
+	// RouterOS prints the distance and the scopes of an enabled route also after an unset, then with the default.
+	// normalizeRouteBlackholeRead takes care of blackhole.
+	"/ip/route":                  {"check_gateway", "distance", "gateway", "pref_src", "scope", "target_scope", "vrf_interface"},
+	"/ipv6/route":                {"check_gateway", "distance", "gateway", "pref_src", "scope", "target_scope", "vrf_interface"},
 	"/routing/bfd/configuration": {"address_list", "addresses", "forbid_bfd", "interfaces", "min_rx", "min_tx", "multiplier", "vrf"},
-	"/routing/bgp/connection": append([]string{"local", "local.address", "local.port", "remote", "remote.address", "remote.allowed_as",
+	// RouterOS always prints local.role, so a read already notices what is missing in local.
+	"/routing/bgp/connection": append([]string{"remote", "remote.address", "remote.allowed_as",
 		"remote.as", "remote.port"}, clearedBGP...),
 	"/routing/bgp/evpn":        {"export", "export.route_targets", "import", "import.route_targets", "rd", "vni", "vrf"},
 	"/routing/bgp/instance":    {"always_compare_med", "as", "cluster_id", "ignore_as_path_len", "router_id", "routing_table", "vrf"},
@@ -74,8 +76,15 @@ func clearMissing(s map[string]*schema.Schema, row MikrotikItem, d *schema.Resou
 	}
 	printed := map[string]bool{}
 	for wire := range row {
-		name, _, _ := strings.Cut(wire, ".")
-		printed[wire], printed[name] = true, true
+		name, element, _ := strings.Cut(wire, ".")
+		printed[wire] = true
+		if attribute := s[name]; attribute != nil {
+			// A read cannot use a setting that the block does not have.
+			if block, ok := attribute.Elem.(*schema.Resource); ok && block.Schema[KebabToSnake(element)] == nil {
+				continue
+			}
+		}
+		printed[name] = true
 	}
 
 	var diags diag.Diagnostics
@@ -88,6 +97,16 @@ func clearMissing(s map[string]*schema.Schema, row MikrotikItem, d *schema.Resou
 		}
 	}
 	return diags
+}
+
+// restoresOSPFAuth says that an update turns the authentication of an OSPF interface template on. RouterOS refuses that without the
+// key, and a key that was removed together with auth does not show in the state.
+func restoresOSPFAuth(s map[string]*schema.Schema, name string, d *schema.ResourceData) bool {
+	if name != "auth_key" || s[MetaResourcePath].Default != "/routing/ospf/interface-template" {
+		return false
+	}
+	before, now := d.GetChange("auth")
+	return before == "" && now != ""
 }
 
 // beforeProbed says that the router is known to be older than the versions of the probe.
